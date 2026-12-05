@@ -2,7 +2,7 @@
 
 All registered finance tables are locked/digested, including metadata and links.
 This intentionally over-invalidates plans. API keys authenticate the caller only;
-canonical human-message provenance must be verified by the finance helper.
+human approval must be verified by the client (Hermes in the chat workflow).
 """
 
 from collections import Counter
@@ -635,8 +635,8 @@ async def apply_review(
     upload_dir: Path,
     excel_password=None,
 ):
-    # File/context/date and the exact full approval-bound request are checked even
-    # on replay. A timeout must reconcile GET; changed ref/decisions never rerun.
+    # File/context/date and the exact explicit apply request are checked even on
+    # replay. A timeout must reconcile GET; changed ref/decisions never rerun.
     request_hash = digest(
         {
             "request": request.model_dump(mode="json"),
@@ -655,10 +655,11 @@ async def apply_review(
             result = response(op)
             await db.commit()
             return result
-        # New approvals require a whitespace-free exact locator. Validate after
-        # the applied replay branch so a formerly accepted historical locator
-        # can still reconcile its identical stored request without another write.
-        if any(char.isspace() for char in request.approval_reference):
+        # A supplied audit locator must be whitespace-free on new applications.
+        # Validate after replay so historical locators still reconcile unchanged.
+        if request.approval_reference is not None and any(
+            char.isspace() for char in request.approval_reference
+        ):
             raise ReviewError(
                 "invalid_approval_reference",
                 "Approval reference must be a whitespace-free canonical locator",
@@ -782,6 +783,11 @@ async def apply_review(
             preserved_profile,
             approved_effects=current_effects,
         )
+        provenance = (
+            {"approval_reference": request.approval_reference}
+            if request.approval_reference is not None
+            else {}
+        )
         result_data = {
             "upload_id": log.id,
             "applied": applied,
@@ -789,7 +795,7 @@ async def apply_review(
             "snapshot_counts": counts,
             "snapshot_verified": True,
             "decision_digest": digest(values),
-            "approval_reference": request.approval_reference,
+            **provenance,
         }
         log.tx_total = sum(
             e["incoming_source"] is not None for e in op.payload["entries"]
@@ -803,7 +809,7 @@ async def apply_review(
                 "version": op.version,
                 "plan_digest": op.plan_digest,
                 "decision_digest": result_data["decision_digest"],
-                "approval_reference": request.approval_reference,
+                **provenance,
                 "decisions": values,
                 "snapshot_counts": counts,
                 "snapshot_verified": True,

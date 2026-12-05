@@ -14,6 +14,10 @@ from app.schemas.upload import (
 
 HexDigest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Action = Literal["keep", "add", "update"]
+ProfileIdentifier = Annotated[
+    str, Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+]
+ApprovalReference = Annotated[str, Field(min_length=1, max_length=2048)]
 
 
 class ReviewModel(BaseModel):
@@ -21,7 +25,10 @@ class ReviewModel(BaseModel):
 
 
 class ReviewContext(ReviewModel):
-    owner_profile: Literal["finance"]
+    # Omit unset provenance in both wire responses and canonical digests.
+    owner_profile: ProfileIdentifier | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     account_hash: HexDigest
     message_id: Annotated[str, Field(pattern=r"^[0-9a-f]+$")]
     archive_hash: HexDigest
@@ -48,7 +55,9 @@ class ReviewApplyRequest(ReviewRevision):
     confirmation: StrictBool
     context: ReviewContext
     snapshot_effect_ack: StrictBool
-    approval_reference: Annotated[str, Field(min_length=1, max_length=2048)]
+    approval_reference: ApprovalReference | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def check_confirmation(self) -> Self:
@@ -56,7 +65,10 @@ class ReviewApplyRequest(ReviewRevision):
             raise ValueError(
                 "Explicit confirmation and snapshot acknowledgement required"
             )
-        if self.approval_reference != self.approval_reference.strip():
+        if (
+            self.approval_reference is not None
+            and self.approval_reference != self.approval_reference.strip()
+        ):
             raise ValueError(
                 "approval_reference must be exact nonempty canonical locator"
             )
@@ -94,7 +106,9 @@ class ReviewResult(ReviewModel):
     snapshot_counts: dict[str, int]
     snapshot_verified: bool
     decision_digest: HexDigest
-    approval_reference: str
+    approval_reference: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class ReviewResponse(ReviewModel):

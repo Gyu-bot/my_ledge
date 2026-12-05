@@ -504,18 +504,32 @@ async def test_snapshot_failure_rolls_back_transactions_and_audit(
     assert (await svc.get_review(db_session, p.operation_id)).status == "prepared"
 
 
+@pytest.mark.parametrize(
+    "profile,locator",
+    [
+        (None, None),
+        ("Team.alpha-2_local", None),
+        ("finance", "hermes://finance/test/42"),
+    ],
+)
 async def test_http_auth_validation_prepare_apply_readback(
-    async_client, api_headers, tmp_path, monkeypatch
+    async_client, api_headers, db_session, tmp_path, monkeypatch, profile, locator
 ):
     monkeypatch.setenv("UPLOAD_DIR", str(tmp_path / "retained"))
     data = workbook()
     path = "/api/v1/upload/review"
-    body = {"snapshot_date": DAY.isoformat(), "context": json.dumps(CONTEXT)}
+    context = {key: value for key, value in CONTEXT.items() if key != "owner_profile"}
+    if profile is not None:
+        context["owner_profile"] = profile
+    body = {"snapshot_date": DAY.isoformat(), "context": json.dumps(context)}
     files = {"file": ("synthetic.xlsx", data)}
-    assert (
-        await async_client.post(path + "/prepare", data=body, files=files)
-    ).status_code == 401
-    assert (await async_client.get(path + "/missing")).status_code == 401
+    unauthorized_headers = ({}, {"X-API-Key": "wrong-test-key"})
+    for headers in unauthorized_headers:
+        assert (
+            await async_client.post(
+                path + "/prepare", data=body, files=files, headers=headers
+            )
+        ).status_code == 401
     assert (
         await async_client.get(path + "/missing", headers=api_headers)
     ).status_code == 404
@@ -524,60 +538,131 @@ async def test_http_auth_validation_prepare_apply_readback(
     )
     assert resp.status_code == 200, resp.text
     p = resp.json()
-    request = {
-        "plan_digest": p["plan_digest"],
-        "context": CONTEXT,
-        "decisions": p["decisions"],
-        "snapshot_effect_ack": True,
-        "approval_reference": "hermes://finance/test/42",
-    }
-    apply_path = path + "/" + p["operation_id"] + "/apply"
-    for confirmation in (None, False, 1):
-        invalid = {**request}
-        if confirmation is not None:
-            invalid["confirmation"] = confirmation
+    assert p["context"] == context and p["result"] is None
+    assert p["decisions"] == [{"entry_id": "1", "action": "add", "target_id": None}]
+    operation_path = path + "/" + p["operation_id"]
+    if profile is None:
         resp = await async_client.post(
-            apply_path,
-            data={
-                "snapshot_date": DAY.isoformat(),
-                "apply_request": json.dumps(invalid),
-            },
+            path + "/prepare",
+            data={**body, "context": json.dumps({**context, "owner_profile": None})},
             files=files,
             headers=api_headers,
         )
-        assert resp.status_code == 422
-    for suffix, kwargs in (
-        (
-            "/apply",
-            {
-                "data": {
-                    "snapshot_date": DAY.isoformat(),
-                    "apply_request": json.dumps({**request, "confirmation": True}),
-                },
-                "files": files,
+        assert resp.status_code == 200 and resp.json() == p
+    request = {
+        "confirmation": True,
+        "plan_digest": p["plan_digest"],
+        "context": context,
+        "decisions": p["decisions"],
+        "snapshot_effect_ack": True,
+    }
+    if locator is not None:
+        request["approval_reference"] = locator
+
+    async def post_apply(payload, headers=api_headers):
+        return await async_client.post(
+            operation_path + "/apply",
+            data={
+                "snapshot_date": DAY.isoformat(),
+                "apply_request": json.dumps(payload),
             },
-        ),
-        (
-            "/decisions",
-            {"json": {"plan_digest": p["plan_digest"], "decisions": p["decisions"]}},
-        ),
-    ):
-        unauthorized = await async_client.post(
-            path + "/" + p["operation_id"] + suffix, **kwargs
+            files=files,
+            headers=headers,
         )
-        assert unauthorized.status_code == 401
-    request["confirmation"] = True
-    resp = await async_client.post(
-        apply_path,
-        data={"snapshot_date": DAY.isoformat(), "apply_request": json.dumps(request)},
-        files=files,
-        headers=api_headers,
+
+    revision = {"plan_digest": p["plan_digest"], "decisions": p["decisions"]}
+    for headers in unauthorized_headers:
+        assert (
+            await async_client.get(operation_path, headers=headers)
+        ).status_code == 401
+        assert (
+            await async_client.post(
+                operation_path + "/decisions", json=revision, headers=headers
+            )
+        ).status_code == 401
+        assert (await post_apply(request, headers)).status_code == 401
+    for flag in ("confirmation", "snapshot_effect_ack"):
+        for value in (None, False, 1, "true"):
+            invalid = dict(request)
+            if value is None:
+                del invalid[flag]
+            else:
+                invalid[flag] = value
+            assert (await post_apply(invalid)).status_code == 422
+    changed_context = {**context, "owner_profile": "different-client"}
+    different = await post_apply({**request, "context": changed_context})
+    assert (
+        different.status_code == 409
+        and different.json()["detail"]["code"] == "binding_mismatch"
     )
+    assert await db_session.scalar(select(func.count()).select_from(UploadLog)) == 0
+    assert await db_session.scalar(select(func.count()).select_from(Transaction)) == 0
+    revised = await async_client.post(
+        operation_path + "/decisions", json=revision, headers=api_headers
+    )
+    assert revised.status_code == 200 and revised.json() == p
+
+    resp = await post_apply(request)
     assert resp.status_code == 200, resp.text
-    canonical = await async_client.get(
-        path + "/" + p["operation_id"], headers=api_headers
+    applied = resp.json()
+    assert applied["status"] == "applied"
+    assert applied["context"] == context
+    assert applied["result"]["snapshot_verified"] is True
+    assert (
+        await async_client.get(operation_path, headers=api_headers)
+    ).json() == applied
+    assert (await post_apply(request)).json() == applied
+    log = await db_session.get(UploadLog, applied["result"]["upload_id"])
+    audit = json.loads(log.reconciliation_audit)
+    assert audit["operation_id"] == p["operation_id"]
+    assert audit["plan_digest"] == p["plan_digest"]
+    assert audit["decision_digest"] == applied["result"]["decision_digest"]
+    if locator is None:
+        assert "approval_reference" not in applied["result"]
+        assert "approval_reference" not in audit
+        equivalent = await post_apply(
+            {
+                **request,
+                "approval_reference": None,
+                "context": {**context, "owner_profile": profile},
+            }
+        )
+        assert equivalent.status_code == 200 and equivalent.json() == applied
+    else:
+        assert applied["result"]["approval_reference"] == locator
+        assert audit["approval_reference"] == locator
+    changed_ref = await post_apply({**request, "approval_reference": "audit:other"})
+    changed_profile = await post_apply({**request, "context": changed_context})
+    for mismatch in (changed_ref, changed_profile):
+        assert (
+            mismatch.status_code == 409
+            and mismatch.json()["detail"]["code"] == "replay_mismatch"
+        )
+    assert await db_session.scalar(select(func.count()).select_from(UploadLog)) == 1
+    assert await db_session.scalar(select(func.count()).select_from(Transaction)) == 1
+
+
+async def test_owner_neutral_plan_refuses_stale_apply(db_session, tmp_path):
+    data = workbook()
+    context = {key: value for key, value in CONTEXT.items() if key != "owner_profile"}
+    plan = await svc.prepare_review(
+        db_session,
+        file_bytes=data,
+        filename="synthetic.xlsx",
+        snapshot_date=DAY,
+        context=ReviewContext.model_validate(context),
     )
-    assert canonical.json() == resp.json()
+    db_session.add(tx(name="synthetic intervening row"))
+    await db_session.commit()
+    before = await svc.state_digest(db_session)
+    request = apply_request(plan, context=context, approval_reference=None)
+    with pytest.raises(svc.ReviewError) as exc:
+        await apply(db_session, plan, tmp_path, data, request=request)
+    assert exc.value.code == "stale_plan"
+    stale = await svc.get_review(db_session, plan.operation_id)
+    assert stale.status == "stale" and stale.result is None
+    assert stale.context.model_dump(mode="json") == context
+    assert await svc.state_digest(db_session) == before
 
 
 async def test_real_loopback_http_synthetic_import(db_session, tmp_path, monkeypatch):

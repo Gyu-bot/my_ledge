@@ -23,7 +23,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 
 ## Scope
 
-정확한 원본 검토 승인 경로(`T052`)는 [reviewed-imports.md](agent-integration/reviewed-imports.md)를 따른다. 기존 safe apply의 모호한 항목 거절을 완화하지 않으며, 별도 version/digest·전체 결정·snapshot 효과·canonical approval locator를 원자 적용하고 durable operation GET으로 결과를 확인한다. 공유 API key는 기술 인증이지 실제 사람의 승인 증명이 아니므로 소비자는 표시된 계획과 native human provenance를 검증해야 한다.
+정확한 원본 검토 승인 경로는 [reviewed-imports.md](agent-integration/reviewed-imports.md)를 따른다. 유효한 `X-API-Key`와 명시적 `confirmation:true`·`snapshot_effect_ack:true`가 필요하며, 원본 파일·날짜·context·계획 digest·전체 결정이 일치할 때만 원자적으로 적용한다. 기존 safe apply의 모호한 항목 거절을 완화하지 않으며, 결과는 durable operation GET으로 확인한다. `owner_profile`과 `approval_reference`는 선택적 감사 정보로 권한을 부여하거나 제한하지 않는다. API key는 사람의 승인 증명이 아니다. 채팅 경로에서는 Hermes가 실제 사람의 승인과 표시한 정확한 계획을 확인한 뒤 적용을 요청한다.
 
 - FastAPI `/api/v1` live endpoint
 - request/response contract의 현재 구현 상태
