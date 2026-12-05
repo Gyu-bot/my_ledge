@@ -23,7 +23,14 @@ from test_upload_review_service import (
 @pytest.mark.parametrize(
     "field,value",
     [
-        ("owner_profile", "ops"),
+        ("owner_profile", ""),
+        ("owner_profile", " ops"),
+        ("owner_profile", "ops\n"),
+        ("owner_profile", "team/ops"),
+        ("owner_profile", ".ops"),
+        ("owner_profile", "팀-ops"),
+        ("owner_profile", 123),
+        ("owner_profile", "o" * 65),
         ("account_hash", "A" * 64),
         ("archive_hash", "a" * 63),
         ("message_id", "ABC123"),
@@ -33,6 +40,12 @@ from test_upload_review_service import (
 def test_literal_context_not_normalized(field, value):
     with pytest.raises(ValidationError):
         ReviewContext(**{**CONTEXT, field: value})
+
+
+@pytest.mark.parametrize("profile", ["finance", "ops", "Team.alpha-2_local", "o" * 64])
+def test_valid_profile_provenance_is_preserved_exactly(profile):
+    context = {**CONTEXT, "owner_profile": profile}
+    assert ReviewContext.model_validate(context).model_dump(mode="json") == context
 
 
 @pytest.mark.parametrize(

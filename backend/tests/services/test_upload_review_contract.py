@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,7 @@ from app.models.upload_review_operation import UploadReviewOperation
 from app.schemas.upload_review import ReviewDecision, ReviewRevision
 from app.services import upload_review_service as svc
 from test_upload_review_service import (
+    CONTEXT,
     DAY,
     apply,
     apply_request,
@@ -318,6 +320,29 @@ async def test_stored_plan_tampering_cannot_be_signed_by_revision(db_session, tm
     assert await svc.state_digest(db_session) == before
 
 
+async def test_existing_finance_prepared_operation_keeps_digest_and_applies(
+    db_session, tmp_path
+):
+    data = workbook()
+    # The previous schema's exact JSON context, independent of today's defaults.
+    legacy_context = SimpleNamespace(model_dump=lambda *, mode: CONTEXT.copy())
+    plan = await svc.prepare_review(
+        db_session,
+        file_bytes=data,
+        filename="synthetic.xlsx",
+        snapshot_date=DAY,
+        context=legacy_context,
+    )
+    prepared = await prepare(db_session, data)
+    assert prepared.model_dump(mode="json") == plan.model_dump(mode="json")
+    stored = await svc.get_review(db_session, plan.operation_id)
+    assert stored.context.model_dump(mode="json") == CONTEXT
+    assert stored.plan_digest == plan.plan_digest
+    applied = await apply(db_session, stored, tmp_path, data)
+    assert applied.status == "applied" and applied.plan_digest == plan.plan_digest
+    assert applied.result is not None and applied.result.snapshot_verified
+
+
 @pytest.mark.parametrize(
     "locator",
     ["hermes://finance/42", "hermes://finance/a b/42", "hermes://finance/a\nb/42"],
@@ -336,12 +361,20 @@ async def test_preupgrade_applied_result_exact_replay_is_read_only(
         {
             "file": plan.file_sha256,
             "date": DAY,
-            "context": plan.context.model_dump(mode="json"),
+            "context": CONTEXT,
         }
     )
     stored.applied_request_digest = svc.digest(
         {
-            "request": request.model_dump(mode="json"),
+            # Historical wire shape, independent of today's model serializers.
+            "request": {
+                "plan_digest": plan.plan_digest,
+                "decisions": [{"entry_id": "1", "action": "add", "target_id": None}],
+                "confirmation": True,
+                "context": CONTEXT,
+                "snapshot_effect_ack": True,
+                "approval_reference": locator,
+            },
             "file": plan.file_sha256,
             "date": DAY,
         }
@@ -353,6 +386,8 @@ async def test_preupgrade_applied_result_exact_replay_is_read_only(
     await db_session.commit()
     before = await svc.state_digest(db_session)
     expected = await svc.get_review(db_session, plan.operation_id)
+    assert expected.context.model_dump(mode="json") == CONTEXT
+    assert expected.result is not None and expected.result.approval_reference == locator
     replay = await apply(db_session, plan, tmp_path, data, request=request)
     assert replay.model_dump() == expected.model_dump()
     assert await svc.state_digest(db_session) == before
