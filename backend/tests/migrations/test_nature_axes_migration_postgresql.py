@@ -28,9 +28,14 @@ from app.models.nature_axes import RecurringCommitment, TransactionNatureOverrid
 from app.models.settlement_group import SettlementMatch
 from app.models.transaction import Transaction, TransactionSourceLifecycleStatus
 from app.parsers.transactions import TransactionRow
+from app.schemas.nature_axes import TransactionMembershipRequest
 from app.schemas.upload import UploadApplyRequest, UploadApplySelection
 from app.services import upload_rollback_service as rb
 from app.services.metric_views import FLOW_LINES_VIEW, TRANSACTION_NATURE_VIEW
+from app.services.nature_axes_service import (
+    list_commitment_members,
+    set_transaction_membership,
+)
 from app.services.upload_apply_service import apply_transaction_upload_from_rows
 from app.services.upload_preview_service import preview_transaction_upload_from_rows
 from app.tools.nature_axes_migration_report import build_report
@@ -548,7 +553,10 @@ def _load_backfill():  # type: ignore[no-untyped-def]
     return module
 
 
-def test_rollback_restores_override_moved_by_reimport(scratch_url: str) -> None:
+@pytest.mark.parametrize("mode", ["rule", "explicit", "excluded"])
+def test_rollback_restores_override_moved_by_reimport(
+    scratch_url: str, mode: str
+) -> None:
     _alembic(scratch_url, "upgrade", "head")
 
     async def scenario() -> None:
@@ -568,7 +576,17 @@ def test_rollback_restores_override_moved_by_reimport(scratch_url: str) -> None:
                     adjustability="protected",
                     origin="user",
                 )
-                db.add(bundle)
+                db.add_all(
+                    [
+                        bundle,
+                        RecurringCommitment(
+                            match_scope="category",
+                            category_major="cat-a",
+                            origin="user",
+                        ),
+                    ]
+                )
+                await db.flush()
                 db.add(
                     TransactionNatureOverride(
                         transaction_id=existing.id,
@@ -577,6 +595,23 @@ def test_rollback_restores_override_moved_by_reimport(scratch_url: str) -> None:
                     )
                 )
                 await db.commit()
+                membership = await set_transaction_membership(
+                    db,
+                    existing.id,
+                    TransactionMembershipRequest(
+                        mode=mode,
+                        commitment_id=bundle.id if mode == "explicit" else None,
+                    ),
+                )
+                assert membership.membership_mode == mode
+                assert membership.levels.transaction == "adjustable"
+                detail = await list_commitment_members(db, bundle.id)
+                assert detail.member_transaction_count == (
+                    0 if mode == "excluded" else 1
+                )
+                assert detail.excluded_count == (1 if mode == "excluded" else 0)
+                assert detail.overlap_count == 1
+                assert detail.overlaps[0].rule_winner_id == bundle.id
                 before = await rb.fingerprint(db)
                 incoming: list[TransactionRow] = [
                     {
@@ -622,7 +657,13 @@ def test_rollback_restores_override_moved_by_reimport(scratch_url: str) -> None:
                     )
                 ).all()
                 assert len(lines) == 1 and lines[0][0] != existing.id
-                assert lines[0][1:] == (bundle.id, "adjustable")
+                replacement_id = lines[0][0]
+                expected_id = bundle.id if mode != "excluded" else None
+                assert lines[0][1:] == (expected_id, "adjustable")
+                moved = await db.get(TransactionNatureOverride, replacement_id)
+                assert moved is not None
+                assert moved.commitment_id == expected_id
+                assert moved.excluded_from_commitments == (mode == "excluded")
                 points = await rb.list_points(db)
                 assert points[0]["can_rollback"] and points[0]["changed_tables"] == []
                 out = await rb.rollback_upload(
@@ -633,6 +674,11 @@ def test_rollback_restores_override_moved_by_reimport(scratch_url: str) -> None:
                 assert await rb.fingerprint(db) == before
                 restored = await db.get(TransactionNatureOverride, existing.id)
                 assert restored is not None and restored.adjustability == "adjustable"
+                assert restored.commitment_id == (
+                    bundle.id if mode == "explicit" else None
+                )
+                assert restored.excluded_from_commitments == (mode == "excluded")
+                assert await db.get(TransactionNatureOverride, replacement_id) is None
         finally:
             await engine.dispose()
 

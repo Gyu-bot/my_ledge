@@ -1,0 +1,435 @@
+"""T069 PR3 candidate boundaries and human review using synthetic expenses."""
+
+import json
+from datetime import date, time
+from hashlib import sha256
+
+import pytest
+from sqlalchemy import event, select
+
+from app.models.installment_plan import InstallmentPlan
+from app.models.installment_transaction_link import InstallmentTransactionLink
+from app.models.loan_account import LoanAccount
+from app.models.loan_transaction_link import LoanTransactionLink
+from app.models.nature_axes import RecurringCommitment, TransactionNatureOverride
+from app.models.one_off_event import OneOffEvent, OneOffEventMember
+from app.models.recurring_candidate_review import RecurringCandidateReview
+from app.models.transaction import Transaction
+from app.services.recurring_candidate_service import list_renamed_candidates
+from app.services.upload_review_service import finance_tables
+from app.services.upload_rollback_service import scope_tables
+
+BUNDLES = "/api/v1/nature/recurring-commitments"
+CANDIDATES = f"{BUNDLES}/renamed-candidates"
+OLD = "합성 이전"
+NEW = "합성 새 이름"
+
+
+def _tx(merchant, day, **kwargs):
+    return Transaction(
+        **(
+            dict(
+                date=day,
+                time=time(12),
+                type="지출",
+                category_major="synthetic-category",
+                merchant=merchant,
+                description=merchant,
+                amount=-1000,
+                currency="KRW",
+                payment_method="Synthetic Card",
+            )
+            | kwargs
+        )
+    )
+
+
+async def _seed(db, *, dates=(date(2026, 1, 15), date(2026, 2, 15)), **kwargs):
+    bundle = RecurringCommitment(
+        **(
+            dict(
+                match_scope="merchant",
+                merchant=OLD,
+                category_major="synthetic-category",
+                label="합성 정기 묶음",
+                origin="user",
+                cycle="monthly",
+            )
+            | kwargs
+        )
+    )
+    history = [_tx(OLD, day) for day in dates]
+    db.add_all([bundle, *history])
+    await db.commit()
+    return bundle, history
+
+
+@pytest.mark.parametrize(
+    ("overrides", "matches"),
+    [
+        ({"payment_method": "  synthetic\tCARD  "}, True),
+        ({"payment_method": "synthetic-other"}, False),
+        ({"payment_method": "  "}, False),
+        ({"payment_method": None}, False),
+        ({"amount": -900}, True),
+        ({"amount": -1100}, True),
+        ({"amount": -899}, False),
+        ({"amount": -1101}, False),
+        ({"amount": 1000}, False),  # Refund.
+        ({"amount": 0}, False),
+        ({"date": date(2026, 3, 10)}, True),
+        ({"date": date(2026, 3, 20)}, True),
+        ({"date": date(2026, 3, 9)}, False),
+        ({"date": date(2026, 3, 21)}, False),
+        ({"date": date(2026, 2, 16)}, False),  # Latest month already occupied.
+        ({"date": date(2026, 1, 16)}, False),
+        ({"type": "이체"}, False),
+        ({"currency": "USD"}, False),
+        ({"currency": "krw"}, True),
+        ({"is_deleted": True}, False),
+        ({"source_lifecycle_status": "superseded"}, False),
+    ],
+)
+async def test_candidate_boundaries(db_session, overrides, matches):
+    await _seed(db_session)
+    day = overrides.get("date", date(2026, 3, 15))
+    row = _tx(
+        NEW, day, **{key: value for key, value in overrides.items() if key != "date"}
+    )
+    db_session.add(row)
+    await db_session.commit()
+
+    result = await list_renamed_candidates(db_session)
+    assert [item.transaction_ids for item in result.items] == (
+        [[row.id]] if matches else []
+    )
+
+
+@pytest.mark.parametrize(
+    ("cycle", "dates", "end_date", "match_scope", "expected"),
+    [
+        (None, (date(2026, 1, 15), date(2026, 2, 15)), None, "merchant", True),
+        (None, (date(2026, 2, 14), date(2026, 2, 15)), None, "merchant", False),
+        ("monthly", (date(2026, 2, 14), date(2026, 2, 15)), None, "merchant", True),
+        ("monthly", (date(2026, 2, 15),), None, "merchant", False),
+        ("yearly", (date(2026, 1, 15), date(2026, 2, 15)), None, "merchant", False),
+        ("n_times", (date(2026, 1, 15), date(2026, 2, 15)), None, "merchant", False),
+        (
+            "monthly",
+            (date(2026, 1, 15), date(2026, 2, 15)),
+            date(2026, 3, 14),
+            "merchant",
+            False,
+        ),
+        (
+            "monthly",
+            (date(2026, 1, 15), date(2026, 2, 15)),
+            date(2026, 3, 15),
+            "merchant",
+            True,
+        ),
+        ("monthly", (date(2026, 1, 15), date(2026, 2, 15)), None, "category", False),
+    ],
+)
+async def test_target_eligibility(
+    db_session, cycle, dates, end_date, match_scope, expected
+):
+    await _seed(
+        db_session, dates=dates, cycle=cycle, end_date=end_date, match_scope=match_scope
+    )
+    db_session.add(
+        _tx(NEW, date(2026, 3, 15), category_major="synthetic-other-category")
+    )
+    await db_session.commit()
+    assert bool((await list_renamed_candidates(db_session)).items) is expected
+
+
+async def test_uses_dominant_payment_method_and_ignores_blank_method_and_refund(
+    db_session,
+):
+    _, history = await _seed(db_session)
+    history[0].payment_method = " "
+    row = _tx(NEW, date(2026, 4, 15))
+    db_session.add_all([row, _tx(OLD, date(2026, 3, 15), amount=1000)])
+    await db_session.commit()
+    assert (await list_renamed_candidates(db_session)).items == []
+
+    history[0].payment_method = "Synthetic Card"
+    db_session.add_all(
+        [
+            _tx(OLD, date(2026, 3, 15), payment_method="Synthetic Other"),
+            _tx("합성 다른 결제", date(2026, 4, 15), payment_method="Synthetic Other"),
+        ]
+    )
+    await db_session.commit()
+    [result] = (await list_renamed_candidates(db_session)).items
+    assert result.transaction_ids == [row.id]
+    assert result.evidence.reference_payment_method == "Synthetic Card"
+
+
+async def test_month_end_grouping_key_and_evidence(db_session):
+    bundle, _ = await _seed(db_session, dates=(date(2026, 1, 30), date(2026, 3, 30)))
+    apr = _tx(NEW, date(2026, 4, 1), amount=-950)
+    may = _tx("합성  새 이름 ", date(2026, 5, 1), amount=-1000)
+    too_far = _tx("합성 차이 초과", date(2026, 4, 5))
+    db_session.add_all([apr, may, too_far])
+    await db_session.commit()
+    [candidate] = (await list_renamed_candidates(db_session)).items
+    expected = sha256(
+        json.dumps([bundle.id, "synthetic card", NEW], ensure_ascii=False).encode()
+    ).hexdigest()
+    assert candidate.candidate_key == expected
+    assert candidate.transaction_ids == [may.id, apr.id]
+    assert candidate.commitment_name == "합성 정기 묶음"
+    assert [item.amount for item in candidate.transactions] == [-1000, -950]
+    assert candidate.evidence.model_dump(exclude={"summary"}) == {
+        "reference_payment_method": "Synthetic Card",
+        "reference_amount_median": 1000,
+        "candidate_amount_median": 975,
+        "amount_diff_pct": -2.5,
+        "reference_day_of_month": 30,
+        "max_day_diff": 2,
+        "last_member_date": date(2026, 3, 30),
+        "observed_count": 2,
+    }
+    assert "후보 거래 2건" in candidate.evidence.summary
+
+
+async def test_month_end_median_and_short_month_wrap(db_session):
+    await _seed(db_session, dates=(date(2025, 12, 1), date(2026, 1, 31)))
+    feb = _tx(NEW, date(2026, 2, 23))  # 31st clips to Feb 28, exactly five days.
+    mar = _tx(NEW, date(2026, 3, 1))
+    too_far = _tx(NEW, date(2026, 2, 22))
+    db_session.add_all([feb, mar, too_far])
+    await db_session.commit()
+    [candidate] = (await list_renamed_candidates(db_session)).items
+    assert candidate.transaction_ids == [mar.id, feb.id]
+    assert candidate.evidence.reference_day_of_month == 31.5
+    assert candidate.evidence.max_day_diff == 5
+
+
+async def test_ignores_resolved_excluded_linked_and_same_prefix_transactions(
+    db_session,
+):
+    await _seed(db_session, merchant_match="prefix")
+    await _seed(db_session, merchant="합성 다른 묶음", dates=(), cycle="yearly")
+    lender = LoanAccount(lender="synthetic-lender", product_name="synthetic-loan")
+    plan = InstallmentPlan(
+        display_name="synthetic-plan",
+        merchant="synthetic-plan",
+        total_installments=2,
+        monthly_amount=1000,
+        first_payment_date=date(2026, 3, 15),
+    )
+    group = OneOffEvent(name="synthetic-event")
+    valid, linked, excluded, loan, installment, one_off, same_prefix = [
+        _tx(name, date(2026, 3, 15))
+        for name in (
+            NEW,
+            "합성 다른 묶음",
+            "합성 제외",
+            "합성 대출",
+            "합성 할부",
+            "합성 일회성",
+            "합성이전 접미",
+        )
+    ]
+    # Same merchant prefix but different category means it isn't resolved by the rule.
+    same_prefix.category_major_user = "synthetic-other-category"
+    db_session.add_all(
+        [
+            lender,
+            plan,
+            group,
+            valid,
+            linked,
+            excluded,
+            loan,
+            installment,
+            one_off,
+            same_prefix,
+        ]
+    )
+    await db_session.flush()
+    db_session.add_all(
+        [
+            TransactionNatureOverride(
+                transaction_id=excluded.id,
+                excluded_from_commitments=True,
+                source="user",
+            ),
+            LoanTransactionLink(transaction_id=loan.id, loan_account_id=lender.id),
+            InstallmentTransactionLink(
+                transaction_id=installment.id,
+                installment_plan_id=plan.id,
+                installment_number=1,
+            ),
+            OneOffEventMember(transaction_id=one_off.id, event_id=group.id),
+        ]
+    )
+    await db_session.commit()
+
+    [candidate] = (await list_renamed_candidates(db_session)).items
+    assert candidate.transaction_ids == [valid.id]
+
+
+async def test_discovery_emits_only_selects_even_with_unflushed_changes(
+    async_client, api_headers, db_session
+):
+    await _seed(db_session)
+    row = _tx(NEW, date(2026, 3, 15))
+    db_session.add(row)
+    await db_session.commit()
+    pending_rule = RecurringCommitment(
+        match_scope="merchant",
+        merchant=NEW,
+        category_major="synthetic-category",
+        origin="user",
+    )
+    db_session.add(pending_rule)
+    engine = db_session.bind.sync_engine
+    statements = []
+
+    def capture(_conn, _cursor, sql, *_args):
+        statements.append(sql)
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        response = await async_client.get(CANDIDATES, headers=api_headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert response.status_code == 200, response.text
+    assert response.json()["items"][0]["transaction_ids"] == [row.id]
+    assert statements and all(
+        sql.lstrip().upper().startswith("SELECT ") for sql in statements
+    )
+    assert pending_rule in db_session.new
+    await db_session.rollback()
+    assert (await db_session.scalars(select(RecurringCandidateReview))).all() == []
+    assert (await db_session.scalars(select(TransactionNatureOverride))).all() == []
+    assert len((await db_session.scalars(select(RecurringCommitment))).all()) == 1
+
+
+async def test_review_dismiss_reupload_restore_and_accept(
+    async_client, api_headers, db_session
+):
+    bundle, _ = await _seed(db_session)
+    row = _tx(NEW, date(2026, 3, 15))
+    db_session.add(row)
+    await db_session.commit()
+
+    async def get(**params):
+        response = await async_client.get(
+            CANDIDATES, params=params, headers=api_headers
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    [item] = (await get(commitment_id=bundle.id))["items"]
+    key = item["candidate_key"]
+    assert await get(commitment_id=bundle.id + 1) == {"items": [], "dismissed_count": 0}
+
+    async def review(status):
+        response = await async_client.put(
+            f"{CANDIDATES}/{key}/review",
+            headers=api_headers,
+            json={"commitment_id": bundle.id, "review_status": status},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json() == {
+            "candidate_key": key,
+            "commitment_id": bundle.id,
+            "review_status": status,
+        }
+
+    await review("dismissed")
+    await review("dismissed")
+    assert await get() == {"items": [], "dismissed_count": 1}
+    old_id = row.id
+    row.is_deleted = True
+    replacement = _tx("  합성 새 이름", row.date)
+    db_session.add(replacement)
+    await db_session.commit()
+    assert replacement.id != old_id
+    dismissed = await get(include_dismissed=True)
+    assert dismissed["dismissed_count"] == 1
+    [after_reupload] = dismissed["items"]
+    assert after_reupload["candidate_key"] == key
+    assert after_reupload["review_status"] == "dismissed"
+    assert after_reupload["transaction_ids"] == [replacement.id]
+    assert (
+        await db_session.get(RecurringCandidateReview, key)
+    ).commitment_id == bundle.id
+
+    await review("pending")
+    await review("pending")
+    assert await db_session.get(RecurringCandidateReview, key) is None
+    assert (await get())["items"][0]["review_status"] == "pending"
+    replacement_id = replacement.id
+    batch = f"{BUNDLES}/{bundle.id}/members"
+    rejected = await async_client.post(
+        batch,
+        headers=api_headers,
+        json={"transaction_ids": [replacement_id, 9999]},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["detail"]["rejections"] == [
+        {"transaction_id": 9999, "reason": "not_found"}
+    ]
+    assert (await get())["items"][0]["transaction_ids"] == [replacement_id]
+    accepted = await async_client.post(
+        batch,
+        headers=api_headers,
+        json={"transaction_ids": [replacement_id]},
+    )
+    assert accepted.status_code == 204, accepted.text
+    assert await get(include_dismissed=True) == {"items": [], "dismissed_count": 0}
+    members = await async_client.get(batch, headers=api_headers)
+    assert members.json()["members"][0]["commitment_match"] == "explicit"
+    assert members.json()["members"][0]["transaction_id"] == replacement_id
+
+
+async def test_contract_validation(async_client, api_headers, db_session):
+    key = "a" * 64
+    url = f"{CANDIDATES}/{key}/review"
+    request = {"commitment_id": 1, "review_status": "dismissed"}
+    assert (await async_client.get(CANDIDATES)).status_code == 401
+    assert (await async_client.put(url, json=request)).status_code == 401
+    assert (
+        await async_client.put(url, json=request, headers=api_headers)
+    ).status_code == 404
+    assert (
+        await async_client.get(
+            CANDIDATES, params={"unknown": True}, headers=api_headers
+        )
+    ).status_code == 422
+    assert (
+        await async_client.put(url, json=request | {"other": True}, headers=api_headers)
+    ).status_code == 422
+    assert (
+        await async_client.put(
+            url, json=request | {"review_status": "accepted"}, headers=api_headers
+        )
+    ).status_code == 422
+    assert (
+        await async_client.put(
+            f"{CANDIDATES}/bad-key/review", json=request, headers=api_headers
+        )
+    ).status_code == 422
+
+    bundle, _ = await _seed(db_session)
+    assert (
+        await async_client.put(
+            url, json=request | {"commitment_id": bundle.id}, headers=api_headers
+        )
+    ).status_code == 404
+
+
+def test_review_table_follows_installment_review_upload_scope():
+    for tables in (finance_tables(), scope_tables()):
+        names = [table.name for table in tables]
+        assert "installment_candidate_reviews" in names
+        assert "recurring_candidate_reviews" in names
+    assert names.index("recurring_commitments") < names.index(
+        "recurring_candidate_reviews"
+    )

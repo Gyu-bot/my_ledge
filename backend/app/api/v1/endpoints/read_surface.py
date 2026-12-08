@@ -25,6 +25,7 @@ from app.schemas.comparison import (
     OneOffMode,
 )
 from app.schemas.metrics import SpendCubeDimension
+from app.schemas.nature_axes import ExpenseAdjustabilitySource
 from app.schemas.read_surface import (
     CommitmentStatusFilter,
     CommitmentView,
@@ -148,6 +149,7 @@ async def get_read_spend_cube(
     payment_form: SpendCubePaymentForm | None = Query(default=None),
     commitment_kind: SpendCubeCommitmentKind | None = Query(default=None),
     adjustability: SpendCubeAdjustability | None = Query(default=None),
+    adjustability_source: ExpenseAdjustabilitySource | None = Query(default=None),
     flow_row: SpendCubeFlowRow | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=2000),
     db_session: AsyncSession = Depends(get_db_session),
@@ -172,6 +174,7 @@ async def get_read_spend_cube(
             "payment_form": payment_form,
             "commitment_kind": commitment_kind,
             "adjustability": adjustability,
+            "adjustability_source": adjustability_source,
             "flow_row": flow_row,
         }.items()
         if value is not None

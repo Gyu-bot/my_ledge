@@ -487,8 +487,9 @@ METRIC_VIEW_DESCRIPTIONS = {
         "(loan/installment/recurring) and recurring_commitment_id, and "
         "adjustability (protected/adjustable/undecided/not_applicable) with "
         "adjustability_source (fixed_loan/fixed_installment/transaction/"
-        "commitment/category_default/none) and the value at each level. 수입·이체 "
-        "are not_applicable and never undecided."
+        "commitment/category_commitment/category_default/none). category_commitment "
+        "is inherited from a matching category bundle when the resolved merchant "
+        "bundle has no value. 수입·이체 are not_applicable and never undecided."
     ),
     "vw_transfer_purpose": (
         "T061 human-set purpose per effective 이체: investment (to/from a holding "
@@ -500,7 +501,7 @@ METRIC_VIEW_DESCRIPTIONS = {
     "vw_metric_flow_lines": (
         "Every won of every effective KRW transaction assigned to exactly one "
         "monthly-flow row (flow_section/flow_row) with payment form and "
-        "adjustability read from vw_transaction_nature (T056 two axes). Refunds "
+        "adjustability and adjustability_source read from vw_transaction_nature. Refunds "
         "stay in their posting month; confirmed allocations take the original "
         "purchase's classification. Prefer this over "
         "re-aggregating vw_transactions_effective. T061: 이체 lines carry "

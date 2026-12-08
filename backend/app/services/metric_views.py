@@ -7,8 +7,8 @@ transaction, T056) and vw_transfer_purpose (human-set purpose per 이체, T061)
 to exactly one monthly-flow row; 이체 lines also carry exactly one transfer
 purpose) -> vw_monthly_flow, vw_monthly_flow_summary, vw_spend_cube.
 
-The PostgreSQL views are created by the newest metric-view Alembic migration
-(20261125_0046, following 0045 and 0041) from a frozen copy of the SQL
+The PostgreSQL views are created by the metric-view Alembic migrations
+(through 20261208_0047) from frozen copies of the SQL
 compiled here;
 ``tests/migrations`` guards that the frozen SQL and these definitions never
 drift. Services read the views by name
@@ -394,12 +394,54 @@ def category_default_order(defaults) -> tuple[ColumnElement, ...]:  # type: igno
     return (case((defaults.c.category_minor.is_(None), 1), else_=0),)
 
 
+def inherited_category_commitment_join(
+    transaction,
+    member,
+    donor,  # type: ignore[no-untyped-def]
+) -> ColumnElement[bool]:
+    """Find the first category bundle with a value for this transaction.
+
+    The resolved member (not a losing merchant rule) must be a merchant bundle
+    without a stored value. The donor's dates apply even to explicit members.
+    """
+    candidate = _commitments.alias("category_commitment_candidate")
+    donor_id = (
+        select(candidate.c.id)
+        .where(
+            candidate.c.match_scope == "category",
+            candidate.c.adjustability.is_not(None),
+            candidate.c.category_major == transaction.c.effective_category_major,
+            candidate.c.category_minor.is_not_distinct_from(
+                transaction.c.effective_category_minor
+            ),
+            or_(
+                candidate.c.start_date.is_(None),
+                candidate.c.start_date <= transaction.c.date,
+            ),
+            or_(
+                candidate.c.end_date.is_(None),
+                candidate.c.end_date >= transaction.c.date,
+            ),
+        )
+        .order_by(candidate.c.id)
+        .limit(1)
+        .correlate(transaction)
+        .scalar_subquery()
+    )
+    return and_(
+        member.c.match_scope == "merchant",
+        member.c.adjustability.is_(None),
+        donor.c.id == donor_id,
+    )
+
+
 def _transaction_nature_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
     """Resolved payment form and adjustability per effective transaction.
 
     Adjustability precedence for 지출: loan/installment link (fixed protected)
-    > transaction-level value > recurring-commitment value > category default
-    > undecided. 수입/이체 and other types are ``not_applicable``.
+    > transaction-level value > recurring-commitment value > inherited
+    category-commitment value > category default > undecided. Non-expenses
+    are ``not_applicable``.
     """
     tx = transactions
     overrides = _overrides
@@ -485,6 +527,7 @@ def _transaction_nature_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
     ).subquery("nature_staged")
 
     commitment = _commitments.alias("member_commitment")
+    donor = _commitments.alias("inherited_category_commitment")
     is_expense = staged.c.type == EXPENSE
     commitment_kind = case(
         (not_(is_expense), null()),
@@ -525,6 +568,7 @@ def _transaction_nature_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
             else_=func.coalesce(
                 staged.c.transaction_adjustability,
                 commitment_adjustability,
+                donor.c.adjustability,
                 staged.c.category_default_adjustability,
                 literal("undecided"),
             ),
@@ -535,6 +579,7 @@ def _transaction_nature_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
             (staged.c.installment_plan_id.is_not(None), literal("fixed_installment")),
             (staged.c.transaction_adjustability.is_not(None), literal("transaction")),
             (commitment_adjustability.is_not(None), literal("commitment")),
+            (donor.c.adjustability.is_not(None), literal("category_commitment")),
             (
                 staged.c.category_default_adjustability.is_not(None),
                 literal("category_default"),
@@ -557,6 +602,8 @@ def _transaction_nature_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
     ).select_from(
         staged.outerjoin(
             commitment, commitment.c.id == staged.c.recurring_commitment_id
+        ).outerjoin(
+            donor, inherited_category_commitment_join(staged, commitment, donor)
         )
     )
 

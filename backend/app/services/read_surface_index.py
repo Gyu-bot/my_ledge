@@ -80,6 +80,7 @@ def build_index() -> ReadSurfaceIndexResponse:
                 questions=["Q1"],
                 definition=FLOW_DEFINITION,
                 parameters=["start_period", "end_period"],
+                notes="adjustability_source_totals에서 카테고리 묶음 상속 등 출처별 순지출을 읽는다.",
             ),
             entry(
                 key="spend_cube",
@@ -97,12 +98,15 @@ def build_index() -> ReadSurfaceIndexResponse:
                     "payment_form",
                     "commitment_kind",
                     "adjustability",
+                    "adjustability_source",
                     "flow_row",
                     "limit",
                 ],
                 notes=(
                     "할부 회차를 뺀 지출은 group_by=commitment_kind로 할부 줄을 따로 보거나 "
-                    "월 흐름표의 total_outflow − committed_installment_total로 읽는다."
+                    "월 흐름표의 total_outflow − committed_installment_total로 읽는다. "
+                    "조정 가능성 출처는 group_by=adjustability_source 또는 "
+                    "adjustability_source=category_commitment로 읽는다."
                 ),
             ),
             entry(
@@ -168,6 +172,10 @@ def build_index() -> ReadSurfaceIndexResponse:
                 questions=["Q4"],
                 definition="commitments.v1",
                 parameters=["period", "status", "view"],
+                notes=(
+                    "category_commitment_member_counts는 카테고리 묶음 상속이 실제 적용된 "
+                    "거래 수다. adjustability는 묶음에 기록된 값이다."
+                ),
             ),
             ReadSurfaceEntry(
                 key="net_worth_intervals",

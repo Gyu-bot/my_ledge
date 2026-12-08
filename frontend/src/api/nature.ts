@@ -3,12 +3,17 @@ import type {
   AdjustabilityValue,
   CategoryAdjustabilityDefault,
   CategoryAdjustabilityDefaultRequest,
+  MembershipAction,
   RecurringCommitment,
   RecurringMergeSuggestion,
   RecurringCommitmentMergeRequest,
   RecurringCommitmentCreateRequest,
+  RecurringCommitmentMembers,
   RecurringCommitmentUpdateRequest,
+  RecurringRenamedCandidateList,
+  RecurringRenamedCandidateReview,
   TransactionNature,
+  TransactionMembershipRequest,
   TransferPurposeDetail,
   TransferPurposeRule,
   TransferPurposeRuleCreateRequest,
@@ -17,6 +22,7 @@ import type {
 } from '../types/nature'
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
+const RENAMED_CANDIDATES = '/nature/recurring-commitments/renamed-candidates'
 
 /** 두 축(T056)과 이체 목적(T061) — 값은 사람이 고른 것만 쓴다. 모든 경로에 API 키가 필요하다. */
 export const natureApi = {
@@ -62,7 +68,31 @@ export const natureApi = {
   bulkDeleteCommitments: (ids: number[]) =>
     apiFetch<void>('/nature/recurring-commitments/bulk-delete', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ids }) }),
 
+  commitmentMembers: (id: number) =>
+    apiFetch<RecurringCommitmentMembers>(`/nature/recurring-commitments/${id}/members`),
+
+  renamedCandidates: (includeDismissed: boolean, commitmentId?: number) => {
+    const params = new URLSearchParams({ include_dismissed: String(includeDismissed) })
+    if (commitmentId !== undefined) params.set('commitment_id', String(commitmentId))
+    return apiFetch<RecurringRenamedCandidateList>(`${RENAMED_CANDIDATES}?${params}`)
+  },
+
+  reviewRenamedCandidate: (key: string, data: RecurringRenamedCandidateReview) =>
+    apiFetch<RecurringRenamedCandidateReview & { candidate_key: string }>(`${RENAMED_CANDIDATES}/${encodeURIComponent(key)}/review`, {
+      method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data),
+    }),
+
+  editCommitmentMembers: (id: number, action: MembershipAction, transactionIds: number[]) =>
+    apiFetch<void>(`/nature/recurring-commitments/${id}/members${action === 'add' ? '' : `/${action}`}`, {
+      method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ transaction_ids: transactionIds }),
+    }),
+
   transaction: (id: number) => apiFetch<TransactionNature>(`/nature/transactions/${id}`),
+
+  setTransactionMembership: (id: number, data: TransactionMembershipRequest) =>
+    apiFetch<TransactionNature>(`/nature/transactions/${id}/commitment`, {
+      method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data),
+    }),
 
   setTransactionAdjustability: (id: number, adjustability: AdjustabilityValue) =>
     apiFetch<TransactionNature>(`/nature/transactions/${id}/adjustability`, {

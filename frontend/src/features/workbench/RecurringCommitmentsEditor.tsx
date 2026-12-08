@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { RecurringCommitmentMembersPanel } from './RecurringCommitmentMembers'
 import { RecurringCleanupControls } from './RecurringCleanupControls'
+import { RecurringRenamedCandidates } from './RecurringRenamedCandidates'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../ds/Button'
 import { Card } from '../../ds/Card'
@@ -30,6 +32,7 @@ import type {
 } from '../../types/nature'
 import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
+import { recurringCommitmentName as bundleName } from '../classification/membership'
 import {
   ADJUSTABILITY_HELP,
   ADJUSTABILITY_TEXT,
@@ -209,7 +212,7 @@ function CommitmentForm({
         </Field>
         <Field label="조정 가능성">
           <Select value={form.adjustability} disabled={!hasWrite} onChange={(event) => set('adjustability', event.target.value as FormState['adjustability'])}>
-            <option value="">아직 정하지 않음 (카테고리 기본값 적용)</option>
+            <option value="">{form.match_scope === 'merchant' ? '아직 정하지 않음 (해당 카테고리 묶음에서 상속, 없으면 기본값)' : '아직 정하지 않음 (카테고리 기본값 적용)'}</option>
             <option value="protected">보호 — {ADJUSTABILITY_HELP.protected}</option>
             <option value="adjustable">조정 가능 — {ADJUSTABILITY_HELP.adjustable}</option>
           </Select>
@@ -233,10 +236,6 @@ function CommitmentForm({
   )
 }
 
-function bundleName(item: RecurringCommitment): string {
-  return item.label || [item.merchant, categoryText(item.category_major, item.category_minor)].filter(Boolean).join(' · ')
-}
-
 function isEnded(item: RecurringCommitment, today: string): boolean {
   return item.end_date != null && item.end_date < today
 }
@@ -248,6 +247,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
   const remove = useDeleteRecurringCommitment()
   const [endDate, setEndDate] = useState('')
   const [ending, setEnding] = useState(false)
+  const [showMembers, setShowMembers] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   async function save(form: FormState) {
@@ -274,7 +274,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
     if (!endDate) return
     try {
       await end.mutateAsync({ id: item.id, endDate })
-      toast.success(`${formatDateKo(endDate)}까지로 끝냈습니다`, { description: '그 뒤의 거래는 이 묶음에 들어가지 않습니다.' })
+      toast.success(`${formatDateKo(endDate)}까지로 끝냈습니다`, { description: '그 뒤의 거래는 규칙으로 들어오지 않으며, 직접 넣은 거래는 남습니다.' })
       setEnding(false)
     } catch (error) {
       toast.error('끝내지 못했습니다', { description: writeErrorMessage(error) })
@@ -310,6 +310,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
             {item.cycle === 'n_times' && item.total_count != null ? ` (${item.total_count}회)` : ''}
             {' · '}{item.amount_kind ? AMOUNT_KIND_TEXT[item.amount_kind] : '금액 미정'}
             {' · '}조정 가능성 {item.adjustability ? ADJUSTABILITY_TEXT[item.adjustability] : '미정'}
+            {item.match_scope === 'merchant' && !item.adjustability ? ' (소속 거래는 해당 카테고리 묶음에서 상속 가능)' : ''}
           </p>
           <p className="tnum text-caption text-text-muted">
             기간 {item.start_date ? formatDateKo(item.start_date) : '처음부터'} ~ {item.end_date ? formatDateKo(item.end_date) : '끝 없음'}
@@ -318,11 +319,13 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
+          <Button size="sm" aria-expanded={showMembers} onClick={() => setShowMembers(!showMembers)}>소속 거래 {item.member_transaction_count}건</Button>
           <Button size="sm" variant="secondary" disabled={!hasWrite} onClick={startEditing}>고치기</Button>
           <Button size="sm" variant="secondary" disabled={!hasWrite} aria-expanded={ending} onClick={() => setEnding((value) => !value)}>끝내기</Button>
           <Button size="sm" variant="danger" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
         </div>
       </div>
+      {showMembers ? <RecurringCommitmentMembersPanel id={item.id} hasWrite={hasWrite} /> : null}
       {item.needs_attribute_confirmation ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-text-secondary">
           <p>예전 분류에서 옮긴 주기와 금액을 확인해 주세요. 빈 주기는 그대로 둘 수 있습니다. 바꾸려면 고치기를 누르세요.</p>
@@ -335,7 +338,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
             <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           </Field>
           <Button variant="primary" disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
-          <span className="pb-1.5 text-micro text-text-muted">지난 거래는 그대로 묶음에 남고, 이 날 뒤의 거래만 빠집니다.</span>
+          <span className="pb-1.5 text-micro text-text-muted">이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다.</span>
         </div>
       ) : null}
       {editing ? (
@@ -435,6 +438,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
           <TextInput value={search} onChange={(event) => setSearch(event.target.value)} className="w-40" />
         </label>
       </div>
+      <RecurringRenamedCandidates />
       <RecurringCleanupControls items={items} visibleIds={visible.map((item) => item.id)} selected={selected} setSelected={setSelected} suggestions={commitments.data?.merge_suggestions ?? []} />
       {commitments.isLoading ? <ListSkeleton rows={4} /> : commitments.error ? (
         <ErrorState message={loadErrorMessage(commitments.error)} onRetry={() => void commitments.refetch()} />

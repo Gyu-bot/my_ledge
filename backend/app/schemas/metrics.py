@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.nature_axes import ExpenseAdjustabilitySource
+
 MonthStatus = Literal["closed", "in_progress"]
 # One per-month data-coverage rule shared by /read/data-status (period
 # states), the comparison contract (target month) and the month projection.
@@ -55,6 +57,7 @@ SpendCubeDimension = Literal[
     "payment_form",
     "commitment_kind",
     "adjustability",
+    "adjustability_source",
     "flow_row",
 ]
 
@@ -168,6 +171,10 @@ class MonthlyFlowMonth(BaseModel):
     protected_spend: int
     adjustability_undecided_total: int
     adjustability_undecided_share: float | None
+    adjustability_source_totals: dict[ExpenseAdjustabilitySource, int] = Field(
+        default_factory=dict,
+        description="Posting-month net KRW expense by source. Missing keys have no expense lines.",
+    )
     residual: int
     residual_rate: float | None = Field(
         description="residual / income_total; closed months with positive income only."
@@ -217,6 +224,7 @@ class SpendCubeRow(BaseModel):
     payment_form: str | None = None
     commitment_kind: str | None = None
     adjustability: str | None = None
+    adjustability_source: ExpenseAdjustabilitySource | None = None
     flow_row: str | None = None
     amount: int
     charge_total: int

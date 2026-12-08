@@ -91,6 +91,17 @@ describe('CommitmentsPage — 약정 현황', () => {
     expect(within(loan).getByText(/저장된 자동 추정값 · 재계산 시 월 흐름표의 원화 대출 지급 순액 기준/)).toBeInTheDocument()
   })
 
+  it('묶음 기록값의 미정과 거래별 상속 결과를 구분한다', () => {
+    commitmentsState = query(commitmentsFixture([commitmentItem({
+      kind: 'recurring', name: '합성 거래처 묶음', adjustability: 'undecided',
+      category_commitment_member_counts: { protected: 2, adjustable: 1 },
+    })]))
+    renderPage()
+    const row = screen.getByText('합성 거래처 묶음').closest('li')
+    expect(row).toHaveTextContent('미정 (묶음에 기록된 값 없음)')
+    expect(row).toHaveTextContent('카테고리 묶음에서 상속 보호 2건, 조정 가능 1건 (전체 기간)')
+  })
+
   it('관측 상태를 세 상태와 두 보조 상태로 쉬운 말로 보이고 "미납"이라는 말을 쓰지 않는다', () => {
     renderPage()
     const list = screen.getByRole('list', { name: '약정' })

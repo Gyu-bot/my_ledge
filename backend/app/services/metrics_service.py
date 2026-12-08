@@ -8,6 +8,7 @@ SQL totals; it never re-sums transaction amounts.
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
+from typing import get_args
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, case, func, select
@@ -24,6 +25,7 @@ from app.schemas.metrics import (
     MonthlyFlowResponse,
     MonthlyFlowRow,
     SnapshotAsOf,
+    SpendCubeDimension,
     SpendCubeResponse,
     SpendCubeRow,
     TransferFlowRow,
@@ -38,7 +40,6 @@ from app.services.metric_views import (
     MONTHLY_FLOW_VIEW,
     ONE_OFF_SUMMARY_COLUMNS,
     SPEND_CUBE_DEFINITION,
-    SPEND_CUBE_DIMENSIONS,
 )
 
 FLOW_LINES_BASIS = "vw_metric_flow_lines"
@@ -299,6 +300,22 @@ async def get_monthly_flow(
                 transaction_count=int(row["transaction_count"]),
             )
         )
+    lines = FLOW_LINES_VIEW
+    source_totals = defaultdict(dict)
+    for row in await db_session.execute(
+        select(
+            lines.c.period,
+            lines.c.adjustability_source,
+            func.sum(-lines.c.amount).label("amount"),
+        )
+        .where(
+            lines.c.type == EXPENSE,
+            *period_filters(lines.c.period, start_period, end_period),
+        )
+        .group_by(lines.c.period, lines.c.adjustability_source)
+        .order_by(lines.c.period, lines.c.adjustability_source)
+    ):
+        source_totals[row.period][row.adjustability_source] = int(row.amount)
     items = []
     for row in (await db_session.execute(query)).mappings():
         values = {key: int(row[key]) for key in _MONTH_INT_FIELDS}
@@ -311,6 +328,7 @@ async def get_monthly_flow(
                 adjustability_undecided_share=ratio(
                     values["adjustability_undecided_total"], values["total_outflow"]
                 ),
+                adjustability_source_totals=source_totals[row["period"]],
                 residual_rate=(
                     ratio(values["residual"], values["income_total"])
                     if is_closed
@@ -344,6 +362,7 @@ FLOW_FIELD_SCOPES = {
     "income_total": "수입. 정기/비정기/이자·소액 구분 근거가 아직 없어 income_undetermined 한 줄",
     "total_outflow": "총지급 = 약정 지급 + 수시 지출 + 미정 (환불 차감, 대출 포함)",
     "living_spend": "생활 지출 = total_outflow − committed_loan_total (대출 제외)",
+    "adjustability_source_totals": "출처별 게시월 순지출(원). 합은 total_outflow와 같고 지출 줄이 없으면 키가 없다.",
     "one_off_total": "총지급 중 일회성. 유효 일회성 줄의 게시월 순지출",
     "ongoing_outflow": "경상 지급 = total_outflow − one_off_total",
     "ongoing_living_spend": "경상 생활 지출 = living_spend − one_off_total",
@@ -444,7 +463,7 @@ async def get_spend_cube(
     limit: int | None,
 ) -> SpendCubeResponse:
     lines = FLOW_LINES_VIEW
-    unknown = [name for name in group_by if name not in SPEND_CUBE_DIMENSIONS]
+    unknown = [name for name in group_by if name not in get_args(SpendCubeDimension)]
     if unknown:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,

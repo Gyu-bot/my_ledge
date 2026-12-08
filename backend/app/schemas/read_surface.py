@@ -32,6 +32,7 @@ from app.schemas.comparison import (
     TwelveMonthWindowBasis,
 )
 from app.schemas.one_off_event import OneOffEventSummary
+from app.schemas.nature_axes import AdjustabilitySource, AdjustabilityValue
 from app.schemas.transaction import TransactionAxes
 from app.schemas.metrics import (
     MONTH_DATA_COVERAGE_LABELS,
@@ -109,6 +110,16 @@ ADJUSTABILITY_LABELS: dict[str, str] = {
     "protected": "보호",
     "adjustable": "조정 가능",
     "undecided": "미정",
+    "not_applicable": "해당 없음",
+}
+ADJUSTABILITY_SOURCE_LABELS: dict[AdjustabilitySource, str] = {
+    "fixed_loan": "대출 연결(보호 고정)",
+    "fixed_installment": "할부 연결(보호 고정)",
+    "transaction": "거래에서 지정",
+    "commitment": "소속 묶음에서 지정",
+    "category_commitment": "카테고리 묶음에서 상속",
+    "category_default": "카테고리 기본값",
+    "none": "미정",
     "not_applicable": "해당 없음",
 }
 PAYMENT_FORM_LABELS: dict[str, str] = {
@@ -701,6 +712,13 @@ class CommitmentItem(BaseModel):
     adjustability: Literal["protected", "adjustable", "undecided"]
     adjustability_label: str
     adjustability_basis: str
+    category_commitment_member_counts: dict[AdjustabilityValue, int] = Field(
+        default_factory=dict,
+        description=(
+            "카테고리 묶음 상속이 실제 적용된 유효 소속 거래 수를 값별로 집계"
+            "(전체 기간·모든 통화). 약정 자체의 기록값은 아니다."
+        ),
+    )
     last_observed_period: str | None = None
     last_observed_amount: int | None = None
     observation: CommitmentObservation
@@ -721,6 +739,10 @@ class CommitmentSummaryItem(BaseModel):
     monthly_burden_basis: MonthlyBurdenBasis
     monthly_burden_origin: MonthlyBurdenOrigin
     adjustability: Literal["protected", "adjustable", "undecided"]
+    category_commitment_member_counts: dict[AdjustabilityValue, int] = Field(
+        default_factory=dict,
+        description="전체 기간·모든 통화의 실제 상속 거래 수. 상세와 같은 값.",
+    )
     end_date: date | None
     end_date_status: EndDateStatus
     end_date_reason: str = ""

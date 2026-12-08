@@ -9,15 +9,16 @@ AdjustabilityValue = Literal["protected", "adjustable"]
 ResolvedAdjustability = Literal[
     "protected", "adjustable", "undecided", "not_applicable"
 ]
-AdjustabilitySource = Literal[
+ExpenseAdjustabilitySource = Literal[
     "fixed_loan",
     "fixed_installment",
     "transaction",
     "commitment",
+    "category_commitment",
     "category_default",
     "none",
-    "not_applicable",
 ]
+AdjustabilitySource = ExpenseAdjustabilitySource | Literal["not_applicable"]
 PaymentForm = Literal["committed", "ad_hoc", "not_applicable"]
 CommitmentKind = Literal["loan", "installment", "recurring"]
 MerchantMatch = Literal["exact", "prefix"]
@@ -25,6 +26,19 @@ CommitmentScope = Literal["merchant", "category"]
 CommitmentCycle = Literal["monthly", "yearly", "n_times"]
 CommitmentAmountKind = Literal["fixed", "variable"]
 NatureOrigin = Literal["migration", "user", "legacy_edit"]
+MembershipMode = Literal["rule", "explicit", "excluded"]
+MembershipAction = Literal["add", "remove", "restore"]
+MembershipRejectionReason = Literal[
+    "not_found",
+    "inactive",
+    "not_expense",
+    "not_krw",
+    "loan_linked",
+    "installment_linked",
+    "one_off_member",
+    "not_member",
+    "not_excluded_for_rule",
+]
 
 
 class CategoryAdjustabilityDefaultRequest(BaseModel):
@@ -218,12 +232,149 @@ class TransactionAdjustabilityRequest(BaseModel):
     adjustability: AdjustabilityValue
 
 
+class RecurringMembershipBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transaction_ids: list[int] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_ids(self) -> "RecurringMembershipBulkRequest":
+        if (
+            len(set(self.transaction_ids)) != len(self.transaction_ids)
+            or min(self.transaction_ids) < 1
+        ):
+            raise ValueError("transaction_ids must be unique positive IDs")
+        return self
+
+
+class TransactionMembershipRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: MembershipMode
+    commitment_id: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_commitment(self) -> "TransactionMembershipRequest":
+        if (self.mode == "explicit") != (self.commitment_id is not None):
+            raise ValueError("commitment_id is required for explicit mode only")
+        return self
+
+
+class MembershipRejection(BaseModel):
+    transaction_id: int
+    reason: MembershipRejectionReason
+
+
+class RecurringMembershipTransaction(BaseModel):
+    transaction_id: int
+    date: date
+    merchant: str
+    description: str
+    effective_category_major: str
+    effective_category_minor: str | None
+    payment_method: str | None
+    amount: int
+
+
+class RecurringCommitmentMember(RecurringMembershipTransaction):
+    commitment_match: Literal["rule", "explicit"]
+    outside_period: bool
+    membership_eligible: bool
+    adjustability: ResolvedAdjustability
+    adjustability_source: AdjustabilitySource
+
+
+class RecurringCommitmentOverlap(RecurringMembershipTransaction):
+    rule_winner_id: int
+    rule_winner_label: str
+    resolved_commitment_id: int | None
+
+
+class RecurringCommitmentMembersResponse(BaseModel):
+    commitment_id: int
+    member_transaction_count: int
+    members: list[RecurringCommitmentMember]
+    excluded_count: int
+    excluded: list[RecurringMembershipTransaction]
+    overlap_count: int
+    overlaps: list[RecurringCommitmentOverlap]
+
+
+RecurringCandidateReviewStatus = Literal["pending", "dismissed"]
+
+
+class RecurringRenamedCandidateQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    commitment_id: int | None = Field(default=None, gt=0)
+    include_dismissed: bool = False
+
+
+class RecurringRenamedCandidateTransaction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transaction_id: int
+    date: date
+    merchant: str
+    amount: int
+
+
+class RecurringRenamedCandidateEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reference_payment_method: str
+    reference_amount_median: float
+    candidate_amount_median: float
+    amount_diff_pct: float
+    reference_day_of_month: float
+    max_day_diff: float
+    last_member_date: date
+    observed_count: int
+    summary: str
+
+
+class RecurringRenamedCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_key: str
+    commitment_id: int
+    commitment_name: str
+    merchant: str
+    payment_method: str
+    transaction_ids: list[int]
+    transactions: list[RecurringRenamedCandidateTransaction]
+    review_status: RecurringCandidateReviewStatus
+    evidence: RecurringRenamedCandidateEvidence
+
+
+class RecurringRenamedCandidateListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[RecurringRenamedCandidate]
+    dismissed_count: int
+
+
+class RecurringRenamedCandidateReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    commitment_id: int = Field(gt=0)
+    review_status: RecurringCandidateReviewStatus
+
+
+class RecurringRenamedCandidateReviewResponse(RecurringRenamedCandidateReviewRequest):
+    candidate_key: str
+
+
 class NatureLevels(BaseModel):
     fixed: AdjustabilityValue | None = Field(
         description="protected while a loan or installment link exists."
     )
     transaction: AdjustabilityValue | None
     commitment: AdjustabilityValue | None
+    category_commitment: AdjustabilityValue | None = Field(
+        default=None,
+        description="Fallback from a matching category bundle for an unset merchant bundle.",
+    )
     category_default: AdjustabilityValue | None
 
 
@@ -260,16 +411,29 @@ class TransactionNatureResponse(BaseModel):
     loan_account_id: int | None
     installment_plan_id: int | None
     commitment: NatureCommitmentRef | None
+    inherited_category_commitment: NatureCommitmentRef | None = Field(
+        default=None,
+        description=(
+            "Source bundle for levels.category_commitment, not a second membership. "
+            "A transaction override can take precedence over this fallback."
+        ),
+    )
     adjustability: ResolvedAdjustability | None
     adjustability_source: AdjustabilitySource | None
     levels: NatureLevels
     excluded_from_commitments: bool
+    membership_mode: MembershipMode
+    membership_eligible: bool
+    explicit_commitment_id: int | None
+    outside_period: bool
+    matching_rule_commitments: list[NatureCommitmentRef]
     installment_link_unconfirmed: bool
     necessity_conflict: bool
     override_source: NatureOrigin | None
     precedence: str = Field(
         default=(
             "지출 only: loan/installment link (fixed protected) > transaction > "
-            "commitment > category_default > undecided. 수입·이체 are not_applicable."
+            "commitment > category_commitment > category_default > undecided. "
+            "Non-expenses are not_applicable."
         )
     )

@@ -29,6 +29,7 @@ vi.mock('../../hooks/useTransactions', () => ({
 }))
 
 vi.mock('../../hooks/useNature', () => ({
+  useSetTransactionMembership: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTransactionNature: () => query(undefined),
   useTransferPurposeDetail: () => query(undefined),
   useSetTransactionAdjustability: () => ({ mutateAsync: vi.fn(), isPending: false }),

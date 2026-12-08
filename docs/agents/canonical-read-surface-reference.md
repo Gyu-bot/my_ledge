@@ -29,7 +29,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 | 지출 정규화 | 지출 집계에서는 `-amount`를 사용한다. `지출`인데 양수인 건은 환불/취소로 보고 지출 합계에서 차감된다. |
 | settlement canonical | 월 집계(현금흐름·카테고리·거래처·대시보드 view)에서 환불은 게시월에 남는다. 확정 settlement는 배분된 부분의 분류(카테고리·거래처 등)만 원거래로 옮긴다. 구매 단위 검토 후보만 `purchase_net.v1`로 원거래에 차감한다. 상세: [backend-api-and-metrics-reference.md](../backend-api-and-metrics-reference.md#metric-contract-t054t055). |
 | 집계 기준 | 삭제·병합·대체(superseded) 행 제외, KRW만 합산. 원화 외 통화는 합산하지 않고 `vw_metric_excluded_currency`로 따로 보인다. |
-| 성격 두 축 (T056) | **지급 형태** `payment_form`: `committed`(대출 연결·할부 연결·사람이 등록한 정기 지급 묶음 `recurring_commitments`의 거래, `commitment_kind`=`loan`/`installment`/`recurring`) 또는 `ad_hoc`(수시). **조정 가능성** `adjustability`: `protected`(보호)/`adjustable`(조정 가능)/`undecided`(미정). 지출에만 있다. 수입·이체는 `not_applicable`이며 미정이나 분류 큐에 들어가지 않는다. 우선순위: 대출·할부 연결(보호 고정) > 거래 지정 > 약정(묶음) 지정 > 카테고리 기본값 > 미정. 어느 단계가 값을 줬는지는 `adjustability_source`로 읽는다. 값은 사람이 정한 것이며 시스템이 추천하거나 채우지 않는다. |
+| 성격 두 축 (T056) | **지급 형태** `payment_form`: `committed`(대출 연결·할부 연결·사람이 등록한 정기 지급 묶음 `recurring_commitments`의 거래, `commitment_kind`=`loan`/`installment`/`recurring`) 또는 `ad_hoc`(수시). **조정 가능성** `adjustability`: `protected`(보호)/`adjustable`(조정 가능)/`undecided`(미정). 지출에만 있다. 수입·이체는 `not_applicable`이며 미정이나 분류 큐에 들어가지 않는다. 우선순위는 대출·할부 연결(보호 고정) → 거래 지정 → 소속 묶음 값 → 카테고리 묶음 상속 → 카테고리 기본값 → 미정이다. `adjustability_source`가 실제 출처를 준다. 상속은 사람이 정한 기존 값을 적용하며 새 값을 저장하지 않는다. |
 | 기존 분류 컬럼 | `cost_kind`, `fixed_cost_necessity`, `spend_necessity`, `recurring_payment_kind`는 남아 있고 기존 API 필드·legacy view(`vw_monthly_cashflow`의 `fixed_total` 등)·고정비 요약(`/analytics/fixed-cost-summary`, `fixed-cost-trend`)·반복 결제 후보(`/analytics/recurring-payments`)에 그대로 쓰인다. 월 흐름표·지출 큐브·비교와 재량 지출 속도(`/analytics/discretionary-velocity`), 사후 검토 후보(`spending-review-candidates`, `purchase-gate-candidates`, `/read/review-items`), 유동성 필수 지출(`/analytics/liquidity-health`)은 이 컬럼이 아니라 `vw_transaction_nature`를 읽는다(재량 ↔ `adjustable`, 필수 ↔ `protected`, 비어 있음 ↔ `undecided`, 고정비 ↔ 약정(정기 지급 묶음)). 기존 컬럼을 고치면 같은 대응표로 새 축에 반영되고(write-through), 새 API로 고친 값은 기존 컬럼에 반영되지 않으므로 둘이 다르면 새 축이 기준이다. |
 | `type='이체'` | 수입/지출 분석에서 제외한다. `transfer_activity_total`처럼 별도 활동량으로만 본다. |
 | `effective_category_*` | 사용자 수정 카테고리가 있으면 사용자 값을, 없으면 원본 import 카테고리를 쓴다. |
@@ -381,8 +381,12 @@ snapshot 단위 자산/부채/유동성/월상환액 표준 surface다. My Ledge
 | `payment_form` | `committed`, `ad_hoc`, `not_applicable`(수입·이체 등). |
 | `commitment_kind` | `loan`, `installment`, `recurring`, 또는 `null`. |
 | `recurring_commitment_id`, `commitment_match` | 속한 정기 지급 묶음과 연결 방식(`rule`: 거래처·카테고리·기간 규칙, `explicit`: 이행·재가져오기에서 고정된 소속). |
-| `adjustability`, `adjustability_source` | 해석된 조정 가능성과 그 값을 준 단계(`fixed_loan`, `fixed_installment`, `transaction`, `commitment`, `category_default`, `none`, `not_applicable`). |
+| `adjustability`, `adjustability_source` | 해석된 조정 가능성과 그 값을 준 단계(`fixed_loan`, `fixed_installment`, `transaction`, `commitment`, `category_commitment`, `category_default`, `none`, `not_applicable`). |
 | `transaction_adjustability`, `commitment_adjustability`, `category_default_adjustability` | 단계별로 사람이 정한 값. |
+
+T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유효 대·소분류가 정확히 같고(null 소분류 포함) 거래일을 포함하는 카테고리 묶음의 값을 상속한다. 양끝 날짜를 포함하며 null 경계는 열려 있다. 값이 있는 후보 중 가장 낮은 ID가 우선이다. 직접 넣은 기간 밖 거래도 거래일로 판단하고, 수시·제외 거래나 카테고리 묶음의 직접 소속 거래에는 상속하지 않는다. `/nature/transactions/{id}`의 `levels.category_commitment`와 `inherited_category_commitment`가 상속 후보를 알려 주며 `commitment`는 실제 소속이다.
+
+월별 순지출의 출처는 `/read/monthly-flow.data.items[].adjustability_source_totals`로, 세부 집계는 `/read/spend-cube?group_by=adjustability,adjustability_source&adjustability_source=category_commitment`로 확인한다. 금액은 유효 원화 지출의 게시월 순액이며 배분된 환불의 출처는 원구매를 따른다. `/read/commitments` 상세·요약의 `category_commitment_member_counts`는 전체 기간·모든 통화의 실제 상속 거래 수를 값별로 준다. 묶음에 저장된 `adjustability`와 구분해서 읽는다.
 | `installment_link_unconfirmed` | 기존에 할부로 표시됐지만 할부 계획에 연결되지 않은 지출(연결 미확인). 수시로 집계된다. |
 | `necessity_conflict` | 기존 고정비 행의 두 필요성 값이 서로 달라 미정으로 둔 행. |
 

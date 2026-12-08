@@ -3,7 +3,7 @@
 ``payment_form`` and ``adjustability`` come from ``vw_transaction_nature``;
 the monthly-flow row comes from ``vw_metric_flow_lines``. Nothing is
 re-derived here: the ``*_source`` values only rename the views' own
-source columns into one vocabulary (transaction / commitment /
+source columns into one vocabulary (transaction / commitment / category_commitment /
 category_default / loan_link / installment_link / none / not_applicable).
 """
 
@@ -20,6 +20,7 @@ ADJUSTABILITY_SOURCES = {
     "fixed_installment": "installment_link",
     "transaction": "transaction",
     "commitment": "commitment",
+    "category_commitment": "category_commitment",
     "category_default": "category_default",
     "none": "none",
     "not_applicable": "not_applicable",
