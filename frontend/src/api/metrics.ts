@@ -1,3 +1,4 @@
+import { buildLedgerQuery as buildQuery } from '../lib/utils'
 import { apiFetch } from '../lib/apiClient'
 import type {
   ComparisonMonthlyFlowResponse,
@@ -13,17 +14,7 @@ import type {
   TransferPurpose,
   TransferPurposeListResponse,
 } from '../types/metrics'
-import type { ReadCommitmentsResponse, ReadDataStatusResponse, ReadMonthProjectionResponse } from '../types/readSurface'
-
-function buildQuery(params: object): string {
-  const q = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null || value === '') continue
-    q.set(key, Array.isArray(value) ? value.join(',') : String(value))
-  }
-  const query = q.toString()
-  return query ? `?${query}` : ''
-}
+import type { ReadCommitmentsResponse, ReadDataStatusResponse, ReadMonthProjectionResponse, ReadSpendCubeQuery, ReadSpendCubeResponse, ReadContributionsResponse, ReadContributionQuery, ReadHygieneSummaryResponse } from '../types/readSurface'
 
 /** 지표 계약(T054–T064) 읽기 — 화면은 백엔드 값을 다시 집계하지 않는다. */
 export const metricsApi = {
@@ -40,6 +31,14 @@ export const metricsApi = {
 
   contributions: (params: ContributionQuery) =>
     apiFetch<ContributionResponse>(`/metrics/comparison/contributions${buildQuery(params)}`),
+
+  readSpendCube: (params: ReadSpendCubeQuery) =>
+    apiFetch<ReadSpendCubeResponse>(`/read/spend-cube${buildQuery(params)}`),
+
+  readContributions: (params: ReadContributionQuery) =>
+    apiFetch<ReadContributionsResponse>(`/read/comparison/contributions${buildQuery(params)}`),
+
+  readHygieneSummary: () => apiFetch<ReadHygieneSummaryResponse>('/read/hygiene-summary'),
 
   reviewItems: (params: { period?: string; limit?: number } = {}) =>
     apiFetch<ReadReviewItemsResponse>(`/read/review-items${buildQuery(params)}`),

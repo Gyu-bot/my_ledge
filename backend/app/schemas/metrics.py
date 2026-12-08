@@ -58,6 +58,7 @@ SpendCubeDimension = Literal[
     "merchant",
     "payment_form",
     "commitment_kind",
+    "recurring_commitment_id",
     "adjustability",
     "adjustability_source",
     "flow_row",
@@ -225,6 +226,7 @@ class SpendCubeRow(BaseModel):
     merchant: str | None = None
     payment_form: str | None = None
     commitment_kind: str | None = None
+    recurring_commitment_id: int | None = None
     adjustability: str | None = None
     adjustability_source: ExpenseAdjustabilitySource | None = None
     flow_row: str | None = None

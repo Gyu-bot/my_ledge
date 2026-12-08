@@ -127,6 +127,9 @@ export function cubeFixture(rows: Array<Partial<SpendCubeResponse['rows'][number
   return {
     contract: contractFixture(),
     group_by: groupBy,
+    one_off: 'include',
+    spend_scope: 'total',
+    total_group_count: rows.length,
     total_amount: rows.reduce((sum, row) => sum + row.amount, 0),
     rows: rows.map((row) => ({
       period: null,
@@ -135,6 +138,7 @@ export function cubeFixture(rows: Array<Partial<SpendCubeResponse['rows'][number
       merchant: null,
       payment_form: null,
       commitment_kind: null,
+      recurring_commitment_id: null,
       adjustability: null,
       adjustability_source: null,
       flow_row: null,
@@ -183,6 +187,7 @@ export function contributionsFixture(adjustability: 'all' | 'protected' | 'adjus
     contract: contractFixture(),
     comparison: basisFixture(),
     adjustability,
+    spend_scope: 'total',
     level: 'category',
     category: null,
     ordering: 'abs_change_amount_desc',

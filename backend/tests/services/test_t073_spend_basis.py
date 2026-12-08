@@ -6,6 +6,7 @@ import pytest
 
 from app.models.loan_account import LoanAccount
 from app.models.loan_transaction_link import LoanTransactionLink
+from app.models.nature_axes import RecurringCommitment, TransactionNatureOverride
 from app.models.settlement_group import SettlementMatch
 from comparison_scenarios import HEADERS, add, get, tx
 from metric_synthetic_ledger import build_synthetic_ledger
@@ -400,3 +401,58 @@ async def test_read_spend_cube_undecided_reason_periods_follow_filter(ledger):
     ]
     assert len(excluded_reasons) == 1
     assert excluded_reasons[0]["periods"] == ["2026-02"]
+
+
+async def test_recurring_cube_uses_attributed_membership_id(ledger):
+    session, client = ledger
+    purchase = tx(date(2026, 1, 5), -12_000, category="purchase")
+    other = tx(date(2026, 1, 8), -8_000, category="purchase")
+    refund = tx(date(2026, 2, 10), 3_000, category="raw-refund")
+    await add(session, [purchase, other, refund])
+    commitment = RecurringCommitment(
+        label="explicit membership",
+        match_scope="category",
+        category_major="different",
+        start_date=date(2026, 2, 1),
+        adjustability="adjustable",
+        origin="user",
+    )
+    session.add(commitment)
+    await session.flush()
+    commitment_id = commitment.id
+    session.add_all(
+        [
+            TransactionNatureOverride(
+                transaction_id=purchase.id, commitment_id=commitment_id, source="user"
+            ),
+            SettlementMatch(
+                original_transaction_id=purchase.id,
+                settlement_transaction_id=refund.id,
+                status="user_confirmed",
+                matched_amount=3_000,
+                matched_at=datetime(2026, 2, 10, tzinfo=UTC),
+            ),
+        ]
+    )
+    await session.commit()
+
+    for path in CUBES:
+        response = await get(
+            client,
+            path,
+            start_period="2025-03",
+            end_period="2026-02",
+            one_off="exclude",
+            spend_scope="living",
+            commitment_kind="recurring",
+            group_by="recurring_commitment_id",
+        )
+        data = response.get("data", response)
+        (row,) = data["rows"]
+        assert row["recurring_commitment_id"] == commitment_id
+        assert (row["charge_total"], row["refund_total"], row["amount"]) == (
+            12_000,
+            3_000,
+            9_000,
+        )
+        assert data["total_amount"] == 9_000

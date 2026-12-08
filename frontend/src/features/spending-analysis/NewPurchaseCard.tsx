@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
+import { Badge } from '../../components/ui/badge'
+import { TitledCard as Card } from '../../components/ui/card'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { formatNetWon, formatWon } from '../../ds/format'
@@ -57,7 +57,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
   return (
     <Card
       title="기존 할부 회차를 뺀 지출"
-      meta="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다."
+      description="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다."
     >
       <div className="space-y-3">
         <div>
@@ -90,7 +90,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
                   >
                     <span className="min-w-0 flex-1 text-label text-text-primary">
                       {label}
-                      {kind === 'installment' ? <Badge variant="neutral" className="ml-1.5">빠짐</Badge> : <Badge variant="accent" className="ml-1.5">포함</Badge>}
+                      {kind === 'installment' ? <Badge variant="outline" className="ml-1.5">빠짐</Badge> : <Badge variant="accent" className="ml-1.5">포함</Badge>}
                     </span>
                     <span className="tnum shrink-0 text-micro text-text-muted">{row.transaction_count}건</span>
                     <span className="tnum shrink-0 text-label font-semibold">{formatNetWon(row.amount)}</span>

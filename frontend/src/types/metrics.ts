@@ -124,6 +124,7 @@ export type SpendCubeDimension =
   | 'merchant'
   | 'payment_form'
   | 'commitment_kind'
+  | 'recurring_commitment_id'
   | 'adjustability'
   | 'adjustability_source'
   | 'flow_row'
@@ -139,7 +140,15 @@ export interface SpendCubeFilters {
   flow_row?: FlowRowKey
 }
 
-export interface SpendCubeQuery extends SpendCubeFilters {
+export type OneOffMode = 'include' | 'exclude' | 'only'
+export type SpendScope = 'total' | 'living'
+
+export interface SpendingBasis {
+  one_off?: OneOffMode
+  spend_scope?: SpendScope
+}
+
+export interface SpendCubeQuery extends SpendCubeFilters, SpendingBasis {
   start_period?: string
   end_period?: string
   group_by: SpendCubeDimension[]
@@ -153,6 +162,7 @@ export interface SpendCubeRow {
   merchant: string | null
   payment_form: string | null
   commitment_kind: string | null
+  recurring_commitment_id: number | null
   adjustability: string | null
   adjustability_source: ExpenseAdjustabilitySource | null
   flow_row: string | null
@@ -165,7 +175,10 @@ export interface SpendCubeRow {
 export interface SpendCubeResponse {
   contract: MetricContract
   group_by: SpendCubeDimension[]
+  one_off: OneOffMode
+  spend_scope: SpendScope
   total_amount: number
+  total_group_count: number
   rows: SpendCubeRow[]
 }
 
@@ -263,18 +276,17 @@ export interface TwelveMonthWindowBasis {
   baseline_window_unavailable_reason: 'no_data' | 'baseline_start_date' | 'data_start' | null
 }
 
-export interface ContributionQuery {
+export interface ContributionQuery extends SpendingBasis {
   baseline?: BaselineMethod
   period?: string
   adjustability?: ContributionAdjustability
-  one_off?: 'exclude' | 'include'
   level?: 'category' | 'merchant'
   category?: string
   limit?: number
 }
 
 export interface OneOffContributionReference {
-  mode: 'exclude' | 'include'
+  mode: OneOffMode
   target_total: number | null
   target_events: { event_id: number; name: string; amount: number }[]
   baseline_values: { period: string; amount: number }[]
@@ -284,6 +296,7 @@ export interface ContributionResponse {
   contract: MetricContract
   comparison: ComparisonBasis
   adjustability: ContributionAdjustability
+  spend_scope: SpendScope
   level: 'category' | 'merchant'
   category: string | null
   ordering: 'abs_change_amount_desc'

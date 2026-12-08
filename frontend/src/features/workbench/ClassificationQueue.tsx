@@ -27,6 +27,7 @@ import { lastMonths, periodDateRange } from '../analysis/periods'
 import { loadErrorMessage, sharePct, writeErrorMessage } from '../analysis/text'
 import { ADJUSTABILITY_HELP, ADJUSTABILITY_TEXT, categoryText } from '../classification/labels'
 import { TransactionEditor } from '../transactions/TransactionEditor'
+import { useTransactionSheet } from '../transactions/transactionSheetContext'
 
 const QUEUE_PAGE_SIZE = 25
 const CUBE_LIMIT = 2000
@@ -95,7 +96,7 @@ async function undecidedIds(group: Group, scope: DateScope): Promise<number[]> {
 function GroupTransactions({ group, scope }: { group: Group; scope: DateScope }) {
   const hasWrite = useWriteAccess()
   const setOne = useSetTransactionAdjustability()
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const sheet = useTransactionSheet()
   const { category, merchant } = group
   const list = useTransactionList({
     type: '지출',
@@ -137,7 +138,7 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
                     {ADJUSTABILITY_TEXT[value]}
                   </Button>
                 ))}
-                <Button size="sm" variant="ghost" onClick={() => setEditingId(tx.id)} aria-label={`${tx.merchant} ${tx.date} 거래 고치기`}>고치기</Button>
+                <Button size="sm" variant="ghost" onClick={(event) => sheet.open({ id: tx.id, trigger: event.currentTarget })} aria-label={`${tx.merchant} ${tx.date} 거래 고치기`}>고치기</Button>
               </span>
             </li>
           ))}
@@ -146,7 +147,7 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
       {(list.data?.total ?? 0) > PREVIEW_LIMIT ? (
         <p className="text-caption text-text-muted">최근 {PREVIEW_LIMIT}건까지 보여 줍니다. 나머지는 위의 묶음 단위 버튼으로 한꺼번에 정하거나 거래 화면에서 봅니다.</p>
       ) : null}
-      {editingId !== null ? <TransactionEditor transactionId={editingId} onClose={() => setEditingId(null)} /> : null}
+      {sheet.fallback && <TransactionEditor transactionId={sheet.fallback.id} trigger={sheet.fallback.trigger} onClose={sheet.clearFallback} />}
     </div>
   )
 }

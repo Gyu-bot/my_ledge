@@ -158,7 +158,15 @@ function ObservationsTab() {
 }
 
 export function InstallmentsPage() {
-  const [tab, setTab] = useState<Tab>('plans')
+  const [params, setParams] = useSearchParams()
+  const requestedTab = params.get('tab')
+  const tab: Tab = requestedTab === 'links' || requestedTab === 'observations' ? requestedTab : 'plans'
+  const setTab = (next: Tab) => setParams((current) => {
+    const updated = new URLSearchParams(current)
+    if (next === 'plans') updated.delete('tab')
+    else updated.set('tab', next)
+    return updated
+  }, { replace: true })
   const plans = useInstallmentPlans()
   const mappings = useInstallmentTransactionMappings({ page: 1, per_page: 1 })
 

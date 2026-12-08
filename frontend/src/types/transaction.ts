@@ -43,6 +43,12 @@ export interface TransactionFilterOptionsResponse {
 }
 
 export interface TransactionListParams {
+  sort?: 'date_desc' | 'date_asc' | 'abs_amount_desc' | 'abs_amount_asc'
+  merchant?: string
+  category_minor?: string
+  commitment_kind?: 'loan' | 'installment' | 'recurring' | ''
+  adjustability_source?: import('./nature').AdjustabilitySource
+  spend_scope?: import('./metrics').SpendScope
   page?: number
   per_page?: number
   type?: string
@@ -60,7 +66,7 @@ export interface TransactionListParams {
   /** T059 월 흐름표 줄 필터 — vw_metric_flow_lines의 값 그대로 */
   flow_row?: FlowRowKey
   one_off_event_id?: number
-  one_off?: boolean
+  one_off?: boolean | import('./metrics').OneOffMode
   payment_form?: 'committed' | 'ad_hoc' | 'not_applicable'
   adjustability?: 'protected' | 'adjustable' | 'undecided' | 'not_applicable'
 }
@@ -338,6 +344,7 @@ export interface InstallmentTransactionMappingListResponse {
 }
 
 export interface InstallmentTransactionMappingParams {
+  unconfirmed_only?: boolean
   page?: number
   per_page?: number
   start_date?: string

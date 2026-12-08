@@ -58,3 +58,16 @@ export function monthRange(start: string, end: string): string[] {
   }
   return result
 }
+
+const exactQueryKeys = new Set(['category', 'effective_category_major', 'effective_category_minor', 'category_major', 'category_minor', 'merchant', 'commitment_kind'])
+
+/** Exact filters distinguish an empty value from an omitted key. */
+export function buildLedgerQuery(params: object): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value == null || (value === '' && !exactQueryKeys.has(key))) continue
+    if (value === false && key !== 'one_off' && key !== 'unconfirmed_only') continue
+    query.set(key, Array.isArray(value) ? value.join(',') : String(value))
+  }
+  return query.size ? `?${query.toString()}` : ''
+}

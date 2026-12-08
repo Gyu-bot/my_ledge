@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Card } from '../../ds/Card'
+import { TitledCard as Card } from '../../components/ui/card'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { formatNetWon } from '../../ds/format'
@@ -11,7 +11,7 @@ export function SpendingReferenceCard({ period }: { period: string }) {
   const query = useSpendingReference(period)
   const data = query.data?.data
   return (
-    <Card title="연간성 지출 참고 · 한도 대비" meta="월 환산은 참고값입니다. 총지급이나 한도 대비 실적에 다시 더하지 않습니다.">
+    <Card title="연간성 지출 참고 · 한도 대비" description="이 카드는 항상 총지급 기준입니다. 월 환산은 참고값이며 총지급이나 한도 대비 실적에 다시 더하지 않습니다.">
       {query.isLoading ? <ListSkeleton rows={4} /> : query.error || !data ? (
         <ErrorState message={loadErrorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (

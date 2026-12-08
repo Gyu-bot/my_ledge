@@ -68,14 +68,35 @@
     --ds-chart-2: #60a5fa;
     --ds-chart-3: #f59e0b;
     --ds-chart-4: #f87171;
-    --ds-chart-5: #a78bfa;
+    --ds-chart-5: #e879a0;
     --ds-chart-6: #34d399;
     --ds-chart-7: #fb923c;
     --ds-chart-8: #38bdf8;
     --ds-chart-9: #f472b6;
     --ds-chart-10: #a3e635;
-    --ds-chart-11: #c084fc;
+    --ds-chart-11: #facc15;
     --ds-chart-other: #94a3b8;
+
+    --background: var(--ds-bg-base);
+    --foreground: var(--ds-text-primary);
+    --card: var(--ds-bg-surface);
+    --card-foreground: var(--ds-text-primary);
+    --popover: var(--ds-bg-raised);
+    --popover-foreground: var(--ds-text-primary);
+    --primary: var(--ds-accent-fg);
+    --secondary: var(--ds-bg-selected);
+    --secondary-foreground: var(--ds-text-primary);
+    --muted: var(--ds-bg-inset);
+    --muted-foreground: #9ba8ba;
+    --accent: var(--ds-bg-selected);
+    --accent-foreground: var(--ds-text-primary);
+    --destructive: var(--ds-expense-fg);
+    --border: var(--ds-border-default);
+    --input: #566479;
+    --ring: var(--primary);
+    --primary-foreground: #101820;
+    --destructive-foreground: #1b0d0d;
+    --radius: 10px;
   }
 
   [data-theme='light'] {
@@ -125,6 +146,23 @@
     --ds-chart-income: #0d9488;
     --ds-chart-expense: #dc2626;
     --ds-chart-net: #333d4f;
+    --ds-chart-1: #087e75;
+    --ds-chart-2: #2563c9;
+    --ds-chart-3: #986100;
+    --ds-chart-4: #c73e45;
+    --ds-chart-5: #ab365e;
+    --ds-chart-6: #18764e;
+    --ds-chart-7: #b14a14;
+    --ds-chart-8: #03728f;
+    --ds-chart-9: #ad2976;
+    --ds-chart-10: #577417;
+    --ds-chart-11: #836813;
+    --ds-chart-other: #546477;
+    --primary: #0f766e;
+    --primary-foreground: #fff;
+    --muted-foreground: var(--ds-text-muted);
+    --input: #768295;
+    --destructive-foreground: #fff;
   }
 
   *,

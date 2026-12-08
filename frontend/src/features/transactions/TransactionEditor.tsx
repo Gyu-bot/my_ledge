@@ -1,9 +1,11 @@
-import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { DetailPanel } from '../../ds/DetailPanel'
-import { Field, Select, TextInput } from '../../ds/Field'
+import { Badge } from '../../components/ui/badge'
+import { Button } from '../../components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '../../components/ui/sheet'
+import { Input as TextInput } from '../../components/ui/input'
+import { NativeSelect as Select } from '../../components/ui/select'
+import { Field } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
@@ -23,7 +25,7 @@ import {
   useTransactionFilterOptions,
   useUpdateTransaction,
 } from '../../hooks/useTransactions'
-import { useOneOffEventActions } from '../../hooks/useOneOffEvents'
+import { useOneOffEventActions, useOneOffEvents } from '../../hooks/useOneOffEvents'
 import { oneOffEventLink } from '../one-off/oneOffLabels'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { AdjustabilityValue, MembershipMode, TransactionNature, TransferPurposeValue } from '../../types/nature'
@@ -160,8 +162,9 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
       <div className="grid grid-cols-2 gap-3">
         <Field label="대분류">
           <Select value={draft.category_major_user} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, category_major_user: event.target.value, category_minor_user: '' }))}>
+            <option value="">미분류(빈 값)</option>
             {!majors.includes(draft.category_major_user) && draft.category_major_user ? <option value={draft.category_major_user}>{draft.category_major_user}</option> : null}
-            {majors.map((major) => <option key={major} value={major}>{major}</option>)}
+            {majors.filter(Boolean).map((major) => <option key={major} value={major}>{major}</option>)}
           </Select>
         </Field>
         <Field label="소분류">
@@ -230,6 +233,7 @@ interface TransactionEditorProps {
   onClose: () => void
   /** 거래 화면처럼 삭제·복원 버튼을 함께 둘 때 */
   allowDelete?: boolean
+  trigger?: HTMLElement
 }
 
 /**
@@ -237,24 +241,37 @@ interface TransactionEditorProps {
  * 필터와 위치가 그대로 남는다). 거래처·카테고리·메모와 조정 가능성(지출) 또는 이체 목적(이체).
  * 예전 고정/변동·필수/재량·반복 입력은 쓰지 않는다(2.2).
  */
-export function TransactionEditor({ transactionId, onClose, allowDelete = false }: TransactionEditorProps) {
+export function TransactionEditor({ transactionId, onClose, allowDelete = false, trigger }: TransactionEditorProps) {
+  const opener = useRef(trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined))
   const detail = useTransactionDetail(transactionId)
   const tx = detail.data && detail.data.id === transactionId ? detail.data : undefined
   return (
-    <DetailPanel
-      open={transactionId !== null}
-      onClose={onClose}
-      title={tx ? tx.merchant : '거래 고치기'}
-      subtitle={tx ? <span className="tnum">{tx.date} {tx.time || ''} · {formatSignedWon(tx.amount)} · {categoryText(tx.effective_category_major, tx.effective_category_minor)}</span> : undefined}
-    >
-      {detail.isLoading || (!tx && !detail.error) ? (
-        <ListSkeleton rows={5} />
-      ) : detail.error || !tx ? (
-        <ErrorState message={loadErrorMessage(detail.error)} onRetry={() => void detail.refetch()} />
-      ) : (
-        <LoadedEditor key={tx.id} tx={tx} onClose={onClose} allowDelete={allowDelete} />
-      )}
-    </DetailPanel>
+    <Sheet open={transactionId !== null} onOpenChange={(open) => { if (!open) onClose() }}>
+      <SheetContent
+        closeLabel="거래 편집창 닫기"
+        className="[&_.text-text-muted]:text-muted-foreground [&_.text-text-faint]:text-muted-foreground"
+        onEscapeKeyDown={(event) => event.stopPropagation()}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const target = opener.current?.isConnected && opener.current !== document.body
+            ? opener.current
+            : document.querySelector<HTMLElement>('[data-transaction-focus-fallback]')
+          target?.focus()
+        }}
+      >
+        <SheetTitle className="break-words pr-8 text-lg font-semibold">{tx ? tx.merchant : '거래 고치기'}</SheetTitle>
+        <SheetDescription className="mb-4 text-sm text-muted-foreground">
+          {tx ? `${tx.date} ${tx.time ?? ''} · ${formatSignedWon(tx.amount)} · ${categoryText(tx.effective_category_major, tx.effective_category_minor)}` : '거래 정보를 불러오는 중입니다.'}
+        </SheetDescription>
+        {detail.isLoading || (!tx && !detail.error) ? (
+          <ListSkeleton rows={5} />
+        ) : !tx ? (
+          <ErrorState message={loadErrorMessage(detail.error)} onRetry={() => void detail.refetch()} />
+        ) : (
+          <LoadedEditor key={tx.id} tx={tx} onClose={onClose} allowDelete={allowDelete} />
+        )}
+      </SheetContent>
+    </Sheet>
   )
 }
 
@@ -265,9 +282,9 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
   const nature = useTransactionNature(tx.id, isExpense)
   const purposeDetail = useTransferPurposeDetail(tx.id, isTransfer)
   const update = useUpdateTransaction()
-  const setAdjustability = useSetTransactionAdjustability()
+  const setAdjustability = useSetTransactionAdjustability(true)
   const setMembership = useSetTransactionMembership()
-  const setPurpose = useSetTransferPurpose()
+  const setPurpose = useSetTransferPurpose(true)
   const del = useDeleteTransaction()
   const restore = useRestoreTransaction()
 
@@ -382,6 +399,8 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
       />
       {tx.one_off_event_id != null ? (
         <OneOffMembership id={tx.one_off_event_id} name={tx.one_off_event_name ?? '일회성 묶음'} transactionId={tx.id} hasWrite={hasWrite} />
+      ) : hasWrite && tx.type === '지출' && tx.currency?.toUpperCase() === 'KRW' && !tx.is_deleted ? (
+        <OneOffAttach transactionId={tx.id} />
       ) : null}
       {!hasWrite ? <p className="mt-3 text-caption text-warn"><Badge variant="warn">읽기 전용</Badge> API 키가 없어 고칠 수 없습니다.</p> : null}
       <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-border-subtle pt-3">
@@ -389,12 +408,12 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
           tx.is_deleted ? (
             <Button variant="secondary" disabled={!hasWrite || restore.isPending} onClick={() => void undelete()}>되살리기</Button>
           ) : (
-            <Button variant="danger" disabled={!hasWrite || del.isPending} onClick={() => void remove()}>지우기</Button>
+            <Button variant="destructive" disabled={!hasWrite || del.isPending} onClick={() => void remove()}>지우기</Button>
           )
         ) : <span />}
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose}>닫기</Button>
-          <Button type="submit" variant="primary" disabled={!hasWrite || !dirty || pending || membershipIncomplete}>{pending ? '저장 중…' : '저장'}</Button>
+          <Button type="submit" variant="default" disabled={!hasWrite || !dirty || pending || membershipIncomplete}>{pending ? '저장 중…' : '저장'}</Button>
         </div>
       </div>
     </form>
@@ -422,4 +441,35 @@ function OneOffMembership({ id, name, transactionId, hasWrite }: { id: number; n
       <Button size="sm" variant="ghost" disabled={!hasWrite || editMembers.isPending} onClick={() => void detach()}>묶음에서 빼기</Button>
     </div>
   )
+}
+
+function OneOffAttach({ transactionId }: { transactionId: number }) {
+  const [expanded, setExpanded] = useState(false)
+  return <div className="mt-3">
+    <Button size="sm" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? '일회성 묶기 접기' : '일회성 묶기'}</Button>
+    {expanded && <ExistingOneOffPicker transactionId={transactionId} onSuccess={() => setExpanded(false)} />}
+  </div>
+}
+
+function ExistingOneOffPicker({ transactionId, onSuccess }: { transactionId: number; onSuccess: () => void }) {
+  const events = useOneOffEvents()
+  const { editMembers } = useOneOffEventActions()
+  const [eventId, setEventId] = useState('')
+  async function attach() {
+    try {
+      await editMembers.mutateAsync({ eventId: Number(eventId), method: 'POST', transactionIds: [transactionId] })
+      toast.success('일회성 묶음에 거래를 넣었습니다')
+      onSuccess()
+    } catch (error) {
+      toast.error('일회성 묶기 실패', { description: writeErrorMessage(error) })
+    }
+  }
+  return <div className="mt-2 flex flex-wrap items-end gap-2">
+    <Field label="기존 일회성 묶음"><Select value={eventId} onChange={(event) => setEventId(event.target.value)}>
+      <option value="">{events.isLoading ? '불러오는 중…' : '묶음 선택'}</option>
+      {(events.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </Select></Field>
+    <Button size="sm" disabled={!eventId || editMembers.isPending} onClick={() => void attach()}>연결</Button>
+    {events.error && <p role="alert" className="text-warn">{loadErrorMessage(events.error)}</p>}
+  </div>
 }

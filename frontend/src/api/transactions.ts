@@ -1,3 +1,4 @@
+import { buildLedgerQuery as buildQuery } from '../lib/utils'
 import { apiFetch } from '../lib/apiClient'
 import { monthSpanToDateRange, monthToDateRange } from '../lib/dateRange'
 import type {
@@ -52,15 +53,6 @@ import type {
   AutoClassificationApplyResponse,
 } from '../types/transaction'
 
-function buildQuery(params: object): string {
-  const q = new URLSearchParams()
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== undefined && v !== null && v !== '' && (v !== false || k === 'one_off')) q.set(k, String(v))
-  }
-  const s = q.toString()
-  return s ? `?${s}` : ''
-}
-
 async function loadTransactionsForDateRange(params: {
   start_date?: string
   end_date?: string
@@ -92,6 +84,9 @@ async function loadTransactionsForDateRange(params: {
 
   return items
 }
+
+const listInstallmentMappings = (params: InstallmentTransactionMappingParams = {}) =>
+  apiFetch<InstallmentTransactionMappingListResponse>(`/installment-transaction-links${buildQuery(params)}`)
 
 export const transactionApi = {
   list: (params: TransactionListParams = {}) => {
@@ -220,8 +215,8 @@ export const transactionApi = {
       body: JSON.stringify(data),
     }),
 
-  installmentTransactionMappings: (params: InstallmentTransactionMappingParams = {}) =>
-    apiFetch<InstallmentTransactionMappingListResponse>(`/installment-transaction-links${buildQuery(params)}`),
+  installmentTransactionMappings: listInstallmentMappings,
+  listInstallmentMappings,
 
   installmentTransactionSuggestions: (params: InstallmentTransactionSuggestionParams = {}) =>
     apiFetch<InstallmentTransactionSuggestionListResponse>(`/installment-transaction-suggestions${buildQuery(params)}`),

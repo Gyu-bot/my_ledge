@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { Card } from '../../ds/Card'
 import { Badge } from '../../ds/Badge'
@@ -32,6 +32,7 @@ import { ADJUSTABILITY_TEXT } from '../classification/labels'
 import { OneOffBulkPanel } from '../one-off/OneOffBulkPanel'
 import { oneOffEventLink } from '../one-off/oneOffLabels'
 import { TransactionEditor } from '../transactions/TransactionEditor'
+import { useTransactionSheet } from '../transactions/transactionSheetContext'
 
 const PAGE_SIZE = 40
 
@@ -112,7 +113,7 @@ function RowsView() {
   const [filterDraft, setFilterDraft] = useState<FilterState>(applied)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [showOneOffPanel, setShowOneOffPanel] = useState(false)
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const sheet = useTransactionSheet()
   const [bulkDraft, setBulkDraft] = useState<BulkDraft>(DEFAULT_BULK_DRAFT)
   const [bulkProgress, setBulkProgress] = useState<string | null>(null)
 
@@ -127,7 +128,18 @@ function RowsView() {
   const bulkSettings = settings.data?.effective.bulk_operations
 
   const rows = list.data?.items ?? []
-  const openId = editingId ?? linkedId
+  const { open: openSheet, hosted } = sheet
+  useEffect(() => {
+    if (!hosted || linkedId === null) return
+    openSheet({ id: linkedId, allowDelete: true, onClose: () => {
+      setSearchParams((current) => {
+        const next = new URLSearchParams(current)
+        next.delete('transaction_id')
+        return next
+      }, { replace: true })
+    } })
+  }, [hosted, linkedId, openSheet, setSearchParams])
+  const openId = sheet.fallback?.id ?? (hosted ? null : linkedId)
 
   function writeParams(update: (next: URLSearchParams) => void) {
     setSearchParams((current) => {
@@ -138,7 +150,7 @@ function RowsView() {
   }
 
   function closeEditor() {
-    setEditingId(null)
+    sheet.clearFallback()
     if (linkedId !== null) writeParams((next) => next.delete('transaction_id'))
   }
 
@@ -332,7 +344,11 @@ function RowsView() {
                 {rows.map((tx: TransactionResponse) => (
                   <tr
                     key={tx.id}
-                    onClick={() => setEditingId(tx.id)}
+                    onClick={(event) => sheet.open({
+                      id: tx.id,
+                      trigger: event.currentTarget.querySelector<HTMLButtonElement>('[data-transaction-edit]') ?? undefined,
+                      allowDelete: true,
+                    })}
                     className={`cursor-pointer transition-colors duration-fast hover:bg-bg-inset ${tx.is_deleted ? 'opacity-40 line-through' : selected.has(tx.id) ? 'bg-bg-selected' : ''}`}
                   >
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -342,7 +358,8 @@ function RowsView() {
                     <td className="max-w-[180px] px-3 py-2">
                       <button
                         type="button"
-                        onClick={(e) => { e.stopPropagation(); setEditingId(tx.id) }}
+                        data-transaction-edit=""
+                        onClick={(e) => { e.stopPropagation(); sheet.open({ id: tx.id, trigger: e.currentTarget, allowDelete: true }) }}
                         aria-label={`${tx.merchant} ${tx.date} 거래 고치기`}
                         className="block max-w-full truncate rounded-sm text-left text-text-primary hover:underline"
                       >
@@ -395,7 +412,7 @@ function RowsView() {
           onSaved={() => { setShowOneOffPanel(false); setSelected(new Set()) }}
         />
       ) : null}
-      {openId !== null ? <TransactionEditor transactionId={openId} onClose={closeEditor} allowDelete /> : null}
+      {openId !== null ? <TransactionEditor transactionId={openId} trigger={sheet.fallback?.trigger} onClose={closeEditor} allowDelete /> : null}
     </>
   )
 }

@@ -27,6 +27,20 @@ export default defineConfig(({ mode }) => {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('commonjsHelpers.js')) return 'app-runtime'
+            if (!id.includes('/node_modules/')) return
+            if (/\/node_modules\/(recharts|victory-vendor|@reduxjs|redux|redux-thunk|reselect|immer|react-redux|use-sync-external-store)\//.test(id)) return 'charts'
+            if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'app-runtime'
+            if (/\/node_modules\/(react-router|react-router-dom|cookie|set-cookie-parser|@tanstack\/query-core|@tanstack\/react-query)\//.test(id)) return 'routing-cache'
+            return 'ui-vendor'
+          },
+        },
+      },
+    },
     server: {
       host: process.env.VITE_HOST ?? '0.0.0.0',
       allowedHosts: ['localhost', '127.0.0.1', '.tailbe7385.ts.net', '.ts.net'],

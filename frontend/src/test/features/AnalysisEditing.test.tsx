@@ -107,7 +107,7 @@ describe('분석 화면에서 그 자리 고치기', () => {
     expect(screen.getByLabelText('결산할 마감월')).toHaveValue('2026-06')
   })
 
-  it('Esc로 저장 없이 닫고, Tab은 패널 안에서만 돈다', () => {
+  it('Esc로 저장 없이 닫고, Tab은 패널 안에서만 돈다', async () => {
     renderMonthClose()
     const panel = openCellTransactions()
     const opener = within(panel).getByRole('button', { name: '샘플 마트 2026-06-12 거래 고치기' })
@@ -124,10 +124,10 @@ describe('분석 화면에서 그 자리 고치기', () => {
     fireEvent.keyDown(focusable[focusable.length - 1], { key: 'Tab' })
     expect(document.activeElement).toBe(focusable[0])
 
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mocks.update).not.toHaveBeenCalled()
-    expect(document.activeElement).toBe(opener)
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 })
 

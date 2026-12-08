@@ -3,7 +3,8 @@ import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-do
 import { Lock, Moon, Sun } from 'lucide-react'
 import { useWriteAccess } from '../hooks/useWriteAccess'
 import { cn } from '../lib/utils'
-import { Toaster } from '../ds/toast'
+import { Toaster } from '../components/ui/sonner'
+import { TransactionSheetProvider } from '../features/transactions/TransactionSheetHost'
 import { DATA_NAV, DATA_ROOT, MAIN_NAV, isNavActive, type NavItem } from './navigation'
 
 type Theme = 'dark' | 'light'
@@ -170,8 +171,8 @@ export function AppShell() {
           </nav>
         )}
 
-        <main ref={mainRef} className="mx-auto w-full max-w-content flex-1 overflow-y-auto px-4 pb-6 md:overflow-visible md:px-6 md:pb-8">
-          <Outlet />
+        <main tabIndex={-1} data-transaction-focus-fallback="" ref={mainRef} className="mx-auto w-full max-w-content flex-1 overflow-y-auto px-4 pb-6 md:overflow-visible md:px-6 md:pb-8">
+          <TransactionSheetProvider><Outlet /></TransactionSheetProvider>
         </main>
       </div>
 
