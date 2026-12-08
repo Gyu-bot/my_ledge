@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { uploadApi } from '../api/upload'
 import type { DataResetScope, UploadApplySelection } from '../types/upload'
 
@@ -21,8 +22,7 @@ export function useRollbackUpload() {
   return useMutation({
     mutationFn: ({ uploadId, acceptChanges }: { uploadId: number; acceptChanges: boolean }) =>
       uploadApi.rollback(uploadId, acceptChanges),
-    // Rollback can affect derived dashboard views and relationship queries as well as uploads.
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: () => invalidateLedger(qc, 'full'),
   })
 }
 
@@ -31,14 +31,7 @@ export function useUploadFile() {
   return useMutation({
     mutationFn: ({ file, snapshotDate }: { file: File; snapshotDate: string }) =>
       uploadApi.upload(file, snapshotDate),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['upload'] })
-      qc.invalidateQueries({ queryKey: ['transactions'] })
-      qc.invalidateQueries({ queryKey: ['one-off-events'] })
-      qc.invalidateQueries({ queryKey: ['assets'] })
-      qc.invalidateQueries({ queryKey: ['analytics'] })
-      qc.invalidateQueries({ queryKey: ['profile'] })
-    },
+    onSuccess: () => invalidateLedger(qc, 'full'),
   })
 }
 
@@ -61,14 +54,7 @@ export function useApplyUploadPreview() {
       snapshotDate: string
       selections: readonly UploadApplySelection[]
     }) => uploadApi.apply(file, snapshotDate, selections),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['upload'] })
-      qc.invalidateQueries({ queryKey: ['transactions'] })
-      qc.invalidateQueries({ queryKey: ['one-off-events'] })
-      qc.invalidateQueries({ queryKey: ['assets'] })
-      qc.invalidateQueries({ queryKey: ['analytics'] })
-      qc.invalidateQueries({ queryKey: ['profile'] })
-    },
+    onSuccess: () => invalidateLedger(qc, 'full'),
   })
 }
 
@@ -76,12 +62,6 @@ export function useResetData() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (scope: DataResetScope) => uploadApi.reset(scope),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transactions'] })
-      qc.invalidateQueries({ queryKey: ['one-off-events'] })
-      qc.invalidateQueries({ queryKey: ['assets'] })
-      qc.invalidateQueries({ queryKey: ['analytics'] })
-      qc.invalidateQueries({ queryKey: ['profile'] })
-    },
+    onSuccess: () => invalidateLedger(qc, 'full'),
   })
 }

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { analyticsApi } from '../api/analytics'
 import type {
   MerchantSpendQuery, MonthlyCashflowQuery, IncomeStabilityQuery,
@@ -34,8 +35,6 @@ export function useReviewPurchaseGateCandidate() {
   return useMutation({
     mutationFn: ({ candidateKey, data }: { candidateKey: string; data: PurchaseGateReviewPatchRequest }) =>
       analyticsApi.reviewPurchaseGateCandidate(candidateKey, data),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['analytics', 'purchaseGateCandidates'] })
-    },
+    onSuccess: () => invalidateLedger(qc, 'purchaseReview'),
   })
 }

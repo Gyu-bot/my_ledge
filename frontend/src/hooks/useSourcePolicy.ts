@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { sourcePolicyApi } from '../api/sourcePolicy'
 
 export const sourcePolicyKeys = {
@@ -24,9 +25,7 @@ export function useApplySourcePolicy() {
     mutationFn: sourcePolicyApi.apply,
     onSuccess: (policy) => {
       client.setQueryData(sourcePolicyKeys.policy, policy)
-      for (const key of ['assets', 'analytics', 'canonical-views', 'read']) {
-        void client.invalidateQueries({ queryKey: [key] })
-      }
+      return invalidateLedger(client, 'assets')
     },
   })
 }

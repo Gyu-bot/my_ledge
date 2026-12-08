@@ -26,7 +26,7 @@ function changeText(change: number | null): string {
   return `${formatSignedWon(change)} ${change > 0 ? '늘어남' : '줄어듦'}`
 }
 
-function ContributionRow({ item, expandable, open, onToggle }: { item: ContributionItem; expandable: boolean; open: boolean; onToggle: () => void }) {
+function ContributionRow({ item, expandable, open, onToggle, showWindow = false }: { item: ContributionItem; expandable: boolean; open: boolean; onToggle: () => void; showWindow?: boolean }) {
   const name = item.merchant ?? item.category
   const content = (
     <>
@@ -34,6 +34,7 @@ function ContributionRow({ item, expandable, open, onToggle }: { item: Contribut
       <span className="min-w-0 flex-1">
         <span className="block truncate text-label text-text-primary">{name || '미분류'}</span>
         <span className="tnum block text-micro text-text-muted">
+          {showWindow && item.window === 'twelve_month' ? '12개월 합계 · ' : ''}
           이번 {formatNetWon(item.target_amount)} · 기준 {item.baseline_amount == null ? '없음' : formatNetWon(item.baseline_amount)}
           {item.baseline_note ? ` · ${item.baseline_note}` : ''}
         </span>
@@ -51,17 +52,24 @@ function ContributionRow({ item, expandable, open, onToggle }: { item: Contribut
   )
 }
 
+function merchantIdentity(item: ContributionItem): string {
+  return JSON.stringify([item.category, item.merchant])
+}
+
 function MerchantContributions({ period, view, category, baseline }: { period: string; view: ContributionAdjustability; category: string; baseline: BaselineMethod }) {
   const query = useContributions({ period, adjustability: view, level: 'merchant', category, baseline, limit: 30 })
   if (query.isLoading) return <ListSkeleton rows={3} />
   if (query.error || !query.data) return <ErrorState message={loadErrorMessage(query.error)} onRetry={() => void query.refetch()} />
-  const items = [...query.data.items, ...query.data.twelve_month_items]
+  // The previous-month API includes annual-like merchants in both windows.
+  // Keep the monthly row for this drilldown and retain annual-only merchants.
+  const monthlyKeys = new Set(query.data.items.map(merchantIdentity))
+  const items = [...query.data.items, ...query.data.twelve_month_items.filter((item) => !monthlyKeys.has(merchantIdentity(item)))]
   if (items.length === 0) return <p className="ml-6 text-caption text-text-muted">거래처별 변화가 없습니다.</p>
   return (
     <ul aria-label={`${category} 거래처별 변화`} className="ml-3 border-l border-border-subtle pl-3">
       {items.map((item) => (
-        <li key={`${item.merchant ?? ''}-${item.window}`}>
-          <ContributionRow item={item} expandable={false} open={false} onToggle={() => undefined} />
+        <li key={merchantIdentity(item)}>
+          <ContributionRow item={item} expandable={false} open={false} onToggle={() => undefined} showWindow />
         </li>
       ))}
     </ul>

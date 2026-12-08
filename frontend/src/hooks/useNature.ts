@@ -1,6 +1,6 @@
-import type { QueryClient } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { natureApi } from '../api/nature'
+import { invalidateLedger } from './invalidateLedger'
 import type {
   AdjustabilityValue,
   CategoryAdjustabilityDefaultRequest,
@@ -12,15 +12,6 @@ import type {
   TransferPurposeValue,
 } from '../types/nature'
 
-/** 분류가 바뀌면 흐름표·큐브·약정·자료 현황·거래 목록이 모두 다시 읽어야 한다. */
-export function invalidateClassificationDependents(queryClient: QueryClient) {
-  return Promise.all(
-    ['nature', 'metrics', 'read', 'transactions', 'canonical-views', 'analytics', 'transfer-purposes', 'one-off-events', 'spending-reference'].map((key) =>
-      queryClient.invalidateQueries({ queryKey: [key] }),
-    ),
-  )
-}
-
 export function useCategoryDefaults() {
   return useQuery({ queryKey: ['nature', 'category-defaults'], queryFn: () => natureApi.categoryDefaults() })
 }
@@ -29,7 +20,7 @@ export function useSetCategoryDefault() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: CategoryAdjustabilityDefaultRequest) => natureApi.setCategoryDefault(data),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -37,7 +28,7 @@ export function useDeleteCategoryDefault() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => natureApi.deleteCategoryDefault(id),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -49,7 +40,7 @@ export function useCreateRecurringCommitment() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: RecurringCommitmentCreateRequest) => natureApi.createCommitment(data),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -57,7 +48,7 @@ export function useUpdateRecurringCommitment() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: RecurringCommitmentUpdateRequest }) => natureApi.updateCommitment(id, data),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -65,7 +56,7 @@ export function useEndRecurringCommitment() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, endDate }: { id: number; endDate: string }) => natureApi.endCommitment(id, endDate),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -73,7 +64,7 @@ export function useDeleteRecurringCommitment() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => natureApi.deleteCommitment(id),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -98,7 +89,7 @@ export function useSetTransactionAdjustability() {
   return useMutation({
     mutationFn: ({ id, value }: { id: number; value: AdjustabilityValue | null }) =>
       value === null ? natureApi.clearTransactionAdjustability(id) : natureApi.setTransactionAdjustability(id, value),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -107,7 +98,7 @@ export function useSetTransferPurpose() {
   return useMutation({
     mutationFn: ({ id, value }: { id: number; value: TransferPurposeValue | null }) =>
       value === null ? natureApi.clearTransferPurpose(id) : natureApi.setTransferPurpose(id, value),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -119,7 +110,7 @@ export function useCreateTransferPurposeRule() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: TransferPurposeRuleCreateRequest) => natureApi.createTransferRule(data),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -127,7 +118,7 @@ export function useUpdateTransferPurposeRule() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: TransferPurposeRuleUpdateRequest }) => natureApi.updateTransferRule(id, data),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -135,7 +126,7 @@ export function useDeleteTransferPurposeRule() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => natureApi.deleteTransferRule(id),
-    onSuccess: () => invalidateClassificationDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }
 
@@ -190,16 +181,16 @@ export function useBulkTransactionAdjustability() {
       await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()))
       return { applied, failed }
     },
-    onSettled: () => invalidateClassificationDependents(qc),
+    onSettled: () => invalidateLedger(qc, 'nature'),
   })
 }
 
 export function useMergeRecurringCommitments() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (data: RecurringCommitmentMergeRequest) => natureApi.mergeCommitments(data), onSuccess: () => invalidateClassificationDependents(qc) })
+  return useMutation({ mutationFn: (data: RecurringCommitmentMergeRequest) => natureApi.mergeCommitments(data), onSuccess: () => invalidateLedger(qc, 'nature') })
 }
 
 export function useBulkDeleteRecurringCommitments() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (ids: number[]) => natureApi.bulkDeleteCommitments(ids), onSuccess: () => invalidateClassificationDependents(qc) })
+  return useMutation({ mutationFn: (ids: number[]) => natureApi.bulkDeleteCommitments(ids), onSuccess: () => invalidateLedger(qc, 'nature') })
 }

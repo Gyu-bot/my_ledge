@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { tossIntegrationApi } from '../api/tossIntegration'
 
 export const tossIntegrationKey = ['integrations', 'toss', 'status'] as const
@@ -15,11 +16,6 @@ export function useSyncTossIntegration() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: tossIntegrationApi.sync,
-    onSettled: async () => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: tossIntegrationKey }),
-        client.invalidateQueries({ queryKey: ['assets'] }),
-      ])
-    },
+    onSettled: () => invalidateLedger(client, 'tossSync'),
   })
 }

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { oneOffEventsApi } from '../api/oneOffEvents'
 import type { OneOffEventInput } from '../types/oneOffEvents'
 
@@ -16,13 +17,7 @@ export function useOneOffEvent(eventId: number | null) {
 
 export function useOneOffEventActions() {
   const client = useQueryClient()
-  const invalidate = () => Promise.all(
-    [
-      ['one-off-events'], ['transactions'], ['metrics', 'monthly-flow'],
-      ['metrics', 'comparison'], ['read'], ['canonical-views', 'month-projection'],
-      ['spending-reference'], ['spending-limits'],
-    ].map((queryKey) => client.invalidateQueries({ queryKey })),
-  )
+  const invalidate = () => invalidateLedger(client, 'oneOff')
   const create = useMutation({ mutationFn: oneOffEventsApi.create, onSuccess: invalidate })
   const update = useMutation({
     mutationFn: ({ eventId, input }: { eventId: number; input: Partial<OneOffEventInput> }) =>

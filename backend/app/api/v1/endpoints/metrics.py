@@ -5,7 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db_session
 from app.core.security import require_api_key
+from app.core.validation import reject_unknown_query_params
 from app.schemas.comparison import (
+    BaselineMethod,
     ComparisonAdjustabilityView,
     ComparisonLevel,
     OneOffMode,
@@ -32,6 +34,10 @@ router = APIRouter()
 
 PERIOD_PATTERN = r"^[1-9]\d{3}-(0[1-9]|1[0-2])$"
 _DIMENSIONS: tuple[str, ...] = get_args(SpendCubeDimension)
+_BASELINE_DESCRIPTION = (
+    "기준: median_of_recent_closed_months(기본, 최근 마감월 중앙값) 또는 "
+    "previous_month(직전 마감월 한 달). 쓸 수 없는 기준은 null로 둔다."
+)
 
 
 @router.get(
@@ -115,7 +121,7 @@ async def get_metrics_data_status(
 @router.get(
     "/metrics/comparison/monthly-flow",
     response_model=ComparisonMonthlyFlowResponse,
-    dependencies=[Depends(require_api_key)],
+    dependencies=[Depends(require_api_key), Depends(reject_unknown_query_params)],
 )
 async def get_metrics_monthly_flow_comparison(
     period: str | None = Query(
@@ -123,21 +129,31 @@ async def get_metrics_monthly_flow_comparison(
         pattern=PERIOD_PATTERN,
         description="대상 월. 생략하면 가장 최근 마감월(없으면 진행월).",
     ),
+    baseline: BaselineMethod = Query(
+        default="median_of_recent_closed_months",
+        description=_BASELINE_DESCRIPTION,
+    ),
     db_session: AsyncSession = Depends(get_db_session),
 ) -> ComparisonMonthlyFlowResponse:
-    return await get_monthly_flow_comparison(db_session, period=period)
+    return await get_monthly_flow_comparison(
+        db_session, period=period, baseline=baseline
+    )
 
 
 @router.get(
     "/metrics/comparison/contributions",
     response_model=ContributionResponse,
-    dependencies=[Depends(require_api_key)],
+    dependencies=[Depends(require_api_key), Depends(reject_unknown_query_params)],
 )
 async def get_metrics_change_contributions(
     period: str | None = Query(
         default=None,
         pattern=PERIOD_PATTERN,
         description="대상 월. 생략하면 가장 최근 마감월(없으면 진행월).",
+    ),
+    baseline: BaselineMethod = Query(
+        default="median_of_recent_closed_months",
+        description=_BASELINE_DESCRIPTION,
     ),
     adjustability: ComparisonAdjustabilityView = Query(default="all"),
     one_off: OneOffMode = Query(default="exclude"),
@@ -157,5 +173,6 @@ async def get_metrics_change_contributions(
         level=level,
         category=category,
         limit=limit,
+        baseline=baseline,
         one_off=one_off,
     )

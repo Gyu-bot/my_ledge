@@ -96,12 +96,21 @@ vi.mock('../../hooks/useMetrics', () => ({
   },
   useMonthlyFlowComparison: (period: string, baseline?: string) => {
     comparisonCalls.push({ period, baseline })
+    const previous = baseline === 'previous_month'
     return query({
-    contract: contractFixture(),
-    comparison: basisFixture(),
-    measures: [{ key: 'undecided_total', label: '미정', target_amount: 60_000, baseline_amount: 50_000, change_amount: 10_000, baseline_values: [] }],
-    residual_rate: null,
-  })
+      contract: contractFixture(),
+      comparison: basisFixture(previous ? {
+        baseline_method: 'previous_month', baseline_method_label: '직전 월',
+        baseline_periods: ['2026-06'], baseline_month_count: 1, baseline_months_requested: 1,
+        baseline_status: 'full', skipped_periods: [],
+      } : {}),
+      measures: [{
+        key: 'undecided_total', label: '미정', target_amount: 60_000, baseline_values: [],
+        baseline_amount: previous ? 75_000 : 50_000,
+        change_amount: previous ? -15_000 : 10_000,
+      }],
+      residual_rate: null,
+    })
   },
   useTransferTransactions: () => query({ total_count: 0, undecided_count: 0, undecided_activity_total: 0, activity_total: 0, items: [] }),
   useProjectionAccuracy: () => accuracyState,
@@ -313,12 +322,16 @@ describe('MonthClosePage — 월 결산', () => {
     expect(screen.getByText(/거래 기록 없는 달은 추정이며 확인되지 않았습니다/)).toBeInTheDocument()
   })
 
-  it('금액 근거의 월 비교도 직전 월 기준을 서버에 요청한다', () => {
+  it('금액 근거의 월 비교는 중앙값과 다른 직전 월 기간·기준액·차이를 보인다', () => {
     renderPage()
     const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
     fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
+    expect(screen.getByText(/기준 기간: 2026-01, 2026-02/)).toBeInTheDocument()
+    expect(screen.getByText('최근 6개 마감월 중앙값 ₩50,000 · 차이 +₩10,000')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: '비교 기준' }), { target: { value: 'previous_month' } })
     expect(comparisonCalls).toContainEqual({ period: '2026-07', baseline: 'previous_month' })
+    expect(screen.getByText(/기준 기간: 2026-06/)).toBeInTheDocument()
+    expect(screen.getByText('직전 월 ₩75,000 · 차이 -₩15,000')).toBeInTheDocument()
   })
 
   it('자료가 없으면 가져오기로 안내한다', () => {

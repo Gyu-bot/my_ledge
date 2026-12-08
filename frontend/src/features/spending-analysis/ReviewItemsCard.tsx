@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
 import { Card } from '../../ds/Card'
@@ -24,7 +23,6 @@ const REVIEW_STATUS_LABELS: Record<string, string> = {
 function ReviewActions({ item }: { item: ReviewItem }) {
   const hasWrite = useWriteAccess()
   const review = useReviewPurchaseGateCandidate()
-  const queryClient = useQueryClient()
   if (item.subject !== 'transaction' || item.transaction_id == null || item.review_status !== 'pending') return null
   const transactionId = item.transaction_id
   function mark(status: 'reviewed' | 'ignored' | 'snoozed') {
@@ -34,7 +32,6 @@ function ReviewActions({ item }: { item: ReviewItem }) {
         candidateKey: `transaction:${transactionId}`,
         data: { review_status: status, memo: null, ...(status === 'snoozed' ? { cooldown_days: 14 } : {}) },
       },
-      { onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['read', 'review-items'] }) },
     )
   }
   return (

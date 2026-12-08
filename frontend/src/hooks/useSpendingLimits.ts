@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { spendingLimitsApi } from '../api/spendingLimits'
 
 export function useSpendingReference(period: string) {
@@ -9,10 +10,8 @@ export function useSpendingLimitHistory() {
 }
 export function useCreateSpendingLimit() {
   const client = useQueryClient()
-  return useMutation({ mutationFn: spendingLimitsApi.create, onSuccess: async () => {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: ['spending-limits'] }),
-      client.invalidateQueries({ queryKey: ['spending-reference'] }),
-    ])
-  } })
+  return useMutation({
+    mutationFn: spendingLimitsApi.create,
+    onSuccess: () => invalidateLedger(client, 'spendingLimits'),
+  })
 }

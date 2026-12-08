@@ -41,6 +41,8 @@ describe('일회성 지출 작업대', () => {
       return event
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const spendCubeKey = ['metrics', 'spend-cube', { period: '2030-01' }]
+    client.setQueryData(spendCubeKey, { stale: true })
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/data/one-off?event=7']}><OneOffEventsPage /></MemoryRouter></QueryClientProvider>)
     expect(await screen.findByText('-₩80')).toBeInTheDocument()
@@ -49,9 +51,10 @@ describe('일회성 지출 작업대', () => {
     fireEvent.click(screen.getByRole('button', { name: '합성 구매 묶음에서 빼기' }))
     expect(await screen.findByText('귀속된 금액이 없습니다.')).toBeInTheDocument()
     expect(api.editMembers).toHaveBeenCalledWith(7, 'DELETE', [3])
-    for (const queryKey of [['transactions'], ['metrics', 'monthly-flow'], ['metrics', 'comparison'], ['read'], ['canonical-views', 'month-projection'], ['spending-reference'], ['one-off-events']]) {
+    for (const queryKey of [['transactions'], ['metrics'], ['read'], ['canonical-views'], ['spending-reference'], ['spending-limits'], ['one-off-events']]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey })
     }
+    expect(client.getQueryState(spendCubeKey)?.isInvalidated).toBe(true)
   })
 
   it('진행월과 마감월에서 참고 행을 보이고 경상과 일회성 거래로 연결한다', () => {
