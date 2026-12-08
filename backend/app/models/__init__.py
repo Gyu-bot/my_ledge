@@ -30,6 +30,7 @@ from app.models.nature_axes import (
 )
 from app.models.one_off_event import OneOffEvent, OneOffEventMember
 from app.models.purchase_gate_review import PurchaseGateReview
+from app.models.recurring_candidate_review import RecurringCandidateReview
 from app.models.spending_limit import SpendingLimitRevision
 from app.models.settlement_group import SettlementMatch, SettlementMatchStatus
 from app.models.transaction import Transaction
@@ -64,6 +65,7 @@ __all__ = [
     "OneOffEvent",
     "OneOffEventMember",
     "PurchaseGateReview",
+    "RecurringCandidateReview",
     "RecurringCategoryRule",
     "RecurringCommitment",
     "SpendingLimitRevision",

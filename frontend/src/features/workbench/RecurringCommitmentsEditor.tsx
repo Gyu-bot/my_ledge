@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RecurringCommitmentMembersPanel } from './RecurringCommitmentMembers'
 import { RecurringCleanupControls } from './RecurringCleanupControls'
+import { RecurringRenamedCandidates } from './RecurringRenamedCandidates'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../ds/Button'
 import { Card } from '../../ds/Card'
@@ -437,6 +438,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
           <TextInput value={search} onChange={(event) => setSearch(event.target.value)} className="w-40" />
         </label>
       </div>
+      <RecurringRenamedCandidates />
       <RecurringCleanupControls items={items} visibleIds={visible.map((item) => item.id)} selected={selected} setSelected={setSelected} suggestions={commitments.data?.merge_suggestions ?? []} />
       {commitments.isLoading ? <ListSkeleton rows={4} /> : commitments.error ? (
         <ErrorState message={loadErrorMessage(commitments.error)} onRetry={() => void commitments.refetch()} />

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { natureApi } from '../api/nature'
 import { invalidateLedger } from './invalidateLedger'
 import type {
@@ -8,6 +8,7 @@ import type {
   RecurringCommitmentCreateRequest,
   RecurringCommitmentMergeRequest,
   RecurringCommitmentUpdateRequest,
+  RecurringRenamedCandidateReview,
   TransactionMembershipRequest,
   TransferPurposeRuleCreateRequest,
   TransferPurposeRuleUpdateRequest,
@@ -50,6 +51,23 @@ export function useEditCommitmentMembers() {
   return useMutation({
     mutationFn: ({ id, action, transactionIds }: { id: number; action: MembershipAction; transactionIds: number[] }) =>
       natureApi.editCommitmentMembers(id, action, transactionIds),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
+  })
+}
+
+export function useRecurringRenamedCandidates(includeDismissed: boolean) {
+  return useQuery({
+    queryKey: ['nature', 'recurring-commitments', 'renamed-candidates', includeDismissed],
+    queryFn: () => natureApi.renamedCandidates(includeDismissed),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useReviewRecurringRenamedCandidate() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ key, data }: { key: string; data: RecurringRenamedCandidateReview }) =>
+      natureApi.reviewRenamedCandidate(key, data),
     onSuccess: () => invalidateLedger(qc, 'nature'),
   })
 }

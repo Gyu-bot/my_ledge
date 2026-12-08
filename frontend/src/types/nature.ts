@@ -20,6 +20,40 @@ export type CommitmentAmountKind = 'fixed' | 'variable'
 export type NatureOrigin = 'migration' | 'user' | 'legacy_edit'
 export type MembershipMode = 'rule' | 'explicit' | 'excluded'
 export type MembershipAction = 'add' | 'remove' | 'restore'
+export type RecurringCandidateReviewStatus = 'pending' | 'dismissed'
+
+export interface RecurringRenamedCandidate {
+  candidate_key: string
+  commitment_id: number
+  commitment_name: string
+  merchant: string
+  payment_method: string
+  transaction_ids: number[]
+  transactions: { transaction_id: number; date: string; merchant: string; amount: number }[]
+  review_status: RecurringCandidateReviewStatus
+  evidence: {
+    reference_payment_method: string
+    reference_amount_median: number
+    candidate_amount_median: number
+    amount_diff_pct: number
+    reference_day_of_month: number
+    max_day_diff: number
+    last_member_date: string
+    observed_count: number
+    summary: string
+  }
+}
+
+export interface RecurringRenamedCandidateList {
+  items: RecurringRenamedCandidate[]
+  dismissed_count: number
+}
+
+export interface RecurringRenamedCandidateReview {
+  commitment_id: number
+  review_status: RecurringCandidateReviewStatus
+}
+
 export type TransactionMembershipRequest =
   | { mode: 'explicit'; commitment_id: number }
   | { mode: 'rule' | 'excluded' }

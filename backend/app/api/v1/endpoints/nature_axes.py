@@ -1,6 +1,8 @@
 """Two-axis nature API (T056). Every route requires X-API-Key."""
 
-from fastapi import APIRouter, Depends, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db_session
@@ -18,11 +20,16 @@ from app.schemas.nature_axes import (
     RecurringCommitmentResponse,
     RecurringCommitmentUpdateRequest,
     RecurringMembershipBulkRequest,
+    RecurringRenamedCandidateListResponse,
+    RecurringRenamedCandidateQuery,
+    RecurringRenamedCandidateReviewRequest,
+    RecurringRenamedCandidateReviewResponse,
     TransactionAdjustabilityRequest,
     TransactionMembershipRequest,
     TransactionNatureResponse,
 )
 from app.services import nature_axes_service as service
+from app.services import recurring_candidate_service
 
 router = APIRouter(prefix="/nature", dependencies=[Depends(require_api_key)])
 
@@ -91,6 +98,35 @@ async def post_bulk_delete_commitments(
 ) -> Response:
     await service.bulk_delete_commitments(db_session, payload)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/recurring-commitments/renamed-candidates",
+    response_model=RecurringRenamedCandidateListResponse,
+)
+async def get_recurring_renamed_candidates(
+    params: Annotated[RecurringRenamedCandidateQuery, Query()],
+    db_session: AsyncSession = Depends(get_db_session),
+) -> RecurringRenamedCandidateListResponse:
+    return await recurring_candidate_service.list_renamed_candidates(
+        db_session,
+        commitment_id=params.commitment_id,
+        include_dismissed=params.include_dismissed,
+    )
+
+
+@router.put(
+    "/recurring-commitments/renamed-candidates/{candidate_key}/review",
+    response_model=RecurringRenamedCandidateReviewResponse,
+)
+async def put_recurring_renamed_candidate_review(
+    candidate_key: Annotated[str, Path(pattern=r"^[0-9a-f]{64}$")],
+    payload: RecurringRenamedCandidateReviewRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> RecurringRenamedCandidateReviewResponse:
+    return await recurring_candidate_service.review_renamed_candidate(
+        db_session, candidate_key, payload
+    )
 
 
 @router.patch(

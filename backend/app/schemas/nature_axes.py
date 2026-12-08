@@ -300,6 +300,71 @@ class RecurringCommitmentMembersResponse(BaseModel):
     overlaps: list[RecurringCommitmentOverlap]
 
 
+RecurringCandidateReviewStatus = Literal["pending", "dismissed"]
+
+
+class RecurringRenamedCandidateQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    commitment_id: int | None = Field(default=None, gt=0)
+    include_dismissed: bool = False
+
+
+class RecurringRenamedCandidateTransaction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transaction_id: int
+    date: date
+    merchant: str
+    amount: int
+
+
+class RecurringRenamedCandidateEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reference_payment_method: str
+    reference_amount_median: float
+    candidate_amount_median: float
+    amount_diff_pct: float
+    reference_day_of_month: float
+    max_day_diff: float
+    last_member_date: date
+    observed_count: int
+    summary: str
+
+
+class RecurringRenamedCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidate_key: str
+    commitment_id: int
+    commitment_name: str
+    merchant: str
+    payment_method: str
+    transaction_ids: list[int]
+    transactions: list[RecurringRenamedCandidateTransaction]
+    review_status: RecurringCandidateReviewStatus
+    evidence: RecurringRenamedCandidateEvidence
+
+
+class RecurringRenamedCandidateListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[RecurringRenamedCandidate]
+    dismissed_count: int
+
+
+class RecurringRenamedCandidateReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    commitment_id: int = Field(gt=0)
+    review_status: RecurringCandidateReviewStatus
+
+
+class RecurringRenamedCandidateReviewResponse(RecurringRenamedCandidateReviewRequest):
+    candidate_key: str
+
+
 class NatureLevels(BaseModel):
     fixed: AdjustabilityValue | None = Field(
         description="protected while a loan or installment link exists."

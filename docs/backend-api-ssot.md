@@ -296,6 +296,8 @@ T056 확인 보완: 약정 행에 `attributes_confirmed_at`, `needs_attribute_co
 | `POST` | `/api/v1/nature/recurring-commitments/{id}/members` | live | `{transaction_ids: [...]}` → `204`. Explicitly assigns the transactions to this bundle and clears their exclusions. |
 | `POST` | `/api/v1/nature/recurring-commitments/{id}/members/remove` | live | Same body → `204`. For current members, clears explicit membership. If this rule still matches, excludes the transaction from **all** recurring rules, otherwise returns it to rule resolution. |
 | `POST` | `/api/v1/nature/recurring-commitments/{id}/members/restore` | live | Same body → `204`. Only currently excluded transactions that match this rule. Clears exclusion and restores normal rule precedence, which may select another bundle. |
+| `GET` | `/api/v1/nature/recurring-commitments/renamed-candidates` | live | T069 PR3. `commitment_id?`, `include_dismissed=false` → `{items, dismissed_count}`. 현재 월 단위 결제에 이어질 가능성이 있는 이름 변경 후보와 근거. 조회는 읽기 전용. |
+| `PUT` | `/api/v1/nature/recurring-commitments/renamed-candidates/{candidate_key}/review` | live | `{commitment_id, review_status: dismissed\|pending}` → `{candidate_key, commitment_id, review_status}`. 기각을 저장하고 복원 시 저장 행을 삭제한다. 없는 묶음이나 기각할 수 없는 후보는 404. |
 | `GET` | `/api/v1/nature/transactions/{id}` | live | Resolved axes, membership details, and precedence levels. `levels.category_commitment` and `inherited_category_commitment` identify the fallback value and donor bundle. `effective=false` (axes null) when outside the effective transaction view. |
 | `PUT` | `/api/v1/nature/transactions/{id}/commitment` | live | `{mode: rule\|explicit\|excluded, commitment_id?}` → updated transaction nature. Non-null `commitment_id` is required for explicit mode only. Missing bundle `404`. |
 | `PUT` | `/api/v1/nature/transactions/{id}/adjustability` | live | Transaction-level `{adjustability: protected\|adjustable}` (below fixed loan/installment links); `422` for 수입/이체; clears `necessity_conflict` |
@@ -316,6 +318,13 @@ T069 PR1 소속 계약:
 - `excluded`는 해당 규칙에 맞지만 전체 정기 지급에서 제외된 편집 가능 거래다. `overlaps`는 다른 규칙도 함께 맞는 편집 가능 거래다. `rule_winner_id`/ `rule_winner_label`은 직접 소속과 제외를 무시한 우선 규칙이며, `resolved_commitment_id`는 실제 결과(없으면 null)다. `excluded_count`와 `overlap_count`는 상세 조회에만 있다.
 - 쓰기는 유효 원화 지출에만 허용한다. 대출·할부 링크나 일회성 묶음 소속은 거절한다. 일회성 거래라도 기존 뷰가 소속으로 판정한 행은 조회에 남으며 `membership_eligible=false`다. 단건 설명의 `membership_mode`는 저장 상태, `commitment`는 실제 결과다. `matching_rule_commitments`는 편집 가능 거래에 대해서만 규칙 우선순위대로 반환한다.
 - 일괄 본문은 고유 양수 ID 1–1000개이며 미정의 필드를 거절한다. 부적격 거래가 있으면 단건·일괄 모두 `422`와 `detail={code: "recurring_membership_rejected", rejections: [{transaction_id, reason}]}`를 반환하고 전체 요청을 롤백한다. 이유 코드는 [상세 계약](backend-api-and-metrics-reference.md#direct-recurring-membership-t069-pr1)을 참고한다.
+
+T069 PR3 이름이 바뀐 결제 후보:
+
+- 월간 거래처 묶음(또는 주기 미설정이고 음수 원화 소속 지출이 두 달 이상 관측된 거래처 묶음)에 대해 결제수단 있는 과거 음수 원화 소속 지출이 2건 이상일 때만 제시한다. 후보는 묶음의 마지막 지불 이후, 소속 결제가 없는 달이며, 묶음의 종료일을 넘지 않는 유효 음수 원화 지출이다. 이미 연결되었거나 제외된 거래, 대출·할부·일회성 거래, 기존 거래처 규칙과 이름이 맞는 거래는 제시하지 않는다.
+- 정규화한 결제수단이 같고, 거래별 금액이 과거 중앙값의 ±10% 이내이며, 결제일이 기준일의 ±5일 이내여야 한다. 묶음·정규화 결제수단·정규화 거래처가 같은 후보를 하나로 묶고, 항목에 소속 대상 이름, 거래 ID와 상세, 관측 건수, 금액·결제일 비교 근거를 반환한다. 자세한 기준은 [계산 계약](backend-api-and-metrics-reference.md#renamed-payment-candidates-t069-pr3)을 참고한다.
+- `dismissed_count`는 같은 조회 범위에서 현재도 조건을 만족하는 기각 후보 수다. `include_dismissed=true`일 때만 응답 항목에도 기각 후보를 포함한다. 기각은 `recurring_candidate_reviews`에 저장되며 거래 ID 교체에 영향받지 않는다. 묶음을 삭제하면 기록도 삭제된다.
+- 채택은 사람이 기존 `POST …/{id}/members`로 거래 ID 전부를 한 번에 넣는 동작이다. 성공하면 새 소속 거래는 후보에서 제외된다. 후보 조회·기각·복원은 소속을 변경하거나 규칙을 만들지 않는다.
 
 ### Net Worth and Transfer Purpose (T061: 재무상태와 순자산 대조)
 

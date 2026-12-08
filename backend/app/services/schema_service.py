@@ -63,6 +63,11 @@ RAW_TABLE_DESCRIPTIONS = {
         "(category_commitment source) without changing membership. "
         "Write only via /api/v1/nature."
     ),
+    "recurring_candidate_reviews": (
+        "T069 human dismissals of renamed-payment candidates. Keys are scoped "
+        "to a recurring commitment and survive transaction re-uploads. No row "
+        "means pending. This table does not assign membership or create rules."
+    ),
     "category_adjustability_defaults": (
         "T056 per-category adjustability default (protected/adjustable); a null "
         "category_minor covers the whole major category. Lowest precedence."

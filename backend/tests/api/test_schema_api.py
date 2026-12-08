@@ -13,6 +13,7 @@ def test_expected_tables_exist() -> None:
         # T056 two-axis nature tables (new tables; no existing table altered).
         "category_adjustability_defaults",
         "recurring_commitments",
+        "recurring_candidate_reviews",
         "transaction_nature_overrides",
         # T061 human-set transfer purpose (new tables; no existing table altered).
         "transfer_purpose_overrides",
@@ -186,6 +187,19 @@ async def test_schema_endpoint_returns_tables(
     assert response.status_code == 200
     assert response.json()["tables"][0]["name"] == "app_settings"
     assert "transactions" in {table["name"] for table in response.json()["tables"]}
+    recurring_reviews = next(
+        table
+        for table in response.json()["tables"]
+        if table["name"] == "recurring_candidate_reviews"
+    )
+    assert "human dismissals" in recurring_reviews["description"]
+    assert {column["name"] for column in recurring_reviews["columns"]} == {
+        "candidate_key",
+        "commitment_id",
+        "review_status",
+        "created_at",
+        "updated_at",
+    }
     assert {view["name"] for view in response.json()["views"]} == {
         "vw_category_monthly_spend",
         "vw_asset_snapshot_canonical",

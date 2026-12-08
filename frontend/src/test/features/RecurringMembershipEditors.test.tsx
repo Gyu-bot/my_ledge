@@ -70,6 +70,7 @@ function setup(overrides: Partial<TransactionNature> = {}) {
     const path = parsed.pathname.replace(/^\/api\/v1/, '')
     if (typeof init.body === 'string') requests.push({ path, body: JSON.parse(init.body) as unknown })
     if (path === '/nature/recurring-commitments') return json({ items: [bundle], pending_confirmation_count: 0, merge_suggestions: [] })
+    if (path === '/nature/recurring-commitments/renamed-candidates') return json({ items: [], dismissed_count: 0 })
     if (path === '/nature/recurring-commitments/7/members') {
       if (init.method === 'POST') return json({ detail: { code: 'recurring_membership_rejected', rejections: [{ transaction_id: 25, reason: 'loan_linked' }] } }, 422)
       membersReads++
