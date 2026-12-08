@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
 import { formatSignedWon } from '../../ds/format'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -42,14 +43,14 @@ export function RecurringRenamedCandidates() {
   return (
     <details className="mb-3 rounded-lg border border-border bg-bg-inset px-3 py-2">
       <summary className="cursor-pointer text-caption font-medium text-text-primary">
-        이름이 바뀐 결제 후보{' '}
+        이름이 바뀐 정기 결제 후보{' '}
         {query.data && <Badge>검토 대기 {pendingCount}건</Badge>}
         {query.isError && <Badge variant="warn">불러오기 실패</Badge>}
       </summary>
       <div className="mt-2 flex flex-col gap-2">
         <p className="text-caption text-text-muted">이전 묶음과 결제수단·금액·결제일이 비슷한 거래입니다. 직접 넣기 전에는 소속이나 규칙이 바뀌지 않습니다.</p>
         {query.data && <label className="flex w-fit items-center gap-2 text-caption text-text-secondary">
-          <input type="checkbox" checked={showDismissed} onChange={(event) => setShowDismissed(event.target.checked)} />
+          <Checkbox checked={showDismissed} onCheckedChange={(checked) => setShowDismissed(checked === true)} />
           기각한 후보 보기 ({dismissedCount}건)
         </label>}
         {query.isLoading ? <ListSkeleton rows={2} /> : query.error ? (
@@ -57,7 +58,7 @@ export function RecurringRenamedCandidates() {
         ) : visible.length === 0 ? (
           <EmptyState message={query.isPlaceholderData ? '후보를 불러오는 중입니다.' : '표시할 후보가 없습니다.'} />
         ) : (
-          <ul aria-label="이름이 바뀐 결제 후보 목록" className="flex flex-col gap-2">
+          <ul aria-label="이름이 바뀐 정기 결제 후보 목록" className="flex flex-col gap-2">
             {visible.map((item) => {
               const dismissed = item.review_status === 'dismissed'
               const hasFailure = failure?.key === item.candidate_key
@@ -101,7 +102,7 @@ export function RecurringRenamedCandidates() {
                       <Button size="sm" disabled={!hasWrite || busy} onClick={() => void change(item, 'pending')}>복원</Button>
                     ) : (
                       <>
-                        <Button size="sm" variant="primary" disabled={!hasWrite || busy} onClick={() => void change(item, 'add')}>묶음에 넣기</Button>
+                        <Button size="sm" disabled={!hasWrite || busy} onClick={() => void change(item, 'add')}>묶음에 넣기</Button>
                         <Button size="sm" disabled={!hasWrite || busy} onClick={() => void change(item, 'dismissed')}>기각</Button>
                       </>
                     )}

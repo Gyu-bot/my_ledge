@@ -1,8 +1,8 @@
 import { writeErrorMessage } from '../analysis/text'
 import { useState } from 'react'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Field, TextInput, Toggle } from '../../ds/Field'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -46,7 +46,7 @@ function CandidateRow({ item }: { item: InstallmentPlanCandidate }) {
         <Field label="총 할부 횟수" hint="직접 입력 · 총 횟수는 추정하지 않습니다"><TextInput type="number" min={item.observed_count} max={120} required disabled={disabled} placeholder="총 횟수 입력" value={total} onChange={(event) => { setTotal(event.target.value); setConfirmed(false) }} /></Field>
       </div>
       <label className="flex items-start gap-2 text-caption text-text-secondary"><input type="checkbox" disabled={disabled || !valid} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>{item.observed_count}건의 관측 거래를 이 계획의 회차에 연결할 것을 확인했습니다.</span></label>
-      <div className="flex flex-wrap gap-2"><Button variant="primary" disabled={disabled || !valid || !confirmed} onClick={() => void save()}>계획 생성 및 {item.observed_count}건 연결</Button><Button variant="ghost" disabled={disabled} onClick={() => void setReview('not_installment')}>할부 아님</Button></div>
+      <div className="flex flex-wrap gap-2"><Button disabled={disabled || !valid || !confirmed} onClick={() => void save()}>계획 생성 및 {item.observed_count}건 연결</Button><Button variant="ghost" disabled={disabled} onClick={() => void setReview('not_installment')}>할부 아님</Button></div>
     </>}
   </div>
 }

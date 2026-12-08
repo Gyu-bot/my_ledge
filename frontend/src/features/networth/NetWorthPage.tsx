@@ -1,15 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import { Card } from '../../ds/Card'
+import { Card, CardContent } from '../../components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
+import { cn } from '../../lib/utils'
 import { Provenance } from '../../ds/Provenance'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { Sparkline } from '../../ds/Sparkline'
-import { Stat } from '../../ds/Stat'
 import { ChartSkeleton, ListSkeleton, StatSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { HBarList } from '../../ds/charts/HBarList'
-import { LineArea } from '../../ds/charts/LineArea'
 import { EM_DASH, formatDay, formatNetWon, formatPct, formatSignedWon, formatWonCompact } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import {
@@ -24,19 +24,16 @@ import {
 import { useEmergencyFund, useNetWorthIntervals } from '../../hooks/useNetWorth'
 import { useProfile } from '../../hooks/useProfile'
 import { useAnalyticsSettings } from '../../hooks/useSettings'
-import { DataStatusStrip } from '../analysis/DataStatusStrip'
+import { loadErrorMessage } from '../analysis/text'
+import { AssetLiquidityPanel } from './AssetLiquidityPanel'
+import { NetWorthCard } from './NetWorthCard'
+import { NetWorthTrend } from './NetWorthTrend'
 import { EmergencyFundCard } from './EmergencyFundCard'
 import { ReconciliationSection } from './ReconciliationSection'
 import type { SnapshotPair } from './pairs'
 import { SnapshotDatesCard } from './SnapshotDatesCard'
 import { monthlyPaymentEvidence, monthlyPaymentMissingLabel, monthlyPaymentSourceLabel } from './loanPresentation'
-import type { LiquidityTier, LoanKind, LoanRepaymentMethod, SnapshotComparisonMode } from '../../types/asset'
-
-const LIQUIDITY_LABEL: Record<LiquidityTier, string> = {
-  immediate: '즉시 사용',
-  near_liquid: '단기 현금화',
-  illiquid: '비유동',
-}
+import type { LoanKind, LoanRepaymentMethod, SnapshotComparisonMode } from '../../types/asset'
 
 const REPAYMENT_LABEL: Record<LoanRepaymentMethod, string> = {
   principal_interest: '원리금 균등',
@@ -63,6 +60,22 @@ function decimal(value: string | null | undefined): number | null {
   if (value == null) return null
   const parsed = parseFloat(value)
   return Number.isFinite(parsed) ? parsed : null
+}
+
+function SnapshotMetric({ label, value, badge, sub, subTone, className }: {
+  label: string; value: string; badge?: ReactNode; sub?: string; subTone?: 'good' | 'bad'; className?: string
+}) {
+  return (
+    <Card className={className}>
+      <CardContent className="p-3 sm:p-4">
+        <h2 className="text-caption font-medium text-muted-foreground">{label}</h2>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+          <span className="tnum break-words text-xl font-semibold sm:text-kpi">{value}</span>{badge}
+        </div>
+        {sub ? <p className={cn('tnum mt-1 text-caption', subTone === 'good' ? 'text-income' : subTone === 'bad' ? 'text-expense' : 'text-muted-foreground')}>{sub}</p> : null}
+      </CardContent>
+    </Card>
+  )
 }
 
 /** 재무상태 (Implentation-plan.md 3.1, Q5) — 스냅샷 순자산과 구성, 구간별 대조, 비상금 개월 수.
@@ -129,17 +142,11 @@ export function NetWorthPage() {
     return items.sort((a, b) => (decimal(b.balance) ?? 0) - (decimal(a.balance) ?? 0))
   }, [loans.data?.items, debtStrategy])
 
-  const liquidityTierTotals = useMemo(() => {
-    const totals = new Map<string, number>()
-    let unassigned = 0
-    for (const asset of snapshots.data?.asset_items ?? []) {
-      if (asset.side !== 'asset' || asset.snapshot_date !== latest?.snapshot_date || (decimal(asset.amount) ?? 0) < 0) continue
-      const amount = decimal(asset.amount) ?? 0
-      if (asset.liquidity_tier) totals.set(asset.liquidity_tier, (totals.get(asset.liquidity_tier) ?? 0) + amount)
-      else unassigned += 1
-    }
-    return { totals, unassigned }
-  }, [snapshots.data?.asset_items, latest?.snapshot_date])
+  const liquidityRows = (snapshots.data?.asset_items ?? []).filter(
+    (asset) => asset.side === 'asset' && asset.snapshot_date === latest?.snapshot_date && (decimal(asset.amount) ?? -1) >= 0,
+  )
+  const detailTab = searchParams.get('tab')
+  const tab = detailTab === 'investments' || detailTab === 'insurance' ? detailTab : 'loans'
 
   const creditHistory = (profile.data?.credit_score_history ?? [])
     .map((item) => item.credit_score_kcb)
@@ -150,7 +157,7 @@ export function NetWorthPage() {
   return (
     <>
       <PageHeader
-        title="재무상태"
+        title="자산·부채"
         controls={
           <SegmentedControl
             ariaLabel="스냅샷 비교 모드"
@@ -161,7 +168,7 @@ export function NetWorthPage() {
         }
         meta={
           currentSnapshot ? (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <span className="tnum rounded-sm border border-border bg-bg-inset px-2 py-0.5">
                 스냅샷 {currentSnapshot.snapshot_date}
               </span>
@@ -182,18 +189,16 @@ export function NetWorthPage() {
         }
       />
 
-      <DataStatusStrip />
-
       <div className="flex flex-col gap-4">
         {/* KPI */}
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-4 xl:gap-3" aria-label="자산·부채 핵심 지표">
           {kpiLoading ? (
             <>
               <StatSkeleton /><StatSkeleton /><StatSkeleton /><StatSkeleton />
             </>
           ) : (
             <>
-              <Stat
+              <SnapshotMetric
                 label="순자산"
                 className="border-t-2 border-t-accent"
                 value={netWorth != null ? formatNetWon(netWorth, { compact: true }) : EM_DASH}
@@ -208,9 +213,9 @@ export function NetWorthPage() {
                     ? `대비 ${formatSignedWon(decimal(compareData.delta.net_worth) ?? 0, { compact: true })} (${formatPct(compareData.delta.net_worth_pct != null ? compareData.delta.net_worth_pct * 100 : null)})`
                     : '비교 가능한 기준 스냅샷이 없습니다'
                 }
-                subTone={(decimal(compareData?.delta?.net_worth) ?? 0) >= 0 ? 'good' : 'bad'}
+                subTone={compareData?.delta ? (decimal(compareData.delta.net_worth) ?? 0) >= 0 ? 'good' : 'bad' : undefined}
               />
-              <Stat
+              <SnapshotMetric
                 label="총자산"
                 value={assetTotal != null ? formatWonCompact(assetTotal) : EM_DASH}
                 badge={
@@ -223,12 +228,12 @@ export function NetWorthPage() {
                   ) : undefined
                 }
               />
-              <Stat
+              <SnapshotMetric
                 label="총부채"
                 className="border-t-2 border-t-expense"
                 value={liabilityTotal != null ? formatWonCompact(liabilityTotal) : EM_DASH}
               />
-              <Stat
+              <SnapshotMetric
                 label="현금성 자산"
                 value={cashLike != null ? formatWonCompact(cashLike) : EM_DASH}
                 sub={emergencyMonths != null ? `월 보호 지급의 ${emergencyMonths.toFixed(2)}개월분` : '비상금 개월 수 계산 보류'}
@@ -237,7 +242,35 @@ export function NetWorthPage() {
           )}
         </div>
 
-        <SnapshotDatesCard data={intervals.data} isLoading={intervals.isLoading} error={intervals.error} onRetry={() => void intervals.refetch()} />
+        {/* 순자산 추이와 자산 구성 */}
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <NetWorthCard title="스냅샷 순자산 추이" meta="기록된 자산·부채 스냅샷 시계열">
+            {history.isLoading ? <ChartSkeleton height={220} /> :
+             history.error ? <ErrorState message={loadErrorMessage(history.error)} onRetry={() => void history.refetch()} /> :
+             history.data && history.data.items.length > 0 ? (
+               <NetWorthTrend points={history.data.items.map((point) => ({ date: point.snapshot_date, value: decimal(point.net_worth) }))} />
+             ) : <EmptyState message="스냅샷 데이터가 없습니다" actionLabel="가져오기" actionTo="/data/import" />}
+          </NetWorthCard>
+
+          <div className="flex flex-col gap-4">
+            <NetWorthCard title="자산·부채 구성" meta={breakdown.data?.snapshot_date ?? undefined}>
+              {breakdown.isLoading ? <ListSkeleton rows={5} /> :
+               breakdown.error ? <ErrorState message={loadErrorMessage(breakdown.error)} onRetry={() => void breakdown.refetch()} /> :
+               breakdown.data && breakdown.data.items.length > 0 ? (
+                 <HBarList
+                   items={breakdown.data.items.map((item) => ({
+                     label: `${item.side === 'asset' ? '자산' : '부채'} · ${item.category}`,
+                     amount: Math.abs(decimal(item.amount) ?? 0),
+                     color: item.side === 'asset' ? 'var(--ds-accent-fg)' : 'var(--ds-expense-fg)',
+                   }))}
+                 />
+               ) : <EmptyState message="구성 데이터가 없습니다" />}
+            </NetWorthCard>
+            {snapshots.isLoading ? <NetWorthCard title="유동성 등급별 자산"><ListSkeleton rows={3} /></NetWorthCard> :
+             snapshots.error ? <NetWorthCard title="유동성 등급별 자산"><ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} /></NetWorthCard> :
+             <AssetLiquidityPanel rows={liquidityRows} date={latest?.snapshot_date ?? null} />}
+          </div>
+        </div>
 
         <ReconciliationSection
           intervals={intervals.data}
@@ -248,229 +281,182 @@ export function NetWorthPage() {
           onSelect={selectPair}
         />
 
-        {/* 순자산 추이 + 구성/신용점수 */}
-        <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
-          <Card title="순자산 추이" meta="스냅샷 시계열">
-            {history.isLoading ? <ChartSkeleton height={220} /> :
-             history.error ? <ErrorState onRetry={() => void history.refetch()} /> :
-             history.data && history.data.items.length > 0 ? (
-               <LineArea
-                 ariaLabel="순자산 추이"
-                 points={history.data.items.map((point) => ({
-                   label: point.snapshot_date,
-                   value: decimal(point.net_worth) ?? 0,
-                 }))}
-               />
-             ) : <EmptyState message="스냅샷 데이터가 없습니다" actionLabel="가져오기" actionTo="/data/import" />}
-          </Card>
+        <SnapshotDatesCard data={intervals.data} isLoading={intervals.isLoading} error={intervals.error} onRetry={() => void intervals.refetch()} />
 
-          <div className="flex flex-col gap-4">
-            <Card title="순자산 구성" meta={breakdown.data?.snapshot_date ?? undefined}>
-              {breakdown.isLoading ? <ListSkeleton rows={5} /> :
-               breakdown.data && breakdown.data.items.length > 0 ? (
-                 <HBarList
-                   items={breakdown.data.items.map((item) => ({
-                     label: item.side === 'asset' ? item.category : `부채 · ${item.category}`,
-                     amount: Math.abs(decimal(item.amount) ?? 0),
-                     color: item.side === 'asset' ? 'var(--ds-accent-fg)' : 'var(--ds-expense-fg)',
-                   }))}
-                 />
-               ) : <EmptyState message="구성 데이터가 없습니다" />}
-            </Card>
-
-            {profile.data?.credit_score_kcb != null && (
-              <Card
-                title="신용점수 (KCB)"
-                meta={profile.data.snapshot_date ? `기준 ${formatDay(profile.data.snapshot_date)}` : undefined}
-              >
-                <div className="flex items-end justify-between gap-3">
-                  <div>
-                    <div className="tnum text-kpi text-text-primary">{profile.data.credit_score_kcb}</div>
-                    <div className="mt-1 flex items-center gap-1.5 text-caption text-text-muted">
-                      {[profile.data.age != null ? `${profile.data.age}세` : null, profile.data.gender]
-                        .filter(Boolean)
-                        .join(' · ') || EM_DASH}
-                      <Provenance
-                        title="프로필 출처"
-                        note="BankSalad 고객정보 스냅샷입니다. 이름·이메일은 저장하지 않습니다."
-                      />
-                    </div>
-                  </div>
-                  {creditHistory.length >= 2 && (
-                    <Sparkline values={creditHistory} width={140} height={36} label="신용점수 이력" />
-                  )}
-                </div>
-              </Card>
-            )}
-          </div>
-        </div>
-
-        {/* 비상금 개월 수 + 유동성 등급 */}
-        <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
           <EmergencyFundCard />
-          <Card
-            title="유동성 등급별 자산"
-            meta={
-              <>
-                {latest ? `자산 스냅샷 ${latest.snapshot_date} · 사람이 정한 등급 기준` : '사람이 정한 등급 기준'}
-                {liquidityTierTotals.unassigned > 0 ? ` · 등급을 정하지 않은 자산 ${liquidityTierTotals.unassigned}건` : ''}
-              </>
-            }
-            action={
-              <Link to="/data/assets" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
-                자산 메타 편집
-                <ArrowRight className="h-3 w-3" />
-              </Link>
-            }
-          >
-            {snapshots.isLoading ? <ListSkeleton rows={3} /> : (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {(['immediate', 'near_liquid', 'illiquid'] as LiquidityTier[]).map((tier) => (
-                  <div key={tier} className="rounded-md border border-border bg-bg-inset p-3">
-                    <div className="text-micro text-text-faint">{LIQUIDITY_LABEL[tier]}</div>
-                    <div className="tnum mt-1 text-label font-bold text-text-primary">
-                      {formatWonCompact(liquidityTierTotals.totals.get(tier) ?? 0)}
-                    </div>
+          {profile.data?.credit_score_kcb != null && (
+            <NetWorthCard
+              title="신용점수 (KCB)"
+              meta={profile.data.snapshot_date ? `기준 ${formatDay(profile.data.snapshot_date)}` : undefined}
+            >
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <div className="tnum text-kpi text-text-primary">{profile.data.credit_score_kcb}</div>
+                  <div className="mt-1 flex items-center gap-1.5 text-caption text-text-muted">
+                    {[profile.data.age != null ? `${profile.data.age}세` : null, profile.data.gender]
+                      .filter(Boolean)
+                      .join(' · ') || EM_DASH}
+                    <Provenance
+                      title="프로필 출처"
+                      note="BankSalad 고객정보 스냅샷입니다. 이름·이메일은 저장하지 않습니다."
+                    />
                   </div>
-                ))}
+                </div>
+                {creditHistory.length >= 2 && (
+                  <Sparkline values={creditHistory} width={140} height={36} label="신용점수 이력" />
+                )}
               </div>
-            )}
-          </Card>
-        </div>
-
-        {/* 대출 */}
-        <Card
-          title="대출"
-          meta={
-            loans.data
-              ? `총원금 ${formatWonCompact(decimal(loans.data.totals.principal) ?? 0)} · 잔액 ${formatWonCompact(decimal(loans.data.totals.balance) ?? 0)} · 정렬 ${
-                  debtStrategy === 'avalanche' ? '고금리순' : debtStrategy === 'snowball' ? '잔액 적은 순' : '잔액순'
-                }`
-              : undefined
-          }
-          action={
-            <Link to="/data/loans" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
-              대출 관리
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          }
-        >
-          {loans.isLoading ? <ListSkeleton rows={4} /> :
-           loans.error ? <ErrorState onRetry={() => void loans.refetch()} /> :
-           sortedLoans.length > 0 ? (
-             <div className="grid gap-3 xl:grid-cols-2">
-               {sortedLoans.map((loan, index) => {
-                 const principal = decimal(loan.principal)
-                 const balance = decimal(loan.balance)
-                 const progress = principal && balance != null && principal > 0 ? 1 - balance / principal : null
-                 return (
-                   <div key={loan.id ?? index} className="rounded-md border border-border bg-bg-inset p-3.5">
-                     <div className="flex items-start justify-between gap-3">
-                       <div className="min-w-0">
-                         <div className="truncate text-label font-semibold text-text-primary">{loan.product_name}</div>
-                         <div className="mt-0.5 text-caption text-text-muted">
-                           {[loan.lender, loan.loan_kind ? LOAN_KIND_LABEL[loan.loan_kind] : null].filter(Boolean).join(' · ')}
-                         </div>
-                       </div>
-                       <div className="text-right">
-                         <div className="tnum text-label font-bold text-expense">
-                           {balance != null ? formatWonCompact(balance) : EM_DASH}
-                         </div>
-                         <div className="tnum text-caption text-text-muted">
-                           {loan.interest_rate ? `${parseFloat(loan.interest_rate).toFixed(2)}%` : EM_DASH}
-                         </div>
-                       </div>
-                     </div>
-                     <div className="tnum mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-caption text-text-muted">
-                       <span className="flex items-center gap-1">
-                         월상환 {loan.monthly_payment != null ? formatWonCompact(decimal(loan.monthly_payment) ?? 0) : EM_DASH}
-                         <Provenance title="월상환액 출처" rows={[{ label: '출처', value: monthlyPaymentSourceLabel(loan) }]} note={[monthlyPaymentMissingLabel(loan), ...monthlyPaymentEvidence(loan)].filter(Boolean).join(' · ')} />
-                       </span>
-                       <span>상환 방식 {loan.repayment_method ? REPAYMENT_LABEL[loan.repayment_method] : '미정'}</span>
-                       <span>만기 {loan.maturity_date ?? EM_DASH}</span>
-                     </div>
-                     {progress != null && (
-                       <div className="mt-2.5">
-                         <div className="h-1.5 overflow-hidden rounded-sm bg-bg-surface">
-                           <div className="h-full rounded-sm bg-accent" style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }} />
-                         </div>
-                         <div className="tnum mt-1 text-micro text-text-faint">원금 대비 {formatPct(progress * 100, 0)} 상환</div>
-                       </div>
-                     )}
-                   </div>
-                 )
-               })}
-             </div>
-           ) : <EmptyState message="대출 데이터가 없습니다" />}
-        </Card>
-
-        {/* 투자 + 보험 */}
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Card title="뱅샐 스냅샷 투자 내역" meta={investments.data?.snapshot_date ? `뱅샐 스냅샷 ${investments.data.snapshot_date}` : undefined}>
-            {investments.isLoading ? <ListSkeleton rows={4} /> :
-             investments.data && investments.data.items.length > 0 ? (
-               <HBarList
-                 items={investments.data.items.map((item) => ({
-                   label: item.product_name,
-                   amount: decimal(item.market_value) ?? 0,
-                   sub: (
-                     <>
-                       {item.pct_of_investment_total != null ? `${formatPct(item.pct_of_investment_total * 100, 0)}` : EM_DASH}
-                       {item.return_rate != null ? (
-                         <span className={decimal(item.return_rate)! >= 0 ? 'text-income' : 'text-expense'}>
-                           {' '}{decimal(item.return_rate)! >= 0 ? '+' : ''}{parseFloat(item.return_rate).toFixed(1)}%
-                         </span>
-                       ) : null}
-                     </>
-                   ),
-                 }))}
-               />
-             ) : <EmptyState message="투자 데이터가 없습니다" />}
-          </Card>
-
-          {insurance.data && insurance.data.items.length > 0 ? (
-            <Card title="보험" meta={insurance.data.snapshot_date ?? undefined}>
-              <ul className="divide-y divide-border-subtle">
-                {insurance.data.items.map((contract) => (
-                  <li key={contract.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                    <div className="min-w-0">
-                      <div className="truncate text-label text-text-primary">{contract.product_name}</div>
-                      <div className="text-caption text-text-muted">
-                        {[contract.insurer, contract.contract_status, contract.maturity_date ? `만기 ${contract.maturity_date}` : null]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </div>
-                    </div>
-                    <span className="tnum shrink-0 text-caption text-text-secondary">
-                      {contract.total_paid != null ? `납입 ${formatWonCompact(decimal(contract.total_paid) ?? 0)}` : EM_DASH}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3">
-                <span className="flex items-center gap-1.5 text-caption text-text-muted">
-                  월 보험료 추정
-                  <Provenance
-                    title="월 보험료 추정"
-                    rows={insurance.data.monthly_premium_estimate.period
-                      ? [{ label: '기준 월', value: insurance.data.monthly_premium_estimate.period }]
-                      : []}
-                    note="최근 마감월의 보험 카테고리 순지출입니다. 사용자가 변경한 카테고리를 우선하며, 환급·취소는 차감합니다."
-                  />
-                </span>
-                <span className="tnum text-label font-semibold text-text-primary">
-                  {insurance.data.monthly_premium_estimate.amount != null
-                    ? formatNetWon(decimal(insurance.data.monthly_premium_estimate.amount) ?? 0)
-                    : EM_DASH}
-                </span>
-              </div>
-            </Card>
-          ) : (
-            <Card title="보험">
-              {insurance.isLoading ? <ListSkeleton rows={3} /> : <EmptyState message="보험 계약 스냅샷이 없습니다" />}
-            </Card>
+            </NetWorthCard>
           )}
         </div>
+
+        <Tabs value={tab} onValueChange={(value) => setSearchParams((current) => {
+          const next = new URLSearchParams(current)
+          if (value === 'loans') next.delete('tab')
+          else next.set('tab', value)
+          return next
+        }, { replace: true })}>
+          <TabsList aria-label="대출·투자·보험">
+            <TabsTrigger value="loans">대출</TabsTrigger>
+            <TabsTrigger value="investments">투자</TabsTrigger>
+            <TabsTrigger value="insurance">보험</TabsTrigger>
+          </TabsList>
+          <TabsContent value="loans" className="mt-2">
+            <NetWorthCard
+              title="대출"
+              meta={
+                loans.data
+                  ? `총원금 ${formatWonCompact(decimal(loans.data.totals.principal) ?? 0)} · 잔액 ${formatWonCompact(decimal(loans.data.totals.balance) ?? 0)} · 정렬 ${
+                      debtStrategy === 'avalanche' ? '고금리순' : debtStrategy === 'snowball' ? '잔액 적은 순' : '잔액순'
+                    }`
+                  : undefined
+              }
+              action={
+                <Link to="/data/loans" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
+                  대출 관리
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              }
+            >
+              {loans.isLoading ? <ListSkeleton rows={4} /> :
+               loans.error ? <ErrorState message={loadErrorMessage(loans.error)} onRetry={() => void loans.refetch()} /> :
+               sortedLoans.length > 0 ? (
+                 <div className="grid gap-3 xl:grid-cols-2">
+                   {sortedLoans.map((loan, index) => {
+                     const principal = decimal(loan.principal)
+                     const balance = decimal(loan.balance)
+                     const progress = principal && balance != null && principal > 0 ? 1 - balance / principal : null
+                     return (
+                       <div key={loan.id ?? index} className="rounded-md border border-border bg-bg-inset p-3.5">
+                         <div className="flex items-start justify-between gap-3">
+                           <div className="min-w-0">
+                             <div className="truncate text-label font-semibold text-text-primary">{loan.product_name}</div>
+                             <div className="mt-0.5 text-caption text-text-muted">
+                               {[loan.lender, loan.loan_kind ? LOAN_KIND_LABEL[loan.loan_kind] : null].filter(Boolean).join(' · ')}
+                             </div>
+                           </div>
+                           <div className="text-right">
+                             <div className="tnum text-label font-bold text-expense">
+                               {balance != null ? formatWonCompact(balance) : EM_DASH}
+                             </div>
+                             <div className="tnum text-caption text-text-muted">
+                               {loan.interest_rate ? `${parseFloat(loan.interest_rate).toFixed(2)}%` : EM_DASH}
+                             </div>
+                           </div>
+                         </div>
+                         <div className="tnum mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-caption text-text-muted">
+                           <span className="flex items-center gap-1">
+                             월상환 {loan.monthly_payment != null ? formatWonCompact(decimal(loan.monthly_payment) ?? 0) : EM_DASH}
+                             <Provenance title="월상환액 출처" rows={[{ label: '출처', value: monthlyPaymentSourceLabel(loan) }]} note={[monthlyPaymentMissingLabel(loan), ...monthlyPaymentEvidence(loan)].filter(Boolean).join(' · ')} />
+                           </span>
+                           <span>상환 방식 {loan.repayment_method ? REPAYMENT_LABEL[loan.repayment_method] : '미정'}</span>
+                           <span>만기 {loan.maturity_date ?? EM_DASH}</span>
+                         </div>
+                         {progress != null && (
+                           <div className="mt-2.5">
+                             <div className="h-1.5 overflow-hidden rounded-sm bg-bg-surface">
+                               <div className="h-full rounded-sm bg-accent" style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }} />
+                             </div>
+                             <div className="tnum mt-1 text-micro text-text-faint">원금 대비 {formatPct(progress * 100, 0)} 상환</div>
+                           </div>
+                         )}
+                       </div>
+                     )
+                   })}
+                 </div>
+               ) : <EmptyState message="대출 데이터가 없습니다" />}
+            </NetWorthCard>
+          </TabsContent>
+          <TabsContent value="investments" className="mt-2">
+            <NetWorthCard title="뱅샐 스냅샷 투자 내역" meta={investments.data?.snapshot_date ? `뱅샐 스냅샷 ${investments.data.snapshot_date}` : undefined}>
+              {investments.isLoading ? <ListSkeleton rows={4} /> :
+               investments.error ? <ErrorState message={loadErrorMessage(investments.error)} onRetry={() => void investments.refetch()} /> :
+               investments.data && investments.data.items.length > 0 ? (
+                 <HBarList
+                   items={investments.data.items.map((item) => ({
+                     label: item.product_name,
+                     amount: decimal(item.market_value) ?? 0,
+                     sub: (
+                       <>
+                         {item.pct_of_investment_total != null ? `${formatPct(item.pct_of_investment_total * 100, 0)}` : EM_DASH}
+                         {item.return_rate != null ? (
+                           <span className={decimal(item.return_rate)! >= 0 ? 'text-income' : 'text-expense'}>
+                             {' '}{decimal(item.return_rate)! >= 0 ? '+' : ''}{parseFloat(item.return_rate).toFixed(1)}%
+                           </span>
+                         ) : null}
+                       </>
+                     ),
+                   }))}
+                 />
+               ) : <EmptyState message="투자 데이터가 없습니다" />}
+            </NetWorthCard>
+          </TabsContent>
+          <TabsContent value="insurance" className="mt-2">
+            {insurance.data && insurance.data.items.length > 0 ? (
+              <NetWorthCard title="보험" meta={insurance.data.snapshot_date ?? undefined}>
+                <ul className="divide-y divide-border-subtle">
+                  {insurance.data.items.map((contract) => (
+                    <li key={contract.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                      <div className="min-w-0">
+                        <div className="truncate text-label text-text-primary">{contract.product_name}</div>
+                        <div className="text-caption text-text-muted">
+                          {[contract.insurer, contract.contract_status, contract.maturity_date ? `만기 ${contract.maturity_date}` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      </div>
+                      <span className="tnum shrink-0 text-caption text-text-secondary">
+                        {contract.total_paid != null ? `납입 ${formatWonCompact(decimal(contract.total_paid) ?? 0)}` : EM_DASH}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 flex items-center justify-between border-t border-border-subtle pt-3">
+                  <span className="flex items-center gap-1.5 text-caption text-text-muted">
+                    월 보험료 추정
+                    <Provenance
+                      title="월 보험료 추정"
+                      rows={insurance.data.monthly_premium_estimate.period
+                        ? [{ label: '기준 월', value: insurance.data.monthly_premium_estimate.period }]
+                        : []}
+                      note="최근 마감월의 보험 카테고리 순지출입니다. 사용자가 변경한 카테고리를 우선하며, 환급·취소는 차감합니다."
+                    />
+                  </span>
+                  <span className="tnum text-label font-semibold text-text-primary">
+                    {insurance.data.monthly_premium_estimate.amount != null
+                      ? formatNetWon(decimal(insurance.data.monthly_premium_estimate.amount) ?? 0)
+                      : EM_DASH}
+                  </span>
+                </div>
+              </NetWorthCard>
+            ) : (
+              <NetWorthCard title="보험">
+                {insurance.isLoading ? <ListSkeleton rows={3} /> : insurance.error ? <ErrorState message={loadErrorMessage(insurance.error)} onRetry={() => void insurance.refetch()} /> : <EmptyState message="보험 계약 스냅샷이 없습니다" />}
+              </NetWorthCard>
+            )}
+          </TabsContent>
+        </Tabs>
 
         <p className="text-caption text-text-muted">
           대출·할부·정기 지급의 월 부담과 남은 회차는{' '}

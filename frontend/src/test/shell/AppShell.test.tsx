@@ -1,61 +1,81 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { AppShell } from '../../shell/AppShell'
+import { hygieneFixture, readDataStatusFixture } from '../features/workbenchFixtures'
+
+vi.mock('../../hooks/useMetrics', () => ({
+  useReadDataStatus: () => ({ data: readDataStatusFixture() }),
+  useReadHygieneSummary: () => ({ data: hygieneFixture() }),
+}))
 
 function renderShell(initialPath = '/') {
+  localStorage.removeItem('ds-theme')
   const router = createMemoryRouter(
-    [
-      {
-        path: '/',
-        element: <AppShell />,
-        children: [
-          { index: true, element: <div>홈 컨텐츠</div> },
-          { path: 'data/inbox', element: <div>인박스 컨텐츠</div> },
-        ],
-      },
-    ],
+    [{
+      path: '/', element: <AppShell />,
+      children: [
+        { index: true, element: <div>홈 컨텐츠</div> },
+        { path: 'data/inbox', element: <div>인박스 컨텐츠</div> },
+        { path: 'data/installments', element: <div>할부 컨텐츠</div> },
+      ],
+    }],
     { initialEntries: [initialPath] },
   )
-  return render(<RouterProvider router={router} />)
+  render(<RouterProvider router={router} />)
+  return router
 }
 
 describe('AppShell', () => {
-  it('새 IA 내비게이션을 렌더한다 (분석 4 + 작업대 12)', () => {
-    renderShell()
-    const nav = screen.getByRole('navigation', { name: '주 메뉴' })
-    for (const label of ['월 결산', '지출 분석', '약정 현황', '재무상태', '작업대']) {
-      expect(within(nav).getByText(label)).toBeInTheDocument()
+  it('데스크톱과 모바일에서 동일한 5개 메뉴를 보이고 현재 작업대를 표시한다', () => {
+    renderShell('/data/inbox')
+    for (const name of ['주 메뉴', '하단 메뉴']) {
+      const nav = screen.getByRole('navigation', { name })
+      expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['홈', '지출 분석', '자산·부채', '약정', '거래·데이터'])
+      expect(within(nav).getByRole('link', { name: '거래·데이터' })).toHaveAttribute('aria-current', 'page')
+      expect(within(nav).getByRole('link', { name: '거래·데이터' })).toHaveAttribute('href', '/data')
     }
-    for (const label of ['홈', '지출', '신호']) {
-      expect(within(nav).queryByText(label)).not.toBeInTheDocument()
-    }
-    expect(within(nav).getByRole('link', { name: /월 결산/ })).toHaveAttribute('href', '/')
-    expect(within(nav).getByRole('link', { name: /지출 분석/ })).toHaveAttribute('href', '/analysis')
-    expect(within(nav).getByRole('link', { name: /약정 현황/ })).toHaveAttribute('href', '/commitments')
-    for (const label of ['분류', '거래', '기본값·정기 지급', '이체 목적', '대출', '할부', '자산 메타', '규칙', '자료 현황', '가져오기', '설정', '데이터 사전']) {
-      expect(within(nav).getByText(label)).toBeInTheDocument()
-    }
-    expect(within(nav).getByRole('link', { name: /자료 현황/ })).toHaveAttribute('href', '/data/status')
-    expect(within(nav).getByRole('link', { name: /기본값·정기 지급/ })).toHaveAttribute('href', '/data/nature')
-    expect(within(nav).getByRole('link', { name: /이체 목적/ })).toHaveAttribute('href', '/data/transfers')
-    expect(within(nav).getByRole('link', { name: /재무상태/ })).toHaveAttribute('href', '/net-worth')
-    expect(within(nav).queryByText('인박스')).not.toBeInTheDocument()
+    expect(screen.getByText('인박스 컨텐츠')).toBeInTheDocument()
   })
 
-  it('자식 라우트를 본문에 렌더한다', () => {
+  it('거래일 · 최신 스냅샷과 상이 · 미정 비중을 팝오버를 열기 전에 보여준다', () => {
     renderShell()
-    expect(screen.getByText('홈 컨텐츠')).toBeInTheDocument()
+    const bar = screen.getByRole('region', { name: '상단 자료 현황' })
+    expect(within(bar).getByText('2026-08-14')).toBeInTheDocument()
+    expect(within(bar).getByText('10.0%')).toBeInTheDocument()
+    const trigger = within(bar).getByRole('button', { name: /스냅샷 기준일.*2026-07-31.*상이/ })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(trigger)
+    const dates = screen.getByRole('dialog', { name: '종류별 스냅샷 기준일' })
+    for (const label of ['자산', '대출', '투자', '보험', '프로필']) expect(within(dates).getByText(label)).toBeInTheDocument()
+    expect(within(dates).getByText('2026-06-30')).toBeInTheDocument()
+    expect(within(dates).getAllByText('없음')).toHaveLength(3)
   })
 
-  it('API 키가 없으면 읽기 전용 표시를 1곳에 보여준다', () => {
+  it('정리 배지는 발생한 유형만 세고 팝오버에서 7개 개별 기준과 딥링크를 연다', () => {
+    const router = renderShell()
+    fireEvent.click(screen.getByRole('button', { name: /정리할 항목.*3개 유형/ }))
+    const popup = screen.getByRole('dialog', { name: '정리할 항목' })
+    expect(within(popup).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(popup).getByText('42 건')).toBeInTheDocument()
+    expect(within(popup).getByText('₩300,000 · 원화 순액')).toBeInTheDocument()
+    expect(within(popup).getAllByText('기준일 2026-08-14')).toHaveLength(7)
+    const installment = within(popup).getByRole('link', { name: '할부 연결 미확인' })
+    fireEvent.click(installment)
+    expect(router.state.location).toMatchObject({ pathname: '/data/installments', search: '?tab=links&linked=unlinked&unconfirmed_only=1' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('API 키가 없어도 가져오기 화면으로 갈 수 있고 읽기 전용임을 알린다', () => {
     renderShell()
     expect(screen.getByText('읽기 전용')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '엑셀 업데이트' })).toHaveAttribute('href', '/data/import')
   })
 
-  it('테마 토글 버튼이 있다 (다크 기본)', () => {
+  it('다크 기본에서 테마를 전환할 수 있다', () => {
     renderShell()
-    expect(screen.getByRole('button', { name: '라이트 테마로 전환' })).toBeInTheDocument()
     expect(document.documentElement.dataset.theme).toBe('dark')
+    fireEvent.click(screen.getAllByRole('button', { name: '라이트 테마로 전환' })[0])
+    expect(document.documentElement.dataset.theme).toBe('light')
   })
 })

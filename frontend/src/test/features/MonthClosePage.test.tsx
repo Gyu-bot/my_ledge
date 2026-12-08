@@ -6,7 +6,7 @@ import { MonthClosePage } from '../../features/monthclose/MonthClosePage'
 import type { MonthlyProjection } from '../../types/incomeProjection'
 import type { SpendCubeQuery } from '../../types/metrics'
 import type { TransactionListParams, TransactionResponse } from '../../types/transaction'
-import { readDataStatusFixture } from './workbenchFixtures'
+import { commitmentsFixture, hygieneFixture, readDataStatusFixture } from './workbenchFixtures'
 import { projectionFixture } from './projectionFixtures'
 import {
   accuracyFixture,
@@ -60,8 +60,13 @@ function tx(id: number, merchant: string, category: string, amount: number, type
   } as TransactionResponse
 }
 
-vi.mock('../../ds/charts/CashflowChart', () => ({
-  CashflowChart: ({ items }: { items: { period: string }[] }) => <div data-testid="trend-chart">{items.map((item) => item.period).join(',')}</div>,
+vi.mock('../../components/ui/chart', () => ({
+  ChartContainer: () => <div data-testid="trend-chart" />,
+  ChartTooltip: () => null,
+  ChartTooltipContent: () => null,
+}))
+vi.mock('../../hooks/useAssets', () => ({
+  useNetWorthHistory: () => query({ items: [{ snapshot_date: '2026-06-30', net_worth: '1000000' }, { snapshot_date: '2026-07-31', net_worth: '1600000' }] }),
 }))
 
 vi.mock('../../hooks/useTransactions', () => ({
@@ -77,6 +82,8 @@ vi.mock('../../hooks/useTransactions', () => ({
 
 vi.mock('../../hooks/useMetrics', () => ({
   useDataStatus: () => statusState,
+  useCommitments: () => query(commitmentsFixture()),
+  useReadHygieneSummary: () => query(hygieneFixture()),
   useMonthProjection: () => dashboardState,
   useReadDataStatus: () => query(coverageState),
   useMonthlyFlow: () => flowState,
@@ -142,6 +149,13 @@ function renderPage(path = '/') {
   )
 }
 
+function expandForecast() {
+  const button = screen.getByRole('button', { name: /진행월 관측 누적/ })
+  expect(button).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(button)
+  expect(button).toHaveAttribute('aria-expanded', 'true')
+}
+
 describe('MonthClosePage — 월 결산', () => {
   it('서버가 준 잔여율을 그대로 표시하며 금액에서 다시 계산하지 않는다', () => {
     flowState = query({
@@ -152,34 +166,35 @@ describe('MonthClosePage — 월 결산', () => {
       ],
     })
     renderPage()
-    expect(screen.getByText('12.3%')).toBeInTheDocument()
-    expect(screen.queryByText('45.0%')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/12.3%/).length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('region', { name: '핵심 지표' })).queryByText(/잔여율 45.0%/)).not.toBeInTheDocument()
+    expandForecast()
     const progress = screen.getByRole('list', { name: '2026-08 관측 누적' })
     expect(within(progress).queryByText('현금 잔여율')).not.toBeInTheDocument()
   })
 
-  it('첫 화면은 가장 최근 마감월의 월 흐름표다', () => {
+  it('KPI·차트·정리 목록을 최근 마감월 흐름표 앞에 배치한다', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '월 결산' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '홈' })).toBeInTheDocument()
     expect(screen.getByText('2026년 7월 월 흐름표')).toBeInTheDocument()
     const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
     expect(within(table).getByRole('button', { name: /수입 ₩1,000,000/ })).toBeInTheDocument()
     expect(within(table).getByRole('button', { name: /총지급 \(약정 \+ 수시 \+ 미정\) ₩550,000/ })).toBeInTheDocument()
     expect(within(table).getByRole('button', { name: /잔여 \(수입 − 총지급\) \+₩450,000/ })).toBeInTheDocument()
     expect(within(table).getByRole('button', { name: /목적 미정 이체 -₩20,000/ })).toBeInTheDocument()
-    expect(screen.getByText('45.0%')).toBeInTheDocument()
+    expect(screen.getAllByText(/45.0%/).length).toBeGreaterThan(0)
+    for (const item of [screen.getByRole('region', { name: '핵심 지표' }), screen.getByTestId('trend-chart'), screen.getByRole('heading', { name: '업로드 후 정리 체크리스트' })]) {
+      expect(item.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(screen.getByRole('link', { name: '할부 연결 미확인' })).toHaveAttribute('href', '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
   })
 
-  it('머리에 자료 현황(거래 기준일, 종류별 스냅샷 기준일, 미정 비중)을 둔다', () => {
+  it('순자산 직전 스냅샷 차이와 월 약정 부담의 근거를 표시한다', () => {
     renderPage()
-    const status = screen.getByRole('region', { name: '자료 현황' })
-    expect(within(status).getByText('2026년 8월 14일')).toBeInTheDocument()
-    expect(within(status).getByText('자산 2026-07-31')).toBeInTheDocument()
-    expect(within(status).getByText('대출 2026-06-30')).toBeInTheDocument()
-    expect(within(status).getByText('투자 없음')).toBeInTheDocument()
-    expect(within(status).getByText('2026년 7월 11.8%')).toBeInTheDocument()
-    expect(within(status).getByText('전체 기간 10.0%')).toBeInTheDocument()
-    expect(within(status).getByText(/원화가 아닌 거래 1건/)).toBeInTheDocument()
+    const kpis = screen.getByRole('region', { name: '핵심 지표' })
+    expect(within(kpis).getByText(/스냅샷 기준일 2026-07-31 · 직전 대비 \+₩60만/)).toBeInTheDocument()
+    expect(within(kpis).getByText('기록된 진행 중 약정 기준')).toBeInTheDocument()
+    expect(within(kpis).getByText(/미정 비중 11.8%/)).toBeInTheDocument()
   })
 
   it('URL의 month로 다른 마감월을 고를 수 있고, 진행월은 고를 수 없다', () => {
@@ -193,6 +208,9 @@ describe('MonthClosePage — 월 결산', () => {
 
   it('진행월 관측 누적과 월말 전망을 서로 다른 영역에 나눠 보이고 비율은 내지 않는다', () => {
     renderPage()
+    expect(screen.getByRole('button', { name: /진행월 관측 누적.*\+₩225,000.*전망 산출 가능/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: '월말 전망 값' })).not.toBeInTheDocument()
+    expandForecast()
     const observed = screen.getByRole('list', { name: '2026-08 관측 누적' })
     expect(within(observed).getByRole('button', { name: /수입 ₩500,000/ })).toBeInTheDocument()
     expect(within(observed).getByRole('button', { name: /총지급 ₩275,000/ })).toBeInTheDocument()
@@ -214,6 +232,7 @@ describe('MonthClosePage — 월 결산', () => {
 
   it('지난 마감월 되짚기 오차를 기준일 구간별로 보인다', () => {
     renderPage()
+    expandForecast()
     const table = screen.getByRole('table', { name: '지난 마감월 되짚기 오차' })
     expect(within(table).getByText('지금 구간')).toBeInTheDocument()
     expect(within(table).getByText('-₩120,000')).toBeInTheDocument()
@@ -226,6 +245,7 @@ describe('MonthClosePage — 월 결산', () => {
       data: { ...inProgressProjection(), projected_month_end_net: null, expected_remaining_expense: null, missing_reasons: ['변동 지출 기준 달이 부족함'] },
     })
     renderPage()
+    expandForecast()
     const result = screen.getByRole('region', { name: '월말 전망 값' })
     expect(within(result).getByText('전망 보류')).toBeInTheDocument()
     expect(within(result).getByText('보류 이유')).toBeInTheDocument()
@@ -237,6 +257,7 @@ describe('MonthClosePage — 월 결산', () => {
     accuracyState = failed('503: down')
     renderPage()
     expect(screen.getByRole('list', { name: '2026-07 월 흐름표' })).toBeInTheDocument()
+    expandForecast()
     expect(screen.getByText(/지난 오차: 데이터베이스 조회가 실패했습니다/)).toBeInTheDocument()
   })
 
@@ -287,10 +308,10 @@ describe('MonthClosePage — 월 결산', () => {
 
   it('최근 12개월 추이에서 자료 없는 달과 가져오기 전 달을 0원과 구분한다', () => {
     renderPage()
-    expect(screen.getByTestId('trend-chart')).toHaveTextContent('2026-06,2026-07,2026-08')
+    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
     const table = screen.getByRole('table', { name: '최근 12개월 월 흐름' })
     expect(within(table).getAllByText('자료 없음').length).toBe(5)
-    expect(within(table).getAllByText('가져오기 전').length).toBe(4)
+    expect(within(table).getAllByText(/자료 없음 · 가져오기 전/).length).toBe(5)
     fireEvent.click(within(table).getByRole('button', { name: '2026-06' }))
     expect(screen.getByText('2026년 6월 월 흐름표')).toBeInTheDocument()
   })
@@ -303,6 +324,7 @@ describe('MonthClosePage — 월 결산', () => {
       left_out: [{ component: 'loan', key: '1', name: '샘플 대출', reason_code: 'no_expense_line_in_recent_month', reason: '관측된 지출 줄이 없어 더하지 않았습니다.' }],
     } } })
     renderPage()
+    expandForecast()
     expect(screen.getByText('전체 전망 아님')).toBeInTheDocument()
     expect(screen.getByText(/반영 가능한 항목의 부분 합계/)).toBeInTheDocument()
     expect(screen.getByText(/전망 기준일: 2026년 8월 14일/)).toBeInTheDocument()
@@ -316,6 +338,7 @@ describe('MonthClosePage — 월 결산', () => {
       { ...readDataStatusFixture().data.periods[0], data_coverage: 'no_transactions_observed' },
     ] })
     renderPage()
+    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
     const table = screen.getByRole('table', { name: '최근 12개월 월 흐름' })
     expect(within(table).getByText('월중 시작 · 월초 자료 없음')).toBeInTheDocument()
     expect(within(table).getByText('거래 기록 없음 · 추정')).toBeInTheDocument()
@@ -326,7 +349,7 @@ describe('MonthClosePage — 월 결산', () => {
     renderPage()
     const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
     fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
-    expect(screen.getByText(/기준 기간: 2026-01, 2026-02/)).toBeInTheDocument()
+    expect(within(table).getByText(/기준 기간: 2026-01, 2026-02/)).toBeInTheDocument()
     expect(screen.getByText('최근 6개 마감월 중앙값 ₩50,000 · 차이 +₩10,000')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: '비교 기준' }), { target: { value: 'previous_month' } })
     expect(comparisonCalls).toContainEqual({ period: '2026-07', baseline: 'previous_month' })

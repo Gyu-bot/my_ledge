@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card } from '../../ds/Card'
-import { Button } from '../../ds/Button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { Button } from '../../components/ui/button'
 import { Field, TextInput, Toggle } from '../../ds/Field'
 import { EmptyState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
@@ -54,7 +54,7 @@ export function RulesPage() {
         </div>
       </Card>
       <Card title="거래처 정규화 규칙" meta="원본 설명의 패턴 → 분석용 거래처 · 수동 수정값은 보존"
-        action={<Button variant="primary" disabled={!hasWrite || applyAlias.isPending} onClick={() => void applyAliases()}>일괄 적용</Button>} bodyClassName="p-0">
+        action={<Button disabled={!hasWrite || applyAlias.isPending} onClick={() => void applyAliases()}>일괄 적용</Button>} bodyClassName="p-0">
         <div className="flex flex-wrap items-end gap-2 border-b border-border-subtle px-4 py-3">
           <Field label="포함 패턴"><TextInput className="w-40" value={aliasPattern} onChange={(event) => setAliasPattern(event.target.value)} /></Field>
           <Field label="정규 거래처"><TextInput className="w-40" value={normalized} onChange={(event) => setNormalized(event.target.value)} /></Field>

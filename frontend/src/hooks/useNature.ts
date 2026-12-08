@@ -181,61 +181,6 @@ export function useDeleteTransferPurposeRule() {
   })
 }
 
-export interface BulkProgress {
-  done: number
-  total: number
-}
-
-export interface BulkResult {
-  applied: number[]
-  failed: number[]
-}
-
-/**
- * 기존 작업대의 부분 성공 워크플로. 전부 성공 또는 실패가 필요한 화면은 useBulkSetAdjustability를 사용한다.
- * value=null이면 거래 단위 값을 지워 약정·카테고리 기본값이 다시 적용되게 한다.
- * 실패한 거래는 따로 돌려주고, 이미 쓴 거래는 되돌리지 않는다.
- */
-export function useBulkTransactionAdjustability() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async ({
-      ids,
-      value,
-      onProgress,
-      concurrency = 6,
-    }: {
-      ids: number[]
-      value: AdjustabilityValue | null
-      onProgress?: (progress: BulkProgress) => void
-      concurrency?: number
-    }): Promise<BulkResult> => {
-      const applied: number[] = []
-      const failed: number[] = []
-      let cursor = 0
-      let done = 0
-      async function worker() {
-        while (cursor < ids.length) {
-          const id = ids[cursor]
-          cursor += 1
-          try {
-            if (value === null) await natureApi.clearTransactionAdjustability(id)
-            else await natureApi.setTransactionAdjustability(id, value)
-            applied.push(id)
-          } catch {
-            failed.push(id)
-          }
-          done += 1
-          onProgress?.({ done, total: ids.length })
-        }
-      }
-      await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()))
-      return { applied, failed }
-    },
-    onSettled: () => invalidateLedger(qc, 'nature'),
-  })
-}
-
 export function useMergeRecurringCommitments() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (data: RecurringCommitmentMergeRequest) => natureApi.mergeCommitments(data), onSuccess: () => invalidateLedger(qc, 'nature') })

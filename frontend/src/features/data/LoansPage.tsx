@@ -2,9 +2,9 @@ import { writeErrorMessage } from '../analysis/text'
 import { useState } from 'react'
 import { LoanCandidateCard } from '../workbench/LoanCandidateCard'
 import { LoanRulePrompt, type LoanRuleTarget } from '../workbench/LoanRulePrompt'
-import { Card } from '../../ds/Card'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
+import { Button } from '../../components/ui/button'
 import { BulkBar } from '../../ds/BulkBar'
 import { Field, Select, TextInput, Toggle } from '../../ds/Field'
 import { Pagination } from '../../ds/Pagination'
@@ -214,7 +214,7 @@ function AccountsTab() {
                   <Field label="월상환액 산정"><Select disabled={!hasWrite || isSaving || loan?.id == null} value={draft.monthly_payment_mode} onChange={(e) => editDraft(account, loan, { monthly_payment_mode: e.target.value as 'automatic' | 'manual', ...(e.target.value === 'manual' ? { monthly_payment: draft.monthly_payment } : {}) })}><option value="automatic">자동 추정</option><option value="manual">수동 입력</option></Select></Field>
                   <Field label="수동 월상환액" hint={invalidPayment ? '수동 월상환액을 0원 이상 입력하세요' : undefined}><TextInput aria-invalid={invalidPayment || undefined} type="number" min={0} className="w-32" disabled={!hasWrite || isSaving || loan?.id == null || draft.monthly_payment_mode === 'automatic'} value={draft.monthly_payment} onChange={(e) => editDraft(account, loan, { monthly_payment: e.target.value, monthly_payment_mode: 'manual' })} /></Field>
                   <Field label="상환 방식"><Select disabled={!hasWrite || isSaving || loan?.id == null} value={draft.repayment_method} onChange={(e) => editDraft(account, loan, { repayment_method: e.target.value as LoanRepaymentMethod | 'automatic' })}><option value="automatic">자동 · 대출 성격 기준</option>{(Object.entries(REPAYMENT_METHOD_LABEL) as [LoanRepaymentMethod, string][]).map(([v, l]) => <option key={v} value={v}>수동 · {l}</option>)}</Select></Field>
-                  <Button variant="primary" disabled={!hasWrite || isSaving || invalidPayment || Object.keys(changes).length === 0} onClick={() => void save(account)}>저장</Button>
+                  <Button disabled={!hasWrite || isSaving || invalidPayment || Object.keys(changes).length === 0} onClick={() => void save(account)}>저장</Button>
                   <Button variant={account.is_hidden ? 'secondary' : 'ghost'} disabled={!hasWrite || updateMeta.isPending} onClick={() => void setHidden(account, !account.is_hidden)}>
                     {account.is_hidden ? '다시 표시' : '숨김'}
                   </Button>
@@ -286,7 +286,7 @@ function LinksTab() {
 
   return (
     <>
-      <Card title="대출 상환 거래 필터" action={<div className="flex gap-2"><Button variant="primary" onClick={() => { setApplied(filter); setPage(1); setSelected(new Set()) }}>적용</Button><Button variant="ghost" onClick={() => { setFilter({ search: '', linked: 'all', account: '', repayment: '' }); setApplied({ search: '', linked: 'all', account: '', repayment: '' }); setPage(1) }}>초기화</Button></div>}>
+      <Card title="대출 상환 거래 필터" action={<div className="flex gap-2"><Button onClick={() => { setApplied(filter); setPage(1); setSelected(new Set()) }}>적용</Button><Button variant="ghost" onClick={() => { setFilter({ search: '', linked: 'all', account: '', repayment: '' }); setApplied({ search: '', linked: 'all', account: '', repayment: '' }); setPage(1) }}>초기화</Button></div>}>
         <div className="flex flex-wrap items-center gap-2">
           <input className={`${inputCls} w-40`} placeholder="거래처·설명·계좌 검색" value={filter.search} onChange={(e) => setFilter((f) => ({ ...f, search: e.target.value }))} />
           <Select className={inputCls} value={filter.linked} onChange={(e) => setFilter((f) => ({ ...f, linked: e.target.value as LoanLinkStateFilter }))} aria-label="연결 상태"><option value="all">연결 상태 전체</option><option value="linked">연결됨</option><option value="unlinked">미연결</option></Select>
@@ -340,7 +340,7 @@ function LinksTab() {
       <BulkBar count={selected.size} onClear={() => { setSelected(new Set()); setLinkAccount('') }}>
         <Select className="text-caption" aria-label="연결 대출 계좌" value={linkAccount} onChange={(e) => setLinkAccount(e.target.value)}><option value="">— 계좌 선택 —</option>{accounts.data?.items.map((a) => <option key={accountValue(a)} value={accountValue(a)}>{a.display_name}</option>)}</Select>
         <Select className="text-caption" aria-label="상환 성격" value={linkRepayment} onChange={(e) => setLinkRepayment(e.target.value as LoanRepaymentType)}><option value="mixed">원리금</option><option value="interest">이자</option><option value="principal">원금</option><option value="unknown">미정</option></Select>
-        <Button variant="primary" disabled={!hasWrite || !linkAccount || link.isPending} onClick={() => void connect()}>대출 연결</Button>
+        <Button disabled={!hasWrite || !linkAccount || link.isPending} onClick={() => void connect()}>대출 연결</Button>
       </BulkBar>
     </>
   )
@@ -382,7 +382,7 @@ function RulesTab() {
   void filterOptions
 
   return (
-    <Card title="대출 매칭 규칙" meta="거래처/원본 설명 정확 일치 → 대출 계좌 · 수동 연결은 덮지 않음" action={<Button variant="primary" disabled={!hasWrite || apply.isPending} onClick={() => void applyAll()}>일괄 적용</Button>} bodyClassName="p-0">
+    <Card title="대출 매칭 규칙" meta="거래처/원본 설명 정확 일치 → 대출 계좌 · 수동 연결은 덮지 않음" action={<Button disabled={!hasWrite || apply.isPending} onClick={() => void applyAll()}>일괄 적용</Button>} bodyClassName="p-0">
       <div className="flex flex-wrap items-end gap-2 border-b border-border-subtle px-4 py-3">
         <Field label="매칭 기준"><Select value={matchField} onChange={(e) => setMatchField(e.target.value as LoanMerchantRuleMatchField)}><option value="merchant">분석용 거래처</option><option value="description">원본 설명</option></Select></Field>
         <Field label="매칭 값"><TextInput className="w-44" value={matchValue} onChange={(e) => setMatchValue(e.target.value)} /></Field>

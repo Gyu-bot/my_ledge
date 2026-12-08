@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { NetWorthPage } from '../../features/networth/NetWorthPage'
+import { assetApi } from '../../api/assets'
 import type { EmergencyFundResponse, NetWorthReconciliationResponse } from '../../types/netWorth'
 import { dataStatusFixture } from './metricsFixtures'
 import { emergencyFundFixture, intervalsFixture, reconciliationFixture } from './netWorthFixtures'
@@ -16,6 +18,7 @@ const state = vi.hoisted(() => ({
   reconciliation: null as unknown,
   reconciliationError: null as Error | null,
   emergency: null as unknown,
+  hasWrite: false,
   pairs: [] as Array<{ start_date: string; end_date: string } | null>,
   txParams: [] as unknown[],
 }))
@@ -49,7 +52,9 @@ vi.mock('../../hooks/useTransactions', () => ({
   },
 }))
 
-vi.mock('../../hooks/useAssets', () => ({
+vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => state.hasWrite }))
+vi.mock('../../hooks/useAssets', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../hooks/useAssets')>(),
   useAssetSnapshots: () =>
     query({
       items: [{ snapshot_date: '2026-06-07', asset_total: '684000000', liability_total: '263000000', net_worth: '421000000' }],
@@ -151,23 +156,44 @@ function LocationProbe() {
 }
 
 function renderPage(path = '/net-worth') {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/net-worth" element={<><NetWorthPage /><LocationProbe /></>} />
-      </Routes>
-    </MemoryRouter>,
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  const result = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/net-worth" element={<><NetWorthPage /><LocationProbe /></>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+  return { ...result, client }
+}
+
+function expandReconciliation() {
+  const button = screen.queryByRole('button', { name: '대조 상세 보기' })
+  if (button) fireEvent.click(button)
 }
 
 function equation() {
+  expandReconciliation()
   return screen.getByRole('region', { name: '순자산 변동 대조식' })
 }
+
+// jsdom has no layout; render the actual Recharts SVG against a measured host.
+beforeEach(() => {
+  const measure = HTMLElement.prototype.getBoundingClientRect
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('recharts-responsive-container') ? new DOMRect(0, 0, 400, 240) : measure.call(this)
+  })
+})
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('NetWorthPage (재무상태)', () => {
   beforeEach(() => {
     state.reconciliation = reconciliationFixture('complete')
     state.reconciliationError = null
+    state.hasWrite = false
     state.emergency = emergencyFundFixture()
     state.pairs = []
     state.txParams = []
@@ -175,11 +201,71 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('KPI: 순자산/총자산(음수 자산 제외 ⓘ)/총부채/현금성 — 현금성은 비상금 응답에서', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '재무상태' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '자산·부채' })).toBeInTheDocument()
     expect(screen.getAllByText('₩4.21억').length).toBeGreaterThan(0)
     expect(screen.getByText('₩6.84억')).toBeInTheDocument()
     expect(screen.getByLabelText('총자산 계산 기준 근거 보기')).toBeInTheDocument()
     expect(screen.getByText('월 보호 지급의 2.50개월분')).toBeInTheDocument()
+  })
+
+  it('KPI와 스냅샷 차트를 대조보다 위에 렌더하고 날짜별 값을 표로 제공한다', () => {
+    renderPage()
+    const kpis = screen.getByLabelText('자산·부채 핵심 지표')
+    expect(within(kpis).getAllByRole('heading')).toHaveLength(4)
+    const trend = screen.getByRole('heading', { name: '스냅샷 순자산 추이' }).closest('section')!
+    expect(trend.querySelector('.recharts-surface')).not.toBeNull()
+    fireEvent.click(within(trend).getByText('스냅샷별 순자산 금액 보기'))
+    expect(within(trend).getByRole('table', { name: '스냅샷 순자산 추이' })).toHaveTextContent('2026-05-01₩394,000,000')
+    expect(trend.compareDocumentPosition(screen.getByRole('heading', { name: '순자산 대조' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('인라인 유동성 수정은 변경한 필드만 보내고 상태바와 비상금을 무효화한다', async () => {
+    state.hasWrite = true
+    const patch = vi.spyOn(assetApi, 'patchAssetLiquidity').mockResolvedValue({
+      id: 2, product_name: '아파트', category: '부동산', amount: '650000000', side: 'asset',
+      liquidity_tier: 'illiquid', is_cash_equivalent: false, snapshot_date: '2026-06-07',
+    })
+    const { client } = renderPage()
+    const keys = [['assets', 'snapshots'], ['metrics', 'net-worth', 'emergency-fund'], ['read', 'hygiene-summary'], ['read', 'data-status']]
+    for (const key of keys) client.setQueryData(key, { synthetic: true })
+    fireEvent.click(screen.getByText('자산별 유동성 편집 · 2건'))
+    const save = screen.getByRole('button', { name: '아파트 유동성 저장' })
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByRole('combobox', { name: '아파트 유동성 등급' }), { target: { value: 'illiquid' } })
+    fireEvent.change(screen.getByRole('combobox', { name: '아파트 현금성 자산' }), { target: { value: 'exclude' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(2, { liquidity_tier: 'illiquid', is_cash_equivalent: false }))
+    await waitFor(() => {
+      for (const key of keys) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    })
+  })
+
+  it('읽기 전용이면 인라인 쓰기 컨트롤을 비활성화한다', () => {
+    const patch = vi.spyOn(assetApi, 'patchAssetLiquidity')
+    renderPage()
+    fireEvent.click(screen.getByText('자산별 유동성 보기 · 2건'))
+    expect(screen.getByRole('combobox', { name: '아파트 유동성 등급' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: '아파트 현금성 자산' })).toBeDisabled()
+    const save = screen.getByRole('button', { name: '아파트 유동성 저장' })
+    expect(save).toBeDisabled()
+    fireEvent.click(save)
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('상세가 닫혀 있어도 대조 보류·잠정·차이·기준일 불일치를 표시한다', () => {
+    const data = reconciliationFixture('snapshot_dates_mismatched')
+    state.reconciliation = { ...data, items: { ...data.items!, investment_valuation_change_provisional: true, investment_valuation_change_provisional_reason: '합성 잠정 사유' } }
+    renderPage()
+    expect(screen.getByRole('button', { name: '대조 상세 보기' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('region', { name: '순자산 변동 대조식' })).not.toBeInTheDocument()
+    expect(screen.getByText('기준일 불일치')).toBeVisible()
+    const summary = screen.getByRole('group', { name: '순자산 대조 요약' })
+    expect(summary).toHaveTextContent(/설명되지 않는 차이 계산 보류/)
+    expect(summary).toHaveTextContent(/잠정.*합성 잠정 사유/)
+    expandReconciliation()
+    expect(equation()).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '대조 상세 접기' }))
+    expect(summary).toBeVisible()
   })
 
   it('비교 모드 선택과 비교 메타를 보여준다', () => {
@@ -188,12 +274,18 @@ describe('NetWorthPage (재무상태)', () => {
     expect(screen.getByText(/2026-05-01 대비/)).toBeInTheDocument()
   })
 
-  it('신용점수, 투자, 보험 스냅샷을 그대로 보인다', () => {
-    renderPage()
+  it('신용점수와 대출·투자·보험 탭을 보이고 구간 주소를 유지한다', () => {
+    renderPage('/net-worth?start=2026-05-31&end=2026-06-30')
     expect(screen.getByText('신용점수 (KCB)')).toBeInTheDocument()
     expect(screen.getByText('942')).toBeInTheDocument()
+    const tabs = screen.getByRole('tablist', { name: '대출·투자·보험' })
+    expect(within(tabs).getByRole('tab', { name: '대출' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.mouseDown(within(tabs).getByRole('tab', { name: '투자' }), { button: 0 })
     expect(screen.getByText('미국주식ETF')).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('/net-worth?start=2026-05-31&end=2026-06-30&tab=investments')
+    fireEvent.mouseDown(within(tabs).getByRole('tab', { name: '보험' }), { button: 0 })
     expect(screen.getByText('종신보험')).toBeInTheDocument()
+    expect(screen.getByLabelText('월 보험료 추정 근거 보기')).toBeInTheDocument()
   })
 
   it('이자 추정·할부 전망·현재 추정 순자산 같은 기록 밖 값은 두지 않는다', () => {
@@ -243,6 +335,7 @@ describe('NetWorthPage (재무상태)', () => {
     renderPage()
     expect(within(screen.getByRole('group', { name: '대조 상태' })).getByText(/분류가 덜 됨/)).toBeInTheDocument()
     expect(screen.getByText(/목적이 정해지지 않은 이체가 이체 금액의 9.1%입니다/)).toBeInTheDocument()
+    expandReconciliation()
     const link = screen.getByRole('link', { name: '이체 목적 정하기' })
     expect(link).toHaveAttribute('href', '/data/transfers?start=2026-06-01&end=2026-06-30&undecided=1&from=2026-05-31%7E2026-06-30')
     expect(within(equation()).getByText('-₩100,000')).toBeInTheDocument()
@@ -268,7 +361,7 @@ describe('NetWorthPage (재무상태)', () => {
     const eq = equation()
     expect(within(eq).getAllByText('계산 보류')).toHaveLength(2)
     expect(within(eq).getByText('보류 이유: 대출 스냅샷 날짜가 구간과 맞지 않아 계산하지 않았습니다.')).toBeInTheDocument()
-    const table = screen.getByRole('table')
+    const table = screen.getByRole('table', { name: '스냅샷 종류별 날짜와 값' })
     expect(within(table).getByText('날짜가 맞지 않음')).toBeInTheDocument()
     expect(within(table).getByText('2026-05-15')).toBeInTheDocument()
   })
@@ -284,7 +377,7 @@ describe('NetWorthPage (재무상태)', () => {
     expect(within(eq).getByText(/투자 스냅샷에 값이 비어 있는 항목/)).toBeInTheDocument()
     expect(within(eq).getByText(/대출 잔액 또는 투자 평가액이 누락되어/)).toBeInTheDocument()
     expect(within(eq).getByText('+₩600,000')).toBeInTheDocument()
-    const table = screen.getByRole('table')
+    const table = screen.getByRole('table', { name: '스냅샷 종류별 날짜와 값' })
     expect(within(table).getByText(/확인된 값 합계 ₩0/)).toBeInTheDocument()
     expect(within(table).getByText('₩20,000,000')).toBeInTheDocument()
   })
@@ -299,6 +392,7 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('구간 목록에서 다른 구간을 고르면 주소와 대조가 그 구간으로 바뀐다', () => {
     renderPage()
+    expandReconciliation()
     const list = screen.getByRole('list', { name: '스냅샷 구간 목록' })
     expect(within(list).getByText(/설명되지 않는 차이 계산 보류/)).toBeInTheDocument()
     fireEvent.click(within(list).getByText('2026-04-30 → 2026-05-31'))
@@ -333,6 +427,7 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('잔여를 누르면 같은 자리에서 산식과 구간 거래가 열린다', () => {
     renderPage()
+    expandReconciliation()
     fireEvent.click(screen.getByRole('button', { name: '잔여 (수입 − 총지급) 근거와 거래 열기' }))
     const panel = screen.getByRole('region', { name: '잔여 근거' })
     expect(within(panel).getByText('₩5,000,000 − ₩3,000,000 = +₩2,000,000')).toBeInTheDocument()
@@ -344,6 +439,7 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('총지급은 흐름표 줄을 골라 구간 거래를 연다', () => {
     renderPage()
+    expandReconciliation()
     fireEvent.click(screen.getByRole('button', { name: '잔여 (수입 − 총지급) 근거와 거래 열기' }))
     fireEvent.click(screen.getByRole('button', { name: /총지급 내역 열기/ }))
     const panel = screen.getByRole('region', { name: '총지급 근거' })
@@ -390,7 +486,8 @@ it('투자 평가 변동의 잠정 사유·서버 비중·대조 완료의 한�
     investment_valuation_change_provisional_reason: '목적 미정 이체의 분류 후 투자 변동이 달라질 수 있습니다.',
     unexplained_share_of_change: -1.2345,
   } }
-  render(<MemoryRouter><NetWorthPage /></MemoryRouter>)
+  renderPage()
+  expandReconciliation()
   expect(screen.getByText('투자 평가 변동 · 잠정')).toBeInTheDocument()
   expect(screen.getByText('잠정')).toBeInTheDocument()
   expect(screen.getByText(/목적 미정 이체의 분류 후/)).toBeInTheDocument()
@@ -401,6 +498,7 @@ it('투자 평가 변동의 잠정 사유·서버 비중·대조 완료의 한�
 it('순자산 변동이 0이면 비중을 새로 계산하지 않고 보류 사유를 표시한다', () => {
   const data = reconciliationFixture()
   state.reconciliation = { ...data, items: { ...data.items!, net_worth_change: 0, unexplained_share_of_change: null, unexplained_share_withheld_reason: 'net_worth_change_zero' } }
-  render(<MemoryRouter><NetWorthPage /></MemoryRouter>)
+  renderPage()
+  expandReconciliation()
   expect(screen.getByText(/순자산 변동이 0원이어서 비중을 내지 않습니다/)).toBeInTheDocument()
 })

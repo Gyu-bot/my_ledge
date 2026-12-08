@@ -6,7 +6,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { useDataStatus, useMonthlyFlow } from '../../hooks/useMetrics'
 import { PageHeader } from '../../shell/PageHeader'
 import type { BaselineMethod, OneOffMode, SpendScope } from '../../types/metrics'
-import { DataStatusStrip } from '../analysis/DataStatusStrip'
 import { formatPeriodKo } from '../analysis/periods'
 import { QueryMessage } from './AnalysisPrimitives'
 import { CategoryView } from './CategoryView'
@@ -45,7 +44,6 @@ export function SpendingAnalysisPage() {
 
   return <>
     <PageHeader title="지출 분석" />
-    <DataStatusStrip />
     {status.isLoading || status.error ? <QueryMessage loading={status.isLoading} error={status.error} retry={() => void status.refetch()} /> : !basis ? (
       <TitledCard title="시작하기"><p className="mb-3 text-sm text-muted-foreground">아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 지출 분석이 채워집니다.</p><Button asChild><Link to="/data/import">가져오기로 가기</Link></Button></TitledCard>
     ) : <Tabs value={view} onValueChange={(next) => set('view', next)} className="grid min-w-0 gap-4">

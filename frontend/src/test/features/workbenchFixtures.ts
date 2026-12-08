@@ -1,5 +1,5 @@
 // T059 약정 현황·작업대 테스트용 합성 자료 (공개 저장소 — 실제 장부와 무관한 이름과 금액).
-import type { CommitmentItem, ObservationState, ReadCommitmentsResponse, ReadDataStatusResponse } from '../../types/readSurface'
+import type { CommitmentItem, ObservationState, ReadCommitmentsResponse, ReadDataStatusResponse, ReadHygieneSummaryResponse } from '../../types/readSurface'
 import type { RecurringCommitment } from '../../types/nature'
 import type { TransactionResponse } from '../../types/transaction'
 
@@ -173,5 +173,27 @@ export function readDataStatusFixture(overrides: Partial<ReadDataStatusResponse[
       non_krw_transaction_count: 1,
       ...overrides,
     },
+  }
+}
+
+export function hygieneFixture(): ReadHygieneSummaryResponse {
+  const entries = [
+    ['adjustability_undecided', '조정 가능성 미정', 'transaction', 42, 300_000, '/data/inbox'],
+    ['uncategorized_major', '대분류 없음', 'transaction', 15, 200_000, '/data/transactions'],
+    ['installment_link_unconfirmed', '할부 연결 미확인', 'transaction', 2, 50_000, '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1'],
+    ['recurring_confirmation_pending', '정기 지급 확인 대기', 'commitment', 0, null, '/data/nature?tab=recurring&confirmation=pending'],
+    ['transfer_purpose_undecided', '이체 목적 미정', 'transaction', 0, null, '/data/transfers?undecided=1'],
+    ['loan_repayment_metadata_missing', '대출 상환 정보 보완', 'loan', 0, null, '/data/loans'],
+    ['asset_liquidity_metadata_missing', '자산 유동성 정보 보완', 'asset', 0, null, '/data/assets'],
+  ] as const
+  return {
+    surface: 'hygiene_summary', surface_label: '정리할 항목', status: 'ok',
+    read_surface_version: 'v1', questions: ['Q6'], period_scope: null, classification: null, labels: {},
+    status_label: '합성 자료', status_reasons: [], as_of: ENVELOPE_AS_OF,
+    basis: { definition: 'hygiene_summary.v1', scope: '', rules: {}, field_scopes: {}, assumptions: [] },
+    data: { items: entries.map(([key, label, unit, count, amount, route]) => ({
+      key, label, unit, unit_label: unit === 'transaction' ? '건' : '개', count, amount, route,
+      as_of: '2026-08-14', description: '합성 자료', amount_basis: amount == null ? null : '원화 순액', gross_amount: null,
+    })) },
   }
 }

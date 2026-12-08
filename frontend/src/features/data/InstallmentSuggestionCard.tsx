@@ -1,6 +1,6 @@
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { formatWon } from '../../ds/format'
 import { Pagination } from '../../ds/Pagination'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -176,7 +176,6 @@ export function InstallmentSuggestionCard({
                         />
                         <Button
                           size="sm"
-                          variant="primary"
                           aria-label={`${item.transaction.merchant} 추천 연결`}
                           disabled={!hasWrite || isConflict || isSaving}
                           onClick={() =>

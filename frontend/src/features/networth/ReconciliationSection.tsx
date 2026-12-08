@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
-import { Select } from '../../ds/Field'
+import { Button } from '../../components/ui/button'
+import { NativeSelect } from '../../components/ui/select'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon, formatSignedWon } from '../../ds/format'
@@ -24,6 +24,7 @@ import {
   withheldUnexplainedReason,
 } from './netWorthText'
 import { pairKey, transferPurposeLink, type SnapshotPair } from './pairs'
+import { NetWorthCard } from './NetWorthCard'
 
 interface EquationRowProps {
   sign: '=' | '+' | ''
@@ -142,25 +143,39 @@ function KindTable({ data }: { data: NetWorthReconciliationResponse }) {
   )
 }
 
-function ReconciliationBody({
-  data,
-  pair,
-  assetSnapshotCount,
-}: {
+function ReconciliationSummary({ data, assetSnapshotCount }: {
   data: NetWorthReconciliationResponse
-  pair: SnapshotPair | null
   assetSnapshotCount: number | null
 }) {
-  const [drill, setDrill] = useState<IntervalMeasureKey | null>(null)
   const status = STATUS_TEXT[data.status]
   const reasons = reconciliationReasons(data, assetSnapshotCount)
-  const header = (
+  const items = data.items
+  const withheld = items ? [
+    items.residual == null && '잔여',
+    items.loan_balance_decrease == null && '대출 잔액 감소',
+    items.investment_valuation_change == null && '투자 평가 변동',
+  ].filter(Boolean) : []
+  const mismatch = data.status === 'snapshot_dates_mismatched' || data.kinds.some((kind) => kind.pair_status === 'mismatched')
+  return (
     <div className="space-y-2">
       <div role="group" aria-label="대조 상태" className="flex flex-wrap items-center gap-2">
         <Badge variant={status.variant}>{data.status === 'complete' ? '✓ ' : '! '}{status.label}</Badge>
+        {mismatch && <Badge variant="warn">기준일 불일치</Badge>}
         <span className="text-caption text-text-secondary">{status.description}</span>
       </div>
-      <p className="text-caption text-text-muted">{data.status_note?.replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>
+      {items && (
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md bg-muted px-3 py-2 text-caption" role="group" aria-label="순자산 대조 요약">
+          <span>순자산 변동 <strong className="tnum">{formatSignedWon(items.net_worth_change)}</strong></span>
+          <span>설명되지 않는 차이 {items.unexplained_difference == null
+            ? <Badge variant="warn">계산 보류</Badge>
+            : <strong className="tnum">{formatSignedWon(items.unexplained_difference)}</strong>}</span>
+          {withheld.length > 0 && <span className="text-warn">계산 보류 · {withheld.join(', ')}</span>}
+          {items.investment_valuation_change_provisional && (
+            <span className="text-warn"><Badge variant="warn">잠정</Badge> 투자 평가 변동{items.investment_valuation_change_provisional_reason ? ` · ${items.investment_valuation_change_provisional_reason}` : ''}</span>
+          )}
+        </div>
+      )}
+      {data.status_note && <p className="break-words text-caption text-text-muted">{data.status_note.replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>}
       {reasons.length > 0 ? (
         <ul aria-label="상태의 이유" className="list-inside list-disc space-y-0.5 text-caption text-text-secondary">
           {reasons.map((reason) => <li key={reason}>{reason}</li>)}
@@ -168,9 +183,11 @@ function ReconciliationBody({
       ) : null}
     </div>
   )
-  if (data.status === 'no_snapshot_pair' || !data.interval || !data.items) {
-    return header
-  }
+}
+
+function ReconciliationBody({ data, pair }: { data: NetWorthReconciliationResponse; pair: SnapshotPair | null }) {
+  const [drill, setDrill] = useState<IntervalMeasureKey | null>(null)
+  if (!data.interval || !data.items) return null
 
   const interval = data.interval
   const items = data.items
@@ -217,8 +234,6 @@ function ReconciliationBody({
 
   return (
     <div className="space-y-4">
-      {header}
-
       <p className="rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption text-text-secondary">
         <strong className="font-semibold text-text-primary">구간의 거래</strong>{' '}
         <span className="tnum">{formatDateKo(interval.transaction_start_date)} ~ {formatDateKo(interval.transaction_end_date)}</span>
@@ -284,9 +299,6 @@ function ReconciliationBody({
             withheldReason={withheldUnexplainedReason(data.status)}
           />
         </ul>
-        {items.investment_valuation_change_provisional ? (
-          <p className="mt-2 text-caption text-warn"><Badge variant="warn">잠정</Badge> {items.investment_valuation_change_provisional_reason}</p>
-        ) : null}
         <p className="mt-2 text-caption text-text-secondary">
           설명되지 않는 차이의 비중 (순자산 변동 절댓값 대비): {sharePct(items.unexplained_share_of_change)}
           {items.unexplained_share_withheld_reason === 'net_worth_change_zero' ? ' · 순자산 변동이 0원이어서 비중을 내지 않습니다.' : null}
@@ -407,6 +419,8 @@ interface ReconciliationSectionProps {
 
 /** 순자산 대조 (Implentation-plan.md 2.5) — 값은 응답 그대로, 보류된 값은 보류로 보인다. */
 export function ReconciliationSection({ intervals, intervalsLoading, intervalsError, onRetryIntervals, pair, onSelect }: ReconciliationSectionProps) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
   const reconciliation = useNetWorthReconciliation(pair)
   const list = intervals?.intervals ?? []
   const data = reconciliation.data
@@ -418,7 +432,7 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
   const badRequest = reconciliation.error instanceof Error && reconciliation.error.message.startsWith('422')
 
   const picker = list.length > 0 ? (
-    <Select
+    <NativeSelect
       aria-label="대조할 스냅샷 구간"
       value={currentKey && list.some((item) => pairKey({ start_date: item.start_snapshot_date, end_date: item.end_snapshot_date }) === currentKey) ? currentKey : ''}
       onChange={(event) => {
@@ -438,45 +452,49 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
           </option>
         )
       })}
-    </Select>
+    </NativeSelect>
   ) : null
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card
-        title="순자산 대조"
-        meta="두 자산 스냅샷 사이의 순자산 변동을 같은 구간의 거래 기록과 대출·투자 스냅샷으로 설명합니다. 설명되지 않는 나머지는 따로 둡니다."
-      >
-        {picker ? (
-          <label className="mb-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
-            대조할 구간
-            {picker}
-          </label>
-        ) : null}
-        {reconciliation.isLoading ? (
-          <ListSkeleton rows={6} />
-        ) : badRequest ? (
-          <EmptyState message="주소에 적힌 날짜가 자산 스냅샷 날짜가 아니거나 순서가 바뀌었습니다.">
-            <button type="button" onClick={() => onSelect(null)} className="text-caption font-medium text-transfer hover:underline">최근 구간 보기</button>
-          </EmptyState>
-        ) : reconciliation.error || !data ? (
-          <ErrorState message={loadErrorMessage(reconciliation.error)} onRetry={() => void reconciliation.refetch()} />
-        ) : (
-          <ReconciliationBody data={data} pair={pair} assetSnapshotCount={intervals ? intervals.snapshot_dates.assets.length : null} />
-        )}
-      </Card>
-
-      <Card title="스냅샷 구간" meta="이어지는 두 자산 스냅샷마다 한 구간입니다. 누르면 위의 대조가 그 구간으로 바뀝니다.">
-        {intervalsLoading ? (
-          <ListSkeleton rows={3} />
-        ) : intervalsError ? (
-          <ErrorState message={loadErrorMessage(intervalsError)} onRetry={onRetryIntervals} />
-        ) : list.length === 0 ? (
-          <EmptyState message="자산 스냅샷이 두 날짜 이상 있어야 구간이 생깁니다." actionLabel="가져오기" actionTo="/data/import" />
-        ) : (
-          <IntervalList intervals={list} selectedKey={currentKey} onSelect={onSelect} />
-        )}
-      </Card>
-    </div>
+    <NetWorthCard title="순자산 대조" meta="두 자산 스냅샷 사이의 변동을 같은 구간의 거래와 대출·투자 스냅샷으로 설명합니다.">
+      {picker ? (
+        <label className="mb-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
+          대조할 구간
+          {picker}
+        </label>
+      ) : null}
+      {reconciliation.isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : badRequest ? (
+        <EmptyState message="주소에 적힌 날짜가 자산 스냅샷 날짜가 아니거나 순서가 바뀌었습니다.">
+          <button type="button" onClick={() => onSelect(null)} className="text-caption font-medium text-transfer hover:underline">최근 구간 보기</button>
+        </EmptyState>
+      ) : reconciliation.error || !data ? (
+        <ErrorState message={loadErrorMessage(reconciliation.error)} onRetry={() => void reconciliation.refetch()} />
+      ) : (
+        <ReconciliationSummary data={data} assetSnapshotCount={intervals ? intervals.snapshot_dates.assets.length : null} />
+      )}
+      <Button variant="outline" size="sm" className="mt-3" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(!open)}>
+        {open ? '대조 상세 접기' : '대조 상세 보기'} <ChevronDown aria-hidden="true" className={cn('size-4', open && 'rotate-180')} />
+      </Button>
+      <div id={detailsId} hidden={!open} className="mt-4 space-y-4">
+        {open && <>
+          {data?.interval && data.items && !reconciliation.error ? <ReconciliationBody key={currentKey} data={data} pair={pair} /> : null}
+          <section aria-label="스냅샷 구간" className="space-y-2">
+            <h3 className="text-label font-semibold">스냅샷 구간</h3>
+            <p className="text-caption text-text-muted">이어지는 두 자산 스냅샷마다 한 구간입니다. 누르면 위의 대조가 바뀝니다.</p>
+            {intervalsLoading ? (
+              <ListSkeleton rows={3} />
+            ) : intervalsError ? (
+              <ErrorState message={loadErrorMessage(intervalsError)} onRetry={onRetryIntervals} />
+            ) : list.length === 0 ? (
+              <EmptyState message="자산 스냅샷이 두 날짜 이상 있어야 구간이 생깁니다." actionLabel="가져오기" actionTo="/data/import" />
+            ) : (
+              <IntervalList intervals={list} selectedKey={currentKey} onSelect={onSelect} />
+            )}
+          </section>
+        </>}
+      </div>
+    </NetWorthCard>
   )
 }

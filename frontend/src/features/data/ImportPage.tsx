@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ShieldAlert, Upload } from 'lucide-react'
-import { Card } from '../../ds/Card'
-import { Button } from '../../ds/Button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { Button } from '../../components/ui/button'
 import { Field, TextInput } from '../../ds/Field'
 import { Badge } from '../../ds/Badge'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
@@ -159,7 +159,7 @@ export function ImportPage() {
             }}
           >
             <Upload className="h-5 w-5 text-text-muted" />
-            <span className="text-label text-text-secondary">{file ? file.name : '파일을 드래그하거나 클릭해서 선택'}</span>
+            <span className="max-w-full break-all px-3 text-label text-text-secondary">{file ? file.name : '파일을 드래그하거나 클릭해서 선택'}</span>
             <span className="text-micro text-text-faint">.xlsx</span>
             <input
               type="file"
@@ -181,7 +181,6 @@ export function ImportPage() {
               />
             </Field>
             <Button
-              variant="primary"
               disabled={!hasWrite || !file || !snapshotDate || previewUpload.isPending}
               onClick={() => void runPreview()}
             >
@@ -280,7 +279,7 @@ export function ImportPage() {
                       <div className="font-medium text-text-primary">{availablePoint.filename ?? '이름 없는 파일'}</div>
                       <div className="text-text-muted">스냅샷 기준일 {availablePoint.snapshot_date ?? '—'} · 반영 {availablePoint.created_at?.slice(0, 16).replace('T', ' ') ?? '—'}</div>
                     </div>
-                    <Button variant="danger" disabled={!hasWrite || rollback.isPending} onClick={() => {
+                    <Button variant="destructive" disabled={!hasWrite || rollback.isPending} onClick={() => {
                       setRollbackStep('first')
                       setRollbackPoint(availablePoint)
                     }}>되돌리기</Button>
@@ -310,7 +309,7 @@ export function ImportPage() {
                   ))}
                 </div>
                 <Button
-                  variant="danger"
+                  variant="destructive"
                   className="mt-3 w-full"
                   disabled={!hasWrite}
                   onClick={() => setConfirmOpen(true)}

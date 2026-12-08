@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
@@ -80,7 +80,7 @@ export function SettingsPage() {
           <Card
             title="재무 목표"
             meta="재무상태 화면은 부채 상환 전략(대출 정렬)만 읽습니다. 비상금·저축률 목표는 저장만 되며 지금 화면에서는 쓰지 않습니다."
-            action={<Button variant="primary" disabled={!hasWrite || patch.isPending} onClick={() => void saveTargets()}>목표 저장</Button>}
+            action={<Button disabled={!hasWrite || patch.isPending} onClick={() => void saveTargets()}>목표 저장</Button>}
           >
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="비상금 목표 (개월)" hint={`기본 ${defaults?.emergency_fund_target_months ?? 3}개월`}>

@@ -101,10 +101,11 @@ export function useInstallmentTransactionMappings(params: InstallmentTransaction
   })
 }
 
-export function useInstallmentTransactionSuggestions(params: InstallmentTransactionSuggestionParams = {}) {
+export function useInstallmentTransactionSuggestions(params: InstallmentTransactionSuggestionParams = {}, enabled = true) {
   return useQuery({
     queryKey: txKeys.installmentTransactionSuggestions(params),
     queryFn: () => transactionApi.installmentTransactionSuggestions(params),
+    enabled,
   })
 }
 

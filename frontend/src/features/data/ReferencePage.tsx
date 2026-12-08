@@ -1,7 +1,7 @@
 import { MonthCoverageLabel } from '../analysis/MonthCoverageLabel'
 import { Link } from 'react-router-dom'
 import { Database, Table2 } from 'lucide-react'
-import { Card } from '../../ds/Card'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Badge } from '../../ds/Badge'
 import { Stat } from '../../ds/Stat'
 import { ListSkeleton } from '../../ds/Skeleton'

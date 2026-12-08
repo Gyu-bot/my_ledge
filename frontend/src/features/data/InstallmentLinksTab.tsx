@@ -1,8 +1,10 @@
 import { writeErrorMessage } from '../analysis/text'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Input } from '../../components/ui/input'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Select } from '../../ds/Field'
 import { toast } from '../../ds/toastStore'
 import {
@@ -19,6 +21,7 @@ import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { InstallmentLinkStateFilter } from '../../types/transaction'
 import { InstallmentMappingsSection } from './InstallmentMappingsSection'
 import { InstallmentSuggestionCard, type InstallmentSuggestionDraft } from './InstallmentSuggestionCard'
+import { EMPTY_INSTALLMENT_FILTERS, installmentMappingFilterParams, readInstallmentWorkbenchFilters, writeInstallmentWorkbenchFilters, type InstallmentWorkbenchFilters } from './installmentWorkbenchFilters'
 
 const PAGE_SIZE = 40
 
@@ -27,15 +30,22 @@ function getInstallmentSuggestionKey(transactionId: number, installmentPlanId: n
 }
 
 export function InstallmentLinksTab() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const applied = readInstallmentWorkbenchFilters(searchParams)
+  return <InstallmentLinksWorkspace
+    key={JSON.stringify(applied)}
+    applied={applied}
+    onApply={(next) => setSearchParams((current) => writeInstallmentWorkbenchFilters(current, next), { replace: true })}
+  />
+}
+
+function InstallmentLinksWorkspace({ applied, onApply }: {
+  applied: InstallmentWorkbenchFilters
+  onApply: (filters: InstallmentWorkbenchFilters) => void
+}) {
   const hasWrite = useWriteAccess()
   const plans = useInstallmentPlans()
-  const [searchParams] = useSearchParams()
-  const [filter, setFilter] = useState<{ search: string; linked: InstallmentLinkStateFilter; plan: string }>({
-    search: searchParams.get('search') ?? '',
-    linked: (searchParams.get('linked') as InstallmentLinkStateFilter) || 'all',
-    plan: '',
-  })
-  const [applied, setApplied] = useState(filter)
+  const [filter, setFilter] = useState(applied)
   const [page, setPage] = useState(1)
   const [suggestionPage, setSuggestionPage] = useState(1)
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -52,18 +62,17 @@ export function InstallmentLinksTab() {
   const mappings = useInstallmentTransactionMappings({
     page,
     per_page: PAGE_SIZE,
-    search: applied.search || undefined,
-    linked: applied.linked,
-    installment_plan_id: applied.plan ? Number(applied.plan) : undefined,
+    ...installmentMappingFilterParams(applied),
   })
   const suggestions = useInstallmentTransactionSuggestions({
     page: suggestionPage,
     per_page: PAGE_SIZE,
     installment_plan_id: applied.plan ? Number(applied.plan) : undefined,
-  })
+  }, !applied.unconfirmedOnly)
 
   const eligibleSuggestions = (suggestions.data?.items ?? []).filter((item) => item.confidence === 'high' && item.is_usable && !item.conflict_reason && !suggestionRowDrafts[getInstallmentSuggestionKey(item.transaction.transaction_id, item.installment_plan_id)])
   async function acceptSuggested() {
+    if (!hasWrite || applied.unconfirmedOnly || !eligibleSuggestions.length) return
     try {
       const result = await accept.mutateAsync({ items: eligibleSuggestions.map((item) => ({ transaction_id: item.transaction.transaction_id, installment_plan_id: item.installment_plan_id, installment_number: item.suggested_installment_number })) })
       toast.success(`${result.updated}건 추천을 수락했습니다`)
@@ -73,6 +82,7 @@ export function InstallmentLinksTab() {
   const inputCls = 'rounded-md border border-border bg-bg-inset px-2.5 py-1.5 text-caption text-text-secondary'
 
   async function saveInstallmentLink(transactionId: number, planId: number, number: number) {
+    if (!hasWrite) return
     try {
       await link.mutateAsync({
         id: transactionId,
@@ -114,6 +124,7 @@ export function InstallmentLinksTab() {
   }
 
   async function unlinkRow(transactionId: number) {
+    if (!hasWrite) return
     try {
       await unlink.mutateAsync(transactionId)
       toast.success('연결 해제 완료')
@@ -123,6 +134,7 @@ export function InstallmentLinksTab() {
   }
 
   async function unlinkInactiveRow(transactionId: number) {
+    if (!hasWrite) return
     try {
       await unlinkInactive.mutateAsync(transactionId)
       toast.success('삭제·병합 거래의 연결을 해제했습니다', { description: '갱신된 추천을 확인한 뒤 연결할 수 있습니다' })
@@ -132,6 +144,7 @@ export function InstallmentLinksTab() {
   }
 
   async function applyBulk() {
+    if (!hasWrite) return
     const planId = Number(bulkPlan)
     const start = Number(bulkStart)
     if (!Number.isFinite(planId) || !Number.isFinite(start) || selected.size === 0) return
@@ -153,13 +166,12 @@ export function InstallmentLinksTab() {
   return (
     <>
       <Card
-        title="거래 연결 후보"
+        title="할부 연결 검색"
         action={
           <div className="flex gap-2">
             <Button
-              variant="primary"
               onClick={() => {
-                setApplied(filter)
+                onApply(filter)
                 setPage(1)
                 setSuggestionPage(1)
                 setSelected(new Set())
@@ -170,9 +182,8 @@ export function InstallmentLinksTab() {
             <Button
               variant="ghost"
               onClick={() => {
-                const reset = { search: '', linked: 'all' as InstallmentLinkStateFilter, plan: '' }
-                setFilter(reset)
-                setApplied(reset)
+                setFilter(EMPTY_INSTALLMENT_FILTERS)
+                onApply(EMPTY_INSTALLMENT_FILTERS)
                 setPage(1)
                 setSuggestionPage(1)
                 setSelected(new Set())
@@ -184,8 +195,9 @@ export function InstallmentLinksTab() {
         }
       >
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            className={`${inputCls} w-40`}
+          <Input
+            className="w-40 max-w-full"
+            aria-label="거래처·설명 검색"
             placeholder="거래처·설명 검색"
             value={filter.search}
             onChange={(event) => setFilter((current) => ({ ...current, search: event.target.value }))}
@@ -193,6 +205,7 @@ export function InstallmentLinksTab() {
           <Select
             className={inputCls}
             value={filter.linked}
+            disabled={filter.unconfirmedOnly}
             onChange={(event) =>
               setFilter((current) => ({
                 ...current,
@@ -208,6 +221,7 @@ export function InstallmentLinksTab() {
           <Select
             className={inputCls}
             value={filter.plan}
+            disabled={filter.unconfirmedOnly}
             onChange={(event) => setFilter((current) => ({ ...current, plan: event.target.value }))}
             aria-label="계획"
           >
@@ -218,9 +232,17 @@ export function InstallmentLinksTab() {
               </option>
             ))}
           </Select>
+          <label className="inline-flex items-center gap-2 text-caption text-text-secondary">
+            <Checkbox checked={filter.unconfirmedOnly} onCheckedChange={(checked) => setFilter((current) => checked === true
+              ? { ...current, unconfirmedOnly: true, linked: 'unlinked', plan: '' }
+              : { ...current, unconfirmedOnly: false })} />
+            미확인 표시가 있는 미연결 거래만
+          </label>
         </div>
+        {applied.unconfirmedOnly && <p className="mt-2 text-caption text-muted-foreground">저장된 미확인 표시가 있는 유효 원화 지출만 표시합니다. 연결 추천은 이 목록과 건수에 포함되지 않습니다.</p>}
       </Card>
 
+      {!applied.unconfirmedOnly && <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-text-muted">
         <span>현재 페이지의 신뢰도 높음 · 충돌 없음 · 수정하지 않은 제안 {eligibleSuggestions.length}건을 확인하고 연결합니다.</span>
         <Button disabled={!hasWrite || !eligibleSuggestions.length || accept.isPending || link.isPending || bulkLink.isPending} onClick={() => void acceptSuggested()}>추천 일괄 수락 ({eligibleSuggestions.length})</Button>
@@ -243,6 +265,7 @@ export function InstallmentLinksTab() {
         }
         onSaveRow={saveSuggestionRow}
       />
+      </>}
 
       <InstallmentMappingsSection
         bulkPlan={bulkPlan}
@@ -253,6 +276,9 @@ export function InstallmentLinksTab() {
         isLoading={mappings.isLoading}
         isLinkPending={link.isPending}
         isUnlinkPending={unlink.isPending}
+        unconfirmedOnly={applied.unconfirmedOnly}
+        error={mappings.error}
+        onRetry={() => void mappings.refetch()}
         items={mappings.data?.items ?? []}
         page={page}
         perPage={PAGE_SIZE}

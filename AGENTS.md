@@ -122,8 +122,9 @@ Backend tests often need a writable local `UV_CACHE_DIR` and test `DATABASE_URL`
 ## Frontend Rules
 
 - TypeScript strict stays on. Do not use `any`, `@ts-ignore`, or class components.
-- Use Tailwind and existing Ledger DS primitives. Do not add another CSS framework.
-- Prefer shadcn-style chart patterns; use Recharts only where existing patterns require it. Do not add Chart.js, D3, or Nivo.
+- Use Tailwind and the shared shadcn/ui wrappers in `frontend/src/components/ui/*`, backed by Ledger DS tokens. Keep existing Ledger DS primitives where they still own a feature. Do not add another CSS framework.
+- Use `@tanstack/react-table` for new workbench tables, shadcn Charts (Recharts) for new charts, and Sonner for notifications. Do not add Chart.js, D3, or Nivo.
+- Use the shared `TransactionSheetHost` for transaction editing. Preserve URL-based periods, workbench deep links, write guards, and danger confirmations.
 - Use route/page conventions from `frontend/src/router.tsx` and `frontend/src/features/**`.
 - Write UI tests with Vitest, Testing Library, `vi.mock`, and the existing render/query patterns.
 - Visual meaning cannot rely on color alone; include sign, icon, or label.

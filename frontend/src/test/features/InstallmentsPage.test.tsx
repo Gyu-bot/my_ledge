@@ -188,10 +188,10 @@ function installApiMocks(options?: {
   return {  linkSpy, mappingsSpy, plansSpy, suggestionsSpy }
 }
 
-function renderPage(queryClient: QueryClient) {
+function renderPage(queryClient: QueryClient, path = '/data/installments') {
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <InstallmentsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -199,7 +199,7 @@ function renderPage(queryClient: QueryClient) {
 }
 
 async function openLinksTab() {
-  fireEvent.click(screen.getByRole('tab', { name: '거래 연결' }))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: '거래 연결' }), { button: 0 })
 }
 
 describe('InstallmentsPage', () => {
@@ -220,6 +220,36 @@ describe('InstallmentsPage', () => {
     expect(screen.getByLabelText('애플 스토어 제안 회차')).toHaveValue(1)
     expect(screen.getAllByText('거래처 일치').length).toBeGreaterThan(0)
     expect(linkSpy).not.toHaveBeenCalled()
+  })
+
+  it('정리 딥링크는 저장된 할부 미확인 필터로 조회하고 연결 추천을 호출하지 않는다', async () => {
+    const { mappingsSpy, suggestionsSpy } = installApiMocks()
+    mappingsSpy.mockResolvedValue({
+      total: 41,
+      page: 1,
+      per_page: 40,
+      items: [{ ...buildSuggestion('합성 미확인 지출', 1, { transactionId: 31 }).transaction, link: null }],
+    })
+    renderPage(createQueryClient(), '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    expect(await screen.findByText('합성 미확인 지출')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '거래 연결' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('1 / 41건')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: '미확인 표시가 있는 미연결 거래만' })).toBeChecked()
+    expect(mappingsSpy).toHaveBeenCalledWith({ page: 1, per_page: 40, linked: 'unlinked', search: undefined, installment_plan_id: undefined, unconfirmed_only: true })
+    expect(mappingsSpy).toHaveBeenCalledWith({ page: 1, per_page: 1, linked: 'unlinked', search: undefined, installment_plan_id: undefined, unconfirmed_only: true })
+    expect(screen.queryByRole('button', { name: /추천 일괄 수락/ })).not.toBeInTheDocument()
+    expect(suggestionsSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '초기화' }))
+    await waitFor(() => expect(suggestionsSpy).toHaveBeenCalled())
+    expect(screen.getByRole('checkbox', { name: '미확인 표시가 있는 미연결 거래만' })).not.toBeChecked()
+  })
+
+  it('미확인 링크 조회가 401이면 빈 목록과 구분한다', async () => {
+    const { mappingsSpy } = installApiMocks()
+    mappingsSpy.mockRejectedValue(new Error('401: Unauthorized'))
+    renderPage(createQueryClient(), '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    expect(await screen.findByText('API 키가 없거나 맞지 않아 자료를 읽지 못했습니다.')).toBeInTheDocument()
+    expect(screen.queryByText('미확인 표시가 남은 미연결 할부 거래가 없습니다')).not.toBeInTheDocument()
   })
 
   it('marks conflict suggestions clearly and disables linking for unusable rows', async () => {
@@ -378,7 +408,7 @@ it('할부의 월별 관측과 남은 회차를 읽고 미래 예측은 표시�
   vi.spyOn(metricsApi, 'readDataStatus').mockResolvedValue(readDataStatusFixture())
   renderPage(createQueryClient())
   expect(screen.queryByRole('tab', { name: '예측' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('tab', { name: '관측 여부' }))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: '관측 여부' }), { button: 0 })
   expect(await screen.findByText('샘플 할부')).toBeInTheDocument()
   expect(screen.getByText('남은 회차 2회 · 마지막 회차 예정일 2026-09-15')).toBeInTheDocument()
   expect(screen.getByText(/앞으로의 출금 예측이나 미납 판정이 아닙니다/)).toBeInTheDocument()

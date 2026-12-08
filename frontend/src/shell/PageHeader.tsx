@@ -18,7 +18,7 @@ export function PageHeader({ title, controls, meta, className }: PageHeaderProps
   return (
     <header
       className={cn(
-        'sticky top-0 z-20 -mx-4 mb-4 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-subtle bg-bg-base/90 px-4 py-2.5 backdrop-blur md:-mx-6 md:px-6',
+        'sticky top-[var(--page-header-top,0px)] z-20 -mx-4 mb-4 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border-subtle bg-bg-base/90 px-4 py-2.5 backdrop-blur md:-mx-6 md:px-6',
         className,
       )}
     >

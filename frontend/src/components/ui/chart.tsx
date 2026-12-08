@@ -10,7 +10,7 @@ export const ChartLegend = Legend
 
 export function ChartContainer({ config, children, className }: { config: ChartConfig; children: ComponentProps<typeof ResponsiveContainer>['children']; className?: string }) {
   const style = Object.fromEntries(Object.entries(config).map(([key, item]) => [`--color-${key}`, item.color])) as CSSProperties
-  return <Context.Provider value={config}><div className={cn('h-64 min-w-0 text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground', className)} style={style} aria-hidden="true"><ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 240 }}>{children}</ResponsiveContainer></div></Context.Provider>
+  return <Context.Provider value={config}><div className={cn('h-64 min-w-0 text-xs [&_.recharts-cartesian-axis-tick-value]:fill-muted-foreground', className)} style={style} aria-hidden="true"><ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 240 }}>{children}</ResponsiveContainer></div></Context.Provider>
 }
 
 export function ChartTooltipContent({ active, label, payload, formatValue }: Partial<TooltipContentProps<number, string>> & { formatValue?: (value: number, key: string) => string }) {

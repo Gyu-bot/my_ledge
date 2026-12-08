@@ -27,7 +27,7 @@
     /* text */
     --ds-text-primary: #f4f6f9;
     --ds-text-secondary: #c3cad6;
-    --ds-text-muted: #6b7689;
+    --ds-text-muted: #8994a7;
     --ds-text-faint: #4a5568;
 
     /* semantic: fg / bg(@~12%) / border(@~35%) */
@@ -60,7 +60,7 @@
 
     /* charts */
     --ds-chart-grid: #1d2330;
-    --ds-chart-axis: #6b7689;
+    --ds-chart-axis: #8994a7;
     --ds-chart-income: #2dd4bf;
     --ds-chart-expense: #f87171;
     --ds-chart-net: #c3cad6;
@@ -115,11 +115,11 @@
     --ds-text-muted: #4a5568;
     --ds-text-faint: #6b7689;
 
-    --ds-accent-fg: #0d9488;
+    --ds-accent-fg: #0f766e;
     --ds-accent-bg: rgba(13, 148, 136, 0.1);
     --ds-accent-border: rgba(13, 148, 136, 0.35);
 
-    --ds-income-fg: #0d9488;
+    --ds-income-fg: #0f766e;
     --ds-income-bg: rgba(13, 148, 136, 0.1);
     --ds-income-border: rgba(13, 148, 136, 0.35);
 
@@ -131,7 +131,7 @@
     --ds-transfer-bg: rgba(37, 99, 235, 0.08);
     --ds-transfer-border: rgba(37, 99, 235, 0.3);
 
-    --ds-warn-fg: #d97706;
+    --ds-warn-fg: #9a5107;
     --ds-warn-bg: rgba(217, 119, 6, 0.1);
     --ds-warn-border: rgba(217, 119, 6, 0.35);
 

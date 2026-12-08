@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Field, TextInput, Toggle } from '../../ds/Field'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Input } from '../../components/ui/input'
+import { Field } from '../../ds/Field'
 import { formatSignedWon } from '../../ds/format'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -55,17 +57,18 @@ function SearchResults({ search, selection, setSelection, pending }: {
         <ul className="divide-y divide-border-subtle" aria-label="검색 결과">
           {result.data.items.map((tx) => (
             <li key={tx.id} className="py-1.5">
-              <Toggle
-                checked={selection.has(tx.id)}
-                disabled={pending || (!selection.has(tx.id) && selection.size >= SELECTION_LIMIT)}
-                onChange={(checked) => {
-                  const next = new Map(selection)
-                  if (checked) next.set(tx.id, `${tx.date} ${tx.merchant}`)
-                  else next.delete(tx.id)
-                  setSelection(next)
-                }}
-                label={<TransactionLabel date={tx.date} merchant={tx.merchant} major={tx.effective_category_major} minor={tx.effective_category_minor} amount={tx.amount} />}
-              />
+              <label className="flex min-w-0 items-center gap-2 text-caption">
+                <Checkbox className="shrink-0" checked={selection.has(tx.id)}
+                  disabled={pending || (!selection.has(tx.id) && selection.size >= SELECTION_LIMIT)}
+                  onCheckedChange={(checked) => {
+                    const next = new Map(selection)
+                    if (checked === true) next.set(tx.id, `${tx.date} ${tx.merchant}`)
+                    else next.delete(tx.id)
+                    setSelection(next)
+                  }}
+                />
+                <TransactionLabel date={tx.date} merchant={tx.merchant} major={tx.effective_category_major} minor={tx.effective_category_minor} amount={tx.amount} />
+              </label>
             </li>
           ))}
         </ul>
@@ -92,6 +95,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
   const rejected = membershipRejections(failure?.error)
 
   async function change(action: MembershipAction, labels: Map<number, string>) {
+    if (!hasWrite || mutation.isPending || labels.size === 0) return
     setFailure(null)
     try {
       await mutation.mutateAsync({ id, action, transactionIds: [...labels.keys()] })
@@ -130,6 +134,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
         <div className="flex min-w-0 flex-col gap-2 rounded-md border border-border-subtle p-2">
           <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
             event.preventDefault()
+            if (!writable) return
             const next = draftSearch.trim()
             if (next && next !== search) {
               setSearch(next)
@@ -138,13 +143,13 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
             }
           }}>
             <Field label="지출 거래 검색">
-              <TextInput value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder="거래처 또는 설명" disabled={!writable} />
+              <Input value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder="거래처 또는 설명" disabled={!writable} />
             </Field>
             <Button type="submit" size="sm" disabled={!writable || !draftSearch.trim()}>검색</Button>
           </form>
           <p className="text-micro text-text-muted">선택한 거래는 규칙이나 기간과 관계없이 이 묶음에 직접 넣습니다. 이미 속한 묶음이 있으면 소속이 바뀝니다.</p>
           {search ? <SearchResults key={search} search={search} selection={selection} setSelection={setSelection} pending={!writable} /> : null}
-          <div><Button size="sm" variant="primary" disabled={!writable || !selection.size} onClick={() => void change('add', selection)}>{selection.size}건 직접 넣기</Button></div>
+          <div><Button size="sm" disabled={!writable || !selection.size} onClick={() => void change('add', selection)}>{selection.size}건 직접 넣기</Button></div>
         </div>
       ) : null}
       {members.length ? (

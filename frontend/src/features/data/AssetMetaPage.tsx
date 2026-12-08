@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Card } from '../../ds/Card'
-import { Button } from '../../ds/Button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { Button } from '../../components/ui/button'
 import { Field, Select } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -10,6 +10,7 @@ import { PageHeader } from '../../shell/PageHeader'
 import { useAssetSnapshots, usePatchAssetLiquidity } from '../../hooks/useAssets'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier } from '../../types/asset'
+import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 
 const LIQUIDITY_LABEL: Record<LiquidityTier, string> = {
   immediate: '즉시 사용',
@@ -34,20 +35,22 @@ function changedAssetDraft(asset: AssetSnapshotItemResponse, edits: Partial<Asse
   return changed
 }
 
+function missingMetadata(asset: AssetSnapshotItemResponse) {
+  return !asset.liquidity_tier || asset.is_cash_equivalent == null
+}
+
 export function AssetMetaPage() {
   const hasWrite = useWriteAccess()
   const snapshots = useAssetSnapshots()
   const patch = usePatchAssetLiquidity()
   const [drafts, setDrafts] = useState<Record<number, Partial<AssetDraft>>>({})
 
-  const latest = [...(snapshots.data?.items ?? [])]
-    .reverse()
-    .find((item) => item.asset_total && item.liability_total && item.net_worth)
-  const snapshotDate = latest?.snapshot_date ?? null
+  // asset_items is scoped to the latest asset-side snapshot by the server,
+  // which need not coincide with the newest liability date in items.
   const assetRows = (snapshots.data?.asset_items ?? [])
-    .filter((item) => item.side === 'asset' && (!snapshotDate || item.snapshot_date === snapshotDate))
-    // 미지정 자산 우선 정렬
-    .sort((a, b) => Number(!!a.liquidity_tier) - Number(!!b.liquidity_tier))
+    .filter((item) => item.side === 'asset')
+    .sort((a, b) => Number(missingMetadata(b)) - Number(missingMetadata(a)))
+  const snapshotDate = assetRows[0]?.snapshot_date ?? null
 
   function editDraft(asset: AssetSnapshotItemResponse, values: Partial<AssetDraft>) {
     setDrafts((current) => {
@@ -60,6 +63,7 @@ export function AssetMetaPage() {
   }
 
   async function save(asset: AssetSnapshotItemResponse) {
+    if (!hasWrite || patch.isPending) return
     const draft = changedAssetDraft(asset, drafts[asset.id])
     if (Object.keys(draft).length === 0) return
     const data: AssetLiquidityPatchRequest = {}
@@ -73,7 +77,7 @@ export function AssetMetaPage() {
       setDrafts((current) => { const next = { ...current }; delete next[asset.id]; return next })
       toast.success('자산 유동성 저장 완료', { description: asset.product_name || asset.category })
     } catch (error) {
-      toast.error('저장 실패', { description: String(error) })
+      toast.error('저장 실패', { description: writeErrorMessage(error) })
     }
   }
 
@@ -84,9 +88,9 @@ export function AssetMetaPage() {
         meta={snapshotDate ? <span className="tnum rounded-sm border border-border bg-bg-inset px-2 py-0.5">기준일 {snapshotDate}</span> : undefined}
       />
 
-      <Card title="자산 유동성 설정" meta={`${assetRows.length}개 자산 · 최신 스냅샷 기준`}>
+      <Card title="자산 유동성 설정" meta={snapshots.data ? `${assetRows.length}개 자산 · 미지정 ${assetRows.filter(missingMetadata).length}개 · 최신 자산 스냅샷 기준` : undefined}>
         {snapshots.isLoading ? <ListSkeleton rows={5} /> :
-         snapshots.error ? <ErrorState onRetry={() => void snapshots.refetch()} /> :
+         snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} /> :
          assetRows.length > 0 ? (
           <div className="divide-y divide-border-subtle">
             {assetRows.map((asset) => {
@@ -95,9 +99,10 @@ export function AssetMetaPage() {
               return (
                 <div key={asset.id} className="flex flex-wrap items-end gap-3 py-3 first:pt-0">
                   <div className="min-w-44 flex-1">
-                    <div className="flex items-center gap-1.5 text-label text-text-primary">
+                    <div className="flex flex-wrap items-center gap-1.5 break-all text-label text-text-primary">
                       {asset.product_name || asset.category || `자산 ${asset.id}`}
-                      {!asset.liquidity_tier ? <span className="text-micro text-warn">미지정 ⚠</span> : null}
+                      {!asset.liquidity_tier ? <span className="text-micro text-warn">유동성 미지정</span> : null}
+                      {asset.is_cash_equivalent == null ? <span className="text-micro text-warn">현금성 미지정</span> : null}
                     </div>
                     <div className="tnum text-caption text-text-muted">
                       {[asset.category, asset.amount ? formatNetWon(parseFloat(asset.amount)) : null].filter(Boolean).join(' · ') || EM_DASH}
@@ -124,7 +129,7 @@ export function AssetMetaPage() {
                       <option value="exclude">제외</option>
                     </Select>
                   </Field>
-                  <Button variant="primary" disabled={!hasWrite || patch.isPending || Object.keys(changes).length === 0} onClick={() => void save(asset)}>저장</Button>
+                  <Button disabled={!hasWrite || patch.isPending || Object.keys(changes).length === 0} onClick={() => void save(asset)}>저장</Button>
                 </div>
               )
             })}

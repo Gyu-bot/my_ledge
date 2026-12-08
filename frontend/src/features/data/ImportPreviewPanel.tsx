@@ -1,7 +1,7 @@
 import { CheckSquare, Square } from 'lucide-react'
 import { Badge, type BadgeVariant } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { EM_DASH, formatSignedWon } from '../../ds/format'
 import { cn } from '../../lib/utils'
 import type {
@@ -62,7 +62,6 @@ export function ImportPreviewPanel({
       meta={`${preview.filename} · 기준일 ${preview.snapshot_date}`}
       action={
         <Button
-          variant="primary"
           disabled={!hasWrite || pending || selectedCount === 0}
           onClick={onApply}
         >

@@ -13,6 +13,11 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../api/oneOffEvents', () => ({ oneOffEventsApi: api }))
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
+vi.mock('../../components/ui/chart', () => ({
+  ChartContainer: () => <div data-testid="flow-trend-chart" />,
+  ChartTooltip: () => null,
+  ChartTooltipContent: () => null,
+}))
 
 function group(): OneOffEventDetail {
   return {
@@ -73,19 +78,18 @@ describe('일회성 지출 작업대', () => {
     expect(compact.getByRole('link', { name: /경상 지급/ })).toHaveAttribute('href', expect.stringContaining('one_off=false'))
   })
 
-  it('12개월 추이에서 경상만 그린 뒤 전환 시 순환급 부호와 실제 잔여를 표시한다', () => {
+  it('12개월 추이에서 경상과 총지급을 전환해도 실제 잔여는 총지급 공식으로 유지한다', () => {
     const refund = { ...monthFixture('2030-02', 'closed'), income_total: 0, total_outflow: -80, residual: 80, one_off_total: -50, ongoing_outflow: -30 }
     render(<TrendCard items={[refund]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
-    const chart = screen.getByRole('img', { name: /경상 지급 차트/ })
-    expect(chart.querySelector('polyline')).toBeNull()
-    expect(chart.querySelector('title')).toHaveTextContent('경상 지급 -₩30')
-    const expenseBar = chart.querySelector('rect[fill="var(--ds-chart-expense)"]')
-    expect(Number(expenseBar?.getAttribute('y'))).toBeCloseTo(Number(chart.querySelector('line[stroke="var(--ds-chart-axis)"]')?.getAttribute('y1')))
-    expect(Number(expenseBar?.getAttribute('height'))).toBeGreaterThan(0)
-    expect(screen.getByRole('columnheader', { name: '총지급 기준 잔여' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: '일회성 포함' }))
-    const combined = screen.getByRole('img', { name: /수입·총지급·잔여 차트/ })
-    expect(combined.querySelector('polyline')).not.toBeNull()
-    expect(combined.querySelector('title')).toHaveTextContent('총지급 -₩80')
+    expect(screen.getByTestId('flow-trend-chart')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
+    const month = () => within(screen.getByRole('row', { name: /2030-02/ }))
+    expect(screen.getByRole('columnheader', { name: '경상 지급' })).toBeInTheDocument()
+    expect(month().getByRole('cell', { name: '-₩30' })).toBeInTheDocument()
+    expect(month().getByRole('cell', { name: '+₩80' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: '일회성 포함' }))
+    expect(screen.getByRole('columnheader', { name: '총지급' })).toBeInTheDocument()
+    expect(month().getByRole('cell', { name: '-₩80' })).toBeInTheDocument()
+    expect(month().getByRole('cell', { name: '+₩80' })).toBeInTheDocument()
   })
 })

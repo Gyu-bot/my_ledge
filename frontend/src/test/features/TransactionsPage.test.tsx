@@ -1,16 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { TransactionsPage } from '../../features/data/TransactionsPage'
+import { TransactionSheetProvider } from '../../features/transactions/TransactionSheetHost'
 import type { TransactionNature } from '../../types/nature'
 import type { TransactionListParams, TransactionResponse } from '../../types/transaction'
 
 const mocks = vi.hoisted(() => ({
   bulkUpdate: vi.fn(),
   update: vi.fn(),
+  bulkDeletePreview: vi.fn(),
+  bulkDelete: vi.fn(),
   bulkRestorePreview: vi.fn(),
   bulkRestore: vi.fn(),
   bulkAdjustability: vi.fn(),
+  bulkPurpose: vi.fn(),
+  write: true,
+  listError: null as Error | null,
   setAdjustability: vi.fn(),
   listCalls: [] as unknown[],
   rows: [] as TransactionResponse[],
@@ -45,7 +51,7 @@ vi.mock('../../hooks/useTransactions', () => {
   return {
     useTransactionList: (params: TransactionListParams) => {
       mocks.listCalls.push(params)
-      return wrap({ total: 1, page: 1, per_page: 40, items: mocks.rows })
+      return { ...wrap({ total: mocks.rows.length, page: 1, per_page: 40, items: mocks.rows }), error: mocks.listError }
     },
     useTransactionFilterOptions: () => wrap({ category_options: ['식비', '구독'], category_minor_options: ['배달'], category_minor_options_by_major: { 식비: ['배달'] }, payment_method_options: ['카드 A'] }),
     useTransactionDetail: (id: number | null) =>
@@ -54,8 +60,8 @@ vi.mock('../../hooks/useTransactions', () => {
     useDeleteTransaction: noop,
     useRestoreTransaction: noop,
     useBulkUpdateTransactions: () => ({ mutateAsync: mocks.bulkUpdate.mockResolvedValue({ updated: 1 }), isPending: false }),
-    useBulkDeletePreview: noop,
-    useBulkDeleteTransactions: noop,
+    useBulkDeletePreview: () => ({ mutateAsync: mocks.bulkDeletePreview, isPending: false }),
+    useBulkDeleteTransactions: () => ({ mutateAsync: mocks.bulkDelete, isPending: false }),
     useBulkRestorePreview: () => ({
       mutateAsync: mocks.bulkRestorePreview.mockResolvedValue({ count: 1, period_start: '2026-06-09', period_end: '2026-06-09', expense_total: -23000, representative_merchants: ['샘플배달'] }),
       isPending: false,
@@ -71,7 +77,8 @@ vi.mock('../../hooks/useNature', () => ({
   useTransferPurposeDetail: () => ({ data: undefined, isLoading: false, error: null }),
   useSetTransactionAdjustability: () => ({ mutateAsync: mocks.setAdjustability.mockResolvedValue({}), isPending: false }),
   useSetTransferPurpose: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useBulkTransactionAdjustability: () => ({ mutateAsync: mocks.bulkAdjustability.mockResolvedValue({ applied: [1], failed: [] }), isPending: false }),
+  useBulkSetAdjustability: () => ({ mutateAsync: mocks.bulkAdjustability, isPending: false }),
+  useBulkSetTransferPurpose: () => ({ mutateAsync: mocks.bulkPurpose, isPending: false }),
 }))
 
 vi.mock('../../hooks/useOneOffEvents', () => ({
@@ -89,13 +96,27 @@ vi.mock('../../hooks/useSettings', () => ({
   }),
 }))
 
-vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
+vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => mocks.write }))
+
+function CurrentSearch() {
+  return <output data-testid="ledger-url">{useLocation().search}</output>
+}
+
+function renderPath() {
+  return new URLSearchParams(screen.getByTestId('ledger-url').textContent ?? '')
+}
+
+function bulkRejection(transactionId: number, reasonCode: string) {
+  return new Error(`422: ${JSON.stringify({
+    detail: { code: 'bulk_transaction_edit_rejected', rejections: [{ transaction_id: transactionId, reason_code: reasonCode, detail: 'internal' }] },
+  })}`)
+}
 
 function renderPage(path = '/data/transactions') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/data/transactions" element={<TransactionsPage />} />
+        <Route path="/data/transactions" element={<TransactionSheetProvider><TransactionsPage /><CurrentSearch /></TransactionSheetProvider>} />
         <Route path="/data/inbox" element={<div><p>분류 화면</p><Link to="/data/transactions?adjustability=undecided&type=%EC%A7%80%EC%B6%9C">돌아가기</Link></div>} />
         <Route path="/data/nature" element={<p>정기 지급 화면</p>} />
       </Routes>
@@ -105,12 +126,17 @@ function renderPage(path = '/data/transactions') {
 
 describe('TransactionsPage', () => {
   beforeEach(() => {
-    for (const mock of [mocks.bulkUpdate, mocks.update, mocks.bulkRestorePreview, mocks.bulkRestore, mocks.bulkAdjustability, mocks.setAdjustability]) mock.mockClear()
+    for (const mock of [mocks.bulkUpdate, mocks.update, mocks.bulkDeletePreview, mocks.bulkDelete, mocks.bulkRestorePreview, mocks.bulkRestore, mocks.bulkAdjustability, mocks.bulkPurpose, mocks.setAdjustability]) mock.mockReset()
+    mocks.bulkAdjustability.mockResolvedValue({ transaction_ids: [1], changed_count: 1 })
+    mocks.bulkPurpose.mockResolvedValue({ transaction_ids: [1], changed_count: 1 })
+    mocks.bulkDeletePreview.mockResolvedValue({ count: 1, period_start: '2026-06-09', period_end: '2026-06-09', expense_total: 23000, representative_merchants: ['샘플배달'] })
+    mocks.bulkDelete.mockResolvedValue({ updated: 1 })
     mocks.listCalls.length = 0
     mocks.rows = [tx()]
     mocks.createEvent.mockReset()
     mocks.editMembers.mockReset()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    mocks.listError = null
+    mocks.write = true
   })
 
   afterEach(() => {
@@ -119,7 +145,7 @@ describe('TransactionsPage', () => {
 
   it('거래 목록과 새 축(지급 형태·조정 가능성·흐름표 줄) 조회 조건을 보인다 — 예전 반복 입력은 없다', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '작업대 · 거래' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '거래 원장' })).toBeInTheDocument()
     expect(screen.getByText('샘플배달')).toBeInTheDocument()
     expect(screen.getByText('-₩23,000')).toBeInTheDocument()
     expect(screen.getByLabelText('지급 형태')).toBeInTheDocument()
@@ -140,28 +166,84 @@ describe('TransactionsPage', () => {
     expect(within(dialog).queryByText('고정/변동')).not.toBeInTheDocument()
   })
 
-  it('행 선택 시 하단 일괄 바가 나타나고, 거래처와 조정 가능성을 일괄로 정한다', async () => {
+  it('거래처·대분류 일괄 수정은 선택 범위와 바뀔 값을 확인한 후 저장한다', async () => {
     renderPage()
     fireEvent.click(screen.getByLabelText('샘플배달 선택'))
     expect(screen.getByText('1건 선택됨')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('일괄 거래처'), { target: { value: '샘플 서비스' } })
-    fireEvent.change(screen.getByLabelText('일괄 조정 가능성'), { target: { value: 'protected' } })
+    fireEvent.change(screen.getByLabelText('일괄 대분류'), { target: { value: '구독' } })
     fireEvent.click(screen.getByRole('button', { name: '일괄 적용' }))
-    await waitFor(() => {
-      expect(mocks.bulkUpdate).toHaveBeenCalledWith({ ids: [1], merchant: '샘플 서비스' })
-      expect(mocks.bulkAdjustability).toHaveBeenCalledWith(expect.objectContaining({ ids: [1], value: 'protected' }))
-    })
+    const confirmation = within(screen.getByRole('alertdialog'))
+    expect(confirmation.getByText(/거래처: 샘플 서비스 · 대분류: 구독/)).toBeInTheDocument()
+    expect(mocks.bulkUpdate).not.toHaveBeenCalled()
+    fireEvent.click(confirmation.getByRole('button', { name: '수정 실행' }))
+    await waitFor(() => expect(mocks.bulkUpdate).toHaveBeenCalledWith({ ids: [1], merchant: '샘플 서비스', category_major_user: '구독' }))
+    expect(mocks.bulkAdjustability).not.toHaveBeenCalled()
   })
 
-  it('bulk restore는 preview 확인 후 실행한다', async () => {
+  it('선택 전체를 조정 가능성 원자 API에 한 번만 보내고 422에서 행별 사유와 선택을 유지한다', async () => {
+    mocks.rows = [tx(), tx({ id: 2, merchant: '합성 수입', type: '수입' })]
+    mocks.bulkAdjustability.mockRejectedValueOnce(bulkRejection(2, 'wrong_type'))
     renderPage()
-    fireEvent.click(screen.getByLabelText('샘플배달 선택'))
+    fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
+    fireEvent.change(screen.getByLabelText('일괄 작업'), { target: { value: 'adjustability' } })
+    fireEvent.change(screen.getByLabelText('일괄 조정 가능성'), { target: { value: 'protected' } })
+    fireEvent.click(screen.getByRole('button', { name: '일괄 적용' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('거래 #2 · 합성 수입 — 이 작업에 해당하는 거래 유형이 아님')
+    expect(mocks.bulkAdjustability).toHaveBeenCalledTimes(1)
+    expect(mocks.bulkAdjustability).toHaveBeenCalledWith({ transaction_ids: [1, 2], adjustability: 'protected' })
+    expect(mocks.bulkUpdate).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: '샘플배달 선택' })).toBeChecked()
+    fireEvent.click(screen.getByLabelText('합성 수입 선택'))
+    fireEvent.change(screen.getByLabelText('일괄 조정 가능성'), { target: { value: 'clear' } })
+    fireEvent.click(screen.getByRole('button', { name: '일괄 적용' }))
+    await waitFor(() => expect(mocks.bulkAdjustability).toHaveBeenLastCalledWith({ transaction_ids: [1], adjustability: null }))
+    await waitFor(() => expect(screen.queryByText('1건 선택됨')).not.toBeInTheDocument())
+  })
+
+  it('이체 목적도 한 번의 원자 저장으로 보내며, 422는 해당 거래를 명시한다', async () => {
+    mocks.rows = [tx({ type: '이체' }), tx({ id: 2, merchant: '합성 외화 이체', type: '이체', currency: 'USD' })]
+    mocks.bulkPurpose.mockRejectedValueOnce(bulkRejection(2, 'not_krw'))
+    renderPage()
+    fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
+    fireEvent.change(screen.getByLabelText('일괄 작업'), { target: { value: 'purpose' } })
+    fireEvent.change(screen.getByLabelText('일괄 이체 목적'), { target: { value: 'internal_move' } })
+    fireEvent.click(screen.getByRole('button', { name: '일괄 적용' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('거래 #2 · 합성 외화 이체 — 원화 거래가 아님')
+    expect(mocks.bulkPurpose).toHaveBeenCalledTimes(1)
+    expect(mocks.bulkPurpose).toHaveBeenCalledWith({ transaction_ids: [1, 2], purpose: 'internal_move' })
+    fireEvent.click(screen.getByLabelText('합성 외화 이체 선택'))
+    fireEvent.change(screen.getByLabelText('일괄 이체 목적'), { target: { value: 'clear' } })
+    fireEvent.click(screen.getByRole('button', { name: '일괄 적용' }))
+    await waitFor(() => expect(mocks.bulkPurpose).toHaveBeenLastCalledWith({ transaction_ids: [1], purpose: null }))
+  })
+
+  it('이미 삭제된 행은 복원에만 보내며, 미리보기를 취소하거나 확인할 수 있다', async () => {
+    mocks.rows = [tx(), tx({ id: 2, merchant: '합성 삭제 거래', is_deleted: true })]
+    renderPage('/data/transactions?include_deleted=1')
+    fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
     fireEvent.click(screen.getByRole('button', { name: '복원' }))
-    await waitFor(() => {
-      expect(mocks.bulkRestorePreview).toHaveBeenCalledWith({ ids: [1] })
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('1건 복원'))
-      expect(mocks.bulkRestore).toHaveBeenCalledWith({ ids: [1] })
-    })
+    let confirmation = within(await screen.findByRole('alertdialog'))
+    expect(mocks.bulkRestorePreview).toHaveBeenCalledWith({ ids: [2] })
+    expect(confirmation.getByText(/거래 1건/)).toBeInTheDocument()
+    fireEvent.click(confirmation.getByRole('button', { name: '취소' }))
+    expect(mocks.bulkRestore).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '복원' }))
+    confirmation = within(await screen.findByRole('alertdialog'))
+    fireEvent.click(confirmation.getByRole('button', { name: '복원 실행' }))
+    await waitFor(() => expect(mocks.bulkRestore).toHaveBeenCalledWith({ ids: [2] }))
+  })
+
+  it('삭제 미리보기와 저장에 아직 삭제되지 않은 행만 보낸다', async () => {
+    mocks.rows = [tx(), tx({ id: 2, merchant: '합성 삭제 거래', is_deleted: true })]
+    renderPage('/data/transactions?include_deleted=1')
+    fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+    const confirmation = within(await screen.findByRole('alertdialog'))
+    expect(mocks.bulkDeletePreview).toHaveBeenCalledWith({ ids: [1] })
+    expect(mocks.bulkDelete).not.toHaveBeenCalled()
+    fireEvent.click(confirmation.getByRole('button', { name: '삭제 실행' }))
+    await waitFor(() => expect(mocks.bulkDelete).toHaveBeenCalledWith({ ids: [1] }))
   })
 
   it('거래 번호 주소는 목록 밖의 거래도 열고, 메모만 고쳐 저장한다', async () => {
@@ -200,6 +282,55 @@ describe('TransactionsPage', () => {
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toEqual(expect.objectContaining({ adjustability: 'undecided', type: '지출' }))
   })
 
+  it.each(['date_desc', 'date_asc', 'abs_amount_desc', 'abs_amount_asc'])('서버 정렬 %s를 주소와 API에 적용한다', (sort) => {
+    renderPage('/data/transactions?page=2')
+    fireEvent.change(screen.getByLabelText('정렬'), { target: { value: sort } })
+    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ sort, page: 1 })
+    expect(renderPath().get('sort')).toBe(sort)
+    expect(renderPath().has('page')).toBe(false)
+  })
+
+  it('딥링크의 빈 정확 일치 값과 흐름 조건을 누락하지 않고 적용한다', () => {
+    renderPage('/data/transactions?sort=abs_amount_desc&merchant=&category_major=%EB%AF%B8%EB%B6%84%EB%A5%98&category_minor=&commitment_kind=&adjustability_source=category_commitment&one_off=exclude&spend_scope=living')
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({
+      sort: 'abs_amount_desc', merchant: '', category_major: '미분류', category_minor: '', commitment_kind: '',
+      adjustability_source: 'category_commitment', one_off: 'exclude', spend_scope: 'living',
+    })
+    expect(screen.getByLabelText('빈 거래처만')).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    expect(renderPath().get('merchant')).toBe('')
+    expect(renderPath().get('category_minor')).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: '초기화' }))
+    expect(renderPath().has('merchant')).toBe(false)
+    expect(renderPath().has('category_minor')).toBe(false)
+  })
+
+  it('읽기 전용이면 선택할 수 있지만 편집과 일괄 쓰기는 활성화하지 않는다', () => {
+    mocks.write = false
+    renderPage()
+    fireEvent.click(screen.getByLabelText('샘플배달 선택'))
+    for (const name of ['일괄 적용', '일회성 묶음에 추가', '삭제', '복원']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+    expect(screen.getByLabelText('일괄 작업')).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '샘플배달 2026-06-09 거래 고치기' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByRole('button', { name: '저장' })).toBeDisabled()
+    expect(mocks.bulkUpdate).not.toHaveBeenCalled()
+  })
+
+  it('목록 401과 빈 결과를 구분한다', () => {
+    mocks.listError = new Error('401: unauthorized')
+    const { unmount } = renderPage()
+    expect(screen.getByRole('alert')).toHaveTextContent('API 키가 없거나 맞지 않아 자료를 읽지 못했습니다.')
+    unmount()
+    mocks.listError = null
+    mocks.rows = []
+    renderPage()
+    expect(screen.getByText('조건에 맞는 거래가 없습니다.')).toBeInTheDocument()
+  })
+
   it('예전 그룹 보기 주소는 정기 지급 묶음으로 보낸다', () => {
     renderPage('/data/transactions?view=groups')
     expect(screen.getByText('정기 지급 화면')).toBeInTheDocument()
@@ -222,6 +353,7 @@ describe('일회성 지출 거래 일괄 동작', () => {
     expect(income).toBeEnabled()
     fireEvent.click(expense)
     fireEvent.click(income)
+    expect(screen.getByText('2건 선택됨')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '일회성 묶음에 추가' }))
     const panel = within(screen.getByRole('dialog', { name: '일회성 묶음에 추가' }))
     fireEvent.change(panel.getByLabelText('일회성 묶음'), { target: { value: '7' } })

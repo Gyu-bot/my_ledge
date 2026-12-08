@@ -17,6 +17,7 @@ import { AssetMetaPage } from './features/data/AssetMetaPage'
 import { RulesPage } from './features/data/RulesPage'
 import { SettingsPage } from './features/data/SettingsPage'
 import { ImportPage } from './features/data/ImportPage'
+import { DataWorkbenchLayout } from './features/data/DataWorkbenchLayout'
 import { ReferencePage } from './features/data/ReferencePage'
 
 // IA — Implentation-plan.md 3.1 (T058: 월 결산·지출 분석이 홈·지출 6탭·신호를 대체,
@@ -48,20 +49,22 @@ export const routes = [
       { path: 'analysis', element: <SpendingAnalysisPage /> },
       { path: 'commitments', element: <CommitmentsPage /> },
       { path: 'net-worth', element: <NetWorthPage /> },
-      { path: 'data/inbox', element: <ClassificationPage /> },
-      { path: 'data/nature', element: <NatureSettingsPage /> },
-      { path: 'data/transfers', element: <TransferPurposePage /> },
-      { path: 'data/status', element: <DataStatusPage /> },
-      { path: 'data/transactions', element: <TransactionsPage /> },
-      { path: 'data/one-off', element: <OneOffEventsPage /> },
-      { path: 'data/loans', element: <LoansPage /> },
-      { path: 'data/installments', element: <InstallmentsPage /> },
-      { path: 'data/assets', element: <AssetMetaPage /> },
-      { path: 'data/rules', element: <RulesPage /> },
-      { path: 'data/settings', element: <SettingsPage /> },
-      { path: 'data/import', element: <ImportPage /> },
-      { path: 'data/reference', element: <ReferencePage /> },
-      { path: 'data', element: <Navigate to="/data/inbox" replace /> },
+      { path: 'data', element: <DataWorkbenchLayout />, children: [
+          { index: true, element: <Navigate to="/data/inbox" replace /> },
+          { path: 'inbox', element: <ClassificationPage /> },
+          { path: 'nature', element: <NatureSettingsPage /> },
+          { path: 'transfers', element: <TransferPurposePage /> },
+          { path: 'status', element: <DataStatusPage /> },
+          { path: 'transactions', element: <TransactionsPage /> },
+          { path: 'one-off', element: <OneOffEventsPage /> },
+          { path: 'loans', element: <LoansPage /> },
+          { path: 'installments', element: <InstallmentsPage /> },
+          { path: 'assets', element: <AssetMetaPage /> },
+          { path: 'rules', element: <RulesPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: 'import', element: <ImportPage /> },
+          { path: 'reference', element: <ReferencePage /> },
+      ] },
     ],
   },
   // 예전 /spending?lens=… 는 탭에 따라 나뉜다 (shell/LegacySpendingRedirect.tsx)

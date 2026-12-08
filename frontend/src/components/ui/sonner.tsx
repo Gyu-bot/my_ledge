@@ -2,13 +2,14 @@ import { useEffect } from 'react'
 import { Toaster as Sonner, toast } from 'sonner'
 import { getToasts, subscribeToasts } from '../../ds/toastStore'
 
+let lastForwardedId = 0
+
 export function Toaster() {
   useEffect(() => {
-    let lastId = 0
     const forward = () => {
       for (const item of getToasts()) {
-        if (item.id <= lastId) continue
-        lastId = item.id
+        if (item.id <= lastForwardedId) continue
+        lastForwardedId = item.id
         toast[item.variant](item.title, { description: item.description, action: item.action, duration: item.action ? 8000 : 5000 })
       }
     }

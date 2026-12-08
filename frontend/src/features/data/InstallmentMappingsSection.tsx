@@ -1,12 +1,14 @@
 import { Badge } from '../../ds/Badge'
 import { BulkBar } from '../../ds/BulkBar'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Field, Select } from '../../ds/Field'
 import { formatSignedWon } from '../../ds/format'
 import { Pagination } from '../../ds/Pagination'
 import { ListSkeleton } from '../../ds/Skeleton'
-import { EmptyState } from '../../ds/States'
+import { EmptyState, ErrorState } from '../../ds/States'
+import { loadErrorMessage } from '../analysis/text'
 import type {
   InstallmentPlanResponse,
   InstallmentTransactionMappingItem,
@@ -21,6 +23,9 @@ interface InstallmentMappingsSectionProps {
   readonly isLoading: boolean
   readonly isLinkPending: boolean
   readonly isUnlinkPending: boolean
+  readonly unconfirmedOnly: boolean
+  readonly error: unknown
+  readonly onRetry: () => void
   readonly items: readonly InstallmentTransactionMappingItem[]
   readonly page: number
   readonly perPage: number
@@ -52,6 +57,9 @@ export function InstallmentMappingsSection({
   isLoading,
   isLinkPending,
   isUnlinkPending,
+  unconfirmedOnly,
+  error,
+  onRetry,
   items,
   page,
   perPage,
@@ -72,23 +80,24 @@ export function InstallmentMappingsSection({
 }: InstallmentMappingsSectionProps) {
   return (
     <>
-      <Card title="할부 연결 후보 목록" meta={`${items.length} / ${total}건`} bodyClassName="p-0">
+      <Card title={unconfirmedOnly ? '할부 연결 미확인 목록' : '할부 연결 후보 목록'} meta={error || isLoading ? undefined : `${items.length} / ${total}건`} bodyClassName="p-0">
         {isLoading ? (
           <div className="p-4">
             <ListSkeleton rows={6} />
           </div>
+        ) : error ? (
+          <ErrorState message={loadErrorMessage(error)} onRetry={onRetry} />
         ) : items.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-label">
               <thead className="bg-bg-inset">
                 <tr>
                   <th className="px-3 py-2">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label="페이지 전체 선택"
                       checked={items.length > 0 && items.every((item) => selected.has(item.transaction_id))}
-                      onChange={onTogglePageSelection}
-                      className="h-3 w-3 accent-[var(--ds-accent-fg)]"
+                      disabled={!hasWrite || isBulkPending}
+                      onCheckedChange={onTogglePageSelection}
                     />
                   </th>
                   {['날짜', '거래처', '현재 연결', '빠른 연결', '금액'].map((header) => (
@@ -108,12 +117,11 @@ export function InstallmentMappingsSection({
                   return (
                     <tr key={item.transaction_id} className={selected.has(item.transaction_id) ? 'bg-bg-selected' : ''}>
                       <td className="px-3 py-2 align-top">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           aria-label={`${item.merchant} 선택`}
                           checked={selected.has(item.transaction_id)}
-                          onChange={() => onToggleRowSelection(item.transaction_id)}
-                          className="h-3 w-3 accent-[var(--ds-accent-fg)]"
+                          disabled={!hasWrite || isBulkPending}
+                          onCheckedChange={() => onToggleRowSelection(item.transaction_id)}
                         />
                       </td>
                       <td className="tnum px-3 py-2 align-top text-text-faint">{item.date.slice(5)}</td>
@@ -164,7 +172,6 @@ export function InstallmentMappingsSection({
                           />
                           <Button
                             size="sm"
-                            variant="primary"
                             disabled={!hasWrite || !draft.plan || isLinkPending}
                             onClick={() => void onSaveRow(item.transaction_id, draft)}
                           >
@@ -195,7 +202,7 @@ export function InstallmentMappingsSection({
             <Pagination page={page} perPage={perPage} total={total} onPageChange={onPageChange} />
           </div>
         ) : (
-          <EmptyState className="py-10" message="조건에 맞는 할부 연결 후보가 없습니다" />
+          <EmptyState className="py-10" message={unconfirmedOnly ? '미확인 표시가 남은 미연결 할부 거래가 없습니다' : '조건에 맞는 할부 연결 후보가 없습니다'} />
         )}
       </Card>
 
@@ -203,6 +210,7 @@ export function InstallmentMappingsSection({
         <Select
           className="text-caption"
           aria-label="일괄 연결 계획"
+          disabled={!hasWrite || isBulkPending}
           value={bulkPlan}
           onChange={(event) => onBulkPlanChange(event.target.value)}
         >
@@ -218,13 +226,13 @@ export function InstallmentMappingsSection({
             type="number"
             min={1}
             aria-label="시작 회차"
+            disabled={!hasWrite || isBulkPending}
             className={`${inputClassName} w-20`}
             value={bulkStart}
             onChange={(event) => onBulkStartChange(event.target.value)}
           />
         </Field>
         <Button
-          variant="primary"
           disabled={!hasWrite || !bulkPlan || isBulkPending}
           onClick={() => void onRunBulkLink()}
         >

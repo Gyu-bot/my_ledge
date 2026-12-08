@@ -1,4 +1,4 @@
-import { Card } from '../../ds/Card'
+import { NetWorthCard as Card } from './NetWorthCard'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import type { SnapshotDatesByKind, SnapshotIntervalsResponse } from '../../types/netWorth'

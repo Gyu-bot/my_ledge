@@ -4,10 +4,12 @@ import { RecurringCommitmentMembersPanel } from './RecurringCommitmentMembers'
 import { RecurringCleanupControls } from './RecurringCleanupControls'
 import { RecurringRenamedCandidates } from './RecurringRenamedCandidates'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Input as TextInput } from '../../components/ui/input'
+import { WorkbenchCard as Card } from './WorkbenchCard'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
-import { Field, Select, TextInput } from '../../ds/Field'
+import { Field, Select } from '../../ds/Field'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -230,7 +232,7 @@ function CommitmentForm({
       {error ? <p role="alert" className="text-caption text-warn">{error}</p> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>취소</Button>
-        <Button type="submit" variant="primary" disabled={!hasWrite || pending}>{pending ? '저장 중…' : submitLabel}</Button>
+        <Button type="submit" disabled={!hasWrite || pending}>{pending ? '저장 중…' : submitLabel}</Button>
       </div>
     </form>
   )
@@ -296,7 +298,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <input type="checkbox" aria-label={`${bundleName(item)} 선택`} checked={selected} onChange={onSelect} disabled={!hasWrite} />
+            <Checkbox aria-label={`${bundleName(item)} 선택`} checked={selected} onCheckedChange={onSelect} disabled={!hasWrite} />
             <h3 className="break-all text-label font-semibold text-text-primary">{bundleName(item)}</h3>
             <Badge variant="neutral">{SCOPE_TEXT[item.match_scope]}</Badge>
             {item.low_observation ? <Badge variant="warn">1회만 관측 (이전 분류에서 옮김, 미확인)</Badge> : null}
@@ -322,7 +324,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
           <Button size="sm" aria-expanded={showMembers} onClick={() => setShowMembers(!showMembers)}>소속 거래 {item.member_transaction_count}건</Button>
           <Button size="sm" variant="secondary" disabled={!hasWrite} onClick={startEditing}>고치기</Button>
           <Button size="sm" variant="secondary" disabled={!hasWrite} aria-expanded={ending} onClick={() => setEnding((value) => !value)}>끝내기</Button>
-          <Button size="sm" variant="danger" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
+          <Button size="sm" variant="destructive" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
         </div>
       </div>
       {showMembers ? <RecurringCommitmentMembersPanel id={item.id} hasWrite={hasWrite} /> : null}
@@ -337,7 +339,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
           <Field label="마지막 날">
             <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           </Field>
-          <Button variant="primary" disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
+          <Button disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
           <span className="pb-1.5 text-micro text-text-muted">이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다.</span>
         </div>
       ) : null}
@@ -368,9 +370,12 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const commitments = useRecurringCommitments()
   const create = useCreateRecurringCommitment()
-  const [filter, setFilter] = useState<ListFilter>(searchParams.get('observation') === 'low' ? 'low' : searchParams.get('confirmation') === 'pending' ? 'pending' : 'active')
+  const hasWrite = useWriteAccess()
+  const state = searchParams.get('state')
+  const filter: ListFilter = searchParams.get('confirmation') === 'pending' ? 'pending'
+    : searchParams.get('observation') === 'low' ? 'low' : state === 'ended' || state === 'all' ? state : 'active'
   const [selected, setSelected] = useState<number[]>([])
-  const [search, setSearch] = useState('')
+  const search = searchParams.get('search') ?? ''
   const creating = searchParams.get('new') === '1'
   const editId = Number(searchParams.get('edit')) || null
   const prefill: FormState = {
@@ -393,6 +398,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
   }
 
   async function add(form: FormState) {
+    if (!hasWrite) return
     try {
       const created = await create.mutateAsync(requestFrom(form))
       toast.success('정기 지급을 등록했습니다', { description: `속한 거래 ${created.member_transaction_count}건` })
@@ -412,7 +418,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
     <Card
       title="정기 지급 묶음"
       meta="사람이 등록한 거래처나 카테고리 단위의 정기 지급입니다. 묶음에 속한 지출은 약정 지급으로 집계됩니다. 주기·금액·끝은 묶음의 속성이며 거래마다 묻지 않습니다."
-      action={creating ? undefined : <Button variant="primary" onClick={() => setParams({ new: '1' })}>새 정기 지급 등록</Button>}
+      action={creating ? undefined : <Button disabled={!hasWrite} onClick={() => setParams({ new: '1' })}>새 정기 지급 등록</Button>}
     >
       {creating ? (
         <div className="mb-3">
@@ -431,11 +437,15 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
           ariaLabel="정기 지급 보기"
           options={[{ value: 'active', label: '진행 중' }, { value: 'ended', label: '끝난 것' }, { value: 'all', label: '모두' }, { value: 'pending', label: `확인 필요 ${commitments.data?.pending_confirmation_count ?? 0}` }, { value: 'low', label: `1회만 관측 (이전 분류에서 옮김, 미확인) ${items.filter((item) => item.low_observation).length}` }] as const}
           value={filter}
-          onChange={setFilter}
+          onChange={(next) => setParams({
+            observation: next === 'low' ? 'low' : null,
+            confirmation: next === 'pending' ? 'pending' : null,
+            state: next === 'ended' || next === 'all' ? next : null,
+          })}
         />
         <label className="flex items-center gap-2 text-caption text-text-muted">
           찾기
-          <TextInput value={search} onChange={(event) => setSearch(event.target.value)} className="w-40" />
+          <TextInput value={search} onChange={(event) => setParams({ search: event.target.value || null })} className="w-40 max-w-full" />
         </label>
       </div>
       <RecurringRenamedCandidates />

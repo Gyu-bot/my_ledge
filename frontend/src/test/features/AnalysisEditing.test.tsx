@@ -8,11 +8,12 @@ import { AppShell } from '../../shell/AppShell'
 import type { SpendCubeQuery } from '../../types/metrics'
 import type { TransactionResponse } from '../../types/transaction'
 import { basisFixture, contractFixture, cubeFixture, dataStatusFixture, monthFixture, query } from './metricsFixtures'
-import { txFixture } from './workbenchFixtures'
+import { commitmentsFixture, hygieneFixture, readDataStatusFixture, txFixture } from './workbenchFixtures'
 
 const mocks = vi.hoisted(() => ({ update: vi.fn() }))
 
-vi.mock('../../ds/charts/CashflowChart', () => ({ CashflowChart: () => <div /> }))
+vi.mock('../../components/ui/chart', () => ({ ChartContainer: () => null, ChartTooltip: () => null, ChartTooltipContent: () => null }))
+vi.mock('../../hooks/useAssets', () => ({ useNetWorthHistory: () => query({ items: [] }) }))
 
 const rows: Record<number, TransactionResponse> = {
   21: txFixture(21, { merchant: '샘플 마트', effective_category_major: '샘플 식비', category_major: '샘플 식비', amount: -40_000, date: '2026-06-10' }),
@@ -38,7 +39,9 @@ vi.mock('../../hooks/useNature', () => ({
 
 vi.mock('../../hooks/useMetrics', () => ({
   useMonthProjection: () => query(undefined),
-  useReadDataStatus: () => query({ data: { periods: [] } }),
+  useReadDataStatus: () => query(readDataStatusFixture({ periods: [] })),
+  useReadHygieneSummary: () => query(hygieneFixture()),
+  useCommitments: () => query(commitmentsFixture()),
   useDataStatus: () => query(dataStatusFixture()),
   useMonthlyFlow: () => query({ contract: contractFixture(), items: [monthFixture('2026-06', 'closed'), monthFixture('2026-07', 'closed')] }),
   useSpendCube: (params: SpendCubeQuery | null) => query(cubeFixture(

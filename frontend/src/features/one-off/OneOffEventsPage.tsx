@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Field, TextInput } from '../../ds/Field'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -50,7 +50,7 @@ function EventForm({ event, disabled, onSave }: {
         />
       </Field>
       {error ? <p role="alert" className="text-caption text-expense">{error}</p> : null}
-      <Button type="submit" variant="primary" disabled={disabled || !dirty || !name.trim()}>{event ? '묶음 정보 저장' : '묶음 만들기'}</Button>
+      <Button type="submit" disabled={disabled || !dirty || !name.trim()}>{event ? '묶음 정보 저장' : '묶음 만들기'}</Button>
     </form>
   )
 }
@@ -93,7 +93,7 @@ function EventDetail({ event, hasWrite, onDeleted }: {
         }} />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
           <Link to={attributedLink} className="text-caption text-transfer hover:underline">귀속 거래 보기</Link>
-          <Button variant="danger" disabled={!hasWrite || busy} onClick={() => void discard()}>묶음 삭제</Button>
+          <Button variant="destructive" disabled={!hasWrite || busy} onClick={() => void discard()}>묶음 삭제</Button>
         </div>
       </Card>
       <Card title="월별 귀속 금액" meta="확정 배분 환불은 원구매 묶음에 게시된 달의 지출 차감으로 반영됩니다.">

@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   rules: [] as unknown[],
   write: true,
   setPurpose: vi.fn(),
+  bulk: vi.fn(),
   createRule: vi.fn(),
   updateRule: vi.fn(),
   deleteRule: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('../../hooks/useMetrics', () => ({
 }))
 
 vi.mock('../../hooks/useNature', () => ({
+  useBulkSetTransferPurpose: () => ({ mutateAsync: state.bulk, isPending: false }),
   useSetTransferPurpose: () => ({ mutateAsync: state.setPurpose, isPending: false }),
   useTransferPurposeRules: () => query({ items: state.rules as TransferPurposeRule[] }),
   useCreateTransferPurposeRule: () => ({ mutateAsync: state.createRule, isPending: false }),
@@ -79,6 +81,7 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
     state.rules = [transferRule()]
     state.write = true
     state.setPurpose.mockReset().mockResolvedValue({})
+    state.bulk.mockReset().mockImplementation(async ({ transaction_ids }: { transaction_ids: number[] }) => ({ transaction_ids, changed_count: transaction_ids.length }))
     state.createRule.mockReset().mockResolvedValue({})
     state.updateRule.mockReset().mockResolvedValue({})
     state.deleteRule.mockReset().mockResolvedValue(undefined)
@@ -112,6 +115,36 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
     await waitFor(() => expect(state.setPurpose).toHaveBeenCalledWith({ id: 1, value: 'investment' }))
     fireEvent.change(screen.getByLabelText('가상증권 2026-06-20 이체의 목적'), { target: { value: '' } })
     await waitFor(() => expect(state.setPurpose).toHaveBeenCalledWith({ id: 3, value: null }))
+  })
+
+  it('선택 이체를 단일 요청으로 저장하고 422 때 거래별 이유를 보여 준다', async () => {
+    state.list = transferListFixture([
+      transferItem({ transaction_id: 1, merchant: '가상증권' }),
+      transferItem({ transaction_id: 2, merchant: '가상저축은행', currency: 'USD' }),
+    ])
+    state.bulk.mockRejectedValueOnce(new Error('422: ' + JSON.stringify({
+      detail: { code: 'bulk_transaction_edit_rejected', rejections: [
+        { transaction_id: 2, reason_code: 'not_krw', detail: 'Only KRW transactions can be edited.' },
+      ] },
+    })))
+    renderPage('/data/transfers?undecided=1')
+    expect(state.listParams[state.listParams.length - 1]).toMatchObject({ purpose: 'undecided' })
+    const items = rows()
+    const boxes = items.slice(0, 2).map((item) => within(item).getByRole('checkbox'))
+    boxes.forEach((box) => fireEvent.click(box))
+    const select = screen.getByLabelText('선택 거래 이체 목적')
+    fireEvent.change(select, { target: { value: 'investment' } })
+    fireEvent.click(screen.getByRole('button', { name: '이체 목적 일괄 저장' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/아무 거래도 바꾸지 않았습니다.*거래 #2.*원화 거래가 아님/)
+    expect(state.bulk).toHaveBeenCalledTimes(1)
+    expect(state.bulk).toHaveBeenCalledWith({ transaction_ids: [1, 2], purpose: 'investment' })
+    for (const box of boxes) expect(box).toBeChecked()
+    expect(state.setPurpose).not.toHaveBeenCalled()
+    fireEvent.change(select, { target: { value: 'clear' } })
+    fireEvent.click(screen.getByRole('button', { name: '이체 목적 일괄 저장' }))
+    await waitFor(() => expect(state.bulk).toHaveBeenLastCalledWith({ transaction_ids: [1, 2], purpose: null }))
+    await waitFor(() => expect(boxes[0]).not.toBeChecked())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('필터: 목적 미정만, 기간 — 주소에 남고 조회 조건이 된다', () => {
@@ -223,6 +256,8 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
     renderPage()
     expect(screen.getByText(/API 키가 없어 목적과 규칙을 바꿀 수 없습니다/)).toBeInTheDocument()
     expect(screen.getByLabelText('가상증권 2026-06-05 이체의 목적')).toBeDisabled()
+    expect(within(rows()[0]).getByRole('checkbox')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '이체 목적 일괄 저장' })).toBeDisabled()
     expect(within(screen.getByRole('list', { name: '이체 목적 규칙 목록' })).getByRole('button', { name: '지우기' })).toBeDisabled()
   })
 })

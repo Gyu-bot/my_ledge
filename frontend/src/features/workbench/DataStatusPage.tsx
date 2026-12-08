@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { MonthCoverageLabel } from '../analysis/MonthCoverageLabel'
 import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
+import { WorkbenchCard as Card } from './WorkbenchCard'
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { formatNetWon } from '../../ds/format'
@@ -100,7 +101,7 @@ function Classification({ data }: { data: ReadDataStatusResponse['data'] }) {
     {
       label: '할부로 표시됐지만 할부 계획에 연결되지 않은 지출',
       value: `${c.installment_link_unconfirmed_transaction_count}건`,
-      to: '/data/installments?linked=unlinked',
+      to: '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1',
       action: '할부 화면으로',
       warn: c.installment_link_unconfirmed_transaction_count > 0,
     },
@@ -145,27 +146,27 @@ function Classification({ data }: { data: ReadDataStatusResponse['data'] }) {
 function Periods({ data }: { data: ReadDataStatusResponse['data'] }) {
   const periods = [...data.periods].reverse()
   return (
-    <Card title="달별 상태" meta="가져온 달마다 거래 건수와 미정 비중입니다. 자료가 없는 달과 0원인 달을 구분합니다." bodyClassName="p-0">
+    <Card title="월별 커버리지 매트릭스" meta="가져온 달마다 거래 건수와 미정 비중입니다. 자료가 없는 달과 0원인 달을 구분합니다." bodyClassName="p-0">
       {data.coverage_gaps.length > 0 ? (
         <p className="mx-4 mt-3 rounded-md border border-warn-border bg-warn-bg px-3 py-2 text-caption text-warn">
           가져온 기간 안에서 거래가 0건인 달: {data.coverage_gaps.map((gap) => formatPeriodKo(gap.period)).join(', ')}. 내보내기 파일에 빠졌는지 확인하세요.
         </p>
       ) : null}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] border-collapse text-caption">
-          <caption className="sr-only">달별 자료 상태</caption>
-          <thead className="bg-bg-inset">
-            <tr>
+        <Table className="min-w-[480px] table-auto">
+          <TableCaption>달별 자료 상태</TableCaption>
+          <TableHeader className="bg-muted">
+            <TableRow>
               {['달', '상태', '거래', '총지급', '미정 비중'].map((header) => (
-                <th key={header} scope="col" className="px-4 py-2 text-left text-micro font-medium text-text-muted">{header}</th>
+                <TableHead key={header} className="px-3 sm:px-3">{header}</TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {periods.map((period) => (
-              <tr key={period.period}>
-                <th scope="row" className="px-4 py-1.5 text-left font-medium text-text-primary">{formatPeriodKo(period.period)}<MonthCoverageLabel month={period} /></th>
-                <td className="px-4 py-1.5">
+              <TableRow key={period.period}>
+                <TableHead scope="row" className="px-3 text-text-primary sm:px-3">{formatPeriodKo(period.period)}<MonthCoverageLabel month={period} /></TableHead>
+                <TableCell className="px-3 sm:px-3">
                   {period.transaction_count === 0 ? (
                     <Badge variant="warn">거래 0건</Badge>
                   ) : period.month_status === 'in_progress' ? (
@@ -173,14 +174,14 @@ function Periods({ data }: { data: ReadDataStatusResponse['data'] }) {
                   ) : (
                     <Badge variant="neutral">마감월</Badge>
                   )}
-                </td>
-                <td className="tnum px-4 py-1.5 text-text-secondary">{period.transaction_count}건</td>
-                <td className="tnum px-4 py-1.5 text-text-secondary">{formatNetWon(period.total_outflow)}</td>
-                <td className="tnum px-4 py-1.5 text-text-secondary">{sharePct(period.adjustability_undecided_share)}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="px-3 text-text-secondary sm:px-3">{period.transaction_count}건</TableCell>
+                <TableCell className="px-3 text-text-secondary sm:px-3">{formatNetWon(period.total_outflow)}</TableCell>
+                <TableCell className="px-3 text-text-secondary sm:px-3">{sharePct(period.adjustability_undecided_share)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </Card>
   )
