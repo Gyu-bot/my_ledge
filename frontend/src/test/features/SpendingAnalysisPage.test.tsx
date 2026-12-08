@@ -200,14 +200,22 @@ describe('T074 spending analysis', () => {
     expect(screen.queryByRole('heading', { name: '선택월 카테고리 비중' })).not.toBeInTheDocument()
   })
 
-  it('zooms small deltas on a positive total and keeps the exact running balance', () => {
+  it('renders increases and decreases in opposite directions around a fixed 0 baseline and keeps exact reconciliation', () => {
     const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
-    render(<WaterfallCard data={{ ...data, baseline_total: 3_615_000, target_total: 3_640_000 }} retry={vi.fn()} />)
+    const { container } = render(<WaterfallCard data={{ ...data, baseline_total: 3_615_000, target_total: 3_640_000 }} retry={vi.fn()} />)
     const chart = screen.getByRole('heading', { name: '전달 → 선택월 지출 변화' }).closest('section')
-    expect(chart).toHaveTextContent(/축 하단.*막대의 아랫부분은 생략/)
-    expect(chart).toHaveTextContent('전달 ₩3,615,000 +₩25,000 → 선택월 ₩3,640,000')
-    fireEvent.click(screen.getByText('워터폴 값 · 표로 보기'))
-    expect(screen.getByRole('table', { name: '워터폴 값' })).toHaveTextContent('선택월₩3,640,000₩3,640,000')
+    expect(chart).toHaveTextContent('전달 ₩3,615,000+₩25,000→ 선택월 ₩3,640,000')
+    expect(chart).toHaveTextContent('← 감소')
+    expect(chart).toHaveTextContent('₩0')
+    expect(chart).toHaveTextContent('증가 →')
+    expect(chart).not.toHaveTextContent('워터폴')
+    expect(container.querySelectorAll('[data-zero-axis="true"]').length).toBeGreaterThan(0)
+    const incBar = container.querySelector('[data-direction="increase"]') as HTMLElement | null
+    const decBar = container.querySelector('[data-direction="decrease"]') as HTMLElement | null
+    expect(incBar?.style.left).toBe('50%')
+    expect(decBar?.style.right).toBe('50%')
+    fireEvent.click(screen.getByText('증감 내역 · 표로 보기'))
+    expect(screen.getByRole('table', { name: '증감 내역' })).toHaveTextContent('선택월₩3,640,000₩3,640,000')
   })
 
   it('compares elapsed days and uses the server range for in-progress drilldown', () => {
@@ -216,10 +224,10 @@ describe('T074 spending analysis', () => {
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ start_date: '2026-08-01', end_date: '2026-08-14' })
   })
 
-  it('withholds the waterfall when the previous month is missing', () => {
+  it('withholds the change chart when the previous month is missing', () => {
     unavailable = true
     renderPage()
-    expect(screen.getByText('전달 비교 자료가 없어 워터폴을 보류합니다.')).toBeInTheDocument()
+    expect(screen.getByText('전달 비교 자료가 없어 지출 변화를 보류합니다.')).toBeInTheDocument()
     expect(screen.queryByText(/그 밖의 3개/)).not.toBeInTheDocument()
   })
 
