@@ -1,6 +1,6 @@
-import type { QueryClient } from '@tanstack/react-query'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { transactionApi } from '../api/transactions'
+import { invalidateLedger } from './invalidateLedger'
 import type {
   LoanSuggestionAcceptRequest,
   InstallmentCandidateCreateRequest,
@@ -48,12 +48,6 @@ export const txKeys = {
   dailySpend: (params: { month?: string; start_date?: string; end_date?: string; include_income?: boolean }) => ['transactions', 'dailySpend', params] as const,
   merchantTreemap: (params: { start_month?: string; end_month?: string; start_date?: string; end_date?: string; include_income?: boolean } | null) =>
     ['transactions', 'merchantTreemap', params] as const,
-}
-
-function invalidateTransactionDependents(queryClient: QueryClient) {
-  return Promise.all(['transactions', 'canonical-views', 'analytics', 'assets', 'metrics', 'read', 'nature', 'transfer-purposes', 'one-off-events', 'spending-reference'].map((key) =>
-    queryClient.invalidateQueries({ queryKey: [key] }),
-  ))
 }
 
 export function useTransactionList(params: TransactionListParams = {}) {
@@ -195,7 +189,7 @@ export function useUpdateTransaction() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: TransactionUpdateRequest }) =>
       transactionApi.update(id, data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -203,7 +197,7 @@ export function useDeleteTransaction() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => transactionApi.delete(id),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -211,7 +205,7 @@ export function useRestoreTransaction() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => transactionApi.restore(id),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -219,7 +213,7 @@ export function useBulkUpdateTransactions() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: TransactionBulkUpdateRequest) => transactionApi.bulkUpdate(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -234,7 +228,7 @@ export function useBulkDeleteTransactions() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: TransactionBulkMutationRequest) => transactionApi.bulkDelete(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -249,7 +243,7 @@ export function useBulkRestoreTransactions() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: TransactionBulkMutationRequest) => transactionApi.bulkRestore(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -257,7 +251,7 @@ export function useBulkLinkTransactionsToLoan() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: LoanTransactionLinkBulkRequest) => transactionApi.bulkLoanLink(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -271,7 +265,7 @@ export function useReviewLoanTransactionCandidate() {
       transactionId: number
       data: LoanCandidateReviewPatchRequest
     }) => transactionApi.reviewLoanTransactionCandidate(transactionId, data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -280,7 +274,7 @@ export function useUpdateLoanAccountMetadata() {
   return useMutation({
     mutationFn: (data: LoanAccountMetadataUpdateRequest) =>
       transactionApi.updateLoanAccountMetadata(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -289,7 +283,7 @@ export function useCreateInstallmentPlan() {
   return useMutation({
     mutationFn: (data: InstallmentPlanCreateRequest) =>
       transactionApi.createInstallmentPlan(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -298,7 +292,7 @@ export function usePatchInstallmentPlan() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: InstallmentPlanPatchRequest }) =>
       transactionApi.patchInstallmentPlan(id, data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -307,7 +301,7 @@ export function useLinkTransactionToInstallment() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: InstallmentTransactionLinkRequest }) =>
       transactionApi.linkTransactionToInstallment(id, data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -315,7 +309,7 @@ export function useUnlinkTransactionFromInstallment() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => transactionApi.unlinkTransactionFromInstallment(id),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -324,7 +318,7 @@ export function useBulkLinkTransactionsToInstallment() {
   return useMutation({
     mutationFn: (data: InstallmentTransactionLinkBulkRequest) =>
       transactionApi.bulkLinkTransactionsToInstallment(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -333,7 +327,7 @@ export function usePatchAutoClassificationSettings() {
   return useMutation({
     mutationFn: (data: AutoClassificationSettingsPatchRequest) =>
       transactionApi.patchAutoClassificationSettings(data),
-    onSuccess: () => Promise.all([invalidateTransactionDependents(qc), qc.invalidateQueries({ queryKey: ['settings'] })]),
+    onSuccess: () => invalidateLedger(qc, 'autoClassification'),
   })
 }
 
@@ -342,7 +336,7 @@ export function useUpsertMerchantAliasRule() {
   return useMutation({
     mutationFn: (data: MerchantAliasRuleRequest) =>
       transactionApi.upsertMerchantAliasRule(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -350,7 +344,7 @@ export function useApplyMerchantAliasRules() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => transactionApi.applyMerchantAliasRules(),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -359,7 +353,7 @@ export function useUpsertLoanMerchantRule() {
   return useMutation({
     mutationFn: (data: LoanMerchantRuleRequest) =>
       transactionApi.upsertLoanMerchantRule(data),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -367,7 +361,7 @@ export function useApplyLoanMerchantRules() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => transactionApi.applyLoanMerchantRules(),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
@@ -375,14 +369,14 @@ export function useUnlinkInactiveTransactionFromInstallment() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => transactionApi.unlinkTransactionFromInstallment(id, { require_inactive: true }),
-    onSuccess: () => invalidateTransactionDependents(qc),
+    onSuccess: () => invalidateLedger(qc, 'transactions'),
   })
 }
 
 
 export function useAcceptLoanSuggestions() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (data: LoanSuggestionAcceptRequest) => transactionApi.acceptLoanSuggestions(data), onSuccess: () => invalidateTransactionDependents(qc) })
+  return useMutation({ mutationFn: (data: LoanSuggestionAcceptRequest) => transactionApi.acceptLoanSuggestions(data), onSuccess: () => invalidateLedger(qc, 'transactions') })
 }
 
 export function useInstallmentPlanCandidates(includeDismissed = false) {
@@ -391,15 +385,15 @@ export function useInstallmentPlanCandidates(includeDismissed = false) {
 
 export function useReviewInstallmentCandidate() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ key, status }: { key: string; status: 'pending' | 'not_installment' }) => transactionApi.reviewInstallmentCandidate(key, status), onSuccess: () => invalidateTransactionDependents(qc) })
+  return useMutation({ mutationFn: ({ key, status }: { key: string; status: 'pending' | 'not_installment' }) => transactionApi.reviewInstallmentCandidate(key, status), onSuccess: () => invalidateLedger(qc, 'transactions') })
 }
 
 export function useCreatePlanFromCandidate() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ key, data }: { key: string; data: InstallmentCandidateCreateRequest }) => transactionApi.createPlanFromCandidate(key, data), onSuccess: () => invalidateTransactionDependents(qc) })
+  return useMutation({ mutationFn: ({ key, data }: { key: string; data: InstallmentCandidateCreateRequest }) => transactionApi.createPlanFromCandidate(key, data), onSuccess: () => invalidateLedger(qc, 'transactions') })
 }
 
 export function useAcceptInstallmentSuggestions() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (data: InstallmentSuggestionAcceptRequest) => transactionApi.acceptInstallmentSuggestions(data), onSuccess: () => invalidateTransactionDependents(qc) })
+  return useMutation({ mutationFn: (data: InstallmentSuggestionAcceptRequest) => transactionApi.acceptInstallmentSuggestions(data), onSuccess: () => invalidateLedger(qc, 'transactions') })
 }

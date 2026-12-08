@@ -10,7 +10,11 @@ vi.mock('../../api/sourcePolicy', () => ({ sourcePolicyApi: { apply: vi.fn().moc
 describe('source policy cache', () => {
   it('소스 적용 후 선택 소스·자산·분석·canonical 캐시를 갱신하고 정책 응답을 저장한다', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-    const keys = [['assets', 'selected-investments', 'latest'], ['assets', 'snapshots'], ['analytics', 'summary'], ['canonical-views', 'dashboard']]
+    const keys = [
+      ['assets', 'selected-investments', 'latest'], ['assets', 'snapshots'], ['analytics', 'summary'],
+      ['canonical-views', 'dashboard'], ['metrics', 'data-status'], ['read', 'data-status'],
+      ['net-worth', 'intervals'], ['spending-reference', '2026-07'], ['transactions', 'list'],
+    ]
     keys.forEach((key) => client.setQueryData(key, { previous: true }))
     client.setQueryData(['assets', 'source-policy'], sourcePolicy)
     client.setQueryData(['profile'], { untouched: true })

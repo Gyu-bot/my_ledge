@@ -6,6 +6,7 @@ import { Field, TextInput, Toggle } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { formatWon } from '../../ds/format'
+import { invalidateLedger } from '../../hooks/invalidateLedger'
 import { useMonthProjection } from '../../hooks/useMetrics'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import { apiFetch } from '../../lib/apiClient'
@@ -64,10 +65,7 @@ export function IncomeExpectationsEditor() {
     onSuccess: async (response) => {
       client.setQueryData(QUERY_KEY, response)
       setDraft(response.items.map(asDraft))
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['read', 'month-projection'] }),
-        client.invalidateQueries({ queryKey: ['canonical-views', 'month-projection', 'accuracy'] }),
-      ])
+      await invalidateLedger(client, 'incomeExpectations')
     },
   })
   const items = draft ?? saved.data?.items.map(asDraft) ?? []

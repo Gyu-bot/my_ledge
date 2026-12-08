@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateLedger } from './invalidateLedger'
 import { assetApi } from '../api/assets'
 import type {
   AssetLiquidityPatchRequest,
@@ -52,13 +53,7 @@ export function usePatchAssetLiquidity() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: AssetLiquidityPatchRequest }) =>
       assetApi.patchAssetLiquidity(id, data),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['assets'] })
-      void qc.invalidateQueries({ queryKey: ['analytics'] })
-      void qc.invalidateQueries({ queryKey: ['canonical-views'] })
-      void qc.invalidateQueries({ queryKey: ['read'] })
-      void qc.invalidateQueries({ queryKey: ['transactions'] })
-    },
+    onSuccess: () => invalidateLedger(qc, 'assets'),
   })
 }
 
@@ -67,12 +62,6 @@ export function usePatchLoanRepaymentMetadata() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: LoanRepaymentMetadataPatchRequest }) =>
       assetApi.patchLoanRepaymentMetadata(id, data),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['assets'] })
-      void qc.invalidateQueries({ queryKey: ['analytics'] })
-      void qc.invalidateQueries({ queryKey: ['canonical-views'] })
-      void qc.invalidateQueries({ queryKey: ['read'] })
-      void qc.invalidateQueries({ queryKey: ['transactions'] })
-    },
+    onSuccess: () => invalidateLedger(qc, 'assets'),
   })
 }

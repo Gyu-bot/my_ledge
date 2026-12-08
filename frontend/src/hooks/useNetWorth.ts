@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { netWorthApi } from '../api/netWorth'
 
-// 키를 'metrics'로 시작해 분류(이체 목적·조정 가능성)가 바뀌면 같이 다시 읽힌다
-// (useNature.invalidateClassificationDependents).
+// 키를 'metrics'로 시작해 분류(이체 목적·조정 가능성)가 바뀌면 같이 다시 읽힌다.
 
 export function useNetWorthIntervals() {
   return useQuery({

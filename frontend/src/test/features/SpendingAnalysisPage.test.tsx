@@ -71,19 +71,31 @@ vi.mock('../../hooks/useMetrics', () => ({
     if (!params) return loading()
     contributionCalls.push(params)
     if (contributionsFails) return failed()
-    if (params.level === 'merchant') {
-      return query({ ...contributionsFixture(params.adjustability), level: 'merchant', items: [
-        { ...contributionsFixture().items[0], merchant: '샘플 편의점', change_amount: 30_000 },
-      ] })
-    }
     const result = contributionsFixture(params.adjustability)
-    if (params.baseline === 'previous_month') {
-      return query({ ...result, comparison: { ...result.comparison,
+    const previous = params.baseline === 'previous_month'
+    if (previous) {
+      result.comparison = basisFixture({
         baseline_method: 'previous_month', baseline_method_label: '직전 월',
         baseline_periods: previousMonthUnavailable ? [] : ['2026-06'],
+        baseline_month_count: previousMonthUnavailable ? 0 : 1, baseline_months_requested: 1,
         baseline_status: previousMonthUnavailable ? 'none' : 'full',
         baseline_unavailable_reason: previousMonthUnavailable ? 'no_data' : null,
-      } })
+        skipped_periods: [],
+      })
+      result.baseline_total = previousMonthUnavailable ? null : 470_000
+      result.change_total = previousMonthUnavailable ? null : 80_000
+      result.items[0] = { ...result.items[0], baseline_amount: 170_000, change_amount: 30_000 }
+    }
+    if (params.level === 'merchant') {
+      const merchant = { ...result.items[0], merchant: '샘플 편의점' }
+      const annual = {
+        ...merchant, cadence: 'annual_like', window: 'twelve_month',
+        target_amount: 300_000, baseline_amount: 90_000, change_amount: 210_000,
+      } as const
+      return query({
+        ...result, level: 'merchant', items: [previous ? { ...merchant, cadence: 'annual_like' } : merchant],
+        twelve_month_items: previous ? [annual, { ...annual, merchant: '샘플 구독' }] : [],
+      })
     }
     return query(result)
   },
@@ -199,7 +211,6 @@ describe('SpendingAnalysisPage — 지출 분석', () => {
     fireEvent.click(within(list).getByRole('button', { name: '봤음으로 표시' }))
     expect(reviewMutate).toHaveBeenCalledWith(
       { candidateKey: 'transaction:901', data: { review_status: 'reviewed', memo: null } },
-      expect.anything(),
     )
   })
 
@@ -220,15 +231,35 @@ describe('SpendingAnalysisPage — 지출 분석', () => {
     expect(screen.getByRole('list', { name: '카테고리별 지출' })).toBeInTheDocument()
   })
 
-  it('기준을 바꾸면 카테고리와 거래처 모두 같은 기준을 요청하고 서버 기간을 보인다', () => {
+  it('기준을 바꾸면 카테고리와 거래처가 바뀐 기준 기간·금액·차이를 보인다', () => {
     renderPage()
+    const categories = screen.getByRole('list', { name: '카테고리별 변화 기여' })
+    const category = within(categories).getByRole('button', { name: /샘플 식비/ })
     expect(screen.getByRole('combobox', { name: '비교 기준' })).toHaveValue('median_of_recent_closed_months')
+    expect(screen.getByText(/기준 기간: 2026-01, 2026-02/)).toBeInTheDocument()
+    expect(category).toHaveTextContent('기준 ₩140,000')
+    expect(category).toHaveTextContent('+₩60,000 늘어남')
     fireEvent.change(screen.getByRole('combobox', { name: '비교 기준' }), { target: { value: 'previous_month' } })
     expect(contributionCalls).toContainEqual(expect.objectContaining({ baseline: 'previous_month', level: 'category' }))
     expect(screen.getByText(/기준 기간: 2026-06/)).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('list', { name: '카테고리별 변화 기여' })).getAllByRole('button')[0])
+    expect(category).toHaveTextContent('기준 ₩170,000')
+    expect(category).toHaveTextContent('+₩30,000 늘어남')
+    fireEvent.click(category)
     expect(contributionCalls).toContainEqual(expect.objectContaining({ baseline: 'previous_month', level: 'merchant' }))
-    expect(screen.getByText('기준 금액')).toBeInTheDocument()
+  })
+
+  it('전월·12개월 창 양쪽의 같은 거래처는 월별 행을 남기고 연간 전용 거래처를 구분한다', () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('combobox', { name: '비교 기준' }), { target: { value: 'previous_month' } })
+    const categories = screen.getByRole('list', { name: '카테고리별 변화 기여' })
+    fireEvent.click(within(categories).getByRole('button', { name: /샘플 식비/ }))
+    const merchants = within(screen.getByRole('list', { name: '샘플 식비 거래처별 변화' })).getAllByRole('listitem')
+    expect(merchants).toHaveLength(2)
+    expect(merchants[0]).toHaveTextContent('샘플 편의점')
+    expect(merchants[0]).toHaveTextContent('기준 ₩170,000')
+    expect(merchants[0]).not.toHaveTextContent('12개월 합계')
+    expect(merchants[1]).toHaveTextContent('샘플 구독')
+    expect(merchants[1]).toHaveTextContent('12개월 합계 · 이번 ₩300,000 · 기준 ₩90,000')
   })
 
   it('직전 월 기준이 없으면 서버 사유를 한국어로 보이고 기본 기준으로 대신하지 않는다', () => {

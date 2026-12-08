@@ -8,7 +8,11 @@ vi.mock('../../api/assets', () => ({ assetApi: { patchAssetLiquidity: vi.fn().mo
 
 function harness() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  const keys = [['assets', 'loans'], ['read', 'month-projection', {}], ['canonical-views', 'month-projection', 'accuracy'], ['analytics', 'summary'], ['transactions', 'loanAccounts']]
+  const keys = [
+    ['assets', 'loans'], ['read', 'month-projection', {}], ['canonical-views', 'month-projection', 'accuracy'],
+    ['analytics', 'summary'], ['transactions', 'loanAccounts'], ['metrics', 'data-status'],
+    ['metrics', 'net-worth', 'emergency-fund'], ['net-worth', 'intervals'], ['spending-reference', '2026-07'],
+  ]
   for (const key of [...keys, ['profile']]) client.setQueryData(key, { value: 'prior' })
   function Wrapper({ children }: PropsWithChildren) { return <QueryClientProvider client={client}>{children}</QueryClientProvider> }
   return { client, keys, Wrapper }
