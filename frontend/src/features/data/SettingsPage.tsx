@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useEffect, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
@@ -93,7 +94,7 @@ export function SettingsPage() {
                   onChange={(event) => setDraft((current) => current && { ...current, emergency_fund_target_months: event.target.value })}
                 />
               </Field>
-              <Field label="저축률 목표 (%)" hint="비우면 각 화면의 목표 표기가 숨겨집니다">
+              <Field label="저축률 목표 (%)" help={<InfoTooltip label="저축률 목표" content="비우면 각 화면의 목표 표기가 숨겨집니다." />}>
                 <TextInput
                   type="number"
                   min={0}
@@ -104,7 +105,7 @@ export function SettingsPage() {
                   onChange={(event) => setDraft((current) => current && { ...current, savings_rate_target: event.target.value })}
                 />
               </Field>
-              <Field label="부채 상환 전략" hint="재무상태의 대출 정렬에 반영">
+              <Field label="부채 상환 전략" help={<InfoTooltip label="부채 상환 전략" content="재무상태의 대출 정렬에 반영합니다." />}>
                 <Select
                   disabled={!hasWrite}
                   value={draft.debt_strategy_preference}

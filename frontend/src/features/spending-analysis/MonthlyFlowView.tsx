@@ -33,8 +33,7 @@ export function MonthlyFlowView({ closedPeriod, basis }: { closedPeriod: string;
     <TitledCard title={`최근 6개월 누적 잔여 (관측 ${lastSix.length}개월)`} description="마감월 관측값만 더합니다. 자료가 없는 달을 0원으로 세지 않습니다.">
       <p className="text-2xl font-semibold tabular-nums">{lastSix.length ? signedWon(total) : '자료 없음'}</p>
     </TitledCard>
-    <TitledCard title="최근 12개 마감월" description="잔여는 항상 수입 − 총지급입니다.">
-      {(basis.one_off !== 'include' || basis.spend_scope !== 'total') && <p role="note" className="mb-3 text-sm text-muted-foreground">선택한 일회성·생활지출 범위는 이 월 흐름과 공식 잔여 금액에는 적용하지 않습니다.</p>}
+    <TitledCard title="최근 12개 마감월" description={<>잔여는 항상 수입 − 총지급입니다. {(basis.one_off !== 'include' || basis.spend_scope !== 'total') && '선택한 일회성·생활지출 범위는 이 월 흐름과 공식 잔여 금액에는 적용하지 않습니다.'}</>}>
       <TogglePair label="월 흐름 지표" value={mode} onChange={setMode} options={ [['residual', '수입 vs 잔여'], ['outflow', '수입 vs 지출']] } />
       <ChartContainer config={chartConfig}>
         <ComposedChart data={points} accessibilityLayer={false} margin={{ right: 4, left: 0 }}>

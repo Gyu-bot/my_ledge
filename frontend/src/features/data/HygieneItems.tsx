@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Link } from 'react-router-dom'
 import { PopoverClose } from '../../components/ui/popover'
 import { formatNetWon } from '../../ds/format'
@@ -15,18 +16,19 @@ export function HygieneItems({ items, inPopover = false }: { items: Items; inPop
         return (
           <li key={item.key} className="min-w-0 rounded-md border border-ui-border p-2.5">
             <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5">
-              {inPopover ? <PopoverClose asChild>{link}</PopoverClose> : link}
+              <div className="flex min-w-0 items-center gap-1">
+                {inPopover ? <PopoverClose asChild>{link}</PopoverClose> : link}
+                <InfoTooltip label={item.label} content={[item.description, item.amount_basis].filter(Boolean).join(' · ')} />
+              </div>
               <span className="tnum font-semibold">{item.count.toLocaleString('ko-KR')} {item.unit_label}</span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">기준일 {item.as_of ?? '자료 없음'}</p>
             {item.amount != null || item.gross_amount != null ? (
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {item.amount != null ? formatNetWon(item.amount) : null}
-                {item.gross_amount != null && item.gross_amount !== item.amount ? ` · 총액 ${formatNetWon(item.gross_amount)}` : null}
-                {item.amount_basis ? ` · ${item.amount_basis}` : null}
+                {item.gross_amount != null && item.gross_amount !== item.amount ? `${item.amount != null ? ' · ' : ''}총액 ${formatNetWon(item.gross_amount)}` : null}
               </p>
             ) : null}
-            {!inPopover && <p className="mt-0.5 break-words text-xs text-muted-foreground">{item.description}</p>}
           </li>
         )
       })}

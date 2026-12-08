@@ -554,7 +554,7 @@ export function TransferPurposePage() {
 
         <Card
           title="이체 목적 정하기"
-          meta="이체를 금액이 큰 순서로 보여 줍니다. 목적은 사람이 정하며, 화면이 추정하거나 미리 골라 두지 않습니다. 정한 목적은 재무상태의 순자산 대조(투자 평가 변동)와 월 결산의 잔여의 행방에 쓰입니다."
+          meta="이체를 금액이 큰 순서로 보여 줍니다. 목적은 사람이 정하며, 화면이 추정하거나 미리 골라 두지 않습니다. 정한 목적은 재무상태의 순자산 대조(투자 평가 변동)와 월 결산의 잔여의 행방에 쓰입니다. 오간 금액은 보낸 돈과 받은 돈을 부호 없이 더한 값입니다."
         >
           <div className="space-y-3">
             <dl className="grid gap-1 text-caption sm:grid-cols-3">
@@ -596,7 +596,6 @@ export function TransferPurposePage() {
                   {start || end ? `${start ? formatDateKo(start) : '처음'} ~ ${end ? formatDateKo(end) : '거래 기준일'}` : '전체 기간'}의 이체 {data.total_count}건 중 목적 미정{' '}
                   <strong className="font-semibold text-text-primary">{data.undecided_count}건</strong>, 미정 금액{' '}
                   <strong className="font-semibold text-text-primary">{formatNetWon(data.undecided_activity_total)}</strong> / 오간 금액 {formatNetWon(data.activity_total)} ({sharePct(share)}).
-                  {' '}오간 금액은 보낸 돈과 받은 돈을 부호 없이 더한 값입니다.
                 </p>
                 {items.length === 0 ? (
                   <EmptyState message={undecidedOnly ? '이 기간에 목적이 정해지지 않은 이체가 없습니다.' : '이 기간에 이체가 없습니다.'} />

@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -40,7 +41,7 @@ describe('T062 참고 표시와 한도 대비', () => {
     card()
     expect(screen.getByText('2030-12 기록 · 총지급 ₩120')).toBeInTheDocument()
     expect(screen.getByRole('list', { name: '연간성 지출 월 환산' })).toHaveTextContent('12개월 ₩12,000 → 월 ₩1,000 (참고)')
-    expect(screen.getByText(/총지급이나 한도 대비 실적에 다시 더하지/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '연간성 지출 참고 · 한도 대비 설명' }), '총지급이나 한도 대비 실적에 다시 더하지 않습니다')
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('₩20 초과')
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('그중 일회성 ₩30')
     expect(periods).toContain('2030-12')
@@ -57,7 +58,7 @@ describe('T062 참고 표시와 한도 대비', () => {
     expect(list).toHaveTextContent('합성 대분류 › 합성 연간 항목 · 관측 패턴 · 1개월 관측 (2030-03)')
     expect(list).toHaveTextContent('합성 대분류 › 소분류 없음 · 사람이 등록한 연간 약정 (합성 약정) · 2개월 관측 (2030-02, 2030-09)')
     expect(list).toHaveTextContent('12개월 ₩2,400 → 월 ₩200 (참고)')
-    expect(screen.getByText(/지출 합계에 포함하지 않는 참고값/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '연간성 지출 월 환산 설명' }), '지출 합계에 포함하지 않는 참고값')
   })
   it('항목이 없으면 빈 상태를 표시한다', () => {
     reference.data.annual_items = []

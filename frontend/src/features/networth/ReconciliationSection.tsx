@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import type { ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -30,6 +31,7 @@ interface EquationRowProps {
   sign: '=' | '+' | ''
   label: string
   description: ReactNode
+  evidence?: string
   value: number | null
   withheldReason: string
   emphasis?: boolean
@@ -37,16 +39,17 @@ interface EquationRowProps {
   open?: boolean
 }
 
-function EquationRow({ sign, label, description, value, withheldReason, emphasis, onOpen, open }: EquationRowProps) {
+function EquationRow({ sign, label, description, evidence, value, withheldReason, emphasis, onOpen, open }: EquationRowProps) {
   return (
     <li className={cn('flex items-start gap-2 px-3 py-2.5', emphasis ? 'bg-bg-inset' : undefined)}>
       <span aria-hidden="true" className="tnum w-4 shrink-0 pt-0.5 text-center text-label font-semibold text-text-muted">{sign}</span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block text-label', emphasis ? 'font-semibold text-text-primary' : 'text-text-primary')}>
+        <span className={cn('inline-flex items-center gap-1 text-label', emphasis ? 'font-semibold text-text-primary' : 'text-text-primary')}>
           {sign === '+' ? <span className="sr-only">더하기 </span> : sign === '=' ? <span className="sr-only">같음 </span> : null}
-          {label}
+          <span>{label}</span>
+          <InfoTooltip label={label} content={description} />
         </span>
-        <span className="mt-0.5 block text-micro text-text-muted">{description}</span>
+        {evidence && <span className="tnum block text-micro text-text-muted">{evidence}</span>}
         {value == null ? <span className="mt-0.5 block text-micro font-medium text-warn">보류 이유: {withheldReason}</span> : null}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
@@ -136,9 +139,6 @@ function KindTable({ data }: { data: NetWorthReconciliationResponse }) {
           ) : null}
         </tbody>
       </table>
-      <p className="border-t border-border-subtle px-2 py-1.5 text-micro text-text-muted">
-        날짜는 종류마다 그 날 또는 그 전의 가장 가까운 스냅샷입니다. 종류마다 날짜를 따로 두며 하나로 합치지 않습니다.
-      </p>
     </div>
   )
 }
@@ -234,36 +234,33 @@ function ReconciliationBody({ data, pair }: { data: NetWorthReconciliationRespon
 
   return (
     <div className="space-y-4">
-      <p className="rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption text-text-secondary">
-        <strong className="font-semibold text-text-primary">구간의 거래</strong>{' '}
-        <span className="tnum">{formatDateKo(interval.transaction_start_date)} ~ {formatDateKo(interval.transaction_end_date)}</span>
-        {' · '}스냅샷은 그날 끝의 잔액으로 봅니다. 그래서 시작 스냅샷일({interval.start_snapshot_date})의 거래는 이미 시작 잔액에 들어 있어 빼고, 다음 날부터 끝 스냅샷일({interval.end_snapshot_date})까지의 거래를 셉니다. 이어지는 구간이 같은 날을 두 번 세지 않습니다.
-        {flow ? <> 이 구간의 거래 {flow.transaction_count}건.</> : null}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-2 rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption">
+        <div className="flex items-center gap-1">
+          <h3 className="font-semibold">구간의 거래</h3>
+          <InfoTooltip label="구간의 거래" content={`스냅샷은 그날 끝의 잔액으로 봅니다. 시작 스냅샷일(${interval.start_snapshot_date})의 거래는 시작 잔액에 이미 들어 있어 빼고, 다음 날부터 끝 스냅샷일(${interval.end_snapshot_date})까지 셉니다. 이어지는 구간이 같은 날을 두 번 세지 않습니다.`} />
+        </div>
+        <span className="tnum text-text-secondary">{formatDateKo(interval.transaction_start_date)} ~ {formatDateKo(interval.transaction_end_date)}</span>
+        {flow ? <span className="tnum text-text-secondary">{flow.transaction_count}건</span> : null}
+      </div>
 
       <section aria-label="순자산 변동 대조식">
-        <h3 className="mb-1.5 text-label font-semibold text-text-primary">순자산 변동 = 잔여 + 대출 잔액 감소 + 투자 평가 변동 + 설명되지 않는 차이</h3>
+        <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-text-primary">순자산 변동 = 잔여 + 대출 잔액 감소 + 투자 평가 변동 + 설명되지 않는 차이</h3><InfoTooltip label="순자산 변동 대조식" content={addsUp ? "네 항목을 더하면 순자산 변동과 같습니다." : undefined} /></div>
         <ul className="divide-y divide-border-subtle rounded-md border border-border">
           <EquationRow
             sign=""
             emphasis
             label="순자산 변동"
-            description={
-              data.net_worth_start && data.net_worth_end
-                ? `끝 순자산 ${formatNetWon(data.net_worth_end.net_worth)} − 시작 순자산 ${formatNetWon(data.net_worth_start.net_worth)} (자산 스냅샷)`
-                : '자산 스냅샷 두 날짜의 순자산 차이'
-            }
+            description="자산 스냅샷 두 날짜의 순자산 차이"
+            evidence={data.net_worth_start && data.net_worth_end
+              ? `끝 ${formatNetWon(data.net_worth_end.net_worth)} − 시작 ${formatNetWon(data.net_worth_start.net_worth)}` : undefined}
             value={items.net_worth_change}
             withheldReason=""
           />
           <EquationRow
             sign="="
             label="잔여 (수입 − 총지급)"
-            description={
-              flow
-                ? `구간 거래의 수입 ${formatNetWon(flow.income_total)} − 총지급 ${formatNetWon(flow.total_outflow)}. 대출 원리금 ${formatNetWon(flow.committed_loan_total)}이 총지급에 들어 있습니다.`
-                : '구간 거래의 수입 − 총지급'
-            }
+            description="구간 거래의 수입에서 총지급을 뺍니다. 대출 원리금은 총지급에 들어 있습니다."
+            evidence={flow ? `수입 ${formatNetWon(flow.income_total)} − 총지급 ${formatNetWon(flow.total_outflow)} (원리금 ${formatNetWon(flow.committed_loan_total)} 포함)` : undefined}
             value={items.residual}
             withheldReason="구간의 거래 기록이 없어 계산하지 않았습니다."
             onOpen={values ? () => toggle('residual') : undefined}
@@ -272,22 +269,18 @@ function ReconciliationBody({ data, pair }: { data: NetWorthReconciliationRespon
           <EquationRow
             sign="+"
             label="대출 잔액 감소"
-            description={
-              loans && loans.start_value != null && loans.end_value != null
-                ? `대출 스냅샷 잔액 ${formatNetWon(loans.start_value)} → ${formatNetWon(loans.end_value)}. 원리금 중 원금만큼 순자산으로 돌아오는 몫이며, 원금·이자를 추정으로 나누지 않습니다.`
-                : '대출 스냅샷의 시작 잔액 − 끝 잔액. 원금·이자를 추정으로 나누지 않습니다.'
-            }
+            description="대출 스냅샷의 시작 잔액에서 끝 잔액을 뺍니다. 원리금 중 원금만큼 순자산으로 돌아오는 몫이며, 원금·이자를 추정으로 나누지 않습니다."
+            evidence={loans && loans.start_value != null && loans.end_value != null
+              ? `잔액 ${formatNetWon(loans.start_value)} → ${formatNetWon(loans.end_value)}` : undefined}
             value={items.loan_balance_decrease}
             withheldReason={withheldKindReason(loans)}
           />
           <EquationRow
             sign="+"
             label={items.investment_valuation_change_provisional ? '투자 평가 변동 · 잠정' : '투자 평가 변동'}
-            description={
-              items.investment_value_change != null
-                ? `투자 평가액 변화 ${formatSignedWon(items.investment_value_change)} − 투자 이체로 들어간 돈 ${formatSignedWon(items.investment_net_transfer_in)}. 시세를 따로 조회하지 않고 스냅샷 값만 씁니다.`
-                : '투자 스냅샷 평가액 변화 − 투자 이체로 들어간 돈'
-            }
+            description="투자 스냅샷 평가액 변화에서 투자 이체로 들어간 돈을 뺍니다. 시세를 따로 조회하지 않고 스냅샷 값만 씁니다."
+            evidence={items.investment_value_change != null
+              ? `평가액 변화 ${formatSignedWon(items.investment_value_change)} − 투자 이체 ${formatSignedWon(items.investment_net_transfer_in)}` : undefined}
             value={items.investment_valuation_change}
             withheldReason={withheldKindReason(investments)}
           />
@@ -304,20 +297,15 @@ function ReconciliationBody({ data, pair }: { data: NetWorthReconciliationRespon
           {items.unexplained_share_withheld_reason === 'net_worth_change_zero' ? ' · 순자산 변동이 0원이어서 비중을 내지 않습니다.' : null}
           {items.unexplained_share_withheld_reason === 'unexplained_not_computable' ? ' · 설명되지 않는 차이를 계산할 수 없어 비중을 내지 않습니다.' : null}
         </p>
-        {allPresent ? (
-          <p className="mt-1.5 text-micro text-text-muted">
-            {addsUp ? '네 항목을 더하면 순자산 변동과 같습니다.' : '네 항목의 합이 순자산 변동과 다릅니다. 응답 값을 그대로 보이고 있으니 알려 주세요.'}
-          </p>
+        {allPresent && !addsUp ? (
+          <p role="status" className="mt-1.5 text-caption text-warn">네 항목의 합이 순자산 변동과 다릅니다. 응답 값을 그대로 보이고 있으니 알려 주세요.</p>
         ) : null}
         <div className="mt-2">{drillPanel(['residual', 'income_total', 'total_outflow'])}</div>
       </section>
 
       {transfers ? (
         <section aria-label="잔여의 행방">
-          <h3 className="mb-1.5 text-label font-semibold text-text-primary">잔여의 행방 (이체)</h3>
-          <p className="mb-1.5 text-caption text-text-muted">
-            이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 "그 밖의 계좌 간 이동"으로 정하면 서로 지워져 두 번 세지 않습니다.
-          </p>
+<div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-text-primary">잔여의 행방 (이체)</h3><InfoTooltip label="잔여의 행방 (이체)" content={"이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 ‘그 밖의 계좌 간 이동’으로 정하면 서로 지워져 두 번 세지 않습니다."} /></div>
           <ul className="divide-y divide-border-subtle rounded-md border border-border">
             {([
               ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)} · 저축 ${formatSignedWon(transfers.savings_net)}`],
@@ -355,7 +343,7 @@ function ReconciliationBody({ data, pair }: { data: NetWorthReconciliationRespon
       ) : null}
 
       <section aria-label="스냅샷 종류별 짝">
-        <h3 className="mb-1.5 text-label font-semibold text-text-primary">스냅샷 종류별 짝</h3>
+        <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-text-primary">스냅샷 종류별 짝</h3><InfoTooltip label="스냅샷 종류별 짝" content="날짜는 종류마다 그 날 또는 그 전의 가장 가까운 스냅샷입니다. 종류마다 날짜를 따로 두며 하나로 합치지 않습니다." /></div>
         <KindTable data={data} />
       </section>
     </div>
@@ -481,8 +469,7 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
         {open && <>
           {data?.interval && data.items && !reconciliation.error ? <ReconciliationBody key={currentKey} data={data} pair={pair} /> : null}
           <section aria-label="스냅샷 구간" className="space-y-2">
-            <h3 className="text-label font-semibold">스냅샷 구간</h3>
-            <p className="text-caption text-text-muted">이어지는 두 자산 스냅샷마다 한 구간입니다. 누르면 위의 대조가 바뀝니다.</p>
+            <div className="flex items-center gap-1"><h3 className="text-label font-semibold">스냅샷 구간</h3><InfoTooltip label="스냅샷 구간" content="이어지는 두 자산 스냅샷마다 한 구간입니다. 누르면 위의 대조가 바뀝니다." /></div>
             {intervalsLoading ? (
               <ListSkeleton rows={3} />
             ) : intervalsError ? (

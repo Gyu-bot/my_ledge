@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Fragment, useMemo, useState, type ComponentType } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, CheckCircle2, CircleAlert, CircleHelp, CircleMinus, ChevronRight, Link2Off } from 'lucide-react'
@@ -115,6 +116,9 @@ function ObservationBlock({ item }: { item: CommitmentItem }) {
   const style = OBSERVATION_STYLE[observation.state]
   const ids = observation.transaction_ids
   const unlinked = observation.state === 'unlinked_transaction_present'
+  const observationHelp = observation.state === 'expected_not_observed'
+    ? `연결된 거래가 기록에 없다는 뜻입니다. 지급하지 않았다는 뜻은 아닙니다. 해당 거래가 있으면 ${item.kind === 'recurring' ? '묶음의 거래처·카테고리·기간을' : '연결을'} 확인하세요.`
+    : unlinked ? '할부로 표시됐지만 할부 계획에 연결되지 않은 거래입니다. 연결은 사람이 확인한 뒤에만 합니다.' : undefined
   return (
     <div className="mt-2 rounded-md border border-border-subtle bg-bg-inset px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
@@ -123,7 +127,9 @@ function ObservationBlock({ item }: { item: CommitmentItem }) {
           <style.Icon className="h-3 w-3" aria-hidden="true" />
           {OBSERVATION_TEXT[observation.state]}
         </Badge>
-        <span className="text-text-muted">{observation.reason_label}</span>
+        {observation.state !== 'expected_not_observed' && <span className="text-text-muted">{observation.reason_label}</span>}
+        <InfoTooltip label={OBSERVATION_TEXT[observation.state]} content={observation.state === 'expected_not_observed'
+          ? [observation.reason_label, observationHelp].filter(Boolean).join(' ') : observationHelp} />
         {observation.observed_transaction_count > 0 ? (
           <span className="tnum text-text-secondary">관측 {formatNetWon(observation.observed_amount)} · {observation.observed_transaction_count}건</span>
         ) : null}
@@ -143,20 +149,11 @@ function ObservationBlock({ item }: { item: CommitmentItem }) {
             <div className="mt-1.5 space-y-1.5">
               <TransactionIdRows ids={ids} caption={`${item.name} ${unlinked ? '연결 미확인' : '연결된'} 거래`} />
               {unlinked ? (
-                <p className="text-caption text-text-muted">
-                  할부로 표시됐지만 할부 계획에 연결되지 않은 거래입니다. 맞으면{' '}
-                  <Link to="/data/installments?linked=unlinked" className="text-transfer hover:underline">할부 화면에서 연결</Link>
-                  하세요. 연결은 사람이 확인한 뒤에만 합니다.
-                </p>
+                <Link to="/data/installments?linked=unlinked" className="text-caption text-transfer hover:underline">할부 화면에서 연결</Link>
               ) : null}
             </div>
           ) : null}
         </div>
-      ) : null}
-      {observation.state === 'expected_not_observed' ? (
-        <p className="mt-1.5 text-caption text-text-muted">
-          연결된 거래가 기록에 없다는 뜻입니다. 지급하지 않았다는 뜻은 아닙니다. 해당 거래가 있으면 {item.kind === 'recurring' ? '묶음의 거래처·카테고리·기간을' : '연결을'} 확인하세요.
-        </p>
       ) : null}
     </div>
   )
@@ -352,7 +349,11 @@ export function CommitmentsPage() {
 
   return (
     <>
-      <PageHeader title="약정" controls={picker} />
+      <PageHeader title="약정" controls={picker}
+        help={data ? <>기록된 약정의 속성과 거래 관측 기록입니다. ‘관측 안 됨’은 연결된 거래가 기록에 없다는 뜻이고, 지급하지 않았다는 뜻이 아닙니다.
+          {data.period_month_status === 'in_progress' ? ' 진행월은 아직 다 오지 않은 달이라 ‘관측 안 됨’을 판단하지 않습니다.' : ''}
+        </> : undefined}
+      />
 
       {commitments.isLoading ? (
         <TitledCard title="약정 목록"><ListSkeleton rows={6} /></TitledCard>
@@ -370,11 +371,6 @@ export function CommitmentsPage() {
         </TitledCard>
       ) : (
         <div className="flex flex-col gap-4">
-          <p role="note" className="rounded-md border border-border bg-bg-surface px-3 py-2 text-caption text-text-secondary">
-            기록된 약정의 속성과 거래 관측 기록입니다. "관측 안 됨"은 연결된 거래가 기록에 없다는 뜻이고, 지급하지 않았다는 뜻이 아닙니다.
-            {data.period_month_status === 'in_progress' ? ' 진행월은 아직 다 오지 않은 달이라 "관측 안 됨"을 판단하지 않습니다.' : ''}
-          </p>
-
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <MonthlyBurdenBreakdown items={items} total={data.totals.monthly_burden_recorded} />
             <TitledCard title={shownPeriod ? `${formatPeriodKo(shownPeriod)} 관측된 약정 지급` : '관측된 약정 지급'} description="월 흐름표의 약정 지급과 같은 거래의 합계">
@@ -407,7 +403,7 @@ export function CommitmentsPage() {
           ) : null}
           <TitledCard
             title="약정 목록"
-            description={`${visible.length}개 표시 · 대출 ${items.filter((item) => item.kind === 'loan').length} · 할부 ${items.filter((item) => item.kind === 'installment').length} · 정기 지급 ${items.filter((item) => item.kind === 'recurring').length}`}
+            summary={`${visible.length}개 표시 · 대출 ${items.filter((item) => item.kind === 'loan').length} · 할부 ${items.filter((item) => item.kind === 'installment').length} · 정기 지급 ${items.filter((item) => item.kind === 'recurring').length}`}
           >
             <div className="mb-3 flex flex-col gap-2">
               <div role="group" aria-label="종류로 거르기" className="flex flex-wrap gap-1.5">

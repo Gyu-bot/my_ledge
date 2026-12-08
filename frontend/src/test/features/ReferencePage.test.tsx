@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -27,11 +28,11 @@ describe('ReferencePage current read values', () => {
     renderPage()
     expect(screen.getByText('현금 잔여율')).toBeInTheDocument()
     expect(screen.getByText('진행월에는 내지 않음')).toBeInTheDocument()
-    expect(screen.getByText(/달 전체 범위도 수집 완전성을 뜻하지 않습니다/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '월별 현금흐름 설명' }), '달 전체 범위도 수집 완전성을 뜻하지 않습니다')
     expect(screen.getByText('월말 예상 순현금흐름')).toBeInTheDocument()
     expect(screen.getByText(/2026-06 · 기준일 2026-06-10/)).toBeInTheDocument()
     expect(screen.getByText('vw_additional_live_view')).toBeInTheDocument()
-    expect(screen.getByText(/업로드 결과와 원본 파일을 대조해 확인하세요/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: 'Import parity 검증 설명' }), '업로드 결과와 원본 파일을 대조해 확인하세요')
   })
 
   it('옛 큐·거래처 평균 대신 현재 분류·비교·약정 화면으로 연결한다', () => {

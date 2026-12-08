@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
@@ -58,7 +59,11 @@ describe('AppShell', () => {
     const popup = screen.getByRole('dialog', { name: '정리할 항목' })
     expect(within(popup).getAllByRole('listitem')).toHaveLength(7)
     expect(within(popup).getByText('42 건')).toBeInTheDocument()
-    expect(within(popup).getByText('₩300,000 · 원화 순액')).toBeInTheDocument()
+    expect(within(popup).getByText('₩300,000')).toBeInTheDocument()
+    expect(within(popup).queryByText(/원화 순액/)).not.toBeInTheDocument()
+    expectInfoTooltip(within(popup).getByRole('button', { name: '정리할 항목 설명' }), '같은 거래가 여러 유형에 포함될 수 있습니다')
+    expect(popup).toBeInTheDocument()
+    expectInfoTooltip(within(popup).getByRole('button', { name: '조정 가능성 미정 설명' }), '합성 자료 · 원화 순액')
     expect(within(popup).getAllByText('기준일 2026-08-14')).toHaveLength(7)
     const installment = within(popup).getByRole('link', { name: '할부 연결 미확인' })
     fireEvent.click(installment)

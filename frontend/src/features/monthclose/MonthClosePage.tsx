@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ChevronDown } from 'lucide-react'
@@ -103,7 +104,12 @@ export function MonthClosePage() {
 
   return (
     <>
-      <PageHeader title="홈" controls={monthPicker} />
+      <PageHeader title="홈" controls={monthPicker}
+        meta={!loading && !loadError && nonKrwCount > 0 ? <span className="flex items-center gap-1">
+          <Badge variant="neutral">원화 외 {nonKrwCount}건</Badge>
+          <InfoTooltip label="원화 외 거래" content="원화가 아닌 거래는 모든 합계에서 빠져 있습니다." />
+        </span> : undefined}
+      />
       {loading ? (
         <Card title="월 결산"><ListSkeleton rows={8} /></Card>
       ) : loadError ? (
@@ -119,7 +125,6 @@ export function MonthClosePage() {
       ) : (
         <div className="space-y-4">
           <HomeKpis latest={latest} period={lastClosed} />
-          {nonKrwCount > 0 && <p className="text-xs text-muted-foreground">원화가 아닌 거래 {nonKrwCount}건은 모든 합계에서 빠져 있습니다.</p>}
           {noTransactions ? (
             <Card title="시작하기">
               <EmptyState
@@ -165,7 +170,8 @@ export function MonthClosePage() {
                   <div className="grid gap-3 p-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                     <Card
                       title={inProgressPeriod ? `${formatPeriodKo(inProgressPeriod)} 지금까지` : '진행월'}
-                      meta={inProgressPeriod ? `${formatDateKo(status.data?.as_of.transaction_as_of)}까지 관측한 누적입니다. 비율과 지난달 전체 대비 증감은 내지 않습니다.` : undefined}
+                      summary={inProgressPeriod ? `관측 기준일 ${formatDateKo(status.data?.as_of.transaction_as_of)}` : undefined}
+                      meta={inProgressPeriod ? "관측 누적입니다. 비율과 지난달 전체 대비 증감은 내지 않습니다." : undefined}
                     >
                       {inProgressMonth ? (
                         <FlowTable month={inProgressMonth} variant="compact"

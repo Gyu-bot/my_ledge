@@ -216,7 +216,7 @@ export function ImportPage() {
 
         <Card
           title="최근 업로드 이력"
-          meta={
+          summary={
             coverage ? (
               <span className="inline-flex items-center gap-1.5">
                 관측 범위 {coverage.first_transaction_date ?? '—'} ~ {coverage.transaction_as_of ?? '—'}
@@ -289,7 +289,7 @@ export function ImportPage() {
                 )}
               </Card>
 
-              <Card title="자료 초기화" meta="되돌릴 수 없습니다 · 업로드 이력은 남습니다" className="border-expense-border">
+              <Card title="자료 초기화" summary="되돌릴 수 없습니다" meta="업로드 이력은 남습니다" className="border-expense-border">
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(['transactions_only', 'transactions_and_snapshots'] as DataResetScope[]).map((scope) => (
                     <button

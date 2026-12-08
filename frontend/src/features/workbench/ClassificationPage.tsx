@@ -62,6 +62,7 @@ export function ClassificationPage() {
     <>
       <PageHeader
         title="작업대 · 분류"
+        help="카테고리 기본값과 정기 지급 묶음은 기본값·정기 지급에서 확인하고 수정할 수 있습니다."
         meta={status.data ? <span className="tnum">조정 가능성 미정 비중 {sharePct(share)} (금액 기준)</span> : null}
       />
       <div className="flex flex-col gap-4">
@@ -81,11 +82,7 @@ export function ClassificationPage() {
           }
         />
         {tab === 'classify' ? <ClassificationQueue /> : <LoanCandidates />}
-        <p className="text-caption text-text-muted">
-          카테고리 기본값과 정기 지급 묶음은{' '}
-          <Link to="/data/nature" className="text-transfer hover:underline">기본값·정기 지급</Link>
-          에서 한눈에 보고 고칠 수 있습니다.
-        </p>
+        <Link to="/data/nature" className="text-caption text-transfer hover:underline">기본값·정기 지급</Link>
       </div>
     </>
   )

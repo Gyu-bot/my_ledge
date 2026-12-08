@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Button } from '../../ds/Button'
 import { Card } from '../../ds/Card'
@@ -66,13 +67,12 @@ export function SourcePolicyEditor() {
   const accountKeys = [...new Set([...(selected.data?.accounts.map((account) => account.account_key) ?? []), ...(effective?.account_overrides.map((override) => override.account_key) ?? [])])]
 
   return (
-    <Card title="투자 데이터 소스" meta="기본 소스와 계좌 그룹별 예외를 선택합니다" className="mb-4">
-      <div className="mb-4 space-y-2 text-caption text-text-muted">
-        <p>Toss 투자 항목만 대체, 나머지는 BankSalad 유지. 원본과 과거 스냅샷은 변경하지 않습니다.</p>
-        <p>토스증권의 완전한 수집 결과가 없으면 실제 적용 소스와 대체 사유를 표시합니다.</p>
-        <p>뱅샐에 계좌번호가 없으면 증권사 단위 계좌 그룹으로 표시합니다. 여러 실제 계좌를 연결하려면 명시적 매핑 확인이 필요합니다.</p>
-        {!hasWrite && <p className="text-warn">읽기 전용 · 소스 변경에는 쓰기 권한이 필요합니다.</p>}
-      </div>
+    <Card title="투자 데이터 소스" meta={<div className="space-y-1">
+      <p>기본 소스와 계좌 그룹별 예외를 선택합니다. 토스 투자 항목만 대체하며, 나머지는 BankSalad를 유지합니다. 원본과 과거 스냅샷은 변경하지 않습니다.</p>
+      <p>토스증권의 완전한 수집 결과가 없으면 실제 적용 소스와 대체 사유를 표시합니다.</p>
+      <p>뱅샐에 계좌번호가 없으면 증권사 단위 계좌 그룹으로 표시합니다. 여러 실제 계좌를 연결하려면 명시적 매핑 확인이 필요합니다.</p>
+    </div>} className="mb-4">
+      {!hasWrite && <p className="mb-4 text-caption text-warn">읽기 전용 · 소스 변경에는 쓰기 권한이 필요합니다.</p>}
       <TossIntegrationPanel disabled={previewMutation.isPending || applyMutation.isPending} onSyncStateChange={(pending) => {
         setSyncPending(pending)
         if (pending) { setPreview(null); setMessage(null) }
@@ -82,12 +82,12 @@ export function SourcePolicyEditor() {
       ) : (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="토스증권 투자 기본 소스" hint="다른 증권사는 뱅샐을 유지하며, 계좌 그룹별 예외 설정이 우선합니다">
+            <Field label="토스증권 투자 기본 소스" help={<InfoTooltip label="토스증권 투자 기본 소스" content="다른 증권사는 뱅샐을 유지하며, 계좌 그룹별 예외 설정이 우선합니다." />}>
               <Select disabled={!editable} value={effective.investment_source} onChange={(event) => edit({ ...effective, investment_source: sourceValue(event.target.value) })}>
                 {Object.entries(SOURCE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>
-            <Field label="오래된 평가 기준 (일)" hint="수집 시각이 아닌 평가 시각으로 판단합니다">
+            <Field label="오래된 평가 기준 (일)" help={<InfoTooltip label="오래된 평가 기준" content="수집 시각이 아닌 평가 시각으로 판단합니다." />}>
               <TextInput type="number" min={1} max={365} disabled={!editable} value={Number.isNaN(effective.stale_after_days) ? '' : effective.stale_after_days} onChange={(event) => edit({ ...effective, stale_after_days: event.target.value === '' ? Number.NaN : Number(event.target.value) })} />
             </Field>
           </div>

@@ -46,8 +46,7 @@ export function RulesPage() {
   return <>
     <PageHeader title="작업대 · 규칙" meta={<span>{aliasRules.data?.items.length ?? 0}개 정규화 규칙</span>} />
     <div className="flex flex-col gap-4">
-      <Card title="지출의 조정 가능성과 정기 지급">
-        <p className="text-caption text-text-secondary">조정 가능성은 사람이 정합니다. 카테고리 기본값과 거래별 지정은 작업대에서, 정기 지급의 주기는 약정 현황에서 관리하세요.</p>
+      <Card title="지출의 조정 가능성과 정기 지급" meta="조정 가능성은 사람이 정합니다. 카테고리 기본값과 거래별 지정은 작업대에서, 정기 지급의 주기는 약정 현황에서 관리하세요.">
         <div className="mt-3 flex gap-4 text-caption text-transfer">
           <Link to="/data/nature" className="hover:underline">작업대로 이동</Link>
           <Link to="/commitments" className="hover:underline">약정 현황으로 이동</Link>

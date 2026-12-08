@@ -57,7 +57,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
   return (
     <Card
       title="기존 할부 회차를 뺀 지출"
-      description="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다."
+      description="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다. 할부에 연결되지 않은 할부 결제는 ‘약정이 아닌 지출’에 남습니다. 연결은 할부 화면에서 사람이 합니다."
     >
       <div className="space-y-3">
         <div>
@@ -105,9 +105,6 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
             })}
           </ul>
         )}
-        <p className="text-caption text-text-muted">
-          할부에 연결되지 않은 할부 결제는 "약정이 아닌 지출"에 남습니다. 연결은 할부 화면에서 사람이 합니다.
-        </p>
       </div>
     </Card>
   )

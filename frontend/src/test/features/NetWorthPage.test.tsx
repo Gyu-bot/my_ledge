@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -323,11 +324,12 @@ describe('NetWorthPage (재무상태)', () => {
     expect(within(eq).getByText('+₩600,000')).toBeInTheDocument()
     expect(within(eq).getByText('+₩700,000')).toBeInTheDocument()
     expect(within(eq).getByText('+₩200,000')).toBeInTheDocument()
-    expect(within(eq).getByText('네 항목을 더하면 순자산 변동과 같습니다.')).toBeInTheDocument()
-    expect(within(eq).getByText(/투자 평가액 변화 \+₩1,700,000 − 투자 이체로 들어간 돈 \+₩1,000,000/)).toBeInTheDocument()
+    expectInfoTooltip(within(eq).getByRole('button', { name: '순자산 변동 대조식 설명' }), '네 항목을 더하면 순자산 변동과 같습니다.')
+    expectInfoTooltip(within(eq).getByRole('button', { name: '투자 평가 변동 설명' }), '시세를 따로 조회하지 않고 스냅샷 값만 씁니다.')
+    expect(within(eq).getByText(/평가액 변화 \+₩1,700,000 − 투자 이체 \+₩1,000,000/)).toBeInTheDocument()
     // 구간 규칙: 시작 스냅샷 다음 날부터 끝 스냅샷일까지
     expect(screen.getByText('2026년 6월 1일 ~ 2026년 6월 30일')).toBeInTheDocument()
-    expect(screen.getByText(/시작 스냅샷일\(2026-05-31\)의 거래는 이미 시작 잔액에 들어 있어 빼고/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '구간의 거래 설명' }), /시작 스냅샷일\(2026-05-31\)의 거래는 시작 잔액에 이미 들어 있어 빼고/)
   })
 
   it('분류가 덜 된 구간: 이유와 이체 미정 비중, 이체 목적 화면으로 가는 링크(구간을 기간으로)', () => {
@@ -450,7 +452,7 @@ describe('NetWorthPage (재무상태)', () => {
   it('비상금 개월 수: 식, 기준 기간, 미정 비중, 조언이 아니라는 문장', () => {
     renderPage()
     expect(screen.getByText('2.50개월')).toBeInTheDocument()
-    expect(screen.getByText(/현금성 자산 ÷ 월 보호 지급. 기록된 값으로 계산한 비율이며, 얼마가 적당한지에 대한 조언이 아닙니다./)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '비상금 개월 수 설명' }), /현금성 자산 ÷ 월 보호 지급.*조언이 아닙니다/)
     expect(screen.getByText(/2026년 2월 ~ 2026년 6월 마감월 5개의 중앙값/)).toBeInTheDocument()
     expect(screen.getByText('8.0%')).toBeInTheDocument()
     expect(screen.getByText(/분류 결과에 따라 월 보호 지급과 비상금 개월 수가 달라질 수 있습니다/)).toBeInTheDocument()

@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../components/ui/info-tooltip'
 import type { ReactNode } from 'react'
 import { ChevronDown, Lock, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -61,9 +62,13 @@ export function LedgerStatusBar({ hasWrite, mobileTheme }: { hasWrite: boolean; 
               <span className="font-semibold">{active != null ? <>{active}<span className="lg:hidden">종</span><span className="hidden lg:inline">개 유형</span></> : <><span className="lg:hidden">{hygiene.error ? '실패' : '조회'}</span><span className="hidden lg:inline">{hygieneLabel}</span></>}</span>
             </Badge>
           </PopoverTrigger>
-          <PopoverContent aria-label="정리할 항목" align="end" className="max-h-[min(70dvh,32rem)] w-[29rem] overflow-y-auto">
-            <p className="text-sm font-semibold">정리할 항목</p>
-            <p className="mb-2 text-xs text-muted-foreground">항목별 단위가 다르고 같은 거래가 여러 유형에 포함될 수 있습니다.</p>
+          <PopoverContent aria-label="정리할 항목" align="end" className="max-h-[min(70dvh,32rem)] w-[29rem] overflow-y-auto"
+            onOpenAutoFocus={(event) => {
+              // Focus the panel, not the first explanation, when opening the list.
+              event.preventDefault()
+              if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+            }}>
+            <div className="mb-2 flex items-center gap-1"><h2 className="text-sm font-semibold">정리할 항목</h2><InfoTooltip label="정리할 항목" content="항목별 단위가 다르고 같은 거래가 여러 유형에 포함될 수 있습니다." /></div>
             {hygiene.error ? <p className="text-xs text-warn">{loadErrorMessage(hygiene.error)}</p>
               : hygiene.data ? <HygieneItems items={hygiene.data.data.items} inPopover />
                 : <p className="text-xs text-muted-foreground">조회 중</p>}

@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Card, CardContent, CardHeader, CardTitle, TitledCard } from '../../components/ui/card'
 import { ErrorState } from '../../ds/States'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
@@ -9,12 +10,12 @@ import { formatPeriodKo } from '../analysis/periods'
 import { loadErrorMessage, sharePct } from '../analysis/text'
 import { HygieneItems } from '../data/HygieneItems'
 
-function Kpi({ title, value, basis }: { title: string; value: string; basis: string }) {
+function Kpi({ title, value, basis, help }: { title: string; value: string; basis?: string; help?: string }) {
   return <Card className="flex h-full flex-col">
-    <CardHeader><CardTitle className="break-keep text-sm text-muted-foreground">{title}</CardTitle></CardHeader>
+    <CardHeader><div className="flex items-center gap-1"><CardTitle className="break-keep text-sm text-muted-foreground">{title}</CardTitle><InfoTooltip label={title} content={help} /></div></CardHeader>
     <CardContent className="space-y-1 pt-2">
       <p className="tnum break-words text-xl font-semibold xl:text-2xl" title={value}>{value}</p>
-      <p className="break-keep text-xs text-muted-foreground">{basis}</p>
+      {basis && <p className="break-keep text-xs text-muted-foreground">{basis}</p>}
     </CardContent>
   </Card>
 }
@@ -45,7 +46,8 @@ export function HomeKpis({ latest, period }: { latest: MonthlyFlowMonth | undefi
       <Kpi title="조정 가능 지출" value={latest ? formatNetWon(latest.adjustable_spend, compact) : '—'}
         basis={`${periodLabel} · 미정 비중 ${sharePct(latest?.adjustability_undecided_share)}`} />
       <Kpi title="월 약정 부담" value={monthlyBurden == null ? '—' : formatNetWon(monthlyBurden, compact)}
-        basis={commitments.error ? loadErrorMessage(commitments.error) : '기록된 진행 중 약정 기준'} />
+        basis={commitments.error ? loadErrorMessage(commitments.error) : undefined}
+        help="기록된 진행 중 약정 기준" />
     </section>
   )
 }
@@ -79,7 +81,7 @@ export function CoreFlowSummary({ month }: { month: MonthlyFlowMonth }) {
   const stacked = income != null && segments.every(({ value }) => value >= 0)
 
   return (
-    <TitledCard title="수입 대비 핵심 흐름" description={formatPeriodKo(month.period)}>
+    <TitledCard title="수입 대비 핵심 흐름" summary={formatPeriodKo(month.period)}>
       {stacked && (
         <div aria-hidden="true" className="mb-3 flex h-3 overflow-hidden rounded-full bg-secondary">
           {segments.map(({ label, color, value }) => (
@@ -103,11 +105,10 @@ export function CoreFlowSummary({ month }: { month: MonthlyFlowMonth }) {
         ))}
       </dl>
       <section aria-label="기준 대비 변화" className="mt-3 space-y-2 border-t border-ui-border pt-3">
-        <h3 className="text-sm font-semibold">최근 6개 마감월 중앙값 대비</h3>
+        <div className="flex items-center gap-1"><h3 className="text-sm font-semibold">최근 6개 마감월 중앙값 대비</h3><InfoTooltip label="최근 6개 마감월 중앙값 대비" content={comparison.data && <BasisNote basis={comparison.data.comparison} />} /></div>
         {comparison.error ? <ErrorState message={loadErrorMessage(comparison.error)} onRetry={() => void comparison.refetch()} />
           : comparison.isLoading ? <p role="status" className="text-xs text-muted-foreground">비교 자료 조회 중</p>
             : comparison.data && <>
-              <BasisNote basis={comparison.data.comparison} />
               <dl className="space-y-1 text-xs">
                 {comparisonItems.map(({ key, label, baseline_amount, change_amount }) => (
                   <div key={key} className="flex flex-wrap justify-between gap-x-2">

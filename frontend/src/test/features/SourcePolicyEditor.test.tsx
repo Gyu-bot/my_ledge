@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SourcePolicyEditor } from '../../features/data/SourcePolicyEditor'
@@ -32,7 +33,7 @@ describe('SourcePolicyEditor', () => {
   it('실제 적용 소스와 평가/수집 시점, stale와 fallback을 구분한다', () => {
     render(<SourcePolicyEditor />)
     expect(screen.getByLabelText('토스증권 투자 기본 소스')).toHaveValue('banksalad_snapshot')
-    expect(screen.getByText(/Toss 투자 항목만 대체, 나머지는 BankSalad 유지/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '투자 데이터 소스 설명' }), '토스 투자 항목만 대체하며, 나머지는 BankSalad를 유지합니다')
     expect(screen.getByRole('button', { name: '토스 보유자산 새로고침' })).toBeInTheDocument()
     expect(screen.getByText(/뱅샐 스냅샷 2026-09-01/)).toBeInTheDocument()
     expect(screen.getByText(/평가 시점.*2026.*09.*01.*수집 시점.*2026.*09.*03/)).toBeInTheDocument()

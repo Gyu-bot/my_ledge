@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Button } from '../../components/ui/button'
@@ -88,7 +89,7 @@ export function AssetMetaPage() {
         meta={snapshotDate ? <span className="tnum rounded-sm border border-border bg-bg-inset px-2 py-0.5">기준일 {snapshotDate}</span> : undefined}
       />
 
-      <Card title="자산 유동성 설정" meta={snapshots.data ? `${assetRows.length}개 자산 · 미지정 ${assetRows.filter(missingMetadata).length}개 · 최신 자산 스냅샷 기준` : undefined}>
+      <Card title="자산 유동성 설정" summary={snapshots.data ? `${assetRows.length}개 자산 · 미지정 ${assetRows.filter(missingMetadata).length}개` : undefined} meta="최신 자산 스냅샷 기준">
         {snapshots.isLoading ? <ListSkeleton rows={5} /> :
          snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} /> :
          assetRows.length > 0 ? (
@@ -121,7 +122,7 @@ export function AssetMetaPage() {
                       ))}
                     </Select>
                   </Field>
-                  <Field label="현금성" hint="자동은 자산 종류와 이름으로 추정합니다">
+                  <Field label="현금성" help={<InfoTooltip label={`${asset.product_name ?? asset.category} 현금성`} content="자동은 자산 종류와 이름으로 추정합니다." />}>
                     <Select aria-label={`${asset.product_name} 현금성`} disabled={!hasWrite || patch.isPending} value={draft.is_cash_equivalent}
                       onChange={(event) => editDraft(asset, { is_cash_equivalent: event.target.value as AssetDraft['is_cash_equivalent'] })}>
                       <option value="automatic">자동 추정</option>

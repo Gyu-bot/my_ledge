@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Link } from 'react-router-dom'
 import { TitledCard as Card } from '../../components/ui/card'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -18,8 +19,8 @@ export function SpendingReferenceCard({ period }: { period: string }) {
         <div className="space-y-3 text-caption">
           <p className="text-text-muted">{data.period} 기록 · 총지급 {data.total_outflow == null ? '자료 없음' : formatNetWon(data.total_outflow)}</p>
           <div>
-            <h3 className="font-semibold text-text-primary">연간성 지출과 등록 연간 약정의 월 환산</h3>
-            <p className="text-micro text-text-muted">{data.window_start_period} ~ {data.window_end_period} · 자료가 완전한 12개월 중 순지출이 양수인 달이 1~2개인 대분류·소분류 쌍과 사람이 등록한 연간 약정입니다. 중복되는 약정 지출은 쌍에서 빼고, 각 순액을 12로 나눠 원 단위로 반올림합니다. 지출 합계에 포함하지 않는 참고값입니다.</p>
+            <div className="flex items-center gap-1"><h3 className="font-semibold text-text-primary">연간성 지출과 등록 연간 약정의 월 환산</h3><InfoTooltip label="연간성 지출 월 환산" content="완전한 12개월 중 순지출이 양수인 달이 1~2개인 분류 쌍과 사람이 등록한 연간 약정입니다. 중복 약정 지출을 뺀 순액을 12로 나눠 원 단위로 반올림합니다. 지출 합계에 포함하지 않는 참고값입니다." /></div>
+            <p className="tnum text-micro text-text-muted">{data.window_start_period} ~ {data.window_end_period}</p>
             {data.annual_missing_reason_label ? <p className="mt-1 text-text-muted">{data.annual_missing_reason_label}</p> : data.annual_items.length === 0 ? (
               <p className="mt-1 text-text-muted">이 조건에 해당하는 지출이 없습니다.</p>
             ) : (
@@ -32,8 +33,7 @@ export function SpendingReferenceCard({ period }: { period: string }) {
             )}
           </div>
           <div className="border-t border-border-subtle pt-2">
-            <h3 className="font-semibold text-text-primary">사람이 정한 월 한도와 실적</h3>
-            <p className="text-micro text-text-muted">완전한 마감월에만 비교합니다. 카테고리와 조정 가능성은 겹치는 보기이므로 서로 더하지 않습니다.</p>
+            <div className="flex items-center gap-1"><h3 className="font-semibold text-text-primary">사람이 정한 월 한도와 실적</h3><InfoTooltip label="월 한도와 실적" content="완전한 마감월에만 비교합니다. 카테고리와 조정 가능성은 겹치는 보기이므로 서로 더하지 않습니다." /></div>
             <ul aria-label="월 한도 대비" className="mt-2 space-y-2">
               {data.comparisons.map((item) => <li key={`${item.target_kind}:${item.target_value}`} className="rounded-md border border-border-subtle p-2">
                 <p className="font-medium text-text-primary">{item.target_kind === 'category' ? '대분류' : '조정 가능성'} · {item.target_label}</p>

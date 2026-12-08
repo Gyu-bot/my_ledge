@@ -69,7 +69,7 @@ export function ReferencePage() {
       />
 
       <div className="flex flex-col gap-4">
-        <Card title="관측 실적 · 외부 에이전트와 같은 canonical 수치" meta={`${latestCashflow?.period ?? '관측 없음'} · ${latestCashflow?.month_status === 'closed' ? '마감월' : '진행월 · 부분 기록'}`}>
+        <Card title="관측 실적 · 외부 에이전트와 같은 canonical 수치" summary={`${latestCashflow?.period ?? '관측 없음'} · ${latestCashflow?.month_status === 'closed' ? '마감월' : '진행월 · 부분 기록'}`}>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Stat label="관측 수입" value={money(latestCashflow?.income_total)} sub="실제 수입 거래 합계" />
             <Stat label="관측 순지출" value={money(latestCashflow?.total_outflow)} sub={`대출상환 포함 ${money(latestCashflow?.committed_loan_total)}`} />
@@ -78,7 +78,7 @@ export function ReferencePage() {
           </div>
         </Card>
 
-        <Card title="월간 전망 · 관측 실적과 별도" meta={projection ? `${projection.period} · 기준일 ${projection.as_of_date}` : '전망 없음'}>
+        <Card title="월간 전망 · 관측 실적과 별도" summary={projection ? `${projection.period} · 기준일 ${projection.as_of_date}` : '전망 없음'}>
           {projection ? <>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Stat label="월 예상 수입" value={money(projection.projected_month_income)} badge={<Badge variant="estimate">예상</Badge>} sub={`관측 ${money(projection.observed_income)} + 남은 예상 ${money(projection.expected_remaining_income)}`} />
@@ -100,8 +100,8 @@ export function ReferencePage() {
           </> : <EmptyState message="월간 전망 데이터가 없습니다" />}
         </Card>
 
-        <Card title="월별 현금흐름" meta={`${cashflow.length}개월 · 수집 범위 미확인 월 표시`} bodyClassName="p-0">
-          <p className="px-4 py-3 text-caption text-text-muted">달력상 마감 여부와 자료 범위는 별개입니다. 부분 자료와 월중 시작은 서버 표시를 따릅니다. 달 전체 범위도 수집 완전성을 뜻하지 않습니다.</p>
+        <Card title="월별 현금흐름" summary={`${cashflow.length}개월 · 수집 범위 미확인 월 표시`}
+          meta="달력상 마감 여부와 자료 범위는 별개입니다. 부분 자료와 월중 시작은 서버 표시를 따릅니다. 달 전체 범위도 수집 완전성을 뜻하지 않습니다." bodyClassName="p-0">
           {(status.data?.data.periods ?? []).filter((month) => month.data_coverage === 'no_transactions_observed').map((month) => (
             <p key={month.period} className="px-4 py-1 text-caption text-text-muted">{month.period} <MonthCoverageLabel month={month} /></p>
           ))}
@@ -132,8 +132,8 @@ export function ReferencePage() {
           ) : <EmptyState className="py-8" message="canonical 데이터가 없습니다" />}
         </Card>
 
-        <Card title="분류와 비교 자료">
-          <p className="text-caption text-text-muted">조정 가능성 미정 {status.data?.data.classification.adjustability_undecided_transaction_count ?? 0}건. 거래 분류와 카테고리를 유지한 거래처 비교는 각 화면에서 확인합니다.</p>
+        <Card title="분류와 비교 자료" meta="거래 분류와 카테고리를 유지한 거래처 비교는 각 화면에서 확인합니다.">
+          <p className="text-caption text-text-muted">조정 가능성 미정 {status.data?.data.classification.adjustability_undecided_transaction_count ?? 0}건</p>
           <div className="mt-2 flex flex-wrap gap-3 text-caption text-transfer">
             <Link to="/data/inbox" className="hover:underline">분류 작업대</Link>
             <Link to="/analysis" className="hover:underline">지출 변화와 거래처 비교</Link>
@@ -141,7 +141,7 @@ export function ReferencePage() {
           </div>
         </Card>
 
-        <Card title="Canonical view reference" meta={`${views.length}개 view`} bodyClassName="p-0">
+        <Card title="Canonical view reference" summary={`${views.length}개 view`} bodyClassName="p-0">
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse text-label">
               <thead className="bg-bg-inset">
@@ -169,12 +169,10 @@ export function ReferencePage() {
           </div>
         </Card>
 
-        <Card title="Import parity 검증" meta="검증 증거 전용">
-          <p className="text-caption leading-relaxed text-text-muted">
-            업로드 시 <code className="font-mono">2.현금흐름현황</code> 벤치마크는 검증 증거로만 읽고 저장하지 않습니다.
-            불일치는 경고로 기록되며 업로드 성공을 막지 않습니다. 검증 결과는 가져오기 화면의 업로드 결과와 원본 파일을 대조해 확인하세요.
-          </p>
-        </Card>
+        <Card title="Import parity 검증" summary="검증 증거 전용" meta={<>
+          업로드 시 <code className="font-mono">2.현금흐름현황</code> 벤치마크는 검증 증거로만 읽고 저장하지 않습니다.
+          불일치는 경고로 기록되며 업로드 성공을 막지 않습니다. 검증 결과는 가져오기 화면의 업로드 결과와 원본 파일을 대조해 확인하세요.
+        </>}><Link to="/data/import" className="text-caption text-transfer hover:underline">업로드 결과 보기</Link></Card>
       </div>
     </>
   )

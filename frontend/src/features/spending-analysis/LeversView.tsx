@@ -47,7 +47,7 @@ export function LeversView({ basis, observed }: { basis: AnalysisBasis; observed
         <DataTable label="조정 가능성 합계" headers={['구간', '순액', '비중']} rows={parts.map((part) => ({ key: part.id, cells: [part.name, won(part.amount), percent(total > 0 ? part.amount / total : null)] }))} />
       </>)}
     </TitledCard>
-    <TitledCard title="조정 가능으로 등록한 정기 지급 · 구독" description={`${windowStart} ~ ${basis.period} · 등록 약정에 실제로 귀속된 12개월 관측 순액입니다. 월 예상액을 곱한 값이 아닙니다.`}>
+    <TitledCard title="조정 가능으로 등록한 정기 지급 · 구독" summary={`${windowStart} ~ ${basis.period}`} description="등록 약정에 실제로 귀속된 12개월 관측 순액입니다. 월 예상액을 곱한 값이 아닙니다.">
       <QueryMessage loading={annual.isLoading || commitments.isLoading} error={annual.error ?? commitments.error} retry={() => { void annual.refetch(); void commitments.refetch() }} />
       {annual.data?.data.truncated && <p role="note" className="text-sm text-warn">서버가 반환하지 않은 묶음은 금액을 표시하지 않습니다.</p>}
       {annual.data && commitments.data && (registered.length > 0 ? <DataTable label="정기 지급 12개월 관측 합계" headers={['등록 묶음', '주기', '12개월 관측 합계']} rows={registered

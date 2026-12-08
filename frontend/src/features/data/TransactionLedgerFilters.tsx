@@ -1,7 +1,8 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Input } from '../../components/ui/input'
 import { NativeSelect } from '../../components/ui/select'
@@ -65,8 +66,10 @@ export function TransactionLedgerFilters({
     <Card>
       <form onSubmit={(event) => { event.preventDefault(); onApply(draft) }}>
         <CardHeader>
-          <CardTitle>조회 조건</CardTitle>
-          <CardDescription>적용한 조건과 현재 페이지는 주소에 남습니다.</CardDescription>
+          <div className="flex items-center gap-1">
+            <CardTitle>조회 조건</CardTitle>
+            <InfoTooltip label="조회 조건" content={<>적용한 조건과 현재 페이지는 주소에 남습니다. {lineFilter && '흐름 줄 조건은 분석에 들어가는 원화 거래에 적용합니다. 삭제 또는 대체된 거래는 제외됩니다.'}</>} />
+          </div>
         </CardHeader>
         <CardContent>
           <fieldset disabled={disabled} className="min-w-0 space-y-3">
@@ -124,7 +127,6 @@ export function TransactionLedgerFilters({
                 }}>묶음 필터 해제</Button>
               </div>
             )}
-            {lineFilter && <p className="text-xs text-muted-foreground">흐름 줄 조건은 분석에 들어가는 원화 거래에 적용합니다. 삭제 또는 대체된 거래는 제외됩니다.</p>}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" type="submit">적용</Button>
               <Button size="sm" variant="outline" onClick={() => { setDraft({}); onApply({}) }}>초기화</Button>

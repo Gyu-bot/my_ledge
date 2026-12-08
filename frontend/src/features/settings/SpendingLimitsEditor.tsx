@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Button } from '../../ds/Button'
 import { Card } from '../../ds/Card'
@@ -38,19 +39,22 @@ export function SpendingLimitsEditor() {
   }
   return (
     <section id="spending-limits" className="mb-4 min-w-0">
-      <Card title="월 지출 한도" meta="대상·금액·적용 시작월을 직접 정합니다. 추천값은 없습니다. 변경·해제도 새 이력으로 저장하고 이전 값을 지우지 않습니다.">
+      <Card title="월 지출 한도" meta={<div className="space-y-1">
+        <p>대상·금액·적용 시작월을 직접 정합니다. 추천값은 없습니다. 변경·해제도 새 이력으로 저장하고 이전 값을 지우지 않습니다.</p>
+        {history.data?.last_closed_period && <p>마지막 마감월 뒤의 달부터 설정할 수 있습니다.</p>}
+        {history.data?.history_rule && <p>{history.data.history_rule}</p>}
+      </div>}>
         {history.isLoading ? <ListSkeleton rows={3} /> : history.error ? <ErrorState message={loadErrorMessage(history.error)} onRetry={() => void history.refetch()} /> : (
           <div className="space-y-3 text-caption">
-            <p className="text-text-muted">{history.data?.history_rule}</p>
-            {history.data?.last_closed_period ? <p className="text-text-muted">마지막 마감월: {history.data.last_closed_period}. 그 뒤의 달부터 설정할 수 있습니다.</p> : null}
+            {history.data?.last_closed_period ? <p className="tnum text-text-muted">마지막 마감월: {history.data.last_closed_period}</p> : null}
             <form onSubmit={(event) => { event.preventDefault(); void save() }} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="한도 단위"><Select value={kind} disabled={!hasWrite} onChange={(event) => { const value = event.target.value; setKind(value === 'category' || value === 'adjustability' ? value : ''); setTarget(''); setUncategorized(false) }}>
                   <option value="">직접 선택</option><option value="category">카테고리 (대분류)</option><option value="adjustability">조정 가능성</option>
                 </Select></Field>
-                {kind === 'adjustability' ? <Field label="한도 대상"><Select value={target} disabled={!hasWrite} onChange={(event) => setTarget(event.target.value)}><option value="">직접 선택</option><option value="protected">보호</option><option value="adjustable">조정 가능</option><option value="undecided">미정</option></Select></Field> : <Field label="카테고리 대분류" hint="기록의 대분류 이름을 정확히 입력합니다."><TextInput value={target} maxLength={50} disabled={!hasWrite || kind !== 'category' || uncategorized} onChange={(event) => setTarget(event.target.value)} /></Field>}
+                {kind === 'adjustability' ? <Field label="한도 대상"><Select value={target} disabled={!hasWrite} onChange={(event) => setTarget(event.target.value)}><option value="">직접 선택</option><option value="protected">보호</option><option value="adjustable">조정 가능</option><option value="undecided">미정</option></Select></Field> : <Field label="카테고리 대분류" help={<InfoTooltip label="카테고리 대분류" content="기록의 대분류 이름을 정확히 입력합니다." />}><TextInput value={target} maxLength={50} disabled={!hasWrite || kind !== 'category' || uncategorized} onChange={(event) => setTarget(event.target.value)} /></Field>}
                 <Field label="적용 시작월"><TextInput type="month" required value={effective} disabled={!hasWrite} onChange={(event) => setEffective(event.target.value)} /></Field>
-                <Field label="월 한도 (원)" hint="0원도 한도입니다. 한도를 해제하려면 아래에서 직접 선택합니다."><TextInput type="number" min={0} step={1} required={!release} value={amount} disabled={!hasWrite || release} onChange={(event) => setAmount(event.target.value)} /></Field>
+                <Field label="월 한도 (원)" help={<InfoTooltip label="월 한도" content="0원도 한도입니다. 한도를 해제하려면 아래에서 직접 선택합니다." />}><TextInput type="number" min={0} step={1} required={!release} value={amount} disabled={!hasWrite || release} onChange={(event) => setAmount(event.target.value)} /></Field>
               </div>
               {kind === 'category' ? <label className="flex items-center gap-2 text-text-secondary"><input type="checkbox" checked={uncategorized} disabled={!hasWrite} onChange={(event) => { setUncategorized(event.target.checked); setTarget('') }} />미분류 카테고리를 대상으로 지정</label> : null}
               <label className="flex items-center gap-2 text-text-secondary"><input type="checkbox" checked={release} disabled={!hasWrite} onChange={(event) => setRelease(event.target.checked)} />이 달부터 한도 해제</label>

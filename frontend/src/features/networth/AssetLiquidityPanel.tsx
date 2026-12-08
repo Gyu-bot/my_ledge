@@ -88,7 +88,7 @@ export function AssetLiquidityPanel({ rows, date }: { rows: AssetSnapshotItemRes
   const hasWrite = useWriteAccess()
   const unassigned = rows.filter((row) => row.liquidity_tier == null).length
   return (
-    <NetWorthCard title="유동성 등급별 자산" meta={date ? `자산 스냅샷 ${date} · 사람이 정한 등급 기준` : '자산 스냅샷 없음'} action={
+    <NetWorthCard title="유동성 등급별 자산" summary={date ? `자산 스냅샷 ${date}` : '자산 스냅샷 없음'} meta="사람이 정한 등급 기준" action={
       <Link to="/data/assets" className="inline-flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
         자산 메타 화면 <ArrowRight className="size-3" />
       </Link>

@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { CheckSquare, Square } from 'lucide-react'
 import { Badge, type BadgeVariant } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
@@ -59,7 +60,8 @@ export function ImportPreviewPanel({
   return (
     <Card
       title="미리보기 결과"
-      meta={`${preview.filename} · 기준일 ${preview.snapshot_date}`}
+      summary={`${preview.filename} · 기준일 ${preview.snapshot_date}`}
+      meta="거래 변경 미리보기입니다. 대출 자동 추정값은 적용 후 대출 화면에서 확인하세요. 재계산은 월 흐름표의 원화 대출 지급 순액을 쓰고, 환불은 기록된 달에 차감합니다."
       action={
         <Button
           disabled={!hasWrite || pending || selectedCount === 0}
@@ -76,7 +78,6 @@ export function ImportPreviewPanel({
         <SummaryTile label="선택 가능" value={applyableCount} />
       </div>
 
-      <p className="mt-3 text-caption text-text-muted">거래 변경 미리보기입니다. 대출 자동 추정값은 적용 후 대출 화면에서 확인하세요. 재계산은 월 흐름표의 원화 대출 지급 순액을 쓰고, 환불은 기록된 달에 차감합니다.</p>
 
       <PreviewBucket
         title="안전 적용"
@@ -123,8 +124,7 @@ function PreviewBucket({
     <section className="mt-4">
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 className="text-label font-semibold text-text-secondary">{title}</h3>
-          <p className="mt-0.5 text-micro text-text-muted">{description}</p>
+          <div className="flex items-center gap-1"><h3 className="text-label font-semibold text-text-secondary">{title}</h3><InfoTooltip label={title} content={description} /></div>
         </div>
         <Badge variant="neutral">{changes.length.toLocaleString('ko-KR')}건</Badge>
       </div>

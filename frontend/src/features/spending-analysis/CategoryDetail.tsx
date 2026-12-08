@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -56,8 +57,7 @@ export function CategoryDetail({ basis, baseline, dates, category, periods, amou
       <QueryMessage loading={median.isLoading} error={median.error} retry={() => void median.refetch()} />
       <CategoryDetailTrend periods={periods} amounts={amounts} median={median.data?.data.baseline_total ?? null} />
       <section className="space-y-2 border-t border-ui-border pt-3">
-        <h3 className="font-semibold">거래처별 결제 · 환불 · 순액</h3>
-        <p className="text-xs text-muted-foreground">{changes.data?.data.comparison.baseline_method_label ?? '선택한 기준'} 대비 순액 변화입니다. 비교값이 없으면 ‘—’로 표시합니다.</p>
+        <div className="flex items-center gap-1"><h3 className="font-semibold">거래처별 결제 · 환불 · 순액</h3><InfoTooltip label="거래처별 결제 · 환불 · 순액" content={`${changes.data?.data.comparison.baseline_method_label ?? '선택한 기준'} 대비 순액 변화입니다. 비교값이 없으면 ‘—’로 표시합니다.`} /></div>
         <QueryMessage loading={cube.isLoading || changes.isLoading} error={cube.error ?? changes.error} retry={() => { void cube.refetch(); void changes.refetch() }} />
         {cube.data?.data.truncated && <p className="text-xs text-warn">금액순 거래처 일부만 표시합니다.</p>}
         {changes.data?.data.items_summary?.truncated && <p className="text-xs text-warn">서버가 반환하지 않은 거래처의 증감은 표시하지 않습니다.</p>}
@@ -83,12 +83,13 @@ function CategoryTransactions({ basis, dates, category, merchant, clearMerchant 
   })
   const transactions = list.data?.items ?? []
   const pageCount = list.data ? Math.ceil(list.data.total / list.data.per_page) : 0
+  const title = merchant === null ? '카테고리 거래' : `${merchant || '거래처 없음'} 거래`
   return <section className="space-y-2 border-t border-ui-border pt-3">
     <div className="flex flex-wrap items-center justify-between gap-1">
-      <h3 className="font-semibold">{merchant === null ? '카테고리 거래' : `${merchant || '거래처 없음'} 거래`}</h3>
+      <div className="flex items-center gap-1"><h3 className="font-semibold">{title}</h3><InfoTooltip label={title} content="절댓값 큰 순으로 원본 거래 금액을 표시합니다. 배분된 환불은 집계 순액과 다를 수 있습니다." /></div>
       {merchant !== null && <Button variant="outline" size="sm" onClick={clearMerchant}>모든 거래처</Button>}
     </div>
-    <p className="text-xs text-muted-foreground">{dates.start_date} ~ {dates.end_date} · 절댓값 큰 순 · 원본 거래 금액입니다. 배분된 환불은 집계 순액과 다를 수 있습니다.</p>
+    <p className="text-xs text-muted-foreground">{dates.start_date} ~ {dates.end_date}</p>
     <QueryMessage loading={list.isLoading} error={list.error} retry={() => void list.refetch()} />
     {!list.isLoading && !list.error && <TransactionRows caption="선택 범위의 거래" rows={transactions.map((tx) => ({
       id: tx.id, title: tx.merchant, sub: tx.memo ?? tx.description, date: tx.date, amount: tx.amount,
@@ -178,7 +179,8 @@ function RecurringForm({ tx, onDone }: { tx: TransactionResponse; onDone: () => 
     }
   }
   return <form className="space-y-2 rounded-md border border-ui-border p-2" onSubmit={(event) => void submit(event)}>
-    <p className="break-words text-xs text-muted-foreground">시작일 이후 거래처와 대·소분류가 모두 같은 거래에 적용합니다. {tx.merchant} · {categoryLabel(tx.effective_category_major)}{tx.effective_category_minor ? ` / ${tx.effective_category_minor}` : ''}</p>
+    <div className="flex items-center gap-1"><h4 className="text-sm font-semibold">정기 지급</h4><InfoTooltip label="정기 지급" content="시작일 이후 거래처와 대·소분류가 모두 같은 거래에 적용합니다." /></div>
+    <p className="break-words text-xs text-muted-foreground">{tx.merchant} · {categoryLabel(tx.effective_category_major)}{tx.effective_category_minor ? ` / ${tx.effective_category_minor}` : ''}</p>
     <label className="block text-sm">정기 지급 이름<Input value={label} onChange={(event) => setLabel(event.target.value)} maxLength={100} /></label>
     <label className="block text-sm">시작일<Input type="date" value={start} onChange={(event) => setStart(event.target.value)} required /></label>
     <div className="flex flex-wrap gap-2">

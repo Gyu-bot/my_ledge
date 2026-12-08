@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '../../lib/utils'
+import { InfoTooltip } from './info-tooltip'
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLElement>) {
   return <section className={cn('min-w-0 rounded-lg border border-ui-border bg-card text-card-foreground', className)} {...props} />
@@ -16,6 +17,12 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('min-w-0 p-4', className)} {...props} />
 }
-export function TitledCard({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
-  return <Card><CardHeader><CardTitle>{title}</CardTitle>{description && <CardDescription>{description}</CardDescription>}</CardHeader><CardContent>{children}</CardContent></Card>
+export function TitledCard({ title, description, summary, children }: { title: string; description?: ReactNode; summary?: ReactNode; children: ReactNode }) {
+  return <Card>
+    <CardHeader>
+      <div className="flex items-center gap-1"><CardTitle>{title}</CardTitle><InfoTooltip label={title} content={description} /></div>
+      {summary != null && <CardDescription>{summary}</CardDescription>}
+    </CardHeader>
+    <CardContent>{children}</CardContent>
+  </Card>
 }

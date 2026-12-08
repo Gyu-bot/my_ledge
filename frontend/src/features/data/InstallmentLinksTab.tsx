@@ -193,6 +193,7 @@ function InstallmentLinksWorkspace({ applied, onApply }: {
             </Button>
           </div>
         }
+        meta={applied.unconfirmedOnly ? "저장된 미확인 표시가 있는 유효 원화 지출만 표시합니다. 연결 추천은 이 목록과 건수에 포함되지 않습니다." : undefined}
       >
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -239,7 +240,6 @@ function InstallmentLinksWorkspace({ applied, onApply }: {
             미확인 표시가 있는 미연결 거래만
           </label>
         </div>
-        {applied.unconfirmedOnly && <p className="mt-2 text-caption text-muted-foreground">저장된 미확인 표시가 있는 유효 원화 지출만 표시합니다. 연결 추천은 이 목록과 건수에 포함되지 않습니다.</p>}
       </Card>
 
       {!applied.unconfirmedOnly && <>

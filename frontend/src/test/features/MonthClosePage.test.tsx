@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 vi.mock('../../features/analysis/SpendingReferenceCard', () => ({ SpendingReferenceCard: ({ period }: { period: string }) => <div data-testid="spending-reference">{period}</div> }))
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
@@ -193,7 +194,8 @@ describe('MonthClosePage — 월 결산', () => {
     renderPage()
     const kpis = screen.getByRole('region', { name: '핵심 지표' })
     expect(within(kpis).getByText(/스냅샷 기준일 2026-07-31 · 직전 대비 \+₩60만/)).toBeInTheDocument()
-    expect(within(kpis).getByText('기록된 진행 중 약정 기준')).toBeInTheDocument()
+    expect(within(kpis).queryByText('기록된 진행 중 약정 기준')).not.toBeInTheDocument()
+    expectInfoTooltip(within(kpis).getByRole('button', { name: '월 약정 부담 설명' }), '기록된 진행 중 약정 기준')
     expect(within(kpis).getByText(/미정 비중 11.8%/)).toBeInTheDocument()
   })
 
@@ -226,7 +228,7 @@ describe('MonthClosePage — 월 결산', () => {
 
     const result = screen.getByRole('region', { name: '월말 전망 값' })
     expect(within(result).getByText('+₩1,400,000')).toBeInTheDocument()
-    expect(within(result).getByText(/판단이나 권고가 아닙니다/)).toBeInTheDocument()
+    expectInfoTooltip(within(result).getByRole('button', { name: '전망 신뢰도 설명' }), '판단이나 권고가 아닙니다')
     expect(within(result).getByText('정기 수입을 식별할 이력이 없음')).toBeInTheDocument()
   })
 

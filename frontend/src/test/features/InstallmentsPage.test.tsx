@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -411,7 +412,7 @@ it('할부의 월별 관측과 남은 회차를 읽고 미래 예측은 표시�
   fireEvent.mouseDown(screen.getByRole('tab', { name: '관측 여부' }), { button: 0 })
   expect(await screen.findByText('샘플 할부')).toBeInTheDocument()
   expect(screen.getByText('남은 회차 2회 · 마지막 회차 예정일 2026-09-15')).toBeInTheDocument()
-  expect(screen.getByText(/앞으로의 출금 예측이나 미납 판정이 아닙니다/)).toBeInTheDocument()
+  expectInfoTooltip(screen.getByRole('button', { name: '할부 관측 여부 설명' }), '앞으로의 출금 예측이나 미납 판정이 아닙니다')
   fireEvent.change(screen.getByRole('combobox', { name: '할부 관측할 달' }), { target: { value: '2026-08' } })
   await waitFor(() => expect(read).toHaveBeenLastCalledWith('2026-08'))
   expect(screen.queryByText('미래 예정')).not.toBeInTheDocument()

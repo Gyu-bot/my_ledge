@@ -87,14 +87,13 @@ export function InstallmentSuggestionCard({
   onSaveRow,
 }: InstallmentSuggestionCardProps) {
   return (
-    <Card title="추천 연결 제안" meta={`${items.length} / ${total}건`} bodyClassName="p-0">
+    <Card title="추천 연결 제안" summary={`${items.length} / ${total}건`} meta={items.length ? "작은 화면에서는 표를 좌우로 밀어 회차와 연결을 확인할 수 있습니다." : undefined} bodyClassName="p-0">
       {isLoading ? (
         <div className="p-4">
           <ListSkeleton rows={4} />
         </div>
       ) : items.length > 0 ? (
         <div className="overflow-x-auto">
-          <p className="px-4 pt-2 text-caption text-text-muted md:hidden">표를 좌우로 밀어 회차와 연결을 확인하세요.</p>
           <table className="w-full min-w-[900px] border-collapse text-label">
             <thead className="bg-bg-inset">
               <tr>

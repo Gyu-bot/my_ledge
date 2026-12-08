@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -141,7 +142,9 @@ describe('CommitmentsPage — 약정 현황', () => {
     expect(within(list).getByText('이 달에는 예정 없음')).toBeInTheDocument()
     expect(within(list).getByText('판단할 기록 없음')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('미납')
-    expect(within(details('샘플 할부 둘')).getByText(/지급하지 않았다는 뜻은 아닙니다/)).toBeInTheDocument()
+    expect(screen.queryByText(/지급하지 않았다는 뜻은 아닙니다/)).not.toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '약정 설명' }), '지급하지 않았다는 뜻이 아닙니다')
+    expectInfoTooltip(within(details('샘플 할부 둘')).getByRole('button', { name: '주기상 있어야 하는데 관측 안 됨 설명' }), '지급하지 않았다는 뜻은 아닙니다')
   })
 
   it('"연결 미확인"에서 해당 거래 목록을 열고 그 자리에서 고치거나 할부 화면으로 갈 수 있다', async () => {

@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { Button } from '../../ds/Button'
 import { Card } from '../../ds/Card'
@@ -81,11 +82,13 @@ export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave
       <div className="grid gap-4">
         {analytics.comparison_guide ? (
           <section aria-labelledby="analytics-comparison" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-            <h3 id="analytics-comparison" className="text-label text-text-secondary">{analytics.comparison_guide.title}</h3>
-            <p className="mt-1 text-caption text-text-muted">{analytics.comparison_guide.summary}</p>
+            <div className="flex items-center gap-1">
+              <h3 id="analytics-comparison" className="text-label text-text-secondary">{analytics.comparison_guide.title}</h3>
+              <InfoTooltip label={analytics.comparison_guide.title} content={analytics.comparison_guide.summary} />
+            </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {analytics.comparison_guide.options.map((option) => (
-                <Field key={option.key} label={option.label} hint={option.description}>
+                <Field key={option.key} label={option.label} help={<InfoTooltip label={option.label} content={option.description} />}>
                   {option.key === 'baseline_start_date' && option.editable ? (
                     <TextInput type="date" disabled={!hasWrite} value={baselineStart} onChange={(event) => { setBaselineStart(event.target.value); setIsDirty(true) }} />
                   ) : <div className="text-caption text-text-secondary">{option.value_label}</div>}
@@ -152,8 +155,10 @@ export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave
         </section>
 
         <section aria-labelledby="analytics-spending-anomalies" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <h3 id="analytics-spending-anomalies" className="text-label text-text-secondary">이상 지출</h3>
-          <p className="mt-1 text-micro text-text-faint">이상 지출 기준은 읽기 전용으로 확인만 제공합니다.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="analytics-spending-anomalies" className="text-label text-text-secondary">이상 지출</h3>
+            <span className="text-micro text-text-muted">읽기 전용</span>
+          </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <ReadOnlyValue label="최소 변동 금액" value={formatNumber(analytics.effective.spending_anomalies.min_delta_amount)} help={settingHelp('anomalyMinDelta', triple({ defaults: analytics.defaults.spending_anomalies.min_delta_amount, saved: analytics.saved.spending_anomalies.min_delta_amount, effective: analytics.effective.spending_anomalies.min_delta_amount, format: formatNumber }))} />
             <ReadOnlyValue label="이상 기준 (%)" value={formatRatio(analytics.effective.spending_anomalies.anomaly_threshold)} help={settingHelp('anomalyThreshold', triple({ defaults: analytics.defaults.spending_anomalies.anomaly_threshold, saved: analytics.saved.spending_anomalies.anomaly_threshold, effective: analytics.effective.spending_anomalies.anomaly_threshold, format: formatRatio }))} />
@@ -162,8 +167,10 @@ export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave
         </section>
 
         <section aria-labelledby="analytics-bulk-operations" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <h3 id="analytics-bulk-operations" className="text-label text-text-secondary">일괄 작업 확인</h3>
-          <p className="mt-1 text-micro text-text-faint">일괄 작업 안전장치는 읽기 전용으로만 노출합니다.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 id="analytics-bulk-operations" className="text-label text-text-secondary">일괄 작업 확인</h3>
+            <span className="text-micro text-text-muted">읽기 전용</span>
+          </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <ReadOnlyValue label="미리보기 필수" value={formatBoolean(analytics.effective.bulk_operations.require_preview)} help={settingHelp('bulkPreview', triple({ defaults: analytics.defaults.bulk_operations.require_preview, saved: analytics.saved.bulk_operations.require_preview, effective: analytics.effective.bulk_operations.require_preview, format: formatBoolean }))} />
             <ReadOnlyValue label="확인 입력 필수" value={formatBoolean(analytics.effective.bulk_operations.require_confirmation)} help={settingHelp('bulkConfirmation', triple({ defaults: analytics.defaults.bulk_operations.require_confirmation, saved: analytics.saved.bulk_operations.require_confirmation, effective: analytics.effective.bulk_operations.require_confirmation, format: formatBoolean }))} />

@@ -111,7 +111,7 @@ function EventDetail({ event, hasWrite, onDeleted }: {
           <span>일회성 합계</span><span className="tnum">{formatNetWon(event.counted_total)}</span>
         </div>
       </Card>
-      <Card title="직접 소속 거래" meta={`${event.direct_member_count}건 · 금액은 원본 거래의 부호로 표시합니다.`}>
+      <Card title="직접 소속 거래" summary={`${event.direct_member_count}건`} meta="금액은 원본 거래의 부호로 표시합니다.">
         {event.members.length ? (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-left text-caption">

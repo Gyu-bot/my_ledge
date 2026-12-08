@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 
-export function NetWorthCard({ title, meta, action, children }: { title: string; meta?: ReactNode; action?: ReactNode; children: ReactNode }) {
+export function NetWorthCard({ title, meta, summary, action, children }: { title: string; meta?: ReactNode; summary?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <CardTitle>{title}</CardTitle>
+          <div className="flex items-center gap-1"><CardTitle>{title}</CardTitle><InfoTooltip label={title} content={meta} /></div>
           {action}
         </div>
-        {meta ? <p className="text-caption text-muted-foreground">{meta}</p> : null}
+        {summary != null && <p className="text-caption text-muted-foreground">{summary}</p>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

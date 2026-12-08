@@ -80,7 +80,7 @@ export function InstallmentMappingsSection({
 }: InstallmentMappingsSectionProps) {
   return (
     <>
-      <Card title={unconfirmedOnly ? '할부 연결 미확인 목록' : '할부 연결 후보 목록'} meta={error || isLoading ? undefined : `${items.length} / ${total}건`} bodyClassName="p-0">
+      <Card title={unconfirmedOnly ? '할부 연결 미확인 목록' : '할부 연결 후보 목록'} summary={error || isLoading ? undefined : `${items.length} / ${total}건`} bodyClassName="p-0">
         {isLoading ? (
           <div className="p-4">
             <ListSkeleton rows={6} />

@@ -304,7 +304,7 @@ function LinksTab() {
         <label className="mb-1 flex items-center gap-2 text-caption text-text-muted"><input type="checkbox" aria-label={`${item.merchant} 모바일 선택`} checked={selected.has(item.transaction_id)} onChange={() => setSelected((current) => { const next = new Set(current); if (next.has(item.transaction_id)) next.delete(item.transaction_id); else next.add(item.transaction_id); return next })} />선택</label>
         {item.link ? <div className="rounded-md border border-border p-3 text-caption">{item.date} · {item.merchant} · {formatSignedWon(item.amount)}<Badge variant="transfer">{item.link.display_name}</Badge></div> : <LoanCandidateCard item={item} accounts={accounts.data?.items ?? []} onLinked={setRuleTargets} />}
       </div>)}</div>
-      <Card title="대출 상환 거래 목록" meta={`${items.length} / ${mappings.data?.total ?? 0}건`} bodyClassName="p-0">
+      <Card title="대출 상환 거래 목록" summary={`${items.length} / ${mappings.data?.total ?? 0}건`} bodyClassName="p-0">
         {mappings.isLoading ? <div className="p-4"><ListSkeleton rows={6} /></div> :
          items.length > 0 ? (
           <div className="hidden overflow-x-auto md:block">

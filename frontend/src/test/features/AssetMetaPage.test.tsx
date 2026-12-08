@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -22,7 +23,8 @@ describe('AssetMetaPage', () => {
   it('현금성 미지정은 자동으로 표시하고 유동성만 바꾸면 현금성은 보내지 않는다', async () => {
     render(<MemoryRouter><AssetMetaPage /></MemoryRouter>)
     expect(screen.getByText('기준일 2026-06-01')).toBeVisible()
-    expect(screen.getByText(/미지정 1개 · 최신 자산 스냅샷 기준/)).toBeVisible()
+    expect(screen.getByText(/미지정 1개/)).toBeVisible()
+    expectInfoTooltip(screen.getByRole('button', { name: '자산 유동성 설정 설명' }), '최신 자산 스냅샷 기준')
     expect(screen.getByLabelText('테스트 통장 현금성')).toHaveValue('automatic')
     fireEvent.change(screen.getByLabelText('테스트 통장 유동성 등급'), { target: { value: 'immediate' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))

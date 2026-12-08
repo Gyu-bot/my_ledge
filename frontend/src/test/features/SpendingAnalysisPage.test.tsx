@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -176,7 +177,7 @@ describe('T074 spending analysis', () => {
   it('keeps official flow values and the empty months while stating observed count', () => {
     renderPage('/analysis?view=flow&spend_scope=living&one_off=only')
     expect(screen.getByRole('heading', { name: '최근 6개월 누적 잔여 (관측 3개월)' })).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('공식 잔여')
+    expectInfoTooltip(screen.getByRole('button', { name: '최근 12개 마감월 설명' }), '공식 잔여 금액에는 적용하지 않습니다')
     expect(screen.getByText(/자료 없음 ·/)).toHaveTextContent('2026년 5월')
     fireEvent.click(screen.getByRole('button', { name: '수입 vs 지출' }))
     expect(screen.getByRole('button', { name: '수입 vs 지출' })).toHaveAttribute('aria-pressed', 'true')

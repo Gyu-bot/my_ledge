@@ -157,7 +157,7 @@ export function NetWorthPage() {
   return (
     <>
       <PageHeader
-        title="자산·부채"
+        title="자산·부채" help="이 화면은 기록된 스냅샷과 거래만 씁니다. 대출·할부·정기 지급의 월 부담과 남은 회차는 약정 현황에서 봅니다."
         controls={
           <SegmentedControl
             ariaLabel="스냅샷 비교 모드"
@@ -253,7 +253,7 @@ export function NetWorthPage() {
           </NetWorthCard>
 
           <div className="flex flex-col gap-4">
-            <NetWorthCard title="자산·부채 구성" meta={breakdown.data?.snapshot_date ?? undefined}>
+            <NetWorthCard title="자산·부채 구성" summary={breakdown.data?.snapshot_date ?? undefined}>
               {breakdown.isLoading ? <ListSkeleton rows={5} /> :
                breakdown.error ? <ErrorState message={loadErrorMessage(breakdown.error)} onRetry={() => void breakdown.refetch()} /> :
                breakdown.data && breakdown.data.items.length > 0 ? (
@@ -288,7 +288,7 @@ export function NetWorthPage() {
           {profile.data?.credit_score_kcb != null && (
             <NetWorthCard
               title="신용점수 (KCB)"
-              meta={profile.data.snapshot_date ? `기준 ${formatDay(profile.data.snapshot_date)}` : undefined}
+              summary={profile.data.snapshot_date ? `기준 ${formatDay(profile.data.snapshot_date)}` : undefined}
             >
               <div className="flex items-end justify-between gap-3">
                 <div>
@@ -325,7 +325,7 @@ export function NetWorthPage() {
           <TabsContent value="loans" className="mt-2">
             <NetWorthCard
               title="대출"
-              meta={
+              summary={
                 loans.data
                   ? `총원금 ${formatWonCompact(decimal(loans.data.totals.principal) ?? 0)} · 잔액 ${formatWonCompact(decimal(loans.data.totals.balance) ?? 0)} · 정렬 ${
                       debtStrategy === 'avalanche' ? '고금리순' : debtStrategy === 'snowball' ? '잔액 적은 순' : '잔액순'
@@ -389,7 +389,7 @@ export function NetWorthPage() {
             </NetWorthCard>
           </TabsContent>
           <TabsContent value="investments" className="mt-2">
-            <NetWorthCard title="뱅샐 스냅샷 투자 내역" meta={investments.data?.snapshot_date ? `뱅샐 스냅샷 ${investments.data.snapshot_date}` : undefined}>
+            <NetWorthCard title="뱅샐 스냅샷 투자 내역" summary={investments.data?.snapshot_date ? `뱅샐 스냅샷 ${investments.data.snapshot_date}` : undefined}>
               {investments.isLoading ? <ListSkeleton rows={4} /> :
                investments.error ? <ErrorState message={loadErrorMessage(investments.error)} onRetry={() => void investments.refetch()} /> :
                investments.data && investments.data.items.length > 0 ? (
@@ -414,7 +414,7 @@ export function NetWorthPage() {
           </TabsContent>
           <TabsContent value="insurance" className="mt-2">
             {insurance.data && insurance.data.items.length > 0 ? (
-              <NetWorthCard title="보험" meta={insurance.data.snapshot_date ?? undefined}>
+              <NetWorthCard title="보험" summary={insurance.data.snapshot_date ?? undefined}>
                 <ul className="divide-y divide-border-subtle">
                   {insurance.data.items.map((contract) => (
                     <li key={contract.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
@@ -458,11 +458,7 @@ export function NetWorthPage() {
           </TabsContent>
         </Tabs>
 
-        <p className="text-caption text-text-muted">
-          대출·할부·정기 지급의 월 부담과 남은 회차는{' '}
-          <Link to="/commitments" className="font-medium text-transfer hover:underline">약정 현황</Link>
-          에서 봅니다. 이 화면은 기록된 스냅샷과 거래만 씁니다.
-        </p>
+        <Link to="/commitments" className="text-caption font-medium text-transfer hover:underline">약정 현황</Link>
       </div>
     </>
   )

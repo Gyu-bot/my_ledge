@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { RecurringCommitmentMembersPanel } from './RecurringCommitmentMembers'
@@ -299,7 +300,10 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <Checkbox aria-label={`${bundleName(item)} 선택`} checked={selected} onCheckedChange={onSelect} disabled={!hasWrite} />
-            <h3 className="break-all text-label font-semibold text-text-primary">{bundleName(item)}</h3>
+            <div className="flex min-w-0 items-center gap-1">
+              <h3 className="break-all text-label font-semibold text-text-primary">{bundleName(item)}</h3>
+              <InfoTooltip label={bundleName(item)} content={item.match_scope === 'merchant' && !item.adjustability ? '소속 거래는 해당 카테고리 묶음에서 조정 가능성을 상속할 수 있습니다.' : undefined} />
+            </div>
             <Badge variant="neutral">{SCOPE_TEXT[item.match_scope]}</Badge>
             {item.low_observation ? <Badge variant="warn">1회만 관측 (이전 분류에서 옮김, 미확인)</Badge> : null}
             {item.match_scope === 'merchant' ? <Badge variant="neutral">{item.merchant_match === 'prefix' ? '이 글자로 시작' : '정확히 같음'}</Badge> : null}
@@ -312,7 +316,6 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
             {item.cycle === 'n_times' && item.total_count != null ? ` (${item.total_count}회)` : ''}
             {' · '}{item.amount_kind ? AMOUNT_KIND_TEXT[item.amount_kind] : '금액 미정'}
             {' · '}조정 가능성 {item.adjustability ? ADJUSTABILITY_TEXT[item.adjustability] : '미정'}
-            {item.match_scope === 'merchant' && !item.adjustability ? ' (소속 거래는 해당 카테고리 묶음에서 상속 가능)' : ''}
           </p>
           <p className="tnum text-caption text-text-muted">
             기간 {item.start_date ? formatDateKo(item.start_date) : '처음부터'} ~ {item.end_date ? formatDateKo(item.end_date) : '끝 없음'}
@@ -330,7 +333,8 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
       {showMembers ? <RecurringCommitmentMembersPanel id={item.id} hasWrite={hasWrite} /> : null}
       {item.needs_attribute_confirmation ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-text-secondary">
-          <p>예전 분류에서 옮긴 주기와 금액을 확인해 주세요. 빈 주기는 그대로 둘 수 있습니다. 바꾸려면 고치기를 누르세요.</p>
+          <span>이전 분류의 주기·금액 확인</span>
+          <InfoTooltip label="주기·금액 확인" content="빈 주기는 그대로 둘 수 있습니다. 바꾸려면 고치기를 누르세요." />
           <Button size="sm" variant="secondary" disabled={!hasWrite || update.isPending} onClick={() => void confirmAttributes()}>지금 주기·금액 그대로 확인</Button>
         </div>
       ) : null}
@@ -340,7 +344,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
             <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           </Field>
           <Button disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
-          <span className="pb-1.5 text-micro text-text-muted">이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다.</span>
+          <InfoTooltip label="정기 지급 끝내기" content="이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다." />
         </div>
       ) : null}
       {editing ? (

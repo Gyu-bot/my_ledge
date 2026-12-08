@@ -1,7 +1,8 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis, type BarRectangleItem } from 'recharts'
 import { Badge } from '../../components/ui/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '../../components/ui/chart'
 import { Switch } from '../../components/ui/switch'
 import { formatMonthAxis, formatNetWon, formatSignedWon, formatWon } from '../../ds/format'
@@ -50,13 +51,12 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>최근 12개월 현금 흐름</CardTitle>
+          <div className="flex items-center gap-1"><CardTitle>최근 12개월 현금 흐름</CardTitle><InfoTooltip label="최근 12개월 현금 흐름" content="마감월만 표시합니다. 막대를 누르거나 표에서 달을 선택하세요." /></div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs"><Switch checked={cashflow} onCheckedChange={setCashflow} /> 수입·지급 보기</label>
             <label className="flex items-center gap-1.5 text-xs"><Switch checked={includeOneOff} onCheckedChange={setIncludeOneOff} /> 일회성 포함</label>
           </div>
         </div>
-        <CardDescription>마감월만 표시합니다. 막대를 누르거나 표에서 달을 선택하세요.</CardDescription>
       </CardHeader>
       <CardContent>
         {coverageError ? <p role="note" className="text-xs text-warn">달별 자료 범위를 불러오지 못했습니다.</p> : null}

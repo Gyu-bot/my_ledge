@@ -48,7 +48,8 @@ function snapshotGap(days: number | null): string {
 function Coverage({ data }: { data: ReadDataStatusResponse['data'] }) {
   const coverage = data.transaction_coverage
   return (
-    <Card title="거래 자료" meta="가져온 거래가 덮는 범위입니다. 값은 모두 거래 기준일까지의 기록입니다.">
+    <Card title="거래 자료" meta={<>가져온 거래가 덮는 범위입니다. 값은 모두 거래 기준일까지의 기록입니다. {data.non_krw_transaction_count > 0 && '원화가 아닌 거래는 모든 합계에서 빠집니다(환율로 바꾸지 않습니다).'}</>}>
+      {data.non_krw_transaction_count > 0 && <Badge variant="neutral" className="mb-2">원화 외 {data.non_krw_transaction_count}건</Badge>}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="첫 거래일" value={formatDateKo(coverage.first_transaction_date ?? null)} />
         <Stat label="거래 기준일" value={formatDateKo(coverage.transaction_as_of ?? null)} sub="반영된 거래가 덮는 마지막 날" />
@@ -254,11 +255,6 @@ export function DataStatusPage() {
             <Uploads />
           </div>
           <Classification data={data} />
-          {data.non_krw_transaction_count > 0 ? (
-            <p className="rounded-md border border-border bg-bg-surface px-3 py-2 text-caption text-text-secondary">
-              원화가 아닌 거래 {data.non_krw_transaction_count}건은 모든 합계에서 빠져 있습니다(환율로 바꾸지 않습니다).
-            </p>
-          ) : null}
           <Periods data={data} />
         </div>
       )}

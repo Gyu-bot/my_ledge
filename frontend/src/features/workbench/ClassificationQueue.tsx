@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ShieldCheck, Scissors } from 'lucide-react'
@@ -167,7 +168,10 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
         </ul>
       )}
       {(list.data?.total ?? 0) > PREVIEW_LIMIT ? (
-        <p className="text-caption text-text-muted">최근 {PREVIEW_LIMIT}건까지 보여 줍니다. 한 번에 {BULK_TRANSACTION_LIMIT}건까지 저장할 수 있습니다. 더 많은 거래는 기간을 좁히거나 거래 원장에서 선택하세요.</p>
+        <div className="flex flex-wrap items-center gap-1 text-caption text-text-muted">
+          <span>최근 {PREVIEW_LIMIT}건 표시 · 한 번에 최대 {BULK_TRANSACTION_LIMIT}건 저장</span>
+          <InfoTooltip label="미정 거래 미리보기" content="더 많은 거래는 기간을 좁히거나 거래 원장에서 선택하세요." />
+        </div>
       ) : null}
       {sheet.fallback && <TransactionEditor transactionId={sheet.fallback.id} trigger={sheet.fallback.trigger} onClose={sheet.clearFallback} />}
     </div>
@@ -399,7 +403,10 @@ export function ClassificationQueue() {
   return (
     <Card
       title="분류할 지출"
-      meta="조정 가능성(지금 이 지출을 줄일 수 있는가)이 아직 정해지지 않은 지출입니다. 금액이 큰 묶음부터 보여 줍니다. 값은 직접 고릅니다."
+      meta={<div className="space-y-1">
+        <p>조정 가능성이 아직 정해지지 않은 지출입니다. 금액이 큰 묶음부터 보여 주며, 값은 직접 고릅니다.</p>
+        <p>카테고리 기본값은 지난 거래와 앞으로 가져올 거래에 모두 적용됩니다. 거래나 정기 지급에서 따로 정한 값이 있으면 그 값이 먼저입니다. 거래처 버튼은 해당 거래처의 현재 미정 거래에만 값을 씁니다.</p>
+      </div>}
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SegmentedControl
@@ -428,10 +435,6 @@ export function ClassificationQueue() {
             {rangeLabel} 미정 지출 <span className="font-semibold text-text-primary">{formatNetWon(undecidedTotal)}</span> · {rows.length.toLocaleString('ko-KR')}개 묶음
             {range === 'all' && status.data?.adjustability_undecided_share != null ? ` · 전체 지출의 ${sharePct(status.data.adjustability_undecided_share)}` : ''}
             {rows.length >= CUBE_LIMIT ? ` · 금액이 큰 ${CUBE_LIMIT.toLocaleString('ko-KR')}묶음까지 표시` : ''}
-          </p>
-          <p className="text-micro text-text-muted">
-            카테고리 기본값은 그 카테고리의 지난 거래와 앞으로 가져올 거래에 모두 적용되고, 거래나 정기 지급에서 따로 정한 값이 있으면 그 값이 먼저입니다.
-            거래처 버튼은 지금 미정인 그 거래처 거래에만 값을 씁니다.
           </p>
           <ul aria-label="분류 큐" className="flex flex-col gap-2">
             {pageRows.map((row, index) => (

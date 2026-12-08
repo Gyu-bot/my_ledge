@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import type { RowSelectionState } from '@tanstack/react-table'
@@ -76,8 +77,11 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
       <TransactionLedgerFilters applied={applied} options={filterOptions.data} onApply={applyFilters} disabled={bulkBusy} />
       <Card>
         <CardHeader>
-          <CardTitle tabIndex={-1} data-ledger-list-heading="">거래 목록</CardTitle>
-          <CardDescription>{rows.length.toLocaleString('ko-KR')} / {total.toLocaleString('ko-KR')}건 · 행을 누르거나 거래처에서 Enter를 누르면 편집창이 열립니다.</CardDescription>
+          <div className="flex items-center gap-1">
+            <CardTitle tabIndex={-1} data-ledger-list-heading="">거래 목록</CardTitle>
+            <InfoTooltip label="거래 목록" content="행을 누르거나 거래처에서 Enter를 누르면 편집창이 열립니다." />
+          </div>
+          <CardDescription>{rows.length.toLocaleString('ko-KR')} / {total.toLocaleString('ko-KR')}건</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
           {list.isLoading ? (
