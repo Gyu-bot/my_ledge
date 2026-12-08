@@ -9,7 +9,9 @@ import { ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { formatSignedWon } from '../../ds/format'
 import {
+  useRecurringCommitments,
   useSetTransactionAdjustability,
+  useSetTransactionMembership,
   useSetTransferPurpose,
   useTransactionNature,
   useTransferPurposeDetail,
@@ -24,9 +26,10 @@ import {
 import { useOneOffEventActions } from '../../hooks/useOneOffEvents'
 import { oneOffEventLink } from '../one-off/oneOffLabels'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
-import type { AdjustabilityValue, TransactionNature, TransferPurposeValue } from '../../types/nature'
+import type { AdjustabilityValue, MembershipMode, TransactionNature, TransferPurposeValue } from '../../types/nature'
 import type { TransactionResponse, TransactionUpdateRequest } from '../../types/transaction'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
+import { membershipErrorMessage, recurringCommitmentName } from '../classification/membership'
 import {
   ADJUSTABILITY_HELP,
   ADJUSTABILITY_SOURCE_TEXT,
@@ -38,6 +41,49 @@ import {
 
 type AdjustabilityChoice = 'inherit' | AdjustabilityValue
 type PurposeChoice = 'inherit' | TransferPurposeValue
+type MembershipDraft = { mode: MembershipMode; commitmentId: number | null }
+
+function RecurringMembershipFields({ nature, value, onChange, disabled }: {
+  nature: TransactionNature
+  value: MembershipDraft
+  onChange: (value: MembershipDraft) => void
+  disabled: boolean
+}) {
+  const commitments = useRecurringCommitments(value.mode === 'explicit')
+  const options = commitments.data?.items ?? []
+  const ruleWinner = nature.matching_rule_commitments[0]
+
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-md border border-border px-3 py-2.5" disabled={disabled}>
+      <legend className="px-1 text-micro text-text-muted">정기 지급 소속</legend>
+      <p className="flex flex-wrap items-center gap-1.5 text-caption text-text-secondary">
+        현재 소속 · {nature.commitment ? recurringCommitmentName(nature.commitment) : '없음'}
+        {nature.outside_period ? <Badge variant="warn">기간 밖</Badge> : null}
+      </p>
+      <Field label="소속 방식" hint={ruleWinner ? `현재 거래의 우선 규칙 · ${recurringCommitmentName(ruleWinner)}${nature.matching_rule_commitments.length > 1 ? ` 외 ${nature.matching_rule_commitments.length - 1}개 겹침` : ''}` : '현재 거래에 맞는 규칙이 없습니다.'}>
+        <Select value={value.mode} onChange={(event) => onChange({ mode: event.target.value as MembershipMode, commitmentId: null })}>
+          <option value="rule">규칙대로</option>
+          <option value="explicit">이 묶음에 직접</option>
+          <option value="excluded">어떤 묶음에도 넣지 않음</option>
+        </Select>
+      </Field>
+      {value.mode === 'explicit' ? (
+        <>
+          <Field label="직접 넣을 정기 지급 묶음" hint="기간 밖 거래도 직접 넣을 수 있습니다.">
+            <Select value={value.commitmentId ?? ''} disabled={commitments.isLoading || !!commitments.error} onChange={(event) => onChange({ mode: 'explicit', commitmentId: Number(event.target.value) || null })}>
+              <option value="">{commitments.isLoading ? '묶음 불러오는 중…' : options.length ? '묶음 선택' : '등록된 묶음 없음'}</option>
+              {value.commitmentId != null && !options.some((item) => item.id === value.commitmentId) ? (
+                <option value={value.commitmentId} disabled>{nature.commitment?.id === value.commitmentId ? recurringCommitmentName(nature.commitment) : `묶음 #${value.commitmentId}`}</option>
+              ) : null}
+              {options.map((item) => <option key={item.id} value={item.id}>{recurringCommitmentName(item)}{item.start_date || item.end_date ? ` (${item.start_date ?? '처음'} ~ ${item.end_date ?? '끝 없음'})` : ''}</option>)}
+            </Select>
+          </Field>
+          {commitments.error ? <ErrorState message={loadErrorMessage(commitments.error)} onRetry={() => void commitments.refetch()} /> : null}
+        </>
+      ) : null}
+    </fieldset>
+  )
+}
 
 interface Draft {
   merchant: string
@@ -85,9 +131,10 @@ interface EditorBodyProps {
   draft: Draft
   setDraft: (update: (draft: Draft) => Draft) => void
   hasWrite: boolean
+  recurringMembership: React.ReactNode
 }
 
-function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, setDraft, hasWrite }: EditorBodyProps) {
+function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, setDraft, hasWrite, recurringMembership }: EditorBodyProps) {
   const filterOptions = useTransactionFilterOptions()
   const majors = filterOptions.data?.category_options ?? []
   const minors = filterOptions.data?.category_minor_options_by_major?.[draft.category_major_user] ?? []
@@ -123,6 +170,7 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
         </Field>
       </div>
 
+      {recurringMembership}
       {isExpense ? (
         <fieldset className="rounded-md border border-border px-3 py-2.5" disabled={!hasWrite || locked || !nature?.effective}>
           <legend className="px-1 text-micro text-text-muted">조정 가능성 — 지금 이 지출을 줄일 수 있는가</legend>
@@ -215,12 +263,19 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
   const purposeDetail = useTransferPurposeDetail(tx.id, isTransfer)
   const update = useUpdateTransaction()
   const setAdjustability = useSetTransactionAdjustability()
+  const setMembership = useSetTransactionMembership()
   const setPurpose = useSetTransferPurpose()
   const del = useDeleteTransaction()
   const restore = useRestoreTransaction()
 
   const original = useMemo(() => textDraft(tx), [tx])
   const ownAdjustability: AdjustabilityChoice = nature.data?.levels.transaction ?? 'inherit'
+  const ownMembership: MembershipDraft = {
+    mode: nature.data?.membership_mode ?? 'rule',
+    commitmentId: nature.data?.explicit_commitment_id ?? null,
+  }
+  const [membershipDraft, setMembershipDraft] = useState<MembershipDraft | null>(null)
+  const membership = membershipDraft ?? ownMembership
   const ownPurpose: PurposeChoice =
     purposeDetail.data?.purpose_source === 'transaction' && purposeDetail.data.purpose && purposeDetail.data.purpose !== 'undecided'
       ? purposeDetail.data.purpose
@@ -250,22 +305,33 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
   if (shown.memo !== original.memo) textChanges.memo = shown.memo || null
   const adjustabilityChanged = isExpense && nature.data != null && nature.data.levels.fixed == null && shown.adjustability !== ownAdjustability
   const purposeChanged = isTransfer && purposeDetail.data != null && shown.purpose !== ownPurpose
-  const dirty = Object.keys(textChanges).length > 0 || adjustabilityChanged || purposeChanged
-  const pending = update.isPending || setAdjustability.isPending || setPurpose.isPending
+  const membershipChanged = isExpense && nature.data?.membership_eligible === true
+    && (membership.mode !== ownMembership.mode || membership.commitmentId !== ownMembership.commitmentId)
+  const membershipIncomplete = membershipChanged && membership.mode === 'explicit' && membership.commitmentId === null
+  const dirty = Object.keys(textChanges).length > 0 || adjustabilityChanged || purposeChanged || membershipChanged
+  const pending = update.isPending || setAdjustability.isPending || setPurpose.isPending || setMembership.isPending
 
   async function save(event?: FormEvent) {
     event?.preventDefault()
-    if (!hasWrite || !dirty || pending) return
+    if (!hasWrite || !dirty || pending || membershipIncomplete) return
     try {
       if (Object.keys(textChanges).length > 0) await update.mutateAsync({ id: tx.id, data: textChanges })
       if (adjustabilityChanged) {
         await setAdjustability.mutateAsync({ id: tx.id, value: shown.adjustability === 'inherit' ? null : shown.adjustability })
       }
       if (purposeChanged) await setPurpose.mutateAsync({ id: tx.id, value: shown.purpose === 'inherit' ? null : shown.purpose })
+      if (membershipChanged) {
+        if (membership.mode === 'explicit') {
+          if (membership.commitmentId === null) return
+          await setMembership.mutateAsync({ id: tx.id, data: { mode: 'explicit', commitment_id: membership.commitmentId } })
+        } else {
+          await setMembership.mutateAsync({ id: tx.id, data: { mode: membership.mode } })
+        }
+      }
       toast.success('거래를 고쳤습니다', { description: tx.merchant })
       onClose()
     } catch (error) {
-      toast.error('저장하지 못했습니다', { description: writeErrorMessage(error) })
+      toast.error('저장하지 못했습니다', { description: membershipErrorMessage(error) })
     }
   }
 
@@ -307,6 +373,9 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
         draft={shown}
         setDraft={setDraft}
         hasWrite={hasWrite}
+        recurringMembership={isExpense && nature.data?.membership_eligible ? (
+          <RecurringMembershipFields nature={nature.data} value={membership} onChange={setMembershipDraft} disabled={!hasWrite || pending} />
+        ) : null}
       />
       {tx.one_off_event_id != null ? (
         <OneOffMembership id={tx.one_off_event_id} name={tx.one_off_event_name ?? '일회성 묶음'} transactionId={tx.id} hasWrite={hasWrite} />
@@ -322,7 +391,7 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
         ) : <span />}
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose}>닫기</Button>
-          <Button type="submit" variant="primary" disabled={!hasWrite || !dirty || pending}>{pending ? '저장 중…' : '저장'}</Button>
+          <Button type="submit" variant="primary" disabled={!hasWrite || !dirty || pending || membershipIncomplete}>{pending ? '저장 중…' : '저장'}</Button>
         </div>
       </div>
     </form>

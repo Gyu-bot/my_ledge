@@ -16,7 +16,7 @@ const SCOPED_KEYS = {
   settings: [['settings'], ...ASSET_READS],
   // The editor caches its own PATCH response, so only refresh dependent reads.
   incomeExpectations: ASSET_READS,
-  oneOff: [...METRIC_READS, ...SPENDING_READS, ['one-off-events'], ['transactions']],
+  oneOff: [...METRIC_READS, ...SPENDING_READS, ['one-off-events'], ['transactions'], ['nature']],
   nature: NATURE_READS,
   transactions: TRANSACTION_READS,
   autoClassification: [...TRANSACTION_READS, ['settings']],

@@ -3,12 +3,15 @@ import type {
   AdjustabilityValue,
   CategoryAdjustabilityDefault,
   CategoryAdjustabilityDefaultRequest,
+  MembershipAction,
   RecurringCommitment,
   RecurringMergeSuggestion,
   RecurringCommitmentMergeRequest,
   RecurringCommitmentCreateRequest,
+  RecurringCommitmentMembers,
   RecurringCommitmentUpdateRequest,
   TransactionNature,
+  TransactionMembershipRequest,
   TransferPurposeDetail,
   TransferPurposeRule,
   TransferPurposeRuleCreateRequest,
@@ -62,7 +65,20 @@ export const natureApi = {
   bulkDeleteCommitments: (ids: number[]) =>
     apiFetch<void>('/nature/recurring-commitments/bulk-delete', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ids }) }),
 
+  commitmentMembers: (id: number) =>
+    apiFetch<RecurringCommitmentMembers>(`/nature/recurring-commitments/${id}/members`),
+
+  editCommitmentMembers: (id: number, action: MembershipAction, transactionIds: number[]) =>
+    apiFetch<void>(`/nature/recurring-commitments/${id}/members${action === 'add' ? '' : `/${action}`}`, {
+      method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ transaction_ids: transactionIds }),
+    }),
+
   transaction: (id: number) => apiFetch<TransactionNature>(`/nature/transactions/${id}`),
+
+  setTransactionMembership: (id: number, data: TransactionMembershipRequest) =>
+    apiFetch<TransactionNature>(`/nature/transactions/${id}/commitment`, {
+      method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data),
+    }),
 
   setTransactionAdjustability: (id: number, adjustability: AdjustabilityValue) =>
     apiFetch<TransactionNature>(`/nature/transactions/${id}/adjustability`, {

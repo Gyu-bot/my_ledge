@@ -17,6 +17,40 @@ export type CommitmentScope = 'merchant' | 'category'
 export type CommitmentCycle = 'monthly' | 'yearly' | 'n_times'
 export type CommitmentAmountKind = 'fixed' | 'variable'
 export type NatureOrigin = 'migration' | 'user' | 'legacy_edit'
+export type MembershipMode = 'rule' | 'explicit' | 'excluded'
+export type MembershipAction = 'add' | 'remove' | 'restore'
+export type TransactionMembershipRequest =
+  | { mode: 'explicit'; commitment_id: number }
+  | { mode: 'rule' | 'excluded' }
+
+export interface RecurringMembershipTransaction {
+  transaction_id: number
+  date: string
+  merchant: string
+  description: string
+  effective_category_major: string
+  effective_category_minor: string | null
+  payment_method: string | null
+  amount: number
+}
+
+export interface RecurringCommitmentMembers {
+  commitment_id: number
+  member_transaction_count: number
+  members: (RecurringMembershipTransaction & {
+    commitment_match: 'rule' | 'explicit'
+    outside_period: boolean
+    membership_eligible: boolean
+  })[]
+  excluded_count: number
+  excluded: RecurringMembershipTransaction[]
+  overlap_count: number
+  overlaps: (RecurringMembershipTransaction & {
+    rule_winner_id: number
+    rule_winner_label: string
+    resolved_commitment_id: number | null
+  })[]
+}
 
 export interface CategoryAdjustabilityDefault {
   id: number
@@ -122,6 +156,11 @@ export interface TransactionNature {
   adjustability_source: AdjustabilitySource | null
   levels: NatureLevels
   excluded_from_commitments: boolean
+  membership_mode: MembershipMode
+  membership_eligible: boolean
+  explicit_commitment_id: number | null
+  outside_period: boolean
+  matching_rule_commitments: NatureCommitmentRef[]
   installment_link_unconfirmed: boolean
   necessity_conflict: boolean
 }

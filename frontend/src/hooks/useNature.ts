@@ -3,10 +3,12 @@ import { natureApi } from '../api/nature'
 import { invalidateLedger } from './invalidateLedger'
 import type {
   AdjustabilityValue,
+  MembershipAction,
   CategoryAdjustabilityDefaultRequest,
   RecurringCommitmentCreateRequest,
   RecurringCommitmentMergeRequest,
   RecurringCommitmentUpdateRequest,
+  TransactionMembershipRequest,
   TransferPurposeRuleCreateRequest,
   TransferPurposeRuleUpdateRequest,
   TransferPurposeValue,
@@ -32,8 +34,33 @@ export function useDeleteCategoryDefault() {
   })
 }
 
-export function useRecurringCommitments() {
-  return useQuery({ queryKey: ['nature', 'recurring-commitments'], queryFn: () => natureApi.commitments() })
+export function useRecurringCommitments(enabled = true) {
+  return useQuery({ queryKey: ['nature', 'recurring-commitments'], queryFn: () => natureApi.commitments(), enabled })
+}
+
+export function useRecurringCommitmentMembers(id: number) {
+  return useQuery({
+    queryKey: ['nature', 'recurring-commitments', id, 'members'],
+    queryFn: () => natureApi.commitmentMembers(id),
+  })
+}
+
+export function useEditCommitmentMembers() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action, transactionIds }: { id: number; action: MembershipAction; transactionIds: number[] }) =>
+      natureApi.editCommitmentMembers(id, action, transactionIds),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
+  })
+}
+
+export function useSetTransactionMembership() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: TransactionMembershipRequest }) =>
+      natureApi.setTransactionMembership(id, data),
+    onSuccess: () => invalidateLedger(qc, 'nature'),
+  })
 }
 
 export function useCreateRecurringCommitment() {

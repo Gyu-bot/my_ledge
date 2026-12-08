@@ -6,6 +6,7 @@ Synthetic data only; no real categories or merchants.
 from datetime import date, time
 
 from httpx import AsyncClient
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -275,8 +276,10 @@ async def test_adjustability_precedence_and_levels(db_session: AsyncSession) -> 
     assert february["committed_recurring_total"] == 40_000
 
 
+@pytest.mark.parametrize("mode", ["rule", "explicit", "excluded"])
 async def test_reimport_replacement_keeps_new_classification(
     db_session: AsyncSession,
+    mode: str,
 ) -> None:
     existing = tx(
         "old-text", -120_000, tx_date=date(2026, 3, 29), major="cat-s", minor="m"
@@ -294,14 +297,19 @@ async def test_reimport_replacement_keeps_new_classification(
         origin="user",
     )
     db_session.add(bundle)
+    await db_session.flush()
     db_session.add(
         TransactionNatureOverride(
-            transaction_id=existing.id, adjustability="adjustable", source="user"
+            transaction_id=existing.id,
+            adjustability="adjustable",
+            source="user",
+            commitment_id=bundle.id if mode == "explicit" else None,
+            excluded_from_commitments=(mode == "excluded"),
         )
     )
     await db_session.commit()
     assert (await nature_rows(db_session))[existing.id]["recurring_commitment_id"] == (
-        bundle.id
+        bundle.id if mode != "excluded" else None
     )
 
     incoming: list[TransactionRow] = [
@@ -343,13 +351,17 @@ async def test_reimport_replacement_keeps_new_classification(
     )
     assert replacement is not None and replacement.merchant == "new-text"
     assert await db_session.get(TransactionNatureOverride, existing.id) is None
+    stored = await db_session.get(TransactionNatureOverride, replacement.id)
+    assert stored is not None
+    assert stored.commitment_id == (bundle.id if mode != "excluded" else None)
+    assert stored.excluded_from_commitments == (mode == "excluded")
     nature = await nature_rows(db_session)
     assert existing.id not in nature  # superseded rows leave the views
     row = nature[replacement.id]
     # The replacement's merchant no longer matches the bundle rule, so the
     # membership is pinned explicitly; the transaction-level value moved too.
-    assert row["recurring_commitment_id"] == bundle.id
-    assert row["commitment_match"] == "explicit"
+    assert row["recurring_commitment_id"] == (bundle.id if mode != "excluded" else None)
+    assert row["commitment_match"] == ("explicit" if mode != "excluded" else None)
     assert (row["adjustability"], row["adjustability_source"]) == (
         "adjustable",
         "transaction",

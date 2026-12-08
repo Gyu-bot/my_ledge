@@ -25,6 +25,19 @@ CommitmentScope = Literal["merchant", "category"]
 CommitmentCycle = Literal["monthly", "yearly", "n_times"]
 CommitmentAmountKind = Literal["fixed", "variable"]
 NatureOrigin = Literal["migration", "user", "legacy_edit"]
+MembershipMode = Literal["rule", "explicit", "excluded"]
+MembershipAction = Literal["add", "remove", "restore"]
+MembershipRejectionReason = Literal[
+    "not_found",
+    "inactive",
+    "not_expense",
+    "not_krw",
+    "loan_linked",
+    "installment_linked",
+    "one_off_member",
+    "not_member",
+    "not_excluded_for_rule",
+]
 
 
 class CategoryAdjustabilityDefaultRequest(BaseModel):
@@ -218,6 +231,72 @@ class TransactionAdjustabilityRequest(BaseModel):
     adjustability: AdjustabilityValue
 
 
+class RecurringMembershipBulkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transaction_ids: list[int] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_ids(self) -> "RecurringMembershipBulkRequest":
+        if (
+            len(set(self.transaction_ids)) != len(self.transaction_ids)
+            or min(self.transaction_ids) < 1
+        ):
+            raise ValueError("transaction_ids must be unique positive IDs")
+        return self
+
+
+class TransactionMembershipRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: MembershipMode
+    commitment_id: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_commitment(self) -> "TransactionMembershipRequest":
+        if (self.mode == "explicit") != (self.commitment_id is not None):
+            raise ValueError("commitment_id is required for explicit mode only")
+        return self
+
+
+class MembershipRejection(BaseModel):
+    transaction_id: int
+    reason: MembershipRejectionReason
+
+
+class RecurringMembershipTransaction(BaseModel):
+    transaction_id: int
+    date: date
+    merchant: str
+    description: str
+    effective_category_major: str
+    effective_category_minor: str | None
+    payment_method: str | None
+    amount: int
+
+
+class RecurringCommitmentMember(RecurringMembershipTransaction):
+    commitment_match: Literal["rule", "explicit"]
+    outside_period: bool
+    membership_eligible: bool
+
+
+class RecurringCommitmentOverlap(RecurringMembershipTransaction):
+    rule_winner_id: int
+    rule_winner_label: str
+    resolved_commitment_id: int | None
+
+
+class RecurringCommitmentMembersResponse(BaseModel):
+    commitment_id: int
+    member_transaction_count: int
+    members: list[RecurringCommitmentMember]
+    excluded_count: int
+    excluded: list[RecurringMembershipTransaction]
+    overlap_count: int
+    overlaps: list[RecurringCommitmentOverlap]
+
+
 class NatureLevels(BaseModel):
     fixed: AdjustabilityValue | None = Field(
         description="protected while a loan or installment link exists."
@@ -264,6 +343,11 @@ class TransactionNatureResponse(BaseModel):
     adjustability_source: AdjustabilitySource | None
     levels: NatureLevels
     excluded_from_commitments: bool
+    membership_mode: MembershipMode
+    membership_eligible: bool
+    explicit_commitment_id: int | None
+    outside_period: bool
+    matching_rule_commitments: list[NatureCommitmentRef]
     installment_link_unconfirmed: bool
     necessity_conflict: bool
     override_source: NatureOrigin | None

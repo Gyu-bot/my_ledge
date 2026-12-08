@@ -14,9 +14,12 @@ from app.schemas.nature_axes import (
     RecurringCommitmentCreateRequest,
     RecurringCommitmentEndRequest,
     RecurringCommitmentListResponse,
+    RecurringCommitmentMembersResponse,
     RecurringCommitmentResponse,
     RecurringCommitmentUpdateRequest,
+    RecurringMembershipBulkRequest,
     TransactionAdjustabilityRequest,
+    TransactionMembershipRequest,
     TransactionNatureResponse,
 )
 from app.services import nature_axes_service as service
@@ -125,12 +128,80 @@ async def remove_recurring_commitment(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.get(
+    "/recurring-commitments/{commitment_id}/members",
+    response_model=RecurringCommitmentMembersResponse,
+)
+async def get_commitment_members(
+    commitment_id: int,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> RecurringCommitmentMembersResponse:
+    return await service.list_commitment_members(db_session, commitment_id)
+
+
+@router.post(
+    "/recurring-commitments/{commitment_id}/members",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def add_commitment_members(
+    commitment_id: int,
+    payload: RecurringMembershipBulkRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    await service.edit_commitment_members(
+        db_session, commitment_id, payload.transaction_ids, "add"
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/recurring-commitments/{commitment_id}/members/remove",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def remove_commitment_members(
+    commitment_id: int,
+    payload: RecurringMembershipBulkRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    await service.edit_commitment_members(
+        db_session, commitment_id, payload.transaction_ids, "remove"
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/recurring-commitments/{commitment_id}/members/restore",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def restore_commitment_members(
+    commitment_id: int,
+    payload: RecurringMembershipBulkRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    await service.edit_commitment_members(
+        db_session, commitment_id, payload.transaction_ids, "restore"
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/transactions/{transaction_id}", response_model=TransactionNatureResponse)
 async def get_transaction_nature(
     transaction_id: int,
     db_session: AsyncSession = Depends(get_db_session),
 ) -> TransactionNatureResponse:
     return await service.explain_transaction(db_session, transaction_id)
+
+
+@router.put(
+    "/transactions/{transaction_id}/commitment",
+    response_model=TransactionNatureResponse,
+)
+async def put_transaction_membership(
+    transaction_id: int,
+    payload: TransactionMembershipRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> TransactionNatureResponse:
+    return await service.set_transaction_membership(db_session, transaction_id, payload)
 
 
 @router.put(

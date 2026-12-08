@@ -34,6 +34,7 @@ function nature(id: number, overrides: Partial<TransactionNature> = {}): Transac
     adjustability: 'adjustable', adjustability_source: 'category_default',
     levels: { fixed: null, transaction: null, commitment: null, category_default: 'adjustable' },
     excluded_from_commitments: false, installment_link_unconfirmed: false, necessity_conflict: false,
+    membership_mode: 'rule', membership_eligible: true, explicit_commitment_id: null, outside_period: false, matching_rule_commitments: [],
     ...overrides,
   }
 }
@@ -64,6 +65,8 @@ vi.mock('../../hooks/useTransactions', () => {
 })
 
 vi.mock('../../hooks/useNature', () => ({
+  useRecurringCommitments: () => ({ data: undefined, isLoading: false, error: null }),
+  useSetTransactionMembership: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTransactionNature: (id: number | null) => ({ data: id ? nature(id) : undefined, isLoading: false, error: null }),
   useTransferPurposeDetail: () => ({ data: undefined, isLoading: false, error: null }),
   useSetTransactionAdjustability: () => ({ mutateAsync: mocks.setAdjustability.mockResolvedValue({}), isPending: false }),
