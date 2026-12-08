@@ -31,6 +31,7 @@ READ_PATHS = [
     "/api/v1/read/review-items",
     "/api/v1/read/commitments",
     "/api/v1/read/data-status",
+    "/api/v1/read/hygiene-summary",
     "/api/v1/read/spending-reference",
     "/api/v1/read/one-off-events",
 ]
@@ -51,6 +52,7 @@ ENVELOPE_KEYS = {
     "data",
 }
 DATA_KEYS = {
+    "/api/v1/read/hygiene-summary": {"items"},
     "/api/v1/read/one-off-events": {"items"},
     "/api/v1/read/spending-reference": {
         "period",
@@ -66,6 +68,9 @@ DATA_KEYS = {
     "/api/v1/read/spend-cube": {
         "group_by",
         "filters",
+        "one_off",
+        "spend_scope",
+        "total_group_count",
         "total_amount",
         "row_count",
         "truncated",
@@ -74,6 +79,7 @@ DATA_KEYS = {
     "/api/v1/read/comparison/monthly-flow": {"comparison", "measures", "residual_rate"},
     "/api/v1/read/comparison/contributions": {
         "one_off",
+        "spend_scope",
         "comparison",
         "adjustability",
         "level",

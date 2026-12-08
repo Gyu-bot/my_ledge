@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { SegmentedControl } from '../../ds/SegmentedControl'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { useDataStatus } from '../../hooks/useMetrics'
 import { PageHeader } from '../../shell/PageHeader'
 import { CategoryDefaultsEditor } from './CategoryDefaultsEditor'
@@ -23,15 +23,15 @@ export function NatureSettingsPage() {
   return (
     <>
       <PageHeader title="작업대 · 기본값·정기 지급" />
-      <div className="flex flex-col gap-4">
-        <SegmentedControl
-          ariaLabel="기본값·정기 지급"
-          options={[{ value: 'defaults', label: '카테고리 기본값' }, { value: 'recurring', label: '정기 지급 묶음' }] as const}
-          value={tab}
-          onChange={(next) => setSearchParams(() => (next === 'recurring' ? new URLSearchParams({ tab: 'recurring' }) : new URLSearchParams()), { replace: true })}
-        />
-        {tab === 'defaults' ? <CategoryDefaultsEditor /> : <RecurringCommitmentsEditor today={asOf} />}
-      </div>
+      <Tabs value={tab} activationMode="manual" className="space-y-4" onValueChange={(next) =>
+        setSearchParams(() => (next === 'recurring' ? new URLSearchParams({ tab: 'recurring' }) : new URLSearchParams()), { replace: true })}>
+        <TabsList aria-label="기본값·정기 지급" className="grid-cols-2">
+          <TabsTrigger value="defaults">카테고리 기본값</TabsTrigger>
+          <TabsTrigger value="recurring">정기 지급 묶음</TabsTrigger>
+        </TabsList>
+        <TabsContent value="defaults"><CategoryDefaultsEditor /></TabsContent>
+        <TabsContent value="recurring"><RecurringCommitmentsEditor today={asOf} /></TabsContent>
+      </Tabs>
     </>
   )
 }

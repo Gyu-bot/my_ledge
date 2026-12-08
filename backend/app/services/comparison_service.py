@@ -49,7 +49,7 @@ from app.schemas.comparison import (
     OneOffMode,
     TwelveMonthWindowBasis,
 )
-from app.schemas.metrics import MetricAsOf
+from app.schemas.metrics import MetricAsOf, SpendScope
 from app.services.metric_views import (
     EXPENSE,
     FLOW_LINES_VIEW,
@@ -58,12 +58,15 @@ from app.services.metric_views import (
 )
 from app.services.metrics_service import (
     MetricContext,
+    ONE_OFF_MODE_LABELS,
+    SPEND_SCOPE_LABELS,
     build_flow_contract,
     load_metric_context,
     month_data_coverage,
     month_status,
     period_filters,
     ratio,
+    spend_flow_conditions,
 )
 from app.services.settings_service import (
     DEFAULT_COMPARISON_BASELINE_MONTHS,
@@ -465,7 +468,7 @@ def window_line_filters(
 
 def category_key(column: ColumnElement | None = None) -> ColumnElement:
     source = _LINES.c.effective_category_major if column is None else column
-    return func.coalesce(func.nullif(source, ""), UNCLASSIFIED)
+    return func.coalesce(source, "")
 
 
 def merchant_key() -> ColumnElement:
@@ -623,6 +626,23 @@ def adjustability_filters(
     return [_LINES.c.adjustability == view]
 
 
+def contribution_line_conditions(
+    *,
+    adjustability: ComparisonAdjustabilityView,
+    category: str | None,
+    spend_scope: SpendScope,
+    one_off: OneOffMode = "include",
+) -> list[ColumnElement[bool]]:
+    filters = [
+        _LINES.c.type == EXPENSE,
+        *adjustability_filters(adjustability),
+        *spend_flow_conditions(_LINES, one_off=one_off, spend_scope=spend_scope),
+    ]
+    if category is not None:
+        filters.append(category_key() == category)
+    return filters
+
+
 def _sort_items(items: list[ContributionItem]) -> list[ContributionItem]:
     with_change = [item for item in items if item.change_amount is not None]
     without = [item for item in items if item.change_amount is None]
@@ -652,7 +672,7 @@ async def _one_off_reference(
         window,
         keys=[event_id],
         amount=-_LINES.c.amount,
-        filters=[*filters, event_id.is_not(None)],
+        filters=[*filters, *spend_flow_conditions(_LINES, one_off="only")],
     )
     totals: dict[str, int] = {}
     target: dict[int, int] = {}
@@ -696,6 +716,7 @@ async def get_change_contributions(
     limit: int | None,
     baseline: BaselineMethod = "median_of_recent_closed_months",
     one_off: OneOffMode = "exclude",
+    spend_scope: SpendScope = "total",
 ) -> ContributionResponse:
     """``limit=None`` returns every item (the read surface counts and cuts)."""
     window = await resolve_window_for_baseline(
@@ -704,15 +725,20 @@ async def get_change_contributions(
     # Against one previous month every item is compared month by month, so
     # the items add up to change_total; the 12-month view is reported as is.
     split_annual_like = baseline != "previous_month"
-    base_filters: list[ColumnElement[bool]] = [
-        _LINES.c.type == EXPENSE,
-        *adjustability_filters(adjustability),
-    ]
-    if category is not None:
-        base_filters.append(category_key() == category)
-    reference = await _one_off_reference(db_session, window, base_filters, one_off)
-    if one_off == "exclude":
-        base_filters.append(_LINES.c.one_off_event_id.is_(None))
+    reference = await _one_off_reference(
+        db_session,
+        window,
+        contribution_line_conditions(
+            adjustability=adjustability, category=category, spend_scope=spend_scope
+        ),
+        one_off,
+    )
+    base_filters = contribution_line_conditions(
+        adjustability=adjustability,
+        category=category,
+        spend_scope=spend_scope,
+        one_off=one_off,
+    )
     keys = [category_key()] if level == "category" else [category_key(), merchant_key()]
     spend = -_LINES.c.amount
 
@@ -805,19 +831,16 @@ async def get_change_contributions(
         db_session,
         definition=f"{COMPARISON_DEFINITION}.contributions",
         scope=(
-            "지출 변화의 금액 기여. 유효 KRW 지출 순액(환불 차감, 대출 포함)을 "
+            "지출 변화의 금액 기여. 유효 KRW 지출 순액(환불 차감)을 "
             "카테고리(또는 카테고리 안의 거래처)별로 vw_metric_flow_lines에서 집계하고 "
             "기준 기간 중앙값과 비교. 조정 가능성 보기: all = 전체(미정 포함), "
             "protected = 보호, adjustable = 조정 가능. "
-            + (
-                "유효 일회성을 뺀 경상 지출 비교."
-                if one_off == "exclude"
-                else "유효 일회성을 포함한 지출 비교."
-            )
+            f"{SPEND_SCOPE_LABELS[spend_scope]}, {ONE_OFF_MODE_LABELS[one_off]}."
         ),
         start_date=window.target_start,
         end_date=window.target_end,
         context=window.context,
+        extra_filters=base_filters,
         field_scopes={
             "items[].target_amount": "거래가 관측된 대상 월의 항목별 금액. 대상 월 자체에 자료가 없으면 목록을 비움",
             "items[].change_amount": "target_amount − baseline_amount (원), 정렬은 절댓값 내림차순",
@@ -831,6 +854,7 @@ async def get_change_contributions(
         contract=contract,
         comparison=build_comparison_basis(window, method=baseline),
         adjustability=adjustability,
+        spend_scope=spend_scope,
         level=level,
         category=category,
         target_total=target_total,

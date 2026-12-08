@@ -1,5 +1,7 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { SelectedInvestmentsPanel } from '../../features/networth/SelectedInvestmentsPanel'
 import { SourcePolicyEditor } from '../../features/data/SourcePolicyEditor'
 import { selectedInvestments, sourcePolicy, sourcePreview } from './sourcePolicyFixtures'
 
@@ -29,15 +31,15 @@ beforeEach(() => {
 })
 
 describe('SourcePolicyEditor', () => {
-  it('실제 적용 소스와 평가/수집 시점, stale와 fallback을 구분한다', () => {
-    render(<SourcePolicyEditor />)
+  it('편집 폼과 선택 소스 카드를 함께 보되, 실제 적용 내역은 한 번만 표시한다', () => {
+    render(<><SourcePolicyEditor /><SelectedInvestmentsPanel /></>)
     expect(screen.getByLabelText('토스증권 투자 기본 소스')).toHaveValue('banksalad_snapshot')
-    expect(screen.getByText(/Toss 투자 항목만 대체, 나머지는 BankSalad 유지/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '투자 데이터 소스 설명' }), '토스 투자 항목만 대체하며, 나머지는 BankSalad를 유지합니다')
     expect(screen.getByRole('button', { name: '토스 보유자산 새로고침' })).toBeInTheDocument()
     expect(screen.getByText(/뱅샐 스냅샷 2026-09-01/)).toBeInTheDocument()
-    expect(screen.getByText(/평가 시점.*2026.*09.*01.*수집 시점.*2026.*09.*03/)).toBeInTheDocument()
-    expect(screen.getByText(/평가 시점/)).toHaveTextContent('(날짜 기준)')
-    expect(screen.getByText(/평가 시점/).textContent?.split(' · 수집 시점')[0]).not.toMatch(/00:00|09:00/)
+    const valuation = screen.getByText(/평가 시점.*2026.*09.*01.*수집 시점.*2026.*09.*03/)
+    expect(valuation).toHaveTextContent('(날짜 기준)')
+    expect(valuation.textContent?.split(' · 수집 시점')[0]).not.toMatch(/00:00|09:00/)
     expect(screen.getByText('오래된 평가값')).toBeInTheDocument()
     expect(screen.getByText(/대체 사유: 선택한 소스의 정상 수집 결과/)).toBeInTheDocument()
   })
@@ -126,9 +128,9 @@ describe('SourcePolicyEditor', () => {
 
   it('설정 오류와 내역 오류를 독립적으로 표시하고 재시도한다', () => {
     mocks.error = true; mocks.selectedError = true
-    render(<SourcePolicyEditor />)
+    render(<><SourcePolicyEditor /><SelectedInvestmentsPanel /></>)
     expect(screen.getByText('소스 설정을 불러오지 못했습니다')).toBeInTheDocument()
-    expect(screen.getByText('현재 소스 내역을 불러오지 못했습니다')).toBeInTheDocument()
+    expect(screen.getByText('선택 소스 자산을 불러오지 못했습니다')).toBeInTheDocument()
     fireEvent.click(screen.getAllByRole('button', { name: '다시 시도' })[0])
     expect(mocks.refetch).toHaveBeenCalledOnce()
   })

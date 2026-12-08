@@ -77,7 +77,7 @@ export function useSetTransactionMembership() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: TransactionMembershipRequest }) =>
       natureApi.setTransactionMembership(id, data),
-    onSuccess: () => invalidateLedger(qc, 'nature'),
+    onSuccess: () => { void invalidateLedger(qc, 'nature') },
   })
 }
 
@@ -129,21 +129,27 @@ export function useTransferPurposeDetail(id: number | null, enabled = true) {
   })
 }
 
-export function useSetTransactionAdjustability() {
+export function useSetTransactionAdjustability(backgroundRefresh = false) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, value }: { id: number; value: AdjustabilityValue | null }) =>
       value === null ? natureApi.clearTransactionAdjustability(id) : natureApi.setTransactionAdjustability(id, value),
-    onSuccess: () => invalidateLedger(qc, 'nature'),
+    onSuccess: () => {
+      const refresh = invalidateLedger(qc, 'nature')
+      return backgroundRefresh ? undefined : refresh
+    },
   })
 }
 
-export function useSetTransferPurpose() {
+export function useSetTransferPurpose(backgroundRefresh = false) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, value }: { id: number; value: TransferPurposeValue | null }) =>
       value === null ? natureApi.clearTransferPurpose(id) : natureApi.setTransferPurpose(id, value),
-    onSuccess: () => invalidateLedger(qc, 'nature'),
+    onSuccess: () => {
+      const refresh = invalidateLedger(qc, 'nature')
+      return backgroundRefresh ? undefined : refresh
+    },
   })
 }
 
@@ -175,61 +181,6 @@ export function useDeleteTransferPurposeRule() {
   })
 }
 
-export interface BulkProgress {
-  done: number
-  total: number
-}
-
-export interface BulkResult {
-  applied: number[]
-  failed: number[]
-}
-
-/**
- * 고른 거래들에 거래 단위 조정 가능성을 하나씩 쓴다 (한꺼번에 쓰는 API가 없다).
- * value=null이면 거래 단위 값을 지워 약정·카테고리 기본값이 다시 적용되게 한다.
- * 실패한 거래는 따로 돌려주고, 이미 쓴 거래는 되돌리지 않는다.
- */
-export function useBulkTransactionAdjustability() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async ({
-      ids,
-      value,
-      onProgress,
-      concurrency = 6,
-    }: {
-      ids: number[]
-      value: AdjustabilityValue | null
-      onProgress?: (progress: BulkProgress) => void
-      concurrency?: number
-    }): Promise<BulkResult> => {
-      const applied: number[] = []
-      const failed: number[] = []
-      let cursor = 0
-      let done = 0
-      async function worker() {
-        while (cursor < ids.length) {
-          const id = ids[cursor]
-          cursor += 1
-          try {
-            if (value === null) await natureApi.clearTransactionAdjustability(id)
-            else await natureApi.setTransactionAdjustability(id, value)
-            applied.push(id)
-          } catch {
-            failed.push(id)
-          }
-          done += 1
-          onProgress?.({ done, total: ids.length })
-        }
-      }
-      await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, () => worker()))
-      return { applied, failed }
-    },
-    onSettled: () => invalidateLedger(qc, 'nature'),
-  })
-}
-
 export function useMergeRecurringCommitments() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (data: RecurringCommitmentMergeRequest) => natureApi.mergeCommitments(data), onSuccess: () => invalidateLedger(qc, 'nature') })
@@ -238,4 +189,14 @@ export function useMergeRecurringCommitments() {
 export function useBulkDeleteRecurringCommitments() {
   const qc = useQueryClient()
   return useMutation({ mutationFn: (ids: number[]) => natureApi.bulkDeleteCommitments(ids), onSuccess: () => invalidateLedger(qc, 'nature') })
+}
+
+export function useBulkSetAdjustability() {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: natureApi.bulkSetAdjustability, onSuccess: () => { void invalidateLedger(client, 'nature') } })
+}
+
+export function useBulkSetTransferPurpose() {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: natureApi.bulkSetTransferPurpose, onSuccess: () => { void invalidateLedger(client, 'nature') } })
 }

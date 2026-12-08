@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -47,13 +48,14 @@ describe('DataStatusPage — 작업대 · 자료 현황', () => {
     expect(screen.getByText('거래 0건')).toBeInTheDocument()
     expect(screen.getByText(/₩300,000 · 42건 · 총지급의 10.0%/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /분류 큐로/ })).toHaveAttribute('href', '/data/inbox')
-    expect(screen.getByRole('link', { name: /할부 화면으로/ })).toHaveAttribute('href', '/data/installments?linked=unlinked')
+    expect(screen.getByRole('link', { name: /할부 화면으로/ })).toHaveAttribute('href', '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
     expect(screen.getByRole('link', { name: /정기 지급으로/ })).toHaveAttribute('href', '/data/nature?tab=recurring')
     // 남은 것이 없는 항목은 이동 링크가 없다
     expect(screen.queryByRole('link', { name: /거래 화면으로/ })).not.toBeInTheDocument()
     const table = screen.getByRole('table', { name: '달별 자료 상태' })
     expect(within(table).getByText('진행월 · 부분 기록')).toBeInTheDocument()
-    expect(screen.getByText(/원화가 아닌 거래 1건/)).toBeInTheDocument()
+    expect(screen.getByText('원화 외 1건')).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '거래 자료 설명' }), '원화가 아닌 거래는 모든 합계에서 빠집니다')
   })
 
   it('거래가 없으면 가져오기로 안내한다', () => {

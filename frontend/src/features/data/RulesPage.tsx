@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card } from '../../ds/Card'
-import { Button } from '../../ds/Button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { Button } from '../../components/ui/button'
 import { Field, TextInput, Toggle } from '../../ds/Field'
 import { EmptyState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
@@ -46,15 +46,14 @@ export function RulesPage() {
   return <>
     <PageHeader title="작업대 · 규칙" meta={<span>{aliasRules.data?.items.length ?? 0}개 정규화 규칙</span>} />
     <div className="flex flex-col gap-4">
-      <Card title="지출의 조정 가능성과 정기 지급">
-        <p className="text-caption text-text-secondary">조정 가능성은 사람이 정합니다. 카테고리 기본값과 거래별 지정은 작업대에서, 정기 지급의 주기는 약정 현황에서 관리하세요.</p>
+      <Card title="지출의 조정 가능성과 정기 지급" meta="조정 가능성은 사람이 정합니다. 카테고리 기본값과 거래별 지정은 작업대에서, 정기 지급의 주기는 약정 현황에서 관리하세요.">
         <div className="mt-3 flex gap-4 text-caption text-transfer">
           <Link to="/data/nature" className="hover:underline">작업대로 이동</Link>
           <Link to="/commitments" className="hover:underline">약정 현황으로 이동</Link>
         </div>
       </Card>
       <Card title="거래처 정규화 규칙" meta="원본 설명의 패턴 → 분석용 거래처 · 수동 수정값은 보존"
-        action={<Button variant="primary" disabled={!hasWrite || applyAlias.isPending} onClick={() => void applyAliases()}>일괄 적용</Button>} bodyClassName="p-0">
+        action={<Button disabled={!hasWrite || applyAlias.isPending} onClick={() => void applyAliases()}>일괄 적용</Button>} bodyClassName="p-0">
         <div className="flex flex-wrap items-end gap-2 border-b border-border-subtle px-4 py-3">
           <Field label="포함 패턴"><TextInput className="w-40" value={aliasPattern} onChange={(event) => setAliasPattern(event.target.value)} /></Field>
           <Field label="정규 거래처"><TextInput className="w-40" value={normalized} onChange={(event) => setNormalized(event.target.value)} /></Field>

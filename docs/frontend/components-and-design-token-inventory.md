@@ -1,12 +1,12 @@
 # Frontend Components And Token Inventory
 
 **Status:** Active
-**Source files:** `frontend/src/ds/**`, `frontend/src/features/**`, `frontend/src/shell/**`
+**Source files:** `frontend/src/components/ui/**`, `frontend/src/ds/**`, `frontend/src/features/**`, `frontend/src/shell/**`
 
 ## Scope
 
 이 문서는 `frontend-remake` 이후 현재 프론트엔드 구현에 존재하는 UI surface를 정리한다.
-구 `frontend/src/components/**`, `frontend/src/pages/**`, `frontend/src/navigation.ts`, `frontend/src/lib/chartTheme.ts`는 PR 머지 시 삭제되는 legacy surface이며 current source of truth가 아니다.
+`components/ui/**`는 Ledger DS 테마 위에 있는 현행 shadcn/ui 래퍼다. 구 `pages/**`, `navigation.ts`, `lib/chartTheme.ts`는 현행 구현의 출처가 아니다.
 
 ## Shell
 
@@ -15,7 +15,8 @@
 - Source: `frontend/src/shell/AppShell.tsx`
 - Responsibility:
   - left navigation + main content frame
-  - 분석 메뉴와 작업대 메뉴 표시 (모바일은 하단 탭 + 작업대 칩)
+  - 동일한 5개 워크스페이스를 데스크톱 사이드바·모바일 하단바에 표시
+  - `LedgerStatusBar`와 앱 단일 `TransactionSheetProvider`, Sonner 호스팅
   - route outlet host
   - 뒤로 가기로 돌아온 기록 항목의 스크롤 위치 되살리기(창과 모바일 본문 모두, T059)
 - Token usage:
@@ -36,24 +37,19 @@
 ### `navigation`
 
 - Source: `frontend/src/shell/navigation.ts`
-- Canonical main nav (T058, T059, T061):
-  - `/` 월 결산
-  - `/analysis` 지출 분석
-  - `/commitments` 약정 현황
-  - `/net-worth` 재무상태 (T061, 예전 이름 자산·부채)
-- 작업대 nav (예전 "데이터", T059, T061):
-  - `/data/inbox` 분류
-  - `/data/transactions` 거래
-  - `/data/nature` 기본값·정기 지급
-  - `/data/transfers` 이체 목적 (T061)
-  - `/data/loans`
-  - `/data/installments`
-  - `/data/assets`
-  - `/data/rules`
-  - `/data/status` 자료 현황
-  - `/data/import`
-  - `/data/settings`
-  - `/data/reference`
+- 메인 내비 (T075): 홈 `/` · 지출 분석 `/analysis` · 자산·부채 `/net-worth` · 약정 `/commitments` · 거래·데이터 `/data`.
+- `DataWorkbenchLayout`은 경로를 기준으로 거래 원장, 데이터 정리 센터, 수동 업데이트·커버리지 매트릭스, 규칙·설정·데이터 사전의 탭을 선택한다. 기존 13개 주소에는 별도의 자식 라우트가 있다.
+
+### shadcn/ui · 표 · 편집
+
+| 구성 | 역할 |
+| --- | --- |
+| `components/ui/card`, `badge`, `select` | 공통 카드, 한 줄 상태바, 조회·편집 컨트롤 |
+| `components/ui/popover`, `tabs` | 종류별 스냅샷·정리 항목의 근거, 자산·부채 세부 탭 |
+| `components/ui/chart` | Recharts 기반 홈 관측 흐름·자산 스냅샷 추이. 표는 키보드로 탐색 가능 |
+| `components/ui/table` + `@tanstack/react-table` | 거래 원장 행 선택·열 표시와 약정 고밀도 표 |
+| `TransactionSheetHost` + shadcn `Sheet` | 출처 화면을 유지하는 공용 거래 편집과 초점 복귀 |
+| `sonner` · `ConfirmDanger` | 저장/오류 알림, 업로드 롤백·초기화·삭제의 명시적 확인 |
 
 ### `LegacySpendingRedirect`
 
@@ -99,7 +95,7 @@
 
 | Component | Current usage | Token source |
 | --- | --- | --- |
-| `CashflowChart` | month close 12-month trend (수입·총지급·잔여; optional `labels` prop for legend names) | `--ds-chart-income`, `--ds-chart-expense`, `--ds-chart-net` |
+| `TrendCard` + shadcn Charts | 홈의 12개 마감월 잔여 또는 수입·총지급, 빠진 달은 null | DS 수입·지출·강조 토큰 |
 | `StackedBars` | currently unused by a page (former spending trend) | `--ds-chart-1..11`, `--ds-chart-other` |
 | `HBarList` | net-worth asset and investment lists | caller color or `--ds-accent-fg` |
 | `LineArea` | net-worth history | `--ds-accent-fg`, `--ds-accent-bg`, `--ds-chart-grid` |
@@ -111,10 +107,10 @@
 
 | Page | Source | Route |
 | --- | --- | --- |
-| Month close (월 결산) | `features/monthclose/MonthClosePage.tsx` (+ `FlowTable`, `ForecastCard`, `TrendCard`) | `/` |
+| 홈 (월 결산) | `features/monthclose/MonthClosePage.tsx` (+ `FlowTable`, `ForecastCard`, `TrendCard`) | `/` |
 | Spending analysis (지출 분석) | `features/spending-analysis/SpendingAnalysisPage.tsx` (+ `CategoryBreakdownCard`, `ContributionsCard`, `NewPurchaseCard`, `ReviewItemsCard`) | `/analysis` |
-| Net worth (재무상태, T061) | `features/networth/NetWorthPage.tsx` (+ `SnapshotDatesCard`, `ReconciliationSection`, `EmergencyFundCard`) | `/net-worth` |
-| Commitments (약정 현황) | `features/commitments/CommitmentsPage.tsx` | `/commitments` |
+| Net worth (자산·부채) | `features/networth/NetWorthPage.tsx` (+ `SnapshotDatesCard`, `ReconciliationSection`, `EmergencyFundCard`) | `/net-worth` |
+| Commitments (약정) | `features/commitments/CommitmentsPage.tsx` | `/commitments` |
 | Classification (작업대 · 분류) | `features/workbench/ClassificationPage.tsx` (+ `ClassificationQueue`, `LoanCandidateCard`) | `/data/inbox` |
 | Transactions | `features/data/TransactionsPage.tsx` | `/data/transactions` |
 | Nature settings (기본값·정기 지급) | `features/workbench/NatureSettingsPage.tsx` (+ `CategoryDefaultsEditor`, `RecurringCommitmentsEditor`) | `/data/nature` |
@@ -132,7 +128,7 @@
 
 | Piece | Source | Responsibility | Main tokens |
 | --- | --- | --- | --- |
-| `DataStatusStrip` | `features/analysis/DataStatusStrip.tsx` | 화면 머리의 자료 현황: 거래 기준일, 마감월·진행월, 종류별 스냅샷 기준일, 미정 비중(보는 달·전체), 원화 외 제외 건수 | `bg-bg-surface`, `border-border`, `warn` badge |
+| `LedgerStatusBar` · `HygieneItems` | `shell/LedgerStatusBar.tsx`, `features/data/HygieneItems.tsx` | 상단 자료 기준과 정리 유형, 5종 개별 스냅샷일과 7항목 팝오버. 홈 체크리스트는 같은 항목을 재사용 | shadcn Card·Badge·Popover, Ledger DS 배경 |
 | `AmountDrilldown` | `features/analysis/AmountDrilldown.tsx` | 금액 아래에 그 자리에서 열리는 근거 패널: 산식, 포함·제외, 기준 비교, 카테고리 × 거래처 구성, 금액과 같은 흐름표 줄로 거른 거래 목록(합계 대조)과 그 자리 고치기. T061: 스냅샷 구간(`kind='interval'`)은 달 대신 날짜 범위로 거래를 연다 | `bg-bg-raised`, `border-accent-border`, `shadow-raised` |
 | `flowMeasures` | `features/analysis/flowMeasures.ts` | 월 흐름표 금액별 이름·산식·포함/제외 문장과 내역을 여는 조회 조건(`lineFiltersFor`: 금액 조건 → 거래 목록 줄 필터). 값은 응답에서 그대로 읽는다 | — |
 | `FlowTable` | `features/monthclose/FlowTable.tsx` | 월 흐름표 줄(연산 기호 −, = 를 글자로 표시해 색에만 의존하지 않음), 전체/간단(진행월) 두 모양 | `text-label`, `bg-bg-selected` |

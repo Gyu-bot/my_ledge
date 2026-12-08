@@ -66,7 +66,7 @@ function setup({ reject = false, dismissed = false, hasWrite = true } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const invalidation = vi.spyOn(qc, 'invalidateQueries')
   render(<QueryClientProvider client={qc}><RecurringRenamedCandidates /></QueryClientProvider>)
-  fireEvent.click(screen.getByText('이름이 바뀐 결제 후보'))
+  fireEvent.click(screen.getByText('이름이 바뀐 정기 결제 후보'))
   return { writes, invalidation }
 }
 

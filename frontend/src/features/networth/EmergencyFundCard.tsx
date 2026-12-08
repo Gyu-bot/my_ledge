@@ -1,7 +1,8 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
+import { NetWorthCard as Card } from './NetWorthCard'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon } from '../../ds/format'
@@ -62,7 +63,7 @@ export function EmergencyFundCard() {
               </dd>
             </div>
             <div className="rounded-md border border-border bg-bg-inset p-2.5">
-              <dt className="text-micro text-text-muted">월 보호 지급 (분모)</dt>
+              <dt className="flex items-center gap-1 text-micro text-text-muted">월 보호 지급 (분모)<InfoTooltip label="월 보호 지급" content="대출·할부를 포함해 조정 가능성이 ‘보호’인 지출입니다." /></dt>
               <dd className="tnum mt-0.5 font-semibold text-text-primary">{data.monthly_protected_outflow != null ? formatNetWon(data.monthly_protected_outflow) : EM_DASH}</dd>
               <dd className="mt-0.5 text-micro text-text-muted">{baselineText(data)}</dd>
             </div>
@@ -82,7 +83,6 @@ export function EmergencyFundCard() {
             <div className="rounded-md border border-border bg-bg-inset p-2.5">
               <dt className="text-micro text-text-muted">거래 기준일</dt>
               <dd className="tnum mt-0.5 font-semibold text-text-primary">{formatDateKo(data.contract.as_of.transaction_as_of)}</dd>
-              <dd className="mt-0.5 text-micro text-text-muted">월 보호 지급 = 대출·할부를 포함해 조정 가능성이 "보호"인 지출</dd>
             </div>
           </dl>
           {(() => {

@@ -27,7 +27,7 @@ export function Button({ variant = 'secondary', size = 'md', className, children
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition-colors duration-fast disabled:opacity-40',
+        'inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition-colors duration-fast disabled:pointer-events-none disabled:border-ui-border disabled:bg-muted disabled:text-muted-foreground',
         VARIANT_CLS[variant],
         SIZE_CLS[size],
         className,

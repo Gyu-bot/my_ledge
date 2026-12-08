@@ -2,9 +2,11 @@ from collections import defaultdict
 from datetime import date
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, exists, func, literal, or_, select
+from sqlalchemy import BigInteger, Select, cast, exists, func, literal, or_, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.sql.selectable import FromClause
 
 from app.models.nature_axes import TransactionNatureOverride
 from app.models.one_off_event import OneOffEvent, OneOffEventMember
@@ -12,7 +14,10 @@ from app.models.transaction import Transaction
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.services.canonical_views import build_transactions_effective_select
 from app.services.metric_views import FLOW_LINES_VIEW
+from app.services.metrics_service import spend_flow_conditions
 from app.services.transaction_axes_service import load_transaction_axes
+from app.schemas.metrics import OneOffMode, SpendScope
+from app.schemas.nature_axes import AdjustabilitySource
 from app.schemas.transaction import (
     CategorySummaryItem,
     CategorySummaryResponse,
@@ -25,11 +30,14 @@ from app.schemas.transaction import (
     TransactionBulkMutationPreview,
     TransactionBulkMutationRequest,
     TransactionBulkMutationResponse,
+    TransactionCommitmentKindFilter,
     TransactionCreateRequest,
     TransactionFilterOptionsResponse,
     TransactionGroupBy,
     TransactionListResponse,
+    TransactionOneOffFilter,
     TransactionResponse,
+    TransactionSort,
     TransactionSourceFilter,
     TransactionSummaryBasis,
     TransactionSummaryItem,
@@ -54,43 +62,84 @@ async def list_transactions(
     search: str | None,
     page: int,
     per_page: int,
+    category_minor: str | None = None,
+    merchant: str | None = None,
+    sort: TransactionSort = "date_desc",
     flow_row: str | None = None,
     payment_form: str | None = None,
+    commitment_kind: TransactionCommitmentKindFilter | None = None,
     adjustability: str | None = None,
+    adjustability_source: AdjustabilitySource | None = None,
     one_off_event_id: int | None = None,
-    one_off: bool | None = None,
+    one_off: TransactionOneOffFilter | None = None,
+    spend_scope: SpendScope | None = None,
 ) -> TransactionListResponse:
-    one_off_filter = one_off_event_id is not None or one_off is not None
     base_query, canonical = _build_transaction_query(
-        start_date=start_date,
-        end_date=end_date,
-        tx_type=tx_type,
         source=source,
-        category_major=None if one_off_filter else category_major,
-        payment_method=payment_method,
         is_edited=is_edited,
         include_deleted=include_deleted,
         include_merged=include_merged,
         search=search,
     )
-    base_query = _apply_flow_line_filters(
-        base_query,
-        canonical,
-        flow_row=flow_row,
-        payment_form=payment_form,
-        adjustability=adjustability,
-        one_off_event_id=one_off_event_id,
-        one_off=one_off,
-        category_major=category_major if one_off_filter else None,
+    lines = FLOW_LINES_VIEW
+    flow_filters = {
+        "flow_row": flow_row,
+        "payment_form": payment_form,
+        "commitment_kind": commitment_kind,
+        "adjustability": adjustability,
+        "adjustability_source": adjustability_source,
+        "one_off_event_id": one_off_event_id,
+    }
+    use_flow_lines = (
+        one_off is not None
+        or spend_scope is not None
+        or any(value is not None for value in flow_filters.values())
     )
+    conditions = _transaction_field_conditions(
+        lines if use_flow_lines else canonical,
+        start_date=start_date,
+        end_date=end_date,
+        tx_type=tx_type,
+        category_major=category_major,
+        category_minor=category_minor,
+        merchant=merchant,
+        payment_method=payment_method,
+    )
+    if use_flow_lines:
+        # Every predicate must match the same line. In particular, allocated
+        # refund parts have the category and axes of the original purchase
+        # but keep the refund's posting date and transaction ID.
+        one_off_mode: OneOffMode
+        if isinstance(one_off, bool):
+            one_off_mode = "only" if one_off else "exclude"
+        else:
+            one_off_mode = one_off or "include"
+        conditions.extend(
+            lines.c[name].is_(None)
+            if name == "commitment_kind" and value == ""
+            else lines.c[name] == value
+            for name, value in flow_filters.items()
+            if value is not None
+        )
+        conditions.extend(
+            spend_flow_conditions(
+                lines, one_off=one_off_mode, spend_scope=spend_scope or "total"
+            )
+        )
+        matching_line = (
+            select(literal(1))
+            .select_from(lines)
+            .where(lines.c.transaction_id == canonical.c.id, *conditions)
+        )
+        base_query = base_query.where(exists(matching_line))
+    else:
+        base_query = base_query.where(*conditions)
     total = (
         await db_session.scalar(select(func.count()).select_from(base_query.subquery()))
         or 0
     )
     result = await db_session.execute(
-        base_query.order_by(
-            canonical.c.date.desc(), canonical.c.time.desc(), canonical.c.id.desc()
-        )
+        base_query.order_by(*_transaction_order_by(canonical, sort))
         .offset((page - 1) * per_page)
         .limit(per_page)
     )
@@ -103,6 +152,22 @@ async def list_transactions(
             [_serialize_transaction_row(row) for row in result.mappings().all()],
         ),
     )
+
+
+def _transaction_order_by(
+    canonical: FromClause, sort: TransactionSort
+) -> tuple[ColumnElement, ...]:
+    columns = (canonical.c.date, canonical.c.time, canonical.c.id)
+    if sort == "date_asc":
+        return tuple(column.asc() for column in columns)
+    latest_first = tuple(column.desc() for column in columns)
+    if sort == "date_desc":
+        return latest_first
+    # PostgreSQL abs(int) overflows at INT_MIN. Widen before taking the
+    # absolute value so sorting works for all stored amounts.
+    abs_amount = func.abs(cast(canonical.c.amount, BigInteger))
+    amount_order = abs_amount.desc() if sort == "abs_amount_desc" else abs_amount.asc()
+    return (amount_order, *latest_first)
 
 
 async def _with_axes(
@@ -587,19 +652,22 @@ async def _load_filtered_transactions(
     search: str | None,
 ) -> list[RowMapping]:
     query, canonical = _build_transaction_query(
-        start_date=start_date,
-        end_date=end_date,
-        category_major=category_major,
-        payment_method=payment_method,
-        tx_type=tx_type,
         source=source,
         is_edited=is_edited,
         include_deleted=include_deleted,
         include_merged=include_merged,
         search=search,
     )
+    conditions = _transaction_field_conditions(
+        canonical,
+        start_date=start_date,
+        end_date=end_date,
+        tx_type=tx_type,
+        category_major=category_major,
+        payment_method=payment_method,
+    )
     result = await db_session.execute(
-        query.order_by(
+        query.where(*conditions).order_by(
             canonical.c.date.asc(), canonical.c.time.asc(), canonical.c.id.asc()
         )
     )
@@ -608,32 +676,17 @@ async def _load_filtered_transactions(
 
 def _build_transaction_query(
     *,
-    start_date: date | None,
-    end_date: date | None,
-    category_major: str | None,
-    payment_method: str | None,
-    tx_type: TransactionTypeFilter,
     source: TransactionSourceFilter,
     is_edited: str,
     include_deleted: bool,
     include_merged: bool,
     search: str | None,
-) -> tuple[Select, object]:
+) -> tuple[Select, FromClause]:
     canonical = build_transactions_effective_select(
         include_deleted=include_deleted,
         include_merged=include_merged,
     ).subquery("vw_transactions_effective")
     query = select(canonical)
-    if start_date is not None:
-        query = query.where(canonical.c.date >= start_date)
-    if end_date is not None:
-        query = query.where(canonical.c.date <= end_date)
-    if payment_method is not None:
-        query = query.where(canonical.c.payment_method == payment_method)
-    if category_major is not None:
-        query = query.where(canonical.c.effective_category_major == category_major)
-    if tx_type != "all":
-        query = query.where(canonical.c.type.in_(_included_transaction_types(tx_type)))
     if source != "all":
         query = query.where(canonical.c.source == source)
     if is_edited == "true":
@@ -654,48 +707,39 @@ def _build_transaction_query(
     return query, canonical
 
 
-def _apply_flow_line_filters(
-    query: Select,
-    canonical,  # type: ignore[no-untyped-def]
+def _transaction_field_conditions(
+    basis: FromClause,
     *,
-    flow_row: str | None,
-    payment_form: str | None,
-    adjustability: str | None,
-    one_off_event_id: int | None,
-    one_off: bool | None,
+    start_date: date | None,
+    end_date: date | None,
+    tx_type: TransactionTypeFilter,
     category_major: str | None,
-) -> Select:
-    """Keep transactions that have a monthly-flow line with every given value.
-
-    Reads ``vw_metric_flow_lines`` (the same lines as the monthly flow and the
-    spend cube), so the classification is never re-derived here. The line's
-    ``transaction_id`` is the posting transaction: a refund part allocated to a
-    purchase is a line of the refund row carrying the purchase's axes. Only
-    effective KRW transactions have lines, so any of these filters also drops
-    deleted, merged, superseded, and non-KRW rows.
-    """
-    conditions = []
-    if flow_row is not None:
-        conditions.append(FLOW_LINES_VIEW.c.flow_row == flow_row)
-    if payment_form is not None:
-        conditions.append(FLOW_LINES_VIEW.c.payment_form == payment_form)
-    if adjustability is not None:
-        conditions.append(FLOW_LINES_VIEW.c.adjustability == adjustability)
-    if one_off_event_id is not None:
-        conditions.append(FLOW_LINES_VIEW.c.one_off_event_id == one_off_event_id)
-    if one_off is not None:
-        column = FLOW_LINES_VIEW.c.one_off_event_id
-        conditions.append(column.is_not(None) if one_off else column.is_(None))
+    payment_method: str | None,
+    category_minor: str | None = None,
+    merchant: str | None = None,
+) -> list[ColumnElement[bool]]:
+    """Use posting transaction fields or one flow line, never a mix of the two."""
+    columns = basis.c
+    conditions: list[ColumnElement[bool]] = []
+    if start_date is not None:
+        conditions.append(columns.date >= start_date)
+    if end_date is not None:
+        conditions.append(columns.date <= end_date)
+    if tx_type != "all":
+        conditions.append(columns.type.in_(_included_transaction_types(tx_type)))
     if category_major is not None:
-        conditions.append(FLOW_LINES_VIEW.c.effective_category_major == category_major)
-    if not conditions:
-        return query
-    matching_line = (
-        select(literal(1))
-        .select_from(FLOW_LINES_VIEW)
-        .where(FLOW_LINES_VIEW.c.transaction_id == canonical.c.id, *conditions)
-    )
-    return query.where(exists(matching_line))
+        conditions.append(
+            func.coalesce(columns.effective_category_major, "") == category_major
+        )
+    if category_minor is not None:
+        conditions.append(
+            func.coalesce(columns.effective_category_minor, "") == category_minor
+        )
+    if merchant is not None:
+        conditions.append(columns.merchant == merchant)
+    if payment_method is not None:
+        conditions.append(columns.payment_method == payment_method)
+    return conditions
 
 
 async def _get_transaction_or_404(

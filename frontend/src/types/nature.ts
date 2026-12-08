@@ -258,3 +258,24 @@ export interface RecurringCommitmentMergeRequest {
   merchant_match?: MerchantMatch
   merchant?: string
 }
+
+export interface BulkAdjustabilityRequest {
+  transaction_ids: number[]
+  adjustability: AdjustabilityValue | null
+}
+
+export interface BulkTransferPurposeRequest {
+  transaction_ids: number[]
+  purpose: TransferPurposeValue | null
+}
+
+export interface BulkTransactionEditResponse {
+  transaction_ids: number[]
+  changed_count: number
+}
+
+export interface BulkTransactionEditRejection {
+  transaction_id: number
+  reason_code: 'not_found' | 'inactive' | 'not_krw' | 'wrong_type' | 'loan_linked' | 'installment_linked' | 'fully_allocated_refund'
+  detail: string
+}

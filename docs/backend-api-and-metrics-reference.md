@@ -383,7 +383,9 @@ Accuracy and backtest actuals require closed months starting on or after the fir
   - `end_date`
   - `type: "지출" | "수입" | "이체" | "income_expense" | "all"` default `all`
   - `source: "import" | "manual" | "all"` default `all`
-  - `category_major`
+  - `category_major`, `category_minor`: exact effective category. Empty matches null or blank, not the literal `미분류`.
+  - `merchant`: exact normalized merchant, not substring search.
+  - `sort`: `date_desc` (default), `date_asc`, `abs_amount_desc`, `abs_amount_asc`.
   - `payment_method`
   - `cost_kind: "fixed" | "variable" | "all"` default `all`
   - `fixed_cost_necessity: "essential" | "discretionary" | "all"` default `all`
@@ -398,6 +400,8 @@ Accuracy and backtest actuals require closed months starting on or after the fir
   - `flow_row` (T059, optional): a `vw_metric_flow_lines.flow_row` value
   - `payment_form: "committed" | "ad_hoc" | "not_applicable"` (T059, optional)
   - `adjustability: "protected" | "adjustable" | "undecided" | "not_applicable"` (T059, optional)
+  - `commitment_kind: "loan" | "installment" | "recurring" | ""` (empty for no commitment), `adjustability_source`, `one_off_event_id`.
+  - `one_off: "include" | "exclude" | "only"` (legacy `true` = only, `false` = exclude) and `spend_scope: "total" | "living"`. Explicit include/total enables flow-line matching with no additional spend filter. Omission preserves raw list behavior unless another flow-line filter is supplied.
 - Response model: `TransactionListResponse`
 - Response shape:
   - `total`
@@ -420,8 +424,8 @@ Accuracy and backtest actuals require closed months starting on or after the fir
   - query is built from `build_transactions_effective_select()`
   - default excludes deleted and merged rows
   - `search` is `ILIKE %keyword%` over `description`, `merchant`, `memo`, `payment_method`
-  - T059 line filters add `EXISTS (SELECT 1 FROM vw_metric_flow_lines l WHERE l.transaction_id = t.id AND …)` with every given value on the same line. `l.transaction_id` is the posting row, so an allocated refund part (which carries the original purchase's category, merchant and axes) lists the refund row under the purchase's flow row. Rows without lines (deleted, merged, superseded, non-KRW) never match.
-  - ordered by `date asc, time asc, id asc`
+  - With any flow filter, all category, merchant, payment method, date, type and flow-axis conditions are in a single `EXISTS (SELECT 1 FROM vw_metric_flow_lines l WHERE l.transaction_id = t.id AND …)`. A split refund must match all conditions on one line. Pass `type=지출` and the cell's posting-date range and selected basis for a cube drilldown. The response has the same distinct posting IDs as the cube cell, not the sliced amounts. Rows without lines never match.
+  - Date sorts order date, time and ID in the requested direction. Absolute sorts use the magnitude of the raw posting amount, then date, time and ID descending.
 
 `income_expense` selects income and expense while excluding transfers. It is shared by transaction/analytics endpoints using `TransactionTypeFilter`; `all` still includes transfers. Amounts remain raw signed values, not a claim of equivalence to canonical cashflow.
 
@@ -2031,7 +2035,7 @@ Plan reference: `Implentation-plan.md` section 2.4. Code: `backend/app/services/
 
 ### `GET /api/v1/metrics/comparison/contributions`
 
-- Query: `period`, `adjustability` (`all` = every expense line including 미정, `protected`, `adjustable`), `level` (`category` = effective major category; `merchant` = (category, merchant) pairs, so a merchant under two categories is two items), `category` (narrow to one category; `''`/null categories are `미분류`), `limit` (per list).
+- Query: `period`, `baseline`, `adjustability` (`all` includes 미정, `protected`, `adjustable`), `level` (`category` = effective major category; `merchant` = category and merchant pairs), `category`, `limit` (per list), `one_off=include|exclude|only` (default `exclude`), and `spend_scope=total|living` (default `total`). Contributions keep the displayed `미분류` bucket for blank/null categories and literal `미분류`. For an exact blank/null category filter, pass `category=`.
 - Monthly items: target-month amount vs the median of the baseline months. Items with target `0` and baseline `0`/null are dropped. `baseline_observed_month_count` / `baseline_zero_month_count` show how many baseline months had an amount vs 0.
 - Cadence: in the 12 months ending at the target (`twelve_month_window.target_window_*`), count months with positive net spend per item (SQL). When all 12 months have data and the count is 1–2, the item is `annual_like` and moves to `twelve_month_items`: `target_amount` = 12-month total, `baseline_amount` = total of the preceding 12 months, `target_period_amount` = the target month alone. For an in-progress target the last month of the baseline window is cut at the same `elapsed_day`.
 - Baseline 12-month window availability: every month on/after the first data month (`data_start`), on/after `baseline_start_period` (`baseline_start_date`), and with data (`no_data`); otherwise annual-like baselines are `null` with `baseline_note`.
@@ -2370,3 +2374,35 @@ T056 확인 보완: 이행 약정은 `attributes_confirmed_at`으로 사용자�
 일회성 실적은 관측 총지급과 변동 실적 구성요소에서 한 번 집계한다.
 되짚기의 `variable_ongoing_actual`은 변동 실적에서 이 일회성 실적을
 차감한 값이다. CLI는 금액 표시를 요청했을 때 이 값을 보여 준다.
+
+## Dashboard spend basis (T073)
+
+Both spend-cube endpoints use `vw_metric_flow_lines` with `type='지출'`, exact dimension predicates, and the following scope predicates **before** SQL aggregation. The existing SQL views are not replaced.
+
+| Selector | Predicate | Default |
+|---|---|---|
+| `one_off=include` | No one-off predicate | Cube |
+| `one_off=exclude` | `one_off_event_id IS NULL` | Contributions |
+| `one_off=only` | `one_off_event_id IS NOT NULL` | |
+| `spend_scope=total` | No loan predicate | Both |
+| `spend_scope=living` | `flow_row <> 'committed_loan'` | |
+
+Cube amounts are `SUM(-amount)`, charges sum the negative lines with flipped sign, refunds sum the positive lines, and count is `COUNT(DISTINCT transaction_id)` within each group. The group count and totals are calculated before the row limit. Classification net and gross measure those same filtered lines, with gross based on the absolute value of each line instead of the absolute value of the net. Overall period coverage is not filtered.
+
+Contributions apply the same predicates in their target and baseline monthly sums and both 12-month windows. The one-off reference substitutes `only` for the requested one-off mode and retains every other predicate, including scope, category, adjustability and elapsed-day cut. A monthly contribution's `target_amount` reconciles to the matching cube category; an annual-like item's `target_period_amount` is its monthly counterpart. For the displayed `미분류` category, sum both the blank and the literal `미분류` cube groups unless filtering to the blank group only.
+
+## Dashboard hygiene summary (T073)
+
+`GET /api/v1/read/hygiene-summary` needs `X-API-Key`. It accepts no query parameters (`422` for unknown input) and uses the standard `503 ReadErrorResponse` on database failure. The read index lists it as `hygiene_summary`. Each `data.items[]` has `key`, `label`, `unit`, `unit_label`, `count`, nullable `amount`, `gross_amount`, `amount_basis`, `as_of`, `route`, and `description`. Amounts are integer won. A null amount is not zero.
+
+| Key | Count and amount basis | As of |
+|---|---|---|
+| `adjustability_undecided` | Distinct effective KRW expense posting IDs having an undecided flow line, with that subset's net and gross amounts. | Transaction as-of |
+| `uncategorized_major` | Distinct expense posting IDs on effective lines with null/blank/literal `미분류` major category after user override and refund attribution, with the same subset's net spend. | Transaction as-of |
+| `installment_link_unconfirmed` | Effective KRW expense postings with a stored unconfirmed-installment flag and no plan link, with net raw posting spend. Refund parts inheriting the marker and new matching suggestions are not extra flagged postings. | Transaction as-of |
+| `recurring_confirmation_pending` | Migrated recurring bundles with no confirmation timestamp, including ended bundles. No amount. | Latest recurring catalog update |
+| `transfer_purpose_undecided` | Effective KRW transfers whose resolved purpose is undecided, with total activity (sum of absolute amounts). | Transaction as-of |
+| `loan_repayment_metadata_missing` | Visible, non-matured accounts present in the latest loan snapshot that lack a monthly payment or resolved repayment method. Recorded zero counts as a value. Amount sums known balances, not monthly payments. | Latest loan snapshot |
+| `asset_liquidity_metadata_missing` | Latest asset-side snapshot rows lacking a liquidity tier or explicit cash-equivalent flag. Amount sums their recorded asset values. | Latest asset-side snapshot |
+
+The endpoint uses fixed SQL aggregates, not the installment, loan or renamed recurring candidate detectors. Counts may overlap and have different units; no combined count or score is returned.

@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TossIntegrationPanel } from '../../features/data/TossIntegrationPanel'
@@ -26,9 +27,7 @@ describe('TossIntegrationPanel', () => {
     renderPanel()
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     expect(screen.getByRole('checkbox')).toHaveAccessibleName(/이 그룹에는 국내·미국 주식\(ETF 포함\)만 있습니다/)
-    expect(screen.getByText(/예수금은 포함하지 않습니다/)).toBeInTheDocument()
-    expect(screen.getByText(/채권·옵션·예수금은 포함하지 않습니다/)).toBeInTheDocument()
-    expect(screen.getByText(/평가 시각을 제공하지 않아 조회 시각 기준 추정/)).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '토스증권 API 연결 설명' }), /채권·옵션·예수금은 포함하지 않습니다.*평가 시각을 제공하지 않아 조회 시각 기준 추정/)
     fireEvent.click(screen.getByRole('button', { name: '토스 보유자산 새로고침' }))
     await waitFor(() => expect(mocks.sync).toHaveBeenCalledWith({ confirm_single_account_mapping: false }))
     expect(await screen.findByRole('status')).toHaveTextContent('계좌 연결은 아직 확인되지 않아 합산에서 제외')
@@ -66,7 +65,7 @@ describe('TossIntegrationPanel', () => {
     if (state === 'pending') mocks.pending = true
     if (state === 'cooldown') mocks.status.cooldown_seconds = 20
     renderPanel()
-    expect(screen.getByRole('button')).toBeDisabled()
+    expect(screen.getByRole('button', { name: /토스 보유자산 (새로고침|조회 중)/ })).toBeDisabled()
     expect(screen.getByRole('checkbox')).toBeDisabled()
   })
 

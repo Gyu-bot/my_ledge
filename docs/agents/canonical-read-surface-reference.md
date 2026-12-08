@@ -596,7 +596,7 @@ T056 확인 보완: `/read/commitments` 상세 행은 `attributes_confirmed_at`�
   (경상 지급), `ongoing_living_spend`(경상 생활 지출)를 추가한다. 경상 비교
   기준값은 월별 차감 뒤 중앙값이다. 자료 없는 달은 null이고 일회성만 있는
   달의 경상 값은 0이다. 총지급·잔여·조정 가능성 미정 비중은 기존 정의다.
-- 변화 기여의 `one_off=exclude`가 기본이다. `include`는 일회성을 포함한다.
+- 변화 기여의 `one_off=exclude`가 기본이다. `include`는 일회성을 포함하고 `only`는 일회성만 비교한다.
   `data.one_off`는 동일 범위의 대상 묶음별 순액과 전체 합계, 기준월별 순액이다.
   `change_total`은 선택한 범위의 대상 합계와 기준값의 차이다.
 - `spending-reference`의 연간성 월 환산은 일회성을 제외한다. 한도의
@@ -608,3 +608,11 @@ T056 확인 보완: `/read/commitments` 상세 행은 `attributes_confirmed_at`�
   기간의 지출 가정, 대출 규칙 매칭 및 미확인 할부 가정에서 제외된다.
   전망 정확도의 `actuals[].variable_ongoing_actual`은 일회성을 차감한
   마감월 변동 실적이다. 재생은 현재 묶음 소속을 기준으로 한다.
+
+## 대시보드 집계 범위와 정리 요약 (T073)
+
+- `/read/spend-cube`의 기본은 `one_off=include&spend_scope=total`이다. `exclude`는 경상 지급, `only`는 일회성에 해당하고 `spend_scope=living`은 대출 원리금 줄만 뺀다. 선택값은 `data.one_off`와 `data.spend_scope`에 있다. `data.total_amount`, `data.total_group_count`와 `classification`은 반환된 줄만이 아니라 같은 필터의 전체 집계를 담는다.
+- `/read/comparison/contributions`에도 같은 두 범위를 명시해 차트와 비교를 맞춘다. 여기서는 `one_off=exclude`가 기본이다. 월별 `items[].target_amount` 또는 12개월 창 항목의 `target_period_amount`가 큐브와 맞는 대상 월 금액이다. 12개월 `target_amount`를 월 큐브와 비교하지 않는다. `data.one_off`는 경상 보기에서도 동일 범위의 게시월 일회성 순액을 참고용으로 보여 준다.
+- 큐브 행의 `transaction_count`는 그 칸에 해당하는 원본 게시 거래 ID 수다. 거래 목록에서 `type=지출`, 게시일 범위, 각 차원과 두 범위를 명시하면 같은 거래를 얻는다. 분할 환불의 거래 응답 금액은 원본 전체 금액이므로 큐브 금액을 목록에서 다시 합산하지 않는다.
+- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인, 이행 정기 결제 확인 대기(종료 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성·현금성 정보 누락을 각각 돌려준다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
+- 정리 요약은 검토할 기록의 집계이며 후보·자동 분류·재무 조언은 아니다. 일괄 수정은 사람이 값을 명시한 경우에만 인증된 별도 쓰기 API를 호출한다. 부적격 거래가 포함되면 전부 거절되며, 직접 DB 쓰기는 금지한다.

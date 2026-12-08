@@ -12,7 +12,8 @@ Scope: Vite React application source under `frontend/src`.
 | Feature pages | `features/` |
 | API clients | `api/` |
 | React Query hooks | `hooks/` |
-| Ledger DS primitives | `ds/` |
+| shadcn/ui wrappers and charts | `components/ui/` |
+| Ledger DS primitives and tokens | `ds/`, `index.css` |
 | Shared utilities | `lib/` |
 | Shared types | `types/` |
 
@@ -22,9 +23,10 @@ Scope: Vite React application source under `frontend/src`.
 - Put server-state access behind API clients and React Query hooks.
 - Keep route definitions and legacy redirects centralized in `router.tsx`.
 - Use `shell/navigation.ts` for nav labels and active-state behavior.
-- Prefer existing Ledger DS primitives before adding page-local UI.
+- Use shared `components/ui/*` shadcn/ui wrappers backed by Ledger DS tokens before adding page-local primitives. Retain existing DS components where they own the interaction.
+- Use `@tanstack/react-table` for new workbench tables and `sonner` for notifications. Use the shell transaction sheet host for transaction editing.
 - Do not add a new CSS framework.
-- For charts, use existing DS/Recharts patterns already in the app.
+- For new charts, use shadcn Charts (Recharts) from `components/ui/chart.tsx` and provide a text/table equivalent for essential data.
 
 ## UI Contract
 

@@ -84,6 +84,7 @@ async def get_installment_transaction_links(
     search: str | None = Query(default=None),
     linked: InstallmentLinkStateFilter = Query(default="all"),
     installment_plan_id: int | None = Query(default=None),
+    unconfirmed_only: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=40, ge=1, le=200),
     db_session: AsyncSession = Depends(get_db_session),
@@ -95,6 +96,7 @@ async def get_installment_transaction_links(
         search=search,
         linked=linked,
         installment_plan_id=installment_plan_id,
+        unconfirmed_only=unconfirmed_only,
         page=page,
         per_page=per_page,
     )

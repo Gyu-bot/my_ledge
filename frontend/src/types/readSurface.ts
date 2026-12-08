@@ -2,7 +2,7 @@ import type { MonthlyProjection } from './incomeProjection'
 // /api/v1/read/commitments, /api/v1/read/data-status (T060) — 화면이 쓰는 부분만.
 // backend/app/schemas/read_surface.py
 
-import type { ExcludedCurrencyItem, MonthStatus, ReadStatusReason, SnapshotAsOf } from './metrics'
+import type { ExcludedCurrencyItem, MonthStatus, ReadStatusReason, SnapshotAsOf, SpendCubeQuery } from './metrics'
 import type { AdjustabilityValue } from './nature'
 
 export type ReadStatus = 'ok' | 'classification_incomplete' | 'no_transactions' | 'not_imported' | 'query_failed'
@@ -146,4 +146,89 @@ export interface ReadDataStatusResponse extends ReadEnvelope {
 export interface ReadMonthProjectionResponse extends ReadEnvelope {
   as_of: ReadAsOf & { transaction_as_of_basis: 'max_effective_transaction_date' }
   data: MonthlyProjection
+}
+
+interface ReadClassificationState {
+  adjustability_undecided_total: number
+  total_outflow: number
+  adjustability_undecided_share: number | null
+  complete: boolean
+  adjustability_undecided_transaction_count: number
+  adjustability_undecided_gross_total: number
+  expense_gross_total: number
+  adjustability_undecided_gross_share: number | null
+}
+
+interface CanonicalReadEnvelope extends ReadEnvelope {
+  read_surface_version: string
+  questions: ('Q1' | 'Q2' | 'Q3' | 'Q4' | 'Q5' | 'Q6')[]
+  period_scope: {
+    start_period: string | null
+    end_period: string | null
+    periods: (ReadPeriodState & Omit<ReadClassificationState, 'complete'>)[]
+  } | null
+  classification: ReadClassificationState | null
+  basis: ReadEnvelope['basis'] & { field_scopes: Record<string, string> }
+  labels: Record<string, string>
+}
+
+export type ReadSpendCubeQuery = Omit<SpendCubeQuery, 'flow_row'> & {
+  flow_row?: Exclude<SpendCubeQuery['flow_row'], 'income_undetermined' | 'transfer_undetermined' | 'other_type'>
+}
+
+export interface ReadSpendCubeResponse extends CanonicalReadEnvelope {
+  data: Omit<import('./metrics').SpendCubeResponse, 'contract'> & {
+    filters: Record<string, string>
+    row_count: number
+    returned_count: number
+    truncated: boolean
+  }
+}
+
+export type ContributionLists = 'both' | 'monthly' | 'twelve_month'
+export type ReadContributionQuery = import('./metrics').ContributionQuery & { lists?: ContributionLists }
+
+export interface ContributionListSummary {
+  requested: boolean
+  total_count: number
+  returned_count: number
+  truncated: boolean
+  returned_change_amount_sum: number
+  not_returned_change_amount_sum: number
+  returned_target_amount_sum: number
+  not_returned_target_amount_sum: number
+  items_without_change_count: number
+}
+
+export interface ReadContributionsResponse extends CanonicalReadEnvelope {
+  data: Omit<import('./metrics').ContributionResponse, 'contract' | 'level' | 'adjustability' | 'ordering'> & {
+    level: string
+    adjustability: string
+    ordering: string
+    lists: ContributionLists
+    items_summary: ContributionListSummary | null
+    twelve_month_items_summary: ContributionListSummary | null
+    sum_item_changes: number | null
+    non_additive_gap: number | null
+  }
+}
+
+export interface ReadHygieneSummaryResponse extends CanonicalReadEnvelope {
+  data: {
+    items: {
+      key: 'adjustability_undecided' | 'uncategorized_major' | 'installment_link_unconfirmed'
+        | 'recurring_confirmation_pending' | 'transfer_purpose_undecided'
+        | 'loan_repayment_metadata_missing' | 'asset_liquidity_metadata_missing'
+      label: string
+      unit: 'transaction' | 'commitment' | 'loan' | 'asset'
+      unit_label: string
+      count: number
+      amount: number | null
+      gross_amount: number | null
+      amount_basis: string | null
+      as_of: string | null
+      route: string
+      description: string
+    }[]
+  }
 }

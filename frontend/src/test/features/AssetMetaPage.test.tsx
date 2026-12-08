@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -6,7 +7,13 @@ import { AssetMetaPage } from '../../features/data/AssetMetaPage'
 const state = vi.hoisted(() => ({ cash: null as boolean | null, patch: vi.fn() }))
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 vi.mock('../../hooks/useAssets', () => ({
-  useAssetSnapshots: () => ({ data: { items: [{ snapshot_date: '2026-06-01', asset_total: '100', liability_total: '0', net_worth: '100' }], asset_items: [{ id: 1, snapshot_date: '2026-06-01', side: 'asset', category: '예금', product_name: '테스트 통장', amount: '100', liquidity_tier: null, is_cash_equivalent: state.cash }] }, isLoading: false, error: null }),
+  useAssetSnapshots: () => ({ data: {
+    items: [
+      { snapshot_date: '2026-06-01', asset_total: '100', liability_total: '0', net_worth: '100' },
+      { snapshot_date: '2026-06-05', asset_total: '0', liability_total: '70', net_worth: '-70' },
+    ],
+    asset_items: [{ id: 1, snapshot_date: '2026-06-01', side: 'asset', category: '예금', product_name: '테스트 통장', amount: '100', liquidity_tier: null, is_cash_equivalent: state.cash }],
+  }, isLoading: false, error: null }),
   usePatchAssetLiquidity: () => ({ mutateAsync: state.patch, isPending: false }),
 }))
 
@@ -15,6 +22,9 @@ describe('AssetMetaPage', () => {
 
   it('현금성 미지정은 자동으로 표시하고 유동성만 바꾸면 현금성은 보내지 않는다', async () => {
     render(<MemoryRouter><AssetMetaPage /></MemoryRouter>)
+    expect(screen.getByText('기준일 2026-06-01')).toBeVisible()
+    expect(screen.getByText(/미지정 1개/)).toBeVisible()
+    expectInfoTooltip(screen.getByRole('button', { name: '자산 유동성 설정 설명' }), '최신 자산 스냅샷 기준')
     expect(screen.getByLabelText('테스트 통장 현금성')).toHaveValue('automatic')
     fireEvent.change(screen.getByLabelText('테스트 통장 유동성 등급'), { target: { value: 'immediate' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))

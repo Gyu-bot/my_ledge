@@ -1,10 +1,11 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
-import { Select } from '../../ds/Field'
+import { Button } from '../../components/ui/button'
+import { NativeSelect } from '../../components/ui/select'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon, formatSignedWon } from '../../ds/format'
@@ -24,11 +25,18 @@ import {
   withheldUnexplainedReason,
 } from './netWorthText'
 import { pairKey, transferPurposeLink, type SnapshotPair } from './pairs'
+import { NetWorthCard } from './NetWorthCard'
+
+/** Keep formatting local to display so evidence strings stay intact in the API. */
+function groupWonInText(text: string) {
+  return text.replace(/(?<![\d,.])\d{4,}(?=(?:\.\d+)?\s*원)/g, (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ','))
+}
 
 interface EquationRowProps {
   sign: '=' | '+' | ''
   label: string
   description: ReactNode
+  evidence?: string
   value: number | null
   withheldReason: string
   emphasis?: boolean
@@ -36,16 +44,17 @@ interface EquationRowProps {
   open?: boolean
 }
 
-function EquationRow({ sign, label, description, value, withheldReason, emphasis, onOpen, open }: EquationRowProps) {
+function EquationRow({ sign, label, description, evidence, value, withheldReason, emphasis, onOpen, open }: EquationRowProps) {
   return (
     <li className={cn('flex items-start gap-2 px-3 py-2.5', emphasis ? 'bg-bg-inset' : undefined)}>
       <span aria-hidden="true" className="tnum w-4 shrink-0 pt-0.5 text-center text-label font-semibold text-text-muted">{sign}</span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block text-label', emphasis ? 'font-semibold text-text-primary' : 'text-text-primary')}>
+        <span className={cn('inline-flex items-center gap-1 text-label', emphasis ? 'font-semibold text-text-primary' : 'text-text-primary')}>
           {sign === '+' ? <span className="sr-only">더하기 </span> : sign === '=' ? <span className="sr-only">같음 </span> : null}
-          {label}
+          <span>{label}</span>
+          <InfoTooltip label={label} content={description} />
         </span>
-        <span className="mt-0.5 block text-micro text-text-muted">{description}</span>
+        {evidence && <span className="tnum block text-micro text-text-muted">{evidence}</span>}
         {value == null ? <span className="mt-0.5 block text-micro font-medium text-warn">보류 이유: {withheldReason}</span> : null}
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
@@ -135,32 +144,42 @@ function KindTable({ data }: { data: NetWorthReconciliationResponse }) {
           ) : null}
         </tbody>
       </table>
-      <p className="border-t border-border-subtle px-2 py-1.5 text-micro text-text-muted">
-        날짜는 종류마다 그 날 또는 그 전의 가장 가까운 스냅샷입니다. 종류마다 날짜를 따로 두며 하나로 합치지 않습니다.
-      </p>
     </div>
   )
 }
 
-function ReconciliationBody({
-  data,
-  pair,
-  assetSnapshotCount,
-}: {
+function ReconciliationSummary({ data, assetSnapshotCount }: {
   data: NetWorthReconciliationResponse
-  pair: SnapshotPair | null
   assetSnapshotCount: number | null
 }) {
-  const [drill, setDrill] = useState<IntervalMeasureKey | null>(null)
   const status = STATUS_TEXT[data.status]
   const reasons = reconciliationReasons(data, assetSnapshotCount)
-  const header = (
+  const items = data.items
+  const withheld = items ? [
+    items.residual == null && '잔여',
+    items.loan_balance_decrease == null && '대출 잔액 감소',
+    items.investment_valuation_change == null && '투자 평가 변동',
+  ].filter(Boolean) : []
+  const mismatch = data.status === 'snapshot_dates_mismatched' || data.kinds.some((kind) => kind.pair_status === 'mismatched')
+  return (
     <div className="space-y-2">
       <div role="group" aria-label="대조 상태" className="flex flex-wrap items-center gap-2">
         <Badge variant={status.variant}>{data.status === 'complete' ? '✓ ' : '! '}{status.label}</Badge>
+        {mismatch && <Badge variant="warn">기준일 불일치</Badge>}
         <span className="text-caption text-text-secondary">{status.description}</span>
       </div>
-      <p className="text-caption text-text-muted">{data.status_note?.replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>
+      {items && (
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md bg-muted px-3 py-2 text-caption" role="group" aria-label="순자산 대조 요약">
+          <span>순자산 변동 <strong className="tnum">{formatSignedWon(items.net_worth_change)}</strong></span>
+          <span>설명되지 않는 차이 {items.unexplained_difference == null
+            ? <Badge variant="warn">계산 보류</Badge>
+            : <strong className="tnum">{formatSignedWon(items.unexplained_difference)}</strong>}</span>
+          {withheld.length > 0 && <span className="text-warn">계산 보류 · {withheld.join(', ')}</span>}
+          {items.investment_valuation_change_provisional && (
+            <span className="text-warn"><Badge variant="warn">잠정</Badge> 투자 평가 변동{items.investment_valuation_change_provisional_reason ? ` · ${groupWonInText(items.investment_valuation_change_provisional_reason)}` : ''}</span>
+          )}
+        </div>
+      )}
       {reasons.length > 0 ? (
         <ul aria-label="상태의 이유" className="list-inside list-disc space-y-0.5 text-caption text-text-secondary">
           {reasons.map((reason) => <li key={reason}>{reason}</li>)}
@@ -168,9 +187,11 @@ function ReconciliationBody({
       ) : null}
     </div>
   )
-  if (data.status === 'no_snapshot_pair' || !data.interval || !data.items) {
-    return header
-  }
+}
+
+function ReconciliationBody({ data, pair }: { data: NetWorthReconciliationResponse; pair: SnapshotPair | null }) {
+  const [drill, setDrill] = useState<IntervalMeasureKey | null>(null)
+  if (!data.interval || !data.items) return null
 
   const interval = data.interval
   const items = data.items
@@ -217,38 +238,33 @@ function ReconciliationBody({
 
   return (
     <div className="space-y-4">
-      {header}
-
-      <p className="rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption text-text-secondary">
-        <strong className="font-semibold text-text-primary">구간의 거래</strong>{' '}
-        <span className="tnum">{formatDateKo(interval.transaction_start_date)} ~ {formatDateKo(interval.transaction_end_date)}</span>
-        {' · '}스냅샷은 그날 끝의 잔액으로 봅니다. 그래서 시작 스냅샷일({interval.start_snapshot_date})의 거래는 이미 시작 잔액에 들어 있어 빼고, 다음 날부터 끝 스냅샷일({interval.end_snapshot_date})까지의 거래를 셉니다. 이어지는 구간이 같은 날을 두 번 세지 않습니다.
-        {flow ? <> 이 구간의 거래 {flow.transaction_count}건.</> : null}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-2 rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption">
+        <div className="flex items-center gap-1">
+          <h3 className="font-semibold">구간의 거래</h3>
+          <InfoTooltip label="구간의 거래" content={`스냅샷은 그날 끝의 잔액으로 봅니다. 시작 스냅샷일(${interval.start_snapshot_date})의 거래는 시작 잔액에 이미 들어 있어 빼고, 다음 날부터 끝 스냅샷일(${interval.end_snapshot_date})까지 셉니다. 이어지는 구간이 같은 날을 두 번 세지 않습니다.`} />
+        </div>
+        <span className="tnum text-text-secondary">{formatDateKo(interval.transaction_start_date)} ~ {formatDateKo(interval.transaction_end_date)}</span>
+        {flow ? <span className="tnum text-text-secondary">{flow.transaction_count}건</span> : null}
+      </div>
 
       <section aria-label="순자산 변동 대조식">
-        <h3 className="mb-1.5 text-label font-semibold text-text-primary">순자산 변동 = 잔여 + 대출 잔액 감소 + 투자 평가 변동 + 설명되지 않는 차이</h3>
+        <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-text-primary">순자산 변동 = 잔여 + 대출 잔액 감소 + 투자 평가 변동 + 설명되지 않는 차이</h3><InfoTooltip label="순자산 변동 대조식" content={addsUp ? "네 항목을 더하면 순자산 변동과 같습니다." : undefined} /></div>
         <ul className="divide-y divide-border-subtle rounded-md border border-border">
           <EquationRow
             sign=""
             emphasis
             label="순자산 변동"
-            description={
-              data.net_worth_start && data.net_worth_end
-                ? `끝 순자산 ${formatNetWon(data.net_worth_end.net_worth)} − 시작 순자산 ${formatNetWon(data.net_worth_start.net_worth)} (자산 스냅샷)`
-                : '자산 스냅샷 두 날짜의 순자산 차이'
-            }
+            description="자산 스냅샷 두 날짜의 순자산 차이"
+            evidence={data.net_worth_start && data.net_worth_end
+              ? `끝 ${formatNetWon(data.net_worth_end.net_worth)} − 시작 ${formatNetWon(data.net_worth_start.net_worth)}` : undefined}
             value={items.net_worth_change}
             withheldReason=""
           />
           <EquationRow
             sign="="
             label="잔여 (수입 − 총지급)"
-            description={
-              flow
-                ? `구간 거래의 수입 ${formatNetWon(flow.income_total)} − 총지급 ${formatNetWon(flow.total_outflow)}. 대출 원리금 ${formatNetWon(flow.committed_loan_total)}이 총지급에 들어 있습니다.`
-                : '구간 거래의 수입 − 총지급'
-            }
+            description="구간 거래의 수입에서 총지급을 뺍니다. 대출 원리금은 총지급에 들어 있습니다."
+            evidence={flow ? `수입 ${formatNetWon(flow.income_total)} − 총지급 ${formatNetWon(flow.total_outflow)} (원리금 ${formatNetWon(flow.committed_loan_total)} 포함)` : undefined}
             value={items.residual}
             withheldReason="구간의 거래 기록이 없어 계산하지 않았습니다."
             onOpen={values ? () => toggle('residual') : undefined}
@@ -257,22 +273,18 @@ function ReconciliationBody({
           <EquationRow
             sign="+"
             label="대출 잔액 감소"
-            description={
-              loans && loans.start_value != null && loans.end_value != null
-                ? `대출 스냅샷 잔액 ${formatNetWon(loans.start_value)} → ${formatNetWon(loans.end_value)}. 원리금 중 원금만큼 순자산으로 돌아오는 몫이며, 원금·이자를 추정으로 나누지 않습니다.`
-                : '대출 스냅샷의 시작 잔액 − 끝 잔액. 원금·이자를 추정으로 나누지 않습니다.'
-            }
+            description="대출 스냅샷의 시작 잔액에서 끝 잔액을 뺍니다. 원리금 중 원금만큼 순자산으로 돌아오는 몫이며, 원금·이자를 추정으로 나누지 않습니다."
+            evidence={loans && loans.start_value != null && loans.end_value != null
+              ? `잔액 ${formatNetWon(loans.start_value)} → ${formatNetWon(loans.end_value)}` : undefined}
             value={items.loan_balance_decrease}
             withheldReason={withheldKindReason(loans)}
           />
           <EquationRow
             sign="+"
             label={items.investment_valuation_change_provisional ? '투자 평가 변동 · 잠정' : '투자 평가 변동'}
-            description={
-              items.investment_value_change != null
-                ? `투자 평가액 변화 ${formatSignedWon(items.investment_value_change)} − 투자 이체로 들어간 돈 ${formatSignedWon(items.investment_net_transfer_in)}. 시세를 따로 조회하지 않고 스냅샷 값만 씁니다.`
-                : '투자 스냅샷 평가액 변화 − 투자 이체로 들어간 돈'
-            }
+            description="투자 스냅샷 평가액 변화에서 투자 이체로 들어간 돈을 뺍니다. 시세를 따로 조회하지 않고 스냅샷 값만 씁니다."
+            evidence={items.investment_value_change != null
+              ? `평가액 변화 ${formatSignedWon(items.investment_value_change)} − 투자 이체 ${formatSignedWon(items.investment_net_transfer_in)}` : undefined}
             value={items.investment_valuation_change}
             withheldReason={withheldKindReason(investments)}
           />
@@ -284,28 +296,20 @@ function ReconciliationBody({
             withheldReason={withheldUnexplainedReason(data.status)}
           />
         </ul>
-        {items.investment_valuation_change_provisional ? (
-          <p className="mt-2 text-caption text-warn"><Badge variant="warn">잠정</Badge> {items.investment_valuation_change_provisional_reason}</p>
-        ) : null}
         <p className="mt-2 text-caption text-text-secondary">
           설명되지 않는 차이의 비중 (순자산 변동 절댓값 대비): {sharePct(items.unexplained_share_of_change)}
           {items.unexplained_share_withheld_reason === 'net_worth_change_zero' ? ' · 순자산 변동이 0원이어서 비중을 내지 않습니다.' : null}
           {items.unexplained_share_withheld_reason === 'unexplained_not_computable' ? ' · 설명되지 않는 차이를 계산할 수 없어 비중을 내지 않습니다.' : null}
         </p>
-        {allPresent ? (
-          <p className="mt-1.5 text-micro text-text-muted">
-            {addsUp ? '네 항목을 더하면 순자산 변동과 같습니다.' : '네 항목의 합이 순자산 변동과 다릅니다. 응답 값을 그대로 보이고 있으니 알려 주세요.'}
-          </p>
+        {allPresent && !addsUp ? (
+          <p role="status" className="mt-1.5 text-caption text-warn">네 항목의 합이 순자산 변동과 다릅니다. 응답 값을 그대로 보이고 있으니 알려 주세요.</p>
         ) : null}
         <div className="mt-2">{drillPanel(['residual', 'income_total', 'total_outflow'])}</div>
       </section>
 
       {transfers ? (
         <section aria-label="잔여의 행방">
-          <h3 className="mb-1.5 text-label font-semibold text-text-primary">잔여의 행방 (이체)</h3>
-          <p className="mb-1.5 text-caption text-text-muted">
-            이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 "그 밖의 계좌 간 이동"으로 정하면 서로 지워져 두 번 세지 않습니다.
-          </p>
+<div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-text-primary">잔여의 행방 (이체)</h3><InfoTooltip label="잔여의 행방 (이체)" content={"이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 ‘그 밖의 계좌 간 이동’으로 정하면 서로 지워져 두 번 세지 않습니다."} /></div>
           <ul className="divide-y divide-border-subtle rounded-md border border-border">
             {([
               ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)} · 저축 ${formatSignedWon(transfers.savings_net)}`],
@@ -343,7 +347,7 @@ function ReconciliationBody({
       ) : null}
 
       <section aria-label="스냅샷 종류별 짝">
-        <h3 className="mb-1.5 text-label font-semibold text-text-primary">스냅샷 종류별 짝</h3>
+        <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-text-primary">스냅샷 종류별 짝</h3><InfoTooltip label="스냅샷 종류별 짝" content="날짜는 종류마다 그 날 또는 그 전의 가장 가까운 스냅샷입니다. 종류마다 날짜를 따로 두며 하나로 합치지 않습니다." /></div>
         <KindTable data={data} />
       </section>
     </div>
@@ -407,6 +411,8 @@ interface ReconciliationSectionProps {
 
 /** 순자산 대조 (Implentation-plan.md 2.5) — 값은 응답 그대로, 보류된 값은 보류로 보인다. */
 export function ReconciliationSection({ intervals, intervalsLoading, intervalsError, onRetryIntervals, pair, onSelect }: ReconciliationSectionProps) {
+  const [open, setOpen] = useState(false)
+  const detailsId = useId()
   const reconciliation = useNetWorthReconciliation(pair)
   const list = intervals?.intervals ?? []
   const data = reconciliation.data
@@ -418,7 +424,7 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
   const badRequest = reconciliation.error instanceof Error && reconciliation.error.message.startsWith('422')
 
   const picker = list.length > 0 ? (
-    <Select
+    <NativeSelect
       aria-label="대조할 스냅샷 구간"
       value={currentKey && list.some((item) => pairKey({ start_date: item.start_snapshot_date, end_date: item.end_snapshot_date }) === currentKey) ? currentKey : ''}
       onChange={(event) => {
@@ -438,45 +444,51 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
           </option>
         )
       })}
-    </Select>
+    </NativeSelect>
   ) : null
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card
-        title="순자산 대조"
-        meta="두 자산 스냅샷 사이의 순자산 변동을 같은 구간의 거래 기록과 대출·투자 스냅샷으로 설명합니다. 설명되지 않는 나머지는 따로 둡니다."
-      >
-        {picker ? (
-          <label className="mb-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
-            대조할 구간
-            {picker}
-          </label>
-        ) : null}
-        {reconciliation.isLoading ? (
-          <ListSkeleton rows={6} />
-        ) : badRequest ? (
-          <EmptyState message="주소에 적힌 날짜가 자산 스냅샷 날짜가 아니거나 순서가 바뀌었습니다.">
-            <button type="button" onClick={() => onSelect(null)} className="text-caption font-medium text-transfer hover:underline">최근 구간 보기</button>
-          </EmptyState>
-        ) : reconciliation.error || !data ? (
-          <ErrorState message={loadErrorMessage(reconciliation.error)} onRetry={() => void reconciliation.refetch()} />
-        ) : (
-          <ReconciliationBody data={data} pair={pair} assetSnapshotCount={intervals ? intervals.snapshot_dates.assets.length : null} />
-        )}
-      </Card>
-
-      <Card title="스냅샷 구간" meta="이어지는 두 자산 스냅샷마다 한 구간입니다. 누르면 위의 대조가 그 구간으로 바뀝니다.">
-        {intervalsLoading ? (
-          <ListSkeleton rows={3} />
-        ) : intervalsError ? (
-          <ErrorState message={loadErrorMessage(intervalsError)} onRetry={onRetryIntervals} />
-        ) : list.length === 0 ? (
-          <EmptyState message="자산 스냅샷이 두 날짜 이상 있어야 구간이 생깁니다." actionLabel="가져오기" actionTo="/data/import" />
-        ) : (
-          <IntervalList intervals={list} selectedKey={currentKey} onSelect={onSelect} />
-        )}
-      </Card>
-    </div>
+    <NetWorthCard title="순자산 대조" meta={<div className="space-y-1.5">
+      <p>두 자산 스냅샷 사이의 변동을 같은 구간의 거래와 대출·투자 스냅샷으로 설명합니다.</p>
+      {data?.status_note && <p>{groupWonInText(data.status_note).replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>}
+    </div>}>
+      {picker ? (
+        <label className="mb-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
+          대조할 구간
+          {picker}
+        </label>
+      ) : null}
+      {reconciliation.isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : badRequest ? (
+        <EmptyState message="주소에 적힌 날짜가 자산 스냅샷 날짜가 아니거나 순서가 바뀌었습니다.">
+          <button type="button" onClick={() => onSelect(null)} className="text-caption font-medium text-transfer hover:underline">최근 구간 보기</button>
+        </EmptyState>
+      ) : reconciliation.error || !data ? (
+        <ErrorState message={loadErrorMessage(reconciliation.error)} onRetry={() => void reconciliation.refetch()} />
+      ) : (
+        <ReconciliationSummary data={data} assetSnapshotCount={intervals ? intervals.snapshot_dates.assets.length : null} />
+      )}
+      <Button variant="outline" size="sm" className="mt-3" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(!open)}>
+        {open ? '대조 상세 접기' : '대조 상세 보기'} <ChevronDown aria-hidden="true" className={cn('size-4', open && 'rotate-180')} />
+      </Button>
+      <div id={detailsId} hidden={!open} className="mt-4 space-y-4">
+        {open && <>
+          {data?.interval && data.items && !reconciliation.error ? <ReconciliationBody key={currentKey} data={data} pair={pair} /> : null}
+          <section aria-label="스냅샷 구간" className="space-y-2">
+            <div className="flex items-center gap-1"><h3 className="text-label font-semibold">스냅샷 구간</h3><InfoTooltip label="스냅샷 구간" content="이어지는 두 자산 스냅샷마다 한 구간입니다. 누르면 위의 대조가 바뀝니다." /></div>
+            {intervalsLoading ? (
+              <ListSkeleton rows={3} />
+            ) : intervalsError ? (
+              <ErrorState message={loadErrorMessage(intervalsError)} onRetry={onRetryIntervals} />
+            ) : list.length === 0 ? (
+              <EmptyState message="자산 스냅샷이 두 날짜 이상 있어야 구간이 생깁니다." actionLabel="가져오기" actionTo="/data/import" />
+            ) : (
+              <IntervalList intervals={list} selectedKey={currentKey} onSelect={onSelect} />
+            )}
+          </section>
+        </>}
+      </div>
+    </NetWorthCard>
   )
 }

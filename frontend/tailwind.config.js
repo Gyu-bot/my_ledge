@@ -20,6 +20,25 @@ export default {
         micro: ['0.6875rem', { lineHeight: '0.875rem' }], // 11/14
       },
       colors: {
+        'background': 'var(--background)',
+        'foreground': 'var(--foreground)',
+        'card': 'var(--card)',
+        'card-foreground': 'var(--card-foreground)',
+        'popover': 'var(--popover)',
+        'popover-foreground': 'var(--popover-foreground)',
+        'primary': 'var(--primary)',
+        'secondary': 'var(--secondary)',
+        'secondary-foreground': 'var(--secondary-foreground)',
+        'muted': 'var(--muted)',
+        'muted-foreground': 'var(--muted-foreground)',
+        'accent-foreground': 'var(--accent-foreground)',
+        'destructive': 'var(--destructive)',
+        'input': 'var(--input)',
+        'ring': 'var(--ring)',
+        'primary-foreground': 'var(--primary-foreground)',
+        'destructive-foreground': 'var(--destructive-foreground)',
+        'ui-border': 'var(--border)',
+        'ui-accent': 'var(--accent)',
         bg: {
           base: 'var(--ds-bg-base)',
           surface: 'var(--ds-bg-surface)',
@@ -70,6 +89,7 @@ export default {
         },
       },
       borderRadius: {
+        ui: 'var(--radius)',
         sm: '6px',
         md: '10px',
         lg: '16px',

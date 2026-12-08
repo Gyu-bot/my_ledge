@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '../../ds/Button'
@@ -109,8 +110,8 @@ export function IncomeExpectationsEditor() {
   }
 
   return (
-    <Card title="정기 수입 예상 설정" meta="금액 · 매월 예정일 · 중단 여부">
-      <p className="text-caption text-text-muted">저장하면 아래 사용자 보정 목록 전체를 교체합니다. 자동 감지 후보는 추가한 뒤 저장해야 반영됩니다. 중단한 수입처는 중단 상태로 저장하면 전망에서 제외됩니다.</p>
+    <Card title="정기 수입 예상 설정" summary="저장 시 사용자 보정 목록 전체 교체"
+      meta="금액·예정일·중단 여부를 설정합니다. 자동 감지 후보는 추가한 뒤 저장해야 반영됩니다. 해당 달에 예정일이 없으면 말일을 씁니다. 중단 상태로 저장한 수입처는 전망에서 제외합니다.">
       {!hasWrite ? <p className="mt-3 text-caption text-warn">예상 수입 설정을 조회하거나 수정하려면 쓰기 권한이 필요합니다.</p> : saved.isLoading ? <ListSkeleton rows={3} /> : saved.isError ? <ErrorState onRetry={() => void saved.refetch()} /> : (
         <>
           <div className="mt-4 space-y-3">
@@ -120,7 +121,7 @@ export function IncomeExpectationsEditor() {
                 <div className="grid items-end gap-3 sm:grid-cols-3">
                   <Field label={`수입처 ${index + 1}`}><TextInput value={item.merchant} onChange={(event) => update(index, { merchant: event.target.value })} /></Field>
                   <Field label={`예상 금액 ${index + 1} (원)`}><TextInput type="number" min={0} step="any" value={item.expected_amount} onChange={(event) => update(index, { expected_amount: event.target.value })} /></Field>
-                  <Field label={`매월 예정일 ${index + 1}`} hint="해당 월에 없는 날짜는 말일 기준"><TextInput type="number" min={1} max={31} step={1} value={item.expected_day} onChange={(event) => update(index, { expected_day: event.target.value })} /></Field>
+                  <Field label={`매월 예정일 ${index + 1}`}><TextInput type="number" min={1} max={31} step={1} value={item.expected_day} onChange={(event) => update(index, { expected_day: event.target.value })} /></Field>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <Toggle label={`${item.merchant || '새 수입처'} 수입 중단`} checked={item.stopped} disabled={disabled} onChange={(stopped) => update(index, { stopped })} />
@@ -134,7 +135,10 @@ export function IncomeExpectationsEditor() {
             <h3 className="text-label font-semibold text-text-secondary">자동 감지 후보 · 아직 사용자 보정에 포함되지 않음</h3>
             <ul className="mt-2 space-y-2">
               {suggestions.map((source) => <li key={source.source_key} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-bg-inset p-3">
-                <div className="text-caption"><span className="font-medium">{source.merchant}</span> · {formatWon(source.expected_amount)}<p className="mt-1 text-text-muted">{source.reason}</p></div>
+                <div className="flex flex-wrap items-center gap-1 text-caption">
+                  <span className="font-medium">{source.merchant}</span><InfoTooltip label={source.merchant} content={source.reason} />
+                  <span className="tnum">{formatWon(source.expected_amount)}</span>
+                </div>
                 <Button disabled={disabled} onClick={() => { setDraft([...items, suggestionDraft(source)]); setMessage(null) }}>{source.merchant} 보정에 추가</Button>
               </li>)}
             </ul>

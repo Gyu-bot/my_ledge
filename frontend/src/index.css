@@ -27,7 +27,7 @@
     /* text */
     --ds-text-primary: #f4f6f9;
     --ds-text-secondary: #c3cad6;
-    --ds-text-muted: #6b7689;
+    --ds-text-muted: #8994a7;
     --ds-text-faint: #4a5568;
 
     /* semantic: fg / bg(@~12%) / border(@~35%) */
@@ -60,22 +60,52 @@
 
     /* charts */
     --ds-chart-grid: #1d2330;
-    --ds-chart-axis: #6b7689;
+    --ds-chart-axis: #8994a7;
     --ds-chart-income: #2dd4bf;
     --ds-chart-expense: #f87171;
     --ds-chart-net: #c3cad6;
-    --ds-chart-1: #14b8a6;
-    --ds-chart-2: #60a5fa;
-    --ds-chart-3: #f59e0b;
+    --ds-chart-1: #20c6ad;
+    --ds-chart-2: #6992f4;
+    --ds-chart-3: #f5cf55;
     --ds-chart-4: #f87171;
-    --ds-chart-5: #a78bfa;
-    --ds-chart-6: #34d399;
-    --ds-chart-7: #fb923c;
-    --ds-chart-8: #38bdf8;
-    --ds-chart-9: #f472b6;
-    --ds-chart-10: #a3e635;
-    --ds-chart-11: #c084fc;
+    --ds-chart-5: #d875b7;
+    --ds-chart-6: #93d86a;
+    --ds-chart-7: #d4884f;
+    --ds-chart-8: #91d7f5;
+    --ds-chart-9: #b33b62;
+    --ds-chart-10: #629b51;
+    --ds-chart-11: #d9bc9a;
     --ds-chart-other: #94a3b8;
+
+    /* Cash-flow semantics shared by home and spending levers. */
+    --ds-flow-committed: #5682ca;
+    --ds-flow-protected: #93b6db;
+    --ds-flow-adjustable: var(--ds-warn-fg);
+    --ds-flow-adjustable-recurring: var(--ds-chart-7);
+    --ds-flow-undecided: #687486;
+    --ds-flow-residual: var(--ds-income-fg);
+
+    --background: var(--ds-bg-base);
+    --foreground: var(--ds-text-primary);
+    --card: var(--ds-bg-surface);
+    --card-foreground: var(--ds-text-primary);
+    --popover: var(--ds-bg-raised);
+    --popover-foreground: var(--ds-text-primary);
+    --primary: var(--ds-accent-fg);
+    /* Secondary controls are neutral. Use accent / ds-bg-selected for selection. */
+    --secondary: var(--ds-bg-inset);
+    --secondary-foreground: var(--ds-text-secondary);
+    --muted: var(--ds-bg-inset);
+    --muted-foreground: #9ba8ba;
+    --accent: var(--ds-bg-selected);
+    --accent-foreground: var(--ds-text-primary);
+    --destructive: var(--ds-expense-fg);
+    --border: var(--ds-border-default);
+    --input: #566479;
+    --ring: var(--primary);
+    --primary-foreground: #101820;
+    --destructive-foreground: #1b0d0d;
+    --radius: 10px;
   }
 
   [data-theme='light'] {
@@ -94,11 +124,11 @@
     --ds-text-muted: #4a5568;
     --ds-text-faint: #6b7689;
 
-    --ds-accent-fg: #0d9488;
+    --ds-accent-fg: #0f766e;
     --ds-accent-bg: rgba(13, 148, 136, 0.1);
     --ds-accent-border: rgba(13, 148, 136, 0.35);
 
-    --ds-income-fg: #0d9488;
+    --ds-income-fg: #0f766e;
     --ds-income-bg: rgba(13, 148, 136, 0.1);
     --ds-income-border: rgba(13, 148, 136, 0.35);
 
@@ -110,7 +140,7 @@
     --ds-transfer-bg: rgba(37, 99, 235, 0.08);
     --ds-transfer-border: rgba(37, 99, 235, 0.3);
 
-    --ds-warn-fg: #d97706;
+    --ds-warn-fg: #9a5107;
     --ds-warn-bg: rgba(217, 119, 6, 0.1);
     --ds-warn-border: rgba(217, 119, 6, 0.35);
 
@@ -125,6 +155,28 @@
     --ds-chart-income: #0d9488;
     --ds-chart-expense: #dc2626;
     --ds-chart-net: #333d4f;
+    --ds-chart-1: #087e75;
+    --ds-chart-2: #3259b8;
+    --ds-chart-3: #a17a03;
+    --ds-chart-4: #c73e45;
+    --ds-chart-5: #a73c83;
+    --ds-chart-6: #548423;
+    --ds-chart-7: #a95322;
+    --ds-chart-8: #1686ad;
+    --ds-chart-9: #7f2a4b;
+    --ds-chart-10: #345b2f;
+    --ds-chart-11: #806b56;
+    --ds-chart-other: #546477;
+    --ds-flow-committed: #315ca3;
+    --ds-flow-protected: #6489b4;
+    --ds-flow-adjustable: #b87a06;
+    --ds-flow-adjustable-recurring: #a95322;
+    --ds-flow-undecided: #697580;
+    --primary: #0f766e;
+    --primary-foreground: #fff;
+    --muted-foreground: var(--ds-text-muted);
+    --input: #768295;
+    --destructive-foreground: #fff;
   }
 
   *,

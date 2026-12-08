@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ShieldAlert, Upload } from 'lucide-react'
-import { Card } from '../../ds/Card'
-import { Button } from '../../ds/Button'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { Button } from '../../components/ui/button'
 import { Field, TextInput } from '../../ds/Field'
 import { Badge } from '../../ds/Badge'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
@@ -159,7 +159,7 @@ export function ImportPage() {
             }}
           >
             <Upload className="h-5 w-5 text-text-muted" />
-            <span className="text-label text-text-secondary">{file ? file.name : '파일을 드래그하거나 클릭해서 선택'}</span>
+            <span className="max-w-full break-all px-3 text-label text-text-secondary">{file ? file.name : '파일을 드래그하거나 클릭해서 선택'}</span>
             <span className="text-micro text-text-faint">.xlsx</span>
             <input
               type="file"
@@ -181,7 +181,6 @@ export function ImportPage() {
               />
             </Field>
             <Button
-              variant="primary"
               disabled={!hasWrite || !file || !snapshotDate || previewUpload.isPending}
               onClick={() => void runPreview()}
             >
@@ -217,7 +216,7 @@ export function ImportPage() {
 
         <Card
           title="최근 업로드 이력"
-          meta={
+          summary={
             coverage ? (
               <span className="inline-flex items-center gap-1.5">
                 관측 범위 {coverage.first_transaction_date ?? '—'} ~ {coverage.transaction_as_of ?? '—'}
@@ -266,7 +265,7 @@ export function ImportPage() {
                 <p className="text-caption text-text-muted">업로드 되돌리기와 자료 초기화는 장부를 크게 바꿉니다. 평소 가져오기에는 필요 없습니다.</p>
               </div>
             </div>
-            <Button variant="secondary" aria-expanded={dangerOpen} aria-controls="danger-actions" onClick={() => setDangerOpen((open) => !open)}>
+            <Button variant="outline" className="border-expense-border text-expense hover:bg-expense-bg" aria-expanded={dangerOpen} aria-controls="danger-actions" onClick={() => setDangerOpen((open) => !open)}>
               {dangerOpen ? '위험한 작업 닫기' : '위험한 작업 열기'}
             </Button>
           </div>
@@ -280,7 +279,7 @@ export function ImportPage() {
                       <div className="font-medium text-text-primary">{availablePoint.filename ?? '이름 없는 파일'}</div>
                       <div className="text-text-muted">스냅샷 기준일 {availablePoint.snapshot_date ?? '—'} · 반영 {availablePoint.created_at?.slice(0, 16).replace('T', ' ') ?? '—'}</div>
                     </div>
-                    <Button variant="danger" disabled={!hasWrite || rollback.isPending} onClick={() => {
+                    <Button variant="destructive" disabled={!hasWrite || rollback.isPending} onClick={() => {
                       setRollbackStep('first')
                       setRollbackPoint(availablePoint)
                     }}>되돌리기</Button>
@@ -290,7 +289,7 @@ export function ImportPage() {
                 )}
               </Card>
 
-              <Card title="자료 초기화" meta="되돌릴 수 없습니다 · 업로드 이력은 남습니다" className="border-expense-border">
+              <Card title="자료 초기화" summary="되돌릴 수 없습니다" meta="업로드 이력은 남습니다" className="border-expense-border">
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(['transactions_only', 'transactions_and_snapshots'] as DataResetScope[]).map((scope) => (
                     <button
@@ -310,7 +309,7 @@ export function ImportPage() {
                   ))}
                 </div>
                 <Button
-                  variant="danger"
+                  variant="destructive"
                   className="mt-3 w-full"
                   disabled={!hasWrite}
                   onClick={() => setConfirmOpen(true)}

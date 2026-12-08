@@ -101,10 +101,11 @@ export function useInstallmentTransactionMappings(params: InstallmentTransaction
   })
 }
 
-export function useInstallmentTransactionSuggestions(params: InstallmentTransactionSuggestionParams = {}) {
+export function useInstallmentTransactionSuggestions(params: InstallmentTransactionSuggestionParams = {}, enabled = true) {
   return useQuery({
     queryKey: txKeys.installmentTransactionSuggestions(params),
     queryFn: () => transactionApi.installmentTransactionSuggestions(params),
+    enabled,
   })
 }
 
@@ -189,7 +190,7 @@ export function useUpdateTransaction() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: TransactionUpdateRequest }) =>
       transactionApi.update(id, data),
-    onSuccess: () => invalidateLedger(qc, 'transactions'),
+    onSuccess: () => { void invalidateLedger(qc, 'transactions') },
   })
 }
 
@@ -197,7 +198,7 @@ export function useDeleteTransaction() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => transactionApi.delete(id),
-    onSuccess: () => invalidateLedger(qc, 'transactions'),
+    onSuccess: () => { void invalidateLedger(qc, 'transactions') },
   })
 }
 
@@ -205,7 +206,7 @@ export function useRestoreTransaction() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: number) => transactionApi.restore(id),
-    onSuccess: () => invalidateLedger(qc, 'transactions'),
+    onSuccess: () => { void invalidateLedger(qc, 'transactions') },
   })
 }
 

@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { WorkbenchCard as Card } from './WorkbenchCard'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -12,6 +13,7 @@ import { toast } from '../../ds/toastStore'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
 import { useTransferPurposeList } from '../../hooks/useMetrics'
 import {
+  useBulkSetTransferPurpose,
   useCreateTransferPurposeRule,
   useDeleteTransferPurposeRule,
   useSetTransferPurpose,
@@ -27,6 +29,8 @@ import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage, sharePct, writeErrorMessage } from '../analysis/text'
 import { TRANSFER_PURPOSE_TEXT, categoryText } from '../classification/labels'
 import { netWorthPairLink, parsePairKey } from '../networth/pairs'
+import { BulkRejections } from '../transactions/BulkRejections'
+import { BULK_TRANSACTION_LIMIT } from '../transactions/bulkEditRejections'
 
 const PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_move']
 
@@ -69,12 +73,14 @@ interface MerchantRulePlan {
 }
 
 function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone: () => void }) {
+  const hasWrite = useWriteAccess()
   const create = useCreateTransferPurposeRule()
   const update = useUpdateTransferPurposeRule()
   const pending = create.isPending || update.isPending
   const changing = plan.listed - plan.ownMarked
 
   async function apply() {
+    if (!hasWrite || pending) return
     try {
       if (plan.existing) await update.mutateAsync({ id: plan.existing.id, data: { purpose: plan.purpose } })
       else await create.mutateAsync({ match_scope: 'merchant', merchant: plan.merchant, purpose: plan.purpose })
@@ -102,7 +108,7 @@ function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone:
         <li>목록 밖의 같은 거래처 이체와 앞으로 가져올 이체에도 적용됩니다. 규칙은 이 화면 아래에서 고치거나 지울 수 있습니다.</li>
       </ul>
       <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" disabled={pending} onClick={() => void apply()}>
+        <Button size="sm" disabled={!hasWrite || pending} onClick={() => void apply()}>
           {pending ? '저장 중…' : plan.existing ? '규칙 바꾸기' : '규칙 만들기'}
         </Button>
         <Button size="sm" variant="secondary" disabled={pending} onClick={onDone}>취소</Button>
@@ -111,7 +117,15 @@ function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone:
   )
 }
 
-function TransferRow({ item, listed, rules }: { item: TransferPurposeItem; listed: TransferPurposeItem[]; rules: TransferPurposeRule[] }) {
+function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSelect }: {
+  item: TransferPurposeItem
+  listed: TransferPurposeItem[]
+  rules: TransferPurposeRule[]
+  busy: boolean
+  selected: boolean
+  selectionFull: boolean
+  onSelect: (selected: boolean) => void
+}) {
   const hasWrite = useWriteAccess()
   const setPurpose = useSetTransferPurpose()
   const [planOpen, setPlanOpen] = useState(false)
@@ -122,7 +136,7 @@ function TransferRow({ item, listed, rules }: { item: TransferPurposeItem; liste
   const existing = rules.find((rule) => rule.match_scope === 'merchant' && sameMerchant(rule.merchant, item.merchant))
 
   async function change(next: '' | TransferPurposeValue) {
-    if (next === (own ?? '')) return
+    if (!hasWrite || busy || next === (own ?? '')) return
     const previous = own
     try {
       await setPurpose.mutateAsync({ id: item.transaction_id, value: next === '' ? null : next })
@@ -140,6 +154,11 @@ function TransferRow({ item, listed, rules }: { item: TransferPurposeItem; liste
   return (
     <li className="px-3 py-2.5">
       <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5">
+        <Checkbox className="mt-0.5" aria-label={`${item.merchant} ${item.date} 이체 #${item.transaction_id} 선택`}
+          checked={selected}
+          disabled={!hasWrite || busy || setPurpose.isPending || (selectionFull && !selected)}
+          onCheckedChange={(checked) => onSelect(checked === true)}
+        />
         <span className="tnum w-[5.5rem] shrink-0 pt-0.5 text-micro text-text-muted">{item.date}</span>
         <span className="min-w-0 flex-1 basis-40">
           <span className="block break-words text-label text-text-primary">{item.merchant || '거래처 없음'}</span>
@@ -159,7 +178,7 @@ function TransferRow({ item, listed, rules }: { item: TransferPurposeItem; liste
         <Select
           aria-label={`${item.merchant} ${item.date} 이체의 목적`}
           value={own ?? ''}
-          disabled={!hasWrite || setPurpose.isPending}
+          disabled={!hasWrite || busy || setPurpose.isPending}
           onChange={(event) => void change(event.target.value as '' | TransferPurposeValue)}
           className="max-w-full"
         >
@@ -167,7 +186,7 @@ function TransferRow({ item, listed, rules }: { item: TransferPurposeItem; liste
           {PURPOSES.map((purpose) => <option key={purpose} value={purpose}>{TRANSFER_PURPOSE_TEXT[purpose]}</option>)}
         </Select>
         {own && item.merchant.trim() !== '' ? (
-          <Button size="sm" variant="ghost" disabled={!hasWrite} aria-expanded={planOpen} onClick={() => setPlanOpen((open) => !open)}>
+          <Button size="sm" variant="ghost" disabled={!hasWrite || busy} aria-expanded={planOpen} onClick={() => setPlanOpen((open) => !open)}>
             같은 거래처 {sameRows.length}건에 규칙으로
           </Button>
         ) : null}
@@ -185,6 +204,77 @@ function TransferRow({ item, listed, rules }: { item: TransferPurposeItem; liste
         />
       ) : null}
     </li>
+  )
+}
+
+function TransferBulkList({ items, shown, rules }: {
+  items: TransferPurposeItem[]
+  shown: number
+  rules: TransferPurposeRule[]
+}) {
+  const hasWrite = useWriteAccess()
+  const bulk = useBulkSetTransferPurpose()
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [purpose, setPurpose] = useState<'' | 'clear' | TransferPurposeValue>('')
+  const [failure, setFailure] = useState<unknown>(null)
+  const current = items.filter((item) => selected.has(item.transaction_id))
+  const labels = new Map(current.map((item) => [item.transaction_id, `${item.date} ${item.merchant}`]))
+
+  async function save() {
+    if (!hasWrite || bulk.isPending || !current.length || !purpose) return
+    setFailure(null)
+    try {
+      const result = await bulk.mutateAsync({
+        transaction_ids: [...labels.keys()],
+        purpose: purpose === 'clear' ? null : purpose,
+      })
+      setSelected(new Set())
+      setPurpose('')
+      toast.success(`선택한 거래 중 ${result.changed_count}건의 이체 목적을 갱신했습니다`)
+    } catch (error) {
+      setFailure(error)
+    }
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2 text-caption" role="group" aria-label="이체 목적 일괄 편집">
+        <span role="status" className="text-muted-foreground">{current.length}건 선택 / 최대 {BULK_TRANSACTION_LIMIT}건</span>
+        <Select aria-label="선택 거래 이체 목적" value={purpose} disabled={!hasWrite || bulk.isPending || !current.length}
+          onChange={(event) => {
+            const next = PURPOSES.find((value) => value === event.target.value)
+            setPurpose(next ?? (event.target.value === 'clear' ? 'clear' : ''))
+            setFailure(null)
+          }}>
+          <option value="">목적 고르기</option>
+          {PURPOSES.map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
+          <option value="clear">거래에서 정한 값 지우기</option>
+        </Select>
+        <Button size="sm" disabled={!hasWrite || bulk.isPending || !purpose || !current.length} onClick={() => void save()}>
+          {bulk.isPending ? '저장 중…' : '이체 목적 일괄 저장'}
+        </Button>
+        {current.length > 0 && <Button size="sm" variant="ghost" disabled={bulk.isPending} onClick={() => { setSelected(new Set()); setFailure(null) }}>선택 지우기</Button>}
+      </div>
+      <BulkRejections error={failure} transactionLabels={labels} />
+      <ul aria-label="이체 목록" className="divide-y divide-border-subtle rounded-md border border-border">
+        {items.slice(0, shown).map((item) => (
+          <TransferRow key={item.transaction_id} item={item} listed={items} rules={rules}
+            busy={bulk.isPending} selected={selected.has(item.transaction_id)} selectionFull={current.length >= BULK_TRANSACTION_LIMIT}
+            onSelect={(checked) => {
+              setFailure(null)
+              setSelected((previous) => {
+                const next = new Set(previous)
+                if (checked) {
+                  const activeCount = items.filter((row) => next.has(row.transaction_id)).length
+                  if (activeCount < BULK_TRANSACTION_LIMIT) next.add(item.transaction_id)
+                } else next.delete(item.transaction_id)
+                return next
+              })
+            }}
+          />
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -248,7 +338,7 @@ function RuleForm({
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[auto_1fr_auto_1fr_auto]">
+    <form onSubmit={(event) => void submit(event)} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
       <Field label="범위">
         <Select value={draft.match_scope} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, match_scope: event.target.value as TransferRuleScope }))}>
           <option value="merchant">거래처</option>
@@ -291,7 +381,7 @@ function RuleForm({
         <TextInput value={draft.label} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, label: event.target.value }))} />
       </Field>
       <div className="flex items-end gap-2">
-        <Button type="submit" variant="primary" disabled={!hasWrite || pending || keyMissing || draft.purpose === ''}>
+        <Button type="submit" disabled={!hasWrite || pending || keyMissing || draft.purpose === ''}>
           {pending ? '저장 중…' : submitLabel}
         </Button>
         {onCancel ? <Button variant="secondary" onClick={onCancel}>취소</Button> : null}
@@ -343,7 +433,7 @@ function RuleRow({ rule, merchants }: { rule: TransferPurposeRule; merchants: st
         </span>
         <Badge variant="neutral">{TRANSFER_PURPOSE_TEXT[rule.purpose]}</Badge>
         <Button size="sm" variant="secondary" disabled={!hasWrite} aria-expanded={editing} onClick={() => setEditing((open) => !open)}>고치기</Button>
-        <Button size="sm" variant="danger" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
+        <Button size="sm" variant="destructive" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
       </div>
       {editing ? (
         <div className="mt-2 rounded-md border border-border-subtle p-2.5">
@@ -464,7 +554,7 @@ export function TransferPurposePage() {
 
         <Card
           title="이체 목적 정하기"
-          meta="이체를 금액이 큰 순서로 보여 줍니다. 목적은 사람이 정하며, 화면이 추정하거나 미리 골라 두지 않습니다. 정한 목적은 재무상태의 순자산 대조(투자 평가 변동)와 월 결산의 잔여의 행방에 쓰입니다."
+          meta="이체를 금액이 큰 순서로 보여 줍니다. 목적은 사람이 정하며, 화면이 추정하거나 미리 골라 두지 않습니다. 정한 목적은 재무상태의 순자산 대조(투자 평가 변동)와 월 결산의 잔여의 행방에 쓰입니다. 오간 금액은 보낸 돈과 받은 돈을 부호 없이 더한 값입니다."
         >
           <div className="space-y-3">
             <dl className="grid gap-1 text-caption sm:grid-cols-3">
@@ -506,17 +596,12 @@ export function TransferPurposePage() {
                   {start || end ? `${start ? formatDateKo(start) : '처음'} ~ ${end ? formatDateKo(end) : '거래 기준일'}` : '전체 기간'}의 이체 {data.total_count}건 중 목적 미정{' '}
                   <strong className="font-semibold text-text-primary">{data.undecided_count}건</strong>, 미정 금액{' '}
                   <strong className="font-semibold text-text-primary">{formatNetWon(data.undecided_activity_total)}</strong> / 오간 금액 {formatNetWon(data.activity_total)} ({sharePct(share)}).
-                  {' '}오간 금액은 보낸 돈과 받은 돈을 부호 없이 더한 값입니다.
                 </p>
                 {items.length === 0 ? (
                   <EmptyState message={undecidedOnly ? '이 기간에 목적이 정해지지 않은 이체가 없습니다.' : '이 기간에 이체가 없습니다.'} />
                 ) : (
                   <>
-                    <ul aria-label="이체 목록" className="divide-y divide-border-subtle rounded-md border border-border">
-                      {items.slice(0, shown).map((item) => (
-                        <TransferRow key={item.transaction_id} item={item} listed={items} rules={rules.data?.items ?? []} />
-                      ))}
-                    </ul>
+                    <TransferBulkList key={JSON.stringify([start, end, undecidedOnly])} items={items} shown={shown} rules={rules.data?.items ?? []} />
                     <div className="flex flex-wrap items-center gap-2 text-caption text-text-muted">
                       <span>{Math.min(shown, items.length)} / {items.length}건 표시</span>
                       {items.length > shown ? <Button size="sm" variant="secondary" onClick={() => setShown((n) => n + PAGE)}>{PAGE}건 더 보기</Button> : null}

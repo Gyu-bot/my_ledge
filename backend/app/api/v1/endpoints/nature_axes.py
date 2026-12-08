@@ -7,7 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db_session
 from app.core.security import require_api_key
+from app.schemas.bulk_transaction_edit import (
+    BulkTransactionEditErrorResponse,
+    BulkTransactionEditResponse,
+)
 from app.schemas.nature_axes import (
+    BulkTransactionAdjustabilityRequest,
     CategoryAdjustabilityDefaultListResponse,
     CategoryAdjustabilityDefaultRequest,
     CategoryAdjustabilityDefaultResponse,
@@ -218,6 +223,18 @@ async def restore_commitment_members(
         db_session, commitment_id, payload.transaction_ids, "restore"
     )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/transactions/bulk-adjustability",
+    response_model=BulkTransactionEditResponse,
+    responses={422: {"model": BulkTransactionEditErrorResponse}},
+)
+async def put_bulk_transaction_adjustability(
+    payload: BulkTransactionAdjustabilityRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> BulkTransactionEditResponse:
+    return await service.bulk_set_transaction_adjustability(db_session, payload)
 
 
 @router.get("/transactions/{transaction_id}", response_model=TransactionNatureResponse)

@@ -3,7 +3,7 @@ import { LoanSuggestionInfo, type LoanSuggestionFields } from './LoanSuggestionI
 import { LoanRulePrompt, type LoanRuleTarget } from './LoanRulePrompt'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
+import { Button } from '../../components/ui/button'
 import { Field, Select } from '../../ds/Field'
 import { toast } from '../../ds/toastStore'
 import { formatSignedWon } from '../../ds/format'
@@ -92,7 +92,7 @@ export function LoanCandidateCard({
             <option value="mixed">원리금</option><option value="interest">이자</option><option value="principal">원금</option><option value="unknown">미정</option>
           </Select>
         </Field>
-        <Button variant="primary" disabled={controlsDisabled || !effectiveAccountKey} onClick={() => void connect()}>연결</Button>
+        <Button disabled={controlsDisabled || !effectiveAccountKey} onClick={() => void connect()}>연결</Button>
         <Button variant="secondary" disabled={controlsDisabled} onClick={() => void dismissCandidate()}>
           {review.isPending ? '처리 중...' : '대출 후보 아님'}
         </Button>

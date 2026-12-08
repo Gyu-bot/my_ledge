@@ -2,6 +2,7 @@ import type { PropsWithChildren } from 'react'
 import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { useBulkSetAdjustability, useBulkSetTransferPurpose } from '../../hooks/useNature'
 import { usePatchAnalyticsSettings } from '../../hooks/useSettings'
 import { useApplyUploadPreview, useResetData, useRollbackUpload, useUploadFile, useUploadPreview } from '../../hooks/useUpload'
 
@@ -14,12 +15,18 @@ vi.mock('../../api/upload', () => ({
     rollback: vi.fn().mockResolvedValue({}),
   },
 }))
+vi.mock('../../api/nature', () => ({
+  natureApi: {
+    bulkSetAdjustability: vi.fn().mockResolvedValue({ changed_count: 2 }),
+    bulkSetTransferPurpose: vi.fn().mockResolvedValue({ changed_count: 2 }),
+  },
+}))
 vi.mock('../../api/settings', () => ({
   settingsApi: { patchAnalytics: vi.fn().mockResolvedValue({}) },
 }))
 
 const refreshedKeys = [
-  ['metrics', 'data-status'], ['read', 'month-projection', { period: '2026-07' }], ['spending-reference', '2026-07'],
+  ['read', 'data-status'], ['read', 'hygiene-summary'], ['metrics', 'data-status'], ['read', 'month-projection', { period: '2026-07' }], ['spending-reference', '2026-07'],
 ] as const
 const ledgerKeys = [
   ...refreshedKeys, ['metrics', 'spend-cube', { period: '2026-07' }], ['net-worth', 'intervals'],
@@ -68,6 +75,28 @@ describe('ledger mutation cache invalidation', () => {
     await act(async () => { await result.current[action]() })
     for (const key of ledgerKeys) expect(client.getQueryState(key)?.isInvalidated, key.join('/')).toBe(true)
     client.clear()
+  })
+
+  it.each(['adjustability', 'purpose'] as const)('원자적 %s 저장 성공 후 상태바와 홈 정리 목록을 다시 읽는다', async (action) => {
+    const { client, Wrapper } = createHarness()
+    seedLedger(client)
+    const liveKeys = [['read', 'data-status'], ['read', 'hygiene-summary']]
+    const subscribers = liveKeys.map((queryKey) => new QueryObserver(client, {
+      queryKey, queryFn: async () => ({ revision: 2 }),
+    }).subscribe(() => undefined))
+    try {
+      const { result } = renderHook(() => ({
+        adjustability: useBulkSetAdjustability(), purpose: useBulkSetTransferPurpose(),
+      }), { wrapper: Wrapper })
+      await act(async () => {
+        if (action === 'adjustability') await result.current.adjustability.mutateAsync({ transaction_ids: [1, 2], adjustability: 'protected' })
+        else await result.current.purpose.mutateAsync({ transaction_ids: [1, 2], purpose: 'savings' })
+      })
+      for (const key of liveKeys) expect(client.getQueryData(key)).toEqual({ revision: 2 })
+    } finally {
+      subscribers.forEach((unsubscribe) => unsubscribe())
+      client.clear()
+    }
   })
 
   it('미리보기만 한 경우에는 원장 조회를 무효화하지 않는다', async () => {

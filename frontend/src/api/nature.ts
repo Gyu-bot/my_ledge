@@ -1,6 +1,9 @@
 import { apiFetch } from '../lib/apiClient'
 import type {
   AdjustabilityValue,
+  BulkAdjustabilityRequest,
+  BulkTransferPurposeRequest,
+  BulkTransactionEditResponse,
   CategoryAdjustabilityDefault,
   CategoryAdjustabilityDefaultRequest,
   MembershipAction,
@@ -26,6 +29,16 @@ const RENAMED_CANDIDATES = '/nature/recurring-commitments/renamed-candidates'
 
 /** 두 축(T056)과 이체 목적(T061) — 값은 사람이 고른 것만 쓴다. 모든 경로에 API 키가 필요하다. */
 export const natureApi = {
+  bulkSetAdjustability: (data: BulkAdjustabilityRequest) =>
+    apiFetch<BulkTransactionEditResponse>('/nature/transactions/bulk-adjustability', {
+      method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data),
+    }),
+
+  bulkSetTransferPurpose: (data: BulkTransferPurposeRequest) =>
+    apiFetch<BulkTransactionEditResponse>('/transfer-purposes/transactions/bulk', {
+      method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify(data),
+    }),
+
   categoryDefaults: () => apiFetch<{ items: CategoryAdjustabilityDefault[] }>('/nature/category-defaults'),
 
   setCategoryDefault: (data: CategoryAdjustabilityDefaultRequest) =>

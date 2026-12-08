@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
+import { Badge } from '../../components/ui/badge'
+import { TitledCard as Card } from '../../components/ui/card'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
-import { formatNetWon, formatWon } from '../../ds/format'
+import { formatNetWon } from '../../ds/format'
 import { useSpendCube } from '../../hooks/useMetrics'
 import { cn } from '../../lib/utils'
 import type { MonthlyFlowMonth } from '../../types/metrics'
@@ -44,7 +44,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
 
   if (!month) {
     return (
-      <Card title="기존 할부 회차를 뺀 지출">
+      <Card title="기존 할부 회차를 뺀 지출" className="self-start">
         <EmptyState message="이 달은 자료가 없습니다." />
       </Card>
     )
@@ -57,13 +57,14 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
   return (
     <Card
       title="기존 할부 회차를 뺀 지출"
-      meta="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다."
+      className="self-start"
+      description="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다. 할부에 연결되지 않은 할부 결제는 ‘약정이 아닌 지출’에 남습니다. 연결은 할부 화면에서 사람이 합니다."
     >
       <div className="space-y-3">
         <div>
-          <p className="tnum text-kpi text-text-primary">{formatWon(withoutInstallment)}</p>
+          <p className="tnum text-kpi text-text-primary">{formatNetWon(withoutInstallment)}</p>
           <p className="tnum mt-1 text-caption text-text-muted">
-            총지급 {formatWon(month.total_outflow)} − 할부 회차 {formatWon(month.committed_installment_total)}
+            총지급 {formatNetWon(month.total_outflow)} − 할부 회차 {formatNetWon(month.committed_installment_total)}
           </p>
         </div>
         {cube.isLoading ? (
@@ -90,7 +91,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
                   >
                     <span className="min-w-0 flex-1 text-label text-text-primary">
                       {label}
-                      {kind === 'installment' ? <Badge variant="neutral" className="ml-1.5">빠짐</Badge> : <Badge variant="accent" className="ml-1.5">포함</Badge>}
+                      {kind === 'installment' ? <Badge variant="outline" className="ml-1.5">빠짐</Badge> : <Badge variant="accent" className="ml-1.5">포함</Badge>}
                     </span>
                     <span className="tnum shrink-0 text-micro text-text-muted">{row.transaction_count}건</span>
                     <span className="tnum shrink-0 text-label font-semibold">{formatNetWon(row.amount)}</span>
@@ -105,9 +106,6 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
             })}
           </ul>
         )}
-        <p className="text-caption text-text-muted">
-          할부에 연결되지 않은 할부 결제는 "약정이 아닌 지출"에 남습니다. 연결은 할부 화면에서 사람이 합니다.
-        </p>
       </div>
     </Card>
   )

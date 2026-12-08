@@ -1,10 +1,12 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, ShieldCheck, Scissors } from 'lucide-react'
 import { transactionApi } from '../../api/transactions'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
+import { Button } from '../../components/ui/button'
+import { Checkbox } from '../../components/ui/checkbox'
+import { WorkbenchCard as Card } from './WorkbenchCard'
 import { Pagination } from '../../ds/Pagination'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -13,10 +15,9 @@ import { toast } from '../../ds/toastStore'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
 import { useDataStatus, useSpendCube } from '../../hooks/useMetrics'
 import {
-  useBulkTransactionAdjustability,
+  useBulkSetAdjustability,
   useDeleteCategoryDefault,
   useSetCategoryDefault,
-  useSetTransactionAdjustability,
 } from '../../hooks/useNature'
 import { useTransactionList } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
@@ -27,6 +28,9 @@ import { lastMonths, periodDateRange } from '../analysis/periods'
 import { loadErrorMessage, sharePct, writeErrorMessage } from '../analysis/text'
 import { ADJUSTABILITY_HELP, ADJUSTABILITY_TEXT, categoryText } from '../classification/labels'
 import { TransactionEditor } from '../transactions/TransactionEditor'
+import { useTransactionSheet } from '../transactions/transactionSheetContext'
+import { BulkRejections } from '../transactions/BulkRejections'
+import { BULK_TRANSACTION_LIMIT, parseBulkRejections } from '../transactions/bulkEditRejections'
 
 const QUEUE_PAGE_SIZE = 25
 const CUBE_LIMIT = 2000
@@ -70,83 +74,106 @@ function inGroup(tx: { effective_category_major: string; effective_category_mino
   )
 }
 
-/** 한 묶음(카테고리 · 거래처)의 지금 미정인 지출 거래 번호 전부 — 사람이 고른 묶음에만 쓴다. */
-async function undecidedIds(group: Group, scope: DateScope): Promise<number[]> {
-  const base: TransactionListParams = {
+function groupParams(group: Group, scope: DateScope): TransactionListParams {
+  return {
     type: '지출',
     adjustability: 'undecided',
     category_major: group.category,
-    ...(group.merchant ? { search: group.merchant } : {}),
+    ...(group.merchant !== null ? { merchant: group.merchant } : {}),
+    ...(group.minor !== undefined ? { category_minor: group.minor ?? '' } : {}),
     ...(scope.start_date ? { start_date: scope.start_date } : {}),
     ...(scope.end_date ? { end_date: scope.end_date } : {}),
-    per_page: 200,
   }
-  const ids: number[] = []
+}
+
+type TransactionLabels = Map<number, string>
+
+/** Gather one atomic request. Never split a batch or silently truncate it. */
+async function undecidedTransactions(group: Group, scope: DateScope): Promise<TransactionLabels> {
+  const base = { ...groupParams(group, scope), per_page: BULK_TRANSACTION_LIMIT }
+  const ids: TransactionLabels = new Map()
   for (let page = 1; page < 500; page += 1) {
     const result = await transactionApi.list({ ...base, page })
     for (const tx of result.items) {
-      if (inGroup(tx, group)) ids.push(tx.id)
+      if (inGroup(tx, group)) ids.set(tx.id, `${tx.date} ${tx.merchant}`)
     }
-    if (page * result.per_page >= result.total) break
+    if (ids.size > BULK_TRANSACTION_LIMIT || page * result.per_page >= result.total) return ids
   }
-  return ids
+  throw new Error('거래를 모두 확인할 수 없습니다.')
 }
 
 function GroupTransactions({ group, scope }: { group: Group; scope: DateScope }) {
   const hasWrite = useWriteAccess()
-  const setOne = useSetTransactionAdjustability()
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const bulk = useBulkSetAdjustability()
+  const sheet = useTransactionSheet()
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [failure, setFailure] = useState<unknown>(null)
   const { category, merchant } = group
-  const list = useTransactionList({
-    type: '지출',
-    adjustability: 'undecided',
-    category_major: category,
-    ...(merchant ? { search: merchant } : {}),
-    ...(scope.start_date ? { start_date: scope.start_date } : {}),
-    ...(scope.end_date ? { end_date: scope.end_date } : {}),
-    per_page: PREVIEW_LIMIT,
-  })
+  const list = useTransactionList({ ...groupParams(group, scope), per_page: PREVIEW_LIMIT })
   if (list.isLoading) return <ListSkeleton rows={3} />
   if (list.error) return <ErrorState message={loadErrorMessage(list.error)} onRetry={() => void list.refetch()} />
   const items = (list.data?.items ?? []).filter((tx) => inGroup(tx, group))
+  const activeSelection = items.filter((tx) => selected.has(tx.id))
+  const labels = new Map(items.map((tx) => [tx.id, `${tx.date} ${tx.merchant}`]))
 
-  async function setValue(id: number, value: AdjustabilityValue) {
+  async function saveSelection(value: AdjustabilityValue) {
+    if (!hasWrite || bulk.isPending || activeSelection.length === 0) return
+    setFailure(null)
     try {
-      await setOne.mutateAsync({ id, value })
-      toast.success(`이 거래를 '${ADJUSTABILITY_TEXT[value]}'(으)로 정했습니다`)
+      const result = await bulk.mutateAsync({ transaction_ids: activeSelection.map((tx) => tx.id), adjustability: value })
+      setSelected(new Set())
+      toast.success(`선택한 거래 중 ${result.changed_count}건을 '${ADJUSTABILITY_TEXT[value]}'(으)로 저장했습니다`)
     } catch (error) {
-      toast.error('저장하지 못했습니다', { description: writeErrorMessage(error) })
+      setFailure(error)
     }
   }
 
   return (
     <div className="mt-2 space-y-1.5">
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2 text-caption">
+          <span role="status" className="text-muted-foreground">{activeSelection.length}건 선택</span>
+          {VALUES.map((value) => (
+            <Button key={value} size="sm" variant="outline" disabled={!hasWrite || bulk.isPending || !activeSelection.length}
+              onClick={() => void saveSelection(value)}>선택 거래 {ADJUSTABILITY_TEXT[value]} 저장</Button>
+          ))}
+        </div>
+      )}
+      <BulkRejections error={failure} transactionLabels={labels} />
       {items.length === 0 ? <p className="text-caption text-text-muted">미정인 거래가 남아 있지 않습니다.</p> : (
         <ul aria-label={`${merchant ?? category} 미정 거래`} className="divide-y divide-border-subtle rounded-md border border-border bg-bg-inset">
           {items.map((tx) => (
             <li key={tx.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2">
+              <Checkbox aria-label={`${tx.merchant} ${tx.date} 거래 #${tx.id} 선택`} checked={selected.has(tx.id)}
+                disabled={!hasWrite || bulk.isPending}
+                onCheckedChange={(checked) => {
+                  setFailure(null)
+                  setSelected((current) => {
+                    const next = new Set(current)
+                    if (checked === true) next.add(tx.id)
+                    else next.delete(tx.id)
+                    return next
+                  })
+                }}
+              />
               <span className="tnum w-[5.5rem] shrink-0 text-micro text-text-muted">{tx.date}</span>
               <span className="min-w-0 flex-1 basis-32">
                 <span className="block truncate text-label text-text-primary">{tx.merchant}</span>
                 <span className="block truncate text-micro text-text-muted">{[tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="tnum shrink-0 text-label font-semibold text-text-primary">{formatSignedWon(tx.amount)}</span>
-              <span className="flex shrink-0 gap-1">
-                {VALUES.map((value) => (
-                  <Button key={value} size="sm" variant="secondary" disabled={!hasWrite || setOne.isPending} onClick={() => void setValue(tx.id, value)} aria-label={`${tx.merchant} ${tx.date} 거래를 ${ADJUSTABILITY_TEXT[value]}(으)로`}>
-                    {ADJUSTABILITY_TEXT[value]}
-                  </Button>
-                ))}
-                <Button size="sm" variant="ghost" onClick={() => setEditingId(tx.id)} aria-label={`${tx.merchant} ${tx.date} 거래 고치기`}>고치기</Button>
-              </span>
+              <Button size="sm" variant="ghost" onClick={(event) => sheet.open({ id: tx.id, trigger: event.currentTarget })} aria-label={`${tx.merchant} ${tx.date} 거래 ${hasWrite ? '고치기' : '상세'}`}>{hasWrite ? '고치기' : '상세'}</Button>
             </li>
           ))}
         </ul>
       )}
       {(list.data?.total ?? 0) > PREVIEW_LIMIT ? (
-        <p className="text-caption text-text-muted">최근 {PREVIEW_LIMIT}건까지 보여 줍니다. 나머지는 위의 묶음 단위 버튼으로 한꺼번에 정하거나 거래 화면에서 봅니다.</p>
+        <div className="flex flex-wrap items-center gap-1 text-caption text-text-muted">
+          <span>최근 {PREVIEW_LIMIT}건 표시 · 한 번에 최대 {BULK_TRANSACTION_LIMIT}건 저장</span>
+          <InfoTooltip label="미정 거래 미리보기" content="더 많은 거래는 기간을 좁히거나 거래 원장에서 선택하세요." />
+        </div>
       ) : null}
-      {editingId !== null ? <TransactionEditor transactionId={editingId} onClose={() => setEditingId(null)} /> : null}
+      {sheet.fallback && <TransactionEditor transactionId={sheet.fallback.id} trigger={sheet.fallback.trigger} onClose={sheet.clearFallback} />}
     </div>
   )
 }
@@ -164,16 +191,19 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
   const hasWrite = useWriteAccess()
   const setDefault = useSetCategoryDefault()
   const deleteDefault = useDeleteCategoryDefault()
-  const bulk = useBulkTransactionAdjustability()
+  const bulk = useBulkSetAdjustability()
   const [open, setOpen] = useState(false)
-  const [progress, setProgress] = useState<string | null>(null)
+  const [locating, setLocating] = useState(false)
+  const [tooMany, setTooMany] = useState(false)
+  const [failure, setFailure] = useState<{ error: unknown; labels: TransactionLabels } | null>(null)
   const group = groupOf(row, view)
   const { category, merchant } = group
-  const busy = setDefault.isPending || bulk.isPending || progress !== null
+  const busy = setDefault.isPending || bulk.isPending || locating
   const title = merchant ?? (category || '미분류')
   const share = undecidedTotal > 0 ? row.amount / undecidedTotal : null
 
   async function applyCategory(value: AdjustabilityValue) {
+    if (!hasWrite || busy || !category) return
     try {
       const created = await setDefault.mutateAsync({ category_major: category, category_minor: null, adjustability: value })
       toast.success(`'${category}' 카테고리 기본값을 '${ADJUSTABILITY_TEXT[value]}'(으)로 정했습니다`, {
@@ -194,40 +224,46 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
   }
 
   async function applyMerchant(value: AdjustabilityValue) {
-    if (merchant == null) return
-    setProgress('미정 거래를 찾는 중…')
+    if (merchant == null || !hasWrite || busy) return
+    setFailure(null)
+    setTooMany(false)
+    setLocating(true)
+    let labels: TransactionLabels = new Map()
     try {
-      const ids = await undecidedIds(group, scope)
-      if (ids.length === 0) {
+      labels = await undecidedTransactions(group, scope)
+      const ids = [...labels.keys()]
+      if (!ids.length) {
         toast.success('미정인 거래가 남아 있지 않습니다')
         return
       }
-      const result = await bulk.mutateAsync({
-        ids,
-        value,
-        onProgress: ({ done, total }) => setProgress(`${done} / ${total}건 저장 중…`),
-      })
-      const applied = result.applied
-      if (result.failed.length > 0) {
-        toast.error(`${result.failed.length}건은 저장하지 못했습니다`, { description: `${applied.length}건은 저장했습니다. 다시 누르면 남은 거래만 다시 시도합니다.` })
-      } else {
-        toast.success(`'${merchant}' 거래 ${applied.length}건을 '${ADJUSTABILITY_TEXT[value]}'(으)로 정했습니다`, {
-          description: '지금 미정인 거래에만 적용했습니다. 새로 가져올 거래는 다시 정해야 합니다.',
-          action: {
-            label: '되돌리기',
-            onClick: () => {
-              void bulk.mutateAsync({ ids: applied, value: null }).then(
-                (undo) => toast.success(`${undo.applied.length}건을 다시 미정으로 돌렸습니다`),
-                (error: unknown) => toast.error('되돌리지 못했습니다', { description: writeErrorMessage(error) }),
-              )
-            },
-          },
-        })
+      if (ids.length > BULK_TRANSACTION_LIMIT) {
+        setTooMany(true)
+        return
       }
+      const result = await bulk.mutateAsync({ transaction_ids: ids, adjustability: value })
+      toast.success(`'${merchant}' 거래 ${result.changed_count}건을 '${ADJUSTABILITY_TEXT[value]}'(으)로 정했습니다`, {
+        description: '지금 미정인 거래에만 적용했습니다. 새로 가져올 거래는 다시 정해야 합니다.',
+        action: result.changed_count === ids.length ? {
+          label: '되돌리기',
+          onClick: () => {
+            void bulk.mutateAsync({ transaction_ids: ids, adjustability: null }).then(
+              (undo) => toast.success(`${undo.changed_count}건의 거래에 직접 정한 값을 지웠습니다`),
+              (error: unknown) => {
+                const rejected = parseBulkRejections(error)
+                toast.error('되돌리지 못했습니다', {
+                  description: rejected.length
+                    ? `아무 거래도 바꾸지 않았습니다. ${rejected.map(({ id, message }) => `거래 #${id}: ${message}`).join(' · ')}`
+                    : writeErrorMessage(error),
+                })
+              },
+            )
+          },
+        } : undefined,
+      })
     } catch (error) {
-      toast.error('저장하지 못했습니다', { description: writeErrorMessage(error) })
+      setFailure({ error, labels })
     } finally {
-      setProgress(null)
+      setLocating(false)
     }
   }
 
@@ -272,7 +308,7 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
               <Button
                 key={value}
                 size="sm"
-                variant="secondary"
+                variant="outline"
                 disabled={!hasWrite || busy || !category}
                 title={ADJUSTABILITY_HELP[value]}
                 onClick={() => void applyCategory(value)}
@@ -293,7 +329,7 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
                 <Button
                   key={value}
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   disabled={!hasWrite || busy}
                   title={ADJUSTABILITY_HELP[value]}
                   onClick={() => void applyMerchant(value)}
@@ -307,9 +343,11 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
             <Link to={`/data/nature?${registerQuery.toString()}`} className="text-transfer hover:underline">정기 지급으로 등록</Link>
           </div>
         ) : null}
-        {progress ? <p role="status" className="text-text-muted">{progress}</p> : null}
+        {locating || bulk.isPending ? <p role="status" className="text-text-muted">{bulk.isPending ? '저장 중…' : '미정 거래를 찾는 중…'}</p> : null}
+        {tooMany ? <p role="alert" className="text-warn">한 번에 {BULK_TRANSACTION_LIMIT}건까지만 저장할 수 있습니다. 거래 보기에서 직접 선택하거나 기간을 좁혀 주세요. 아무 거래도 바꾸지 않았습니다.</p> : null}
+        <BulkRejections error={failure?.error} transactionLabels={failure?.labels} />
       </div>
-      {open ? <GroupTransactions group={group} scope={scope} /> : null}
+      {open ? <GroupTransactions key={`${scope.start_date ?? ''}:${scope.end_date ?? ''}`} group={group} scope={scope} /> : null}
     </li>
   )
 }
@@ -365,7 +403,10 @@ export function ClassificationQueue() {
   return (
     <Card
       title="분류할 지출"
-      meta="조정 가능성(지금 이 지출을 줄일 수 있는가)이 아직 정해지지 않은 지출입니다. 금액이 큰 묶음부터 보여 줍니다. 값은 직접 고릅니다."
+      meta={<div className="space-y-1">
+        <p>조정 가능성이 아직 정해지지 않은 지출입니다. 금액이 큰 묶음부터 보여 주며, 값은 직접 고릅니다.</p>
+        <p>카테고리 기본값은 지난 거래와 앞으로 가져올 거래에 모두 적용됩니다. 거래나 정기 지급에서 따로 정한 값이 있으면 그 값이 먼저입니다. 거래처 버튼은 해당 거래처의 현재 미정 거래에만 값을 씁니다.</p>
+      </div>}
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SegmentedControl
@@ -394,10 +435,6 @@ export function ClassificationQueue() {
             {rangeLabel} 미정 지출 <span className="font-semibold text-text-primary">{formatNetWon(undecidedTotal)}</span> · {rows.length.toLocaleString('ko-KR')}개 묶음
             {range === 'all' && status.data?.adjustability_undecided_share != null ? ` · 전체 지출의 ${sharePct(status.data.adjustability_undecided_share)}` : ''}
             {rows.length >= CUBE_LIMIT ? ` · 금액이 큰 ${CUBE_LIMIT.toLocaleString('ko-KR')}묶음까지 표시` : ''}
-          </p>
-          <p className="text-micro text-text-muted">
-            카테고리 기본값은 그 카테고리의 지난 거래와 앞으로 가져올 거래에 모두 적용되고, 거래나 정기 지급에서 따로 정한 값이 있으면 그 값이 먼저입니다.
-            거래처 버튼은 지금 미정인 그 거래처 거래에만 값을 씁니다.
           </p>
           <ul aria-label="분류 큐" className="flex flex-col gap-2">
             {pageRows.map((row, index) => (

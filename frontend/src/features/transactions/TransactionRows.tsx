@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
 import { transactionApi } from '../../api/transactions'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { formatSignedWon } from '../../ds/format'
 import { TransactionEditor } from './TransactionEditor'
+import { useTransactionSheet } from './transactionSheetContext'
 
 export interface TxRow {
   id: number
@@ -16,7 +16,7 @@ export interface TxRow {
 
 /** 거래 목록 — "고치기"를 누르면 이 화면 위에 편집 패널이 열린다(화면을 떠나지 않아 위치와 필터가 그대로다). */
 export function TransactionRows({ rows, caption }: { rows: TxRow[]; caption: string }) {
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const sheet = useTransactionSheet()
   if (rows.length === 0) return <p className="text-text-muted">해당하는 거래가 없습니다.</p>
   return (
     <>
@@ -26,12 +26,12 @@ export function TransactionRows({ rows, caption }: { rows: TxRow[]; caption: str
             <span className="tnum w-[4.5rem] shrink-0 text-micro text-text-muted">{row.date}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-label text-text-primary">{row.title}</span>
-              <span className="block truncate text-micro text-text-muted">{row.sub}</span>
+              {row.sub && <span className="block truncate text-micro text-text-muted">{row.sub}</span>}
             </span>
             <span className="tnum shrink-0 text-label font-semibold text-text-primary">{formatSignedWon(row.amount)}</span>
             <button
               type="button"
-              onClick={() => setEditingId(row.id)}
+              onClick={(event) => sheet.open({ id: row.id, trigger: event.currentTarget })}
               className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-micro font-medium text-transfer hover:underline"
               aria-label={`${row.title} ${row.date} 거래 고치기`}
             >
@@ -41,7 +41,7 @@ export function TransactionRows({ rows, caption }: { rows: TxRow[]; caption: str
           </li>
         ))}
       </ul>
-      {editingId !== null ? <TransactionEditor transactionId={editingId} onClose={() => setEditingId(null)} /> : null}
+      {sheet.fallback && <TransactionEditor transactionId={sheet.fallback.id} trigger={sheet.fallback.trigger} onClose={sheet.clearFallback} />}
     </>
   )
 }

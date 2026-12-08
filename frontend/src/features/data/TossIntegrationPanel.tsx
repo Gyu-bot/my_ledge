@@ -1,3 +1,5 @@
+import { Checkbox } from '../../components/ui/checkbox'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Button } from '../../ds/Button'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -73,9 +75,10 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
 
   return (
     <section aria-label="토스증권 API 연결" className="mb-5 space-y-3 rounded-md border border-border p-4">
-      <h3 className="text-label font-semibold">토스증권 API 연결</h3>
-      <p className="text-caption text-text-muted">API 키는 백엔드에서만 사용합니다. 국내·미국 주식(ETF 포함)만 조회하며 채권·옵션·예수금은 포함하지 않습니다. USD 원화 환산에는 별도로 조회한 환율을 사용합니다.</p>
-      <p className="text-caption text-text-muted">토스가 평가 시각을 제공하지 않아 조회 시각 기준 추정으로 표시합니다. 조회와 소스 선택 적용은 별개입니다.</p>
+      <div className="flex items-center gap-1"><h3 className="text-label font-semibold">토스증권 API 연결</h3><InfoTooltip label="토스증권 API 연결" content={<div className="space-y-1">
+        <p>API 키는 백엔드에서만 사용합니다. 국내·미국 주식(ETF 포함)만 조회하며 채권·옵션·예수금은 포함하지 않습니다. USD 원화 환산에는 별도로 조회한 환율을 사용합니다.</p>
+        <p>토스가 평가 시각을 제공하지 않아 조회 시각 기준 추정으로 표시합니다. 조회와 소스 선택 적용은 별개입니다.</p>
+      </div>} /></div>
       {status.isLoading ? <ListSkeleton rows={2} /> : status.error || !status.data ? <ErrorState message="토스 연결 상태를 불러오지 못했습니다" onRetry={() => void status.refetch()} /> : <>
         <p className="text-caption">서버 API 키 {status.data.configured ? '설정됨' : '미설정'} · 계좌 연결 {status.data.mapping_connected ? '확인됨' : '미확인'}</p>
         {!status.data.configured && <p className="text-caption text-warn">백엔드에 토스증권 API 키를 설정한 후 새로고침해 주세요.</p>}
@@ -86,7 +89,7 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
         </div>}
         {!status.data.mapping_connected && <div className="space-y-1">
           <label className="flex items-start gap-2 text-caption">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ds-accent-fg)]" checked={confirmed} disabled={unavailable} onChange={(event) => setConfirmed(event.target.checked)} />
+            <Checkbox className="mt-0.5 shrink-0" checked={confirmed} disabled={unavailable} onCheckedChange={(value) => setConfirmed(value === true)} />
             <span>내 토스 계좌는 하나이며, 뱅샐의 토스증권 투자 그룹과 같은 계좌이고 이 그룹에는 국내·미국 주식(ETF 포함)만 있습니다</span>
           </label>
           <p className="text-caption text-text-muted">확인하지 않아도 조회할 수 있습니다. 연결이 확인되지 않은 외부 계좌는 합산에서 제외됩니다.</p>

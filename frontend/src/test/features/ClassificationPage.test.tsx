@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { Toaster } from '../../ds/toast'
 import { getToasts } from '../../ds/toastStore'
 import { ClassificationPage } from '../../features/workbench/ClassificationPage'
+import { TransactionSheetContext } from '../../features/transactions/transactionSheetContext'
 import type { SpendCubeQuery, SpendCubeRow } from '../../types/metrics'
 import type { TransactionListParams } from '../../types/transaction'
 import { cubeFixture, dataStatusFixture, failed, query } from './metricsFixtures'
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   setDefault: vi.fn(),
   deleteDefault: vi.fn(),
   bulk: vi.fn(),
-  setOne: vi.fn(),
+  openSheet: vi.fn(),
   listApi: vi.fn(),
   writeAccess: vi.fn(),
 }))
@@ -35,16 +36,16 @@ vi.mock('../../hooks/useMetrics', () => ({
 vi.mock('../../hooks/useNature', () => ({
   useSetCategoryDefault: () => ({ mutateAsync: mocks.setDefault, isPending: false }),
   useDeleteCategoryDefault: () => ({ mutateAsync: mocks.deleteDefault, isPending: false }),
-  useBulkTransactionAdjustability: () => ({ mutateAsync: mocks.bulk, isPending: false }),
-  useSetTransactionAdjustability: () => ({ mutateAsync: mocks.setOne, isPending: false }),
+  useBulkSetAdjustability: () => ({ mutateAsync: mocks.bulk, isPending: false }),
 }))
 
 vi.mock('../../hooks/useTransactions', () => ({
   useTransactionList: (params: TransactionListParams) => {
     listHookCalls.push(params)
-    return query({ total: 2, page: 1, per_page: 50, items: [
+    return query({ total: 3, page: 1, per_page: 50, items: [
       txFixture(41, { merchant: '샘플 카페', effective_category_major: '샘플 식비', effective_category_minor: '카페', amount: -5_000 }),
       txFixture(42, { merchant: '샘플 카페 본점', effective_category_major: '샘플 식비', effective_category_minor: '카페', amount: -6_000 }),
+      txFixture(43, { merchant: '샘플 카페', effective_category_major: '샘플 식비', effective_category_minor: '카페', amount: -4_000 }),
     ] })
   },
   useLoanTransactionMappings: () => query({ total: 1, page: 1, per_page: 20, items: [{ transaction_id: 51, date: '2026-06-01', merchant: '샘플 은행 이자', amount: -1_000_000, effective_category_major: '샘플 금융', effective_category_minor: null }] }),
@@ -62,7 +63,7 @@ vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => mocks.write
 function renderPage(path = '/data/inbox') {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <ClassificationPage />
+      <TransactionSheetContext.Provider value={mocks.openSheet}><ClassificationPage /></TransactionSheetContext.Provider>
       <Toaster />
     </MemoryRouter>,
   )
@@ -80,8 +81,8 @@ beforeEach(() => {
   listHookCalls.length = 0
   mocks.setDefault.mockReset().mockResolvedValue({ id: 77, category_major: '샘플 식비', category_minor: null, adjustability: 'adjustable', created_at: '', updated_at: '' })
   mocks.deleteDefault.mockReset().mockResolvedValue(undefined)
-  mocks.bulk.mockReset().mockImplementation(async ({ ids }: { ids: number[] }) => ({ applied: ids, failed: [] }))
-  mocks.setOne.mockReset().mockResolvedValue({})
+  mocks.bulk.mockReset().mockImplementation(async ({ transaction_ids }: { transaction_ids: number[] }) => ({ transaction_ids, changed_count: transaction_ids.length }))
+  mocks.openSheet.mockClear()
   mocks.writeAccess.mockReset().mockReturnValue(true)
   mocks.listApi.mockReset().mockImplementation(async (params: TransactionListParams) => ({
     total: 3,
@@ -132,11 +133,11 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: '샘플 카페 미정 거래를 보호(으)로' }))
     await waitFor(() => expect(mocks.bulk).toHaveBeenCalledTimes(1))
-    expect(mocks.listApi).toHaveBeenCalledWith(expect.objectContaining({ type: '지출', adjustability: 'undecided', category_major: '샘플 식비', search: '샘플 카페', page: 1 }))
-    expect(mocks.bulk).toHaveBeenCalledWith(expect.objectContaining({ ids: [41, 43], value: 'protected' }))
+    expect(mocks.listApi).toHaveBeenCalledWith(expect.objectContaining({ type: '지출', adjustability: 'undecided', category_major: '샘플 식비', category_minor: '카페', merchant: '샘플 카페', page: 1 }))
+    expect(mocks.bulk).toHaveBeenCalledWith({ transaction_ids: [41, 43], adjustability: 'protected' })
     expect(await screen.findByText("'샘플 카페' 거래 2건을 '보호'(으)로 정했습니다")).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
-    await waitFor(() => expect(mocks.bulk).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [41, 43], value: null })))
+    await waitFor(() => expect(mocks.bulk).toHaveBeenLastCalledWith({ transaction_ids: [41, 43], adjustability: null }))
   })
 
   it('정기 지급 등록은 고른 묶음의 거래처·카테고리만 채워 등록 화면으로 보낸다 (값은 미리 고르지 않는다)', () => {
@@ -148,16 +149,48 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ tab: 'recurring', new: '1', category_major: '샘플 식비', category_minor: '카페', merchant: '샘플 카페' })
   })
 
-  it('묶음을 펼치면 미정 거래가 보이고 거래 하나에도 값을 줄 수 있다', async () => {
+  it('묶음을 펼치면 정확히 일치한 미정 거래를 보이고 한 건은 통합 편집창을 연다', () => {
     renderPage()
     const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: '거래 보기' }))
     const list = within(row).getByRole('list', { name: '샘플 카페 미정 거래' })
     // 같은 거래처 이름만 (부분 일치 제외)
-    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
-    expect(listHookCalls[listHookCalls.length - 1]).toEqual(expect.objectContaining({ adjustability: 'undecided', category_major: '샘플 식비', search: '샘플 카페' }))
-    fireEvent.click(within(list).getByRole('button', { name: /거래를 조정 가능\(으\)로$/ }))
-    await waitFor(() => expect(mocks.setOne).toHaveBeenCalledWith({ id: 41, value: 'adjustable' }))
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    expect(listHookCalls[listHookCalls.length - 1]).toEqual(expect.objectContaining({ adjustability: 'undecided', category_major: '샘플 식비', category_minor: '카페', merchant: '샘플 카페' }))
+    const button = within(list).getAllByRole('button', { name: /거래 고치기$/ })[0]
+    fireEvent.click(button)
+    expect(mocks.openSheet).toHaveBeenCalledWith({ id: 41, trigger: button })
+    expect(mocks.bulk).not.toHaveBeenCalled()
+  })
+
+  it('선택한 건을 한 번에 저장하고 422 거래별 사유를 표시하며 선택을 유지한다', async () => {
+    mocks.bulk.mockRejectedValueOnce(new Error('422: ' + JSON.stringify({
+      detail: { code: 'bulk_transaction_edit_rejected', rejections: [
+        { transaction_id: 43, reason_code: 'loan_linked', detail: 'A linked loan fixes adjustability to protected.' },
+      ] },
+    })))
+    renderPage()
+    const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '거래 보기' }))
+    const boxes = within(row).getAllByRole('checkbox')
+    boxes.forEach((box) => fireEvent.click(box))
+    fireEvent.click(within(row).getByRole('button', { name: '선택 거래 조정 가능 저장' }))
+    expect(await within(row).findByRole('alert')).toHaveTextContent(/아무 거래도 바꾸지 않았습니다.*거래 #43.*대출에 연결/)
+    expect(mocks.bulk).toHaveBeenCalledTimes(1)
+    expect(mocks.bulk).toHaveBeenCalledWith({ transaction_ids: [41, 43], adjustability: 'adjustable' })
+    for (const box of boxes) expect(box).toBeChecked()
+  })
+
+  it('200건 넘는 묶음은 나눠 부분 저장하지 않는다', async () => {
+    const largeGroup = Array.from({ length: 201 }, (_, index) =>
+      txFixture(index + 1000, { merchant: '샘플 카페', effective_category_major: '샘플 식비', effective_category_minor: '카페' }))
+    mocks.listApi.mockImplementation(async ({ page = 1 }: TransactionListParams) => ({
+      total: largeGroup.length, page, per_page: 200, items: largeGroup.slice((page - 1) * 200, page * 200),
+    }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: '샘플 카페 미정 거래를 보호(으)로' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('한 번에 200건까지만 저장')
+    expect(mocks.bulk).not.toHaveBeenCalled()
   })
 
   it('카테고리별로 묶어 볼 수 있다', () => {
@@ -193,6 +226,10 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     renderPage()
     for (const button of screen.getAllByRole('button', { name: '카테고리 샘플 식비 기본값을 보호(으)로' })) expect(button).toBeDisabled()
     expect(screen.getByRole('button', { name: '샘플 카페 미정 거래를 보호(으)로' })).toBeDisabled()
+    const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: '거래 보기' }))
+    for (const box of within(row).getAllByRole('checkbox')) expect(box).toBeDisabled()
+    expect(within(row).getByRole('button', { name: '선택 거래 보호 저장' })).toBeDisabled()
   })
 
   it('미정 지출이 없으면 빈 상태를, 읽기 실패면 오류를 보인다', () => {

@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 vi.mock('../../features/settings/SpendingLimitsEditor', () => ({ SpendingLimitsEditor: () => null }))
 vi.mock('../../features/networth/SelectedInvestmentsPanel', () => ({ SelectedInvestmentsPanel: () => null }))
 vi.mock('../../features/data/SourcePolicyEditor', () => ({ SourcePolicyEditor: () => null }))
@@ -35,7 +36,7 @@ function settingsPage() {
 }
 
 function getByLabelPrefix(label: string): HTMLElement {
-  return screen.getByLabelText((content) => content.startsWith(label))
+  return screen.getByLabelText((content) => content.startsWith(label), { selector: 'input, select, textarea' })
 }
 
 function changeField(label: string, value: string) {
@@ -71,7 +72,8 @@ describe('SettingsPage', () => {
     renderPage()
     expect(screen.getByText('최근 6개 마감월의 중앙값')).toBeInTheDocument()
     expect(screen.getByText('같은 경과일까지의 누적끼리 비교')).toBeInTheDocument()
-    expect(screen.getByText('자료 있는 달만 비교')).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '비교 기준 설명' }), '마감월과 같은 경과일로 비교합니다.')
+    expectInfoTooltip(screen.getByRole('button', { name: '기준 기간 설명' }), '자료 있는 달만 비교')
     expect(screen.queryByDisplayValue(analyticsSettingsResponse.effective.discretionary_velocity.outlier_policy)).not.toBeInTheDocument()
     expect(screen.queryByDisplayValue(analyticsSettingsResponse.effective.discretionary_velocity.baseline_mode)).not.toBeInTheDocument()
     changeField('기준 구간 시작일', '2026-03-01')

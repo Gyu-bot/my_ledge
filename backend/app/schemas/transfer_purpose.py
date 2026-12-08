@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.bulk_transaction_edit import BulkTransactionEditRequest
+
 TransferPurposeValue = Literal["investment", "savings", "internal_move"]
 ResolvedTransferPurpose = Literal["investment", "savings", "internal_move", "undecided"]
 TransferPurposeSource = Literal["transaction", "rule_merchant", "rule_category", "none"]
@@ -18,6 +20,12 @@ class TransferPurposeRequest(BaseModel):
             "to/from a savings deposit that is not an investments row; "
             "internal_move: any other move between own accounts."
         )
+    )
+
+
+class BulkTransferPurposeRequest(BulkTransactionEditRequest):
+    purpose: TransferPurposeValue | None = Field(
+        description="Null clears the transaction-level purpose without removing rules."
     )
 
 

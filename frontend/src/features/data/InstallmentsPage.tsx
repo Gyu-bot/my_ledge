@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Card } from '../../ds/Card'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 import { Badge } from '../../ds/Badge'
-import { Button } from '../../ds/Button'
+import { Button } from '../../components/ui/button'
 import { Field, Select, TextInput } from '../../ds/Field'
-import { SegmentedControl } from '../../ds/SegmentedControl'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import { Stat } from '../../ds/Stat'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -13,6 +13,7 @@ import { formatWon } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { InstallmentLinksTab } from './InstallmentLinksTab'
 import { InstallmentCandidatesCard } from './InstallmentCandidatesCard'
+import { installmentMappingFilterParams, readInstallmentWorkbenchFilters } from './installmentWorkbenchFilters'
 import {
   useCreateInstallmentPlan,
   useInstallmentPlans,
@@ -97,7 +98,7 @@ function PlansTab() {
           <Field label="메모" className="md:col-span-3"><TextInput disabled={!hasWrite} value={draft.memo} onChange={(e) => setDraft((d) => ({ ...d, memo: e.target.value }))} /></Field>
         </div>
         <div className="mt-3">
-          <Button variant="primary" disabled={!hasWrite || create.isPending} onClick={() => void createPlan()}>할부 항목 저장</Button>
+          <Button disabled={!hasWrite || create.isPending} onClick={() => void createPlan()}>할부 항목 저장</Button>
         </div>
       </Card>
 
@@ -107,7 +108,7 @@ function PlansTab() {
           {plans.data.items.map((plan) => {
             const edit = edits[plan.id] ?? { display_name: plan.display_name, memo: plan.memo ?? '', status: plan.status }
             return (
-              <Card key={plan.id} title={<span className="flex items-center gap-2">{plan.display_name}<Badge variant={plan.status === 'completed' ? 'transfer' : plan.status === 'cancelled' ? 'neutral' : 'accent'}>{PLAN_STATUS_LABEL[plan.status]}</Badge></span>} meta={`${plan.merchant} · ${plan.payment_method ?? '결제수단 미지정'} · 총 ${plan.total_installments}회 · 월 ${formatWon(plan.monthly_amount)}`} action={<Button variant="primary" disabled={!hasWrite || patch.isPending} onClick={() => void savePlan(plan)}>저장</Button>}>
+              <Card key={plan.id} title={<span className="flex items-center gap-2">{plan.display_name}<Badge variant={plan.status === 'completed' ? 'transfer' : plan.status === 'cancelled' ? 'neutral' : 'accent'}>{PLAN_STATUS_LABEL[plan.status]}</Badge></span>} summary={`${plan.merchant} · ${plan.payment_method ?? '결제수단 미지정'} · 총 ${plan.total_installments}회 · 월 ${formatWon(plan.monthly_amount)}`} action={<Button disabled={!hasWrite || patch.isPending} onClick={() => void savePlan(plan)}>저장</Button>}>
                 <div className="grid gap-2">
                   <Field label="진행 상태" hint="완료·중단한 계획은 향후 예정 금액에서 제외합니다"><Select aria-label={`${plan.display_name} 진행 상태`} disabled={!hasWrite || patch.isPending} value={edit.status} onChange={(e) => setEdits((current) => ({ ...current, [plan.id]: { ...edit, status: e.target.value as InstallmentPlanStatus } }))}>{(Object.entries(PLAN_STATUS_LABEL) as [InstallmentPlanStatus, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
                   <Field label="표시명"><TextInput disabled={!hasWrite} value={edit.display_name} onChange={(e) => setEdits((c) => ({ ...c, [plan.id]: { ...edit, display_name: e.target.value } }))} /></Field>
@@ -123,7 +124,9 @@ function PlansTab() {
 }
 
 function ObservationsTab() {
-  const [period, setPeriod] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('month')
+  const period = requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : null
   const status = useReadDataStatus()
   const commitments = useCommitments(period)
   const items = (commitments.data?.data.items ?? []).filter((item) => item.kind === 'installment')
@@ -132,7 +135,15 @@ function ObservationsTab() {
     <Card title="할부 관측 여부" meta="기록된 속성과 선택한 달의 연결 기록입니다. 앞으로의 출금 예측이나 미납 판정이 아닙니다.">
       <label className="mb-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
         관측할 달
-        <Select aria-label="할부 관측할 달" value={period ?? commitments.data?.data.period ?? ''} onChange={(event) => setPeriod(event.target.value)}>
+        <Select aria-label="할부 관측할 달" value={period ?? commitments.data?.data.period ?? ''} onChange={(event) => {
+          const month = event.target.value
+          setParams((current) => {
+            const next = new URLSearchParams(current)
+            if (month) next.set('month', month)
+            else next.delete('month')
+            return next
+          }, { replace: true })
+        }}>
           {[...periods].reverse().map((item) => <option key={item.period} value={item.period}>{item.period}</option>)}
         </Select>
       </label>
@@ -158,33 +169,40 @@ function ObservationsTab() {
 }
 
 export function InstallmentsPage() {
-  const [tab, setTab] = useState<Tab>('plans')
+  const [params, setParams] = useSearchParams()
+  const requestedTab = params.get('tab')
+  const tab: Tab = requestedTab === 'links' || requestedTab === 'observations' ? requestedTab : 'plans'
+  const setTab = (next: Tab) => setParams((current) => {
+    const updated = new URLSearchParams(current)
+    if (next === 'plans') updated.delete('tab')
+    else updated.set('tab', next)
+    return updated
+  }, { replace: true })
   const plans = useInstallmentPlans()
-  const mappings = useInstallmentTransactionMappings({ page: 1, per_page: 1 })
+  const filters = readInstallmentWorkbenchFilters(params)
+  const mappings = useInstallmentTransactionMappings({ page: 1, per_page: 1, ...installmentMappingFilterParams(filters) })
 
   const activePlans = (plans.data?.items ?? []).filter((p) => p.status === 'active').length
 
   return (
     <>
-      <PageHeader
-        title="작업대 · 할부"
-        controls={
-          <SegmentedControl
-            ariaLabel="할부 탭"
-            options={[{ value: 'plans', label: '계획' }, { value: 'links', label: '거래 연결' }, { value: 'observations', label: '관측 여부' }] as const}
-            value={tab}
-            onChange={setTab}
-          />
-        }
-      />
-      <div className="flex flex-col gap-4">
+      <PageHeader title="작업대 · 할부" />
+      <Tabs value={tab} onValueChange={(next) => {
+        if (next === 'plans' || next === 'links' || next === 'observations') setTab(next)
+      }} activationMode="manual" className="space-y-4">
+        <TabsList aria-label="할부 탭">
+          <TabsTrigger value="plans">계획</TabsTrigger>
+          <TabsTrigger value="links">거래 연결</TabsTrigger>
+          <TabsTrigger value="observations">관측 여부</TabsTrigger>
+        </TabsList>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Stat label="진행 중 계획" value={String(activePlans)} sub={`전체 ${plans.data?.items.length ?? 0}개`} />
-          <Stat label="연결 후보" value={String(mappings.data?.total ?? 0)} sub="현재 필터" />
-
+          <Stat label="진행 중 계획" value={plans.data ? String(activePlans) : '—'} sub={plans.data ? `전체 ${plans.data.items.length}개` : '기록 조회'} />
+          <Stat label={filters.unconfirmedOnly ? '할부 연결 미확인' : '연결 후보'} value={mappings.data ? String(mappings.data.total) : '—'} sub="현재 필터" />
         </div>
-        {tab === 'plans' ? <PlansTab /> : tab === 'links' ? <InstallmentLinksTab /> : <ObservationsTab />}
-      </div>
+        <TabsContent value="plans" className="space-y-4"><PlansTab /></TabsContent>
+        <TabsContent value="links" className="space-y-4"><InstallmentLinksTab /></TabsContent>
+        <TabsContent value="observations"><ObservationsTab /></TabsContent>
+      </Tabs>
     </>
   )
 }

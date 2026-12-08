@@ -41,6 +41,12 @@ from app.services.metric_views import FLOW_LINES_VIEW
 from app.services.settings_service import get_analytics_settings
 from app.services import loan_mapping_service
 
+REPAYMENT_METHOD_BY_LOAN_KIND = {
+    "equal_principal_interest": "principal_interest",
+    "equal_principal": "principal_equal",
+    "bullet": "interest_only",
+}
+
 
 async def list_asset_snapshots(db_session: AsyncSession) -> AssetSnapshotsResponse:
     items = await _load_asset_snapshot_totals(db_session)
@@ -175,11 +181,7 @@ async def _load_asset_snapshot_totals(
 async def _load_asset_snapshot_items(
     db_session: AsyncSession,
 ) -> list[AssetSnapshotItemResponse]:
-    latest_snapshot_date = await db_session.scalar(
-        select(func.max(AssetSnapshot.snapshot_date)).where(
-            AssetSnapshot.side == "asset"
-        )
-    )
+    latest_snapshot_date = await latest_asset_side_snapshot_date(db_session)
     if latest_snapshot_date is None:
         return []
     result = await db_session.execute(
@@ -196,6 +198,14 @@ async def _load_asset_snapshot_items(
         AssetSnapshotItemResponse.model_validate(row, from_attributes=True)
         for row in result.scalars()
     ]
+
+
+async def latest_asset_side_snapshot_date(db_session: AsyncSession) -> date | None:
+    return await db_session.scalar(
+        select(func.max(AssetSnapshot.snapshot_date)).where(
+            AssetSnapshot.side == "asset"
+        )
+    )
 
 
 async def get_net_worth_history(db_session: AsyncSession) -> NetWorthHistoryResponse:
@@ -668,20 +678,12 @@ def _loan_item_response_with_account_kind(
         return item
     if item.repayment_method_source == "manual":
         return item
-    derived_method = _repayment_method_from_loan_kind(loan_kind)
+    derived_method = REPAYMENT_METHOD_BY_LOAN_KIND.get(loan_kind or "")
     if derived_method is None:
         return item
     item.repayment_method = derived_method
     item.repayment_method_source = "derived_from_loan_account"
     return item
-
-
-def _repayment_method_from_loan_kind(loan_kind: str | None) -> str | None:
-    return {
-        "equal_principal_interest": "principal_interest",
-        "equal_principal": "principal_equal",
-        "bullet": "interest_only",
-    }.get(loan_kind or "")
 
 
 async def _estimate_monthly_insurance_premium(

@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.schemas.common import PaginatedResponse
+from app.schemas.metrics import OneOffMode
+from app.schemas.nature_axes import CommitmentKind
 
 
 AxisSource = Literal[
@@ -246,6 +248,7 @@ TransactionTypeFilter = Literal["지출", "수입", "이체", "income_expense", 
 TransactionSourceFilter = Literal["import", "manual", "all"]
 TransactionCategoryLevel = Literal["major", "minor"]
 TransactionEditedFilter = Literal["true", "false", "all"]
+TransactionSort = Literal["date_desc", "date_asc", "abs_amount_desc", "abs_amount_asc"]
 # Monthly-flow line filters (T059): values exactly as vw_metric_flow_lines
 # stores them. A transaction matches when one of its flow lines matches every
 # given value; nothing is re-derived in Python.
@@ -264,3 +267,5 @@ TransactionPaymentFormFilter = Literal["committed", "ad_hoc", "not_applicable"]
 TransactionAdjustabilityFilter = Literal[
     "protected", "adjustable", "undecided", "not_applicable"
 ]
+TransactionCommitmentKindFilter = CommitmentKind | Literal[""]
+TransactionOneOffFilter = OneOffMode | bool

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { metricsApi } from '../api/metrics'
 import type { BaselineMethod, ContributionQuery, SpendCubeQuery, TransferPurpose } from '../types/metrics'
+import type { ReadContributionQuery, ReadSpendCubeQuery } from '../types/readSurface'
 
 export function useDataStatus() {
   return useQuery({
@@ -99,4 +100,16 @@ export function useMonthProjection(params: { reference_date?: string } = {}) {
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
   })
+}
+
+export function useReadSpendCube(params: ReadSpendCubeQuery) {
+  return useQuery({ queryKey: ['read', 'spend-cube', params], queryFn: () => metricsApi.readSpendCube(params) })
+}
+
+export function useReadContributions(params: ReadContributionQuery) {
+  return useQuery({ queryKey: ['read', 'comparison', 'contributions', params], queryFn: () => metricsApi.readContributions(params) })
+}
+
+export function useReadHygieneSummary() {
+  return useQuery({ queryKey: ['read', 'hygiene-summary'], queryFn: metricsApi.readHygieneSummary })
 }

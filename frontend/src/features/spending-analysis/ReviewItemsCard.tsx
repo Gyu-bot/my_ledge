@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { Pencil } from 'lucide-react'
-import { Badge } from '../../ds/Badge'
-import { Card } from '../../ds/Card'
+import { Badge } from '../../components/ui/badge'
+import { TitledCard as Card } from '../../components/ui/card'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
@@ -11,6 +10,7 @@ import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { ReviewItem } from '../../types/metrics'
 import { loadErrorMessage, withoutCodeNames } from '../analysis/text'
 import { TransactionEditor } from '../transactions/TransactionEditor'
+import { useTransactionSheet } from '../transactions/transactionSheetContext'
 
 const REVIEW_STATUS_LABELS: Record<string, string> = {
   pending: '아직 안 봄',
@@ -58,13 +58,13 @@ function ReviewActions({ item }: { item: ReviewItem }) {
 
 function ReviewRow({ item }: { item: ReviewItem }) {
   const isTransaction = item.subject === 'transaction'
-  const [editing, setEditing] = useState(false)
+  const sheet = useTransactionSheet()
   return (
     <li className="rounded-md border border-border bg-bg-inset px-3 py-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="neutral">{item.subject_label}</Badge>
+            <Badge variant="outline">{item.subject_label}</Badge>
             <span className="min-w-0 break-words text-label font-semibold text-text-primary">
               {isTransaction ? item.merchant ?? '거래처 없음' : item.category}
             </span>
@@ -89,13 +89,13 @@ function ReviewRow({ item }: { item: ReviewItem }) {
       <div className="mt-1.5 flex flex-wrap items-center gap-2 text-caption">
         {item.review_status ? <span className="text-text-muted">검토: {REVIEW_STATUS_LABELS[item.review_status] ?? item.review_status}</span> : null}
         {isTransaction && item.transaction_id != null ? (
-          <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-0.5 font-medium text-transfer hover:underline">
+          <button type="button" onClick={(event) => { if (item.transaction_id != null) sheet.open({ id: item.transaction_id, trigger: event.currentTarget }) }} className="inline-flex items-center gap-0.5 font-medium text-transfer hover:underline">
             <Pencil className="h-3 w-3" />
             이 거래 고치기
           </button>
         ) : null}
       </div>
-      {editing && item.transaction_id != null ? <TransactionEditor transactionId={item.transaction_id} onClose={() => setEditing(false)} /> : null}
+      {sheet.fallback && <TransactionEditor transactionId={sheet.fallback.id} trigger={sheet.fallback.trigger} onClose={sheet.clearFallback} />}
       <ReviewActions item={item} />
     </li>
   )
@@ -106,7 +106,7 @@ export function ReviewItemsCard({ period }: { period: string }) {
   const query = useReviewItems(period)
   const data = query.data
   return (
-    <Card title="다시 볼 만한 거래" meta="이미 일어난 거래를 돌아보는 목록입니다. 왜 올라왔는지만 보여 주고, 판단은 직접 합니다.">
+    <Card title="다시 볼 만한 거래" description="이미 일어난 거래를 돌아보는 목록입니다. 왜 올라왔는지만 보여 주고, 판단은 직접 합니다.">
       {query.isLoading ? (
         <ListSkeleton rows={4} />
       ) : query.error || !data ? (

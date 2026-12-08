@@ -14,6 +14,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.sql.selectable import FromClause
 
 from app.schemas.metrics import (
     ExcludedCurrencyItem,
@@ -24,10 +25,12 @@ from app.schemas.metrics import (
     MonthlyFlowMonth,
     MonthlyFlowResponse,
     MonthlyFlowRow,
+    OneOffMode,
     SnapshotAsOf,
     SpendCubeDimension,
     SpendCubeResponse,
     SpendCubeRow,
+    SpendScope,
     TransferFlowRow,
 )
 from app.services.metric_views import (
@@ -238,6 +241,7 @@ async def build_flow_contract(
     field_scopes: dict[str, str] | None = None,
     include_undecided: bool = True,
     context: MetricContext | None = None,
+    extra_filters: list[ColumnElement[bool]] | None = None,
 ) -> MetricContract:
     if context is None:
         context = await load_metric_context(db_session)
@@ -245,7 +249,10 @@ async def build_flow_contract(
     share: float | None = None
     if include_undecided:
         undecided_total, outflow = await load_undecided_totals(
-            db_session, start_date=start_date, end_date=end_date
+            db_session,
+            start_date=start_date,
+            end_date=end_date,
+            extra_filters=extra_filters,
         )
         share = ratio(undecided_total, outflow)
     return MetricContract(
@@ -444,12 +451,46 @@ def _spend_cube_dimension(name: str) -> ColumnElement:
     return column
 
 
+def spend_flow_conditions(
+    lines: FromClause,
+    *,
+    one_off: OneOffMode = "include",
+    spend_scope: SpendScope = "total",
+) -> list[ColumnElement[bool]]:
+    """Select the basis on attributed flow lines, before any aggregation."""
+    conditions: list[ColumnElement[bool]] = []
+    if one_off == "exclude":
+        conditions.append(lines.c.one_off_event_id.is_(None))
+    elif one_off == "only":
+        conditions.append(lines.c.one_off_event_id.is_not(None))
+    if spend_scope == "living":
+        # The same bucket deducted by loan_repayment_total in monthly flow.
+        conditions.append(lines.c.flow_row != "committed_loan")
+    return conditions
+
+
+SPEND_SCOPE_LABELS = {"total": "총지급(대출 포함)", "living": "생활지출(대출 제외)"}
+ONE_OFF_MODE_LABELS = {
+    "include": "일회성 포함",
+    "exclude": "일회성 제외",
+    "only": "일회성만",
+}
+
+
 def spend_cube_line_conditions(
-    *, start_period: str | None, end_period: str | None, filters: dict[str, str]
+    *,
+    start_period: str | None,
+    end_period: str | None,
+    filters: dict[str, str],
+    one_off: OneOffMode = "include",
+    spend_scope: SpendScope = "total",
 ) -> list[ColumnElement[bool]]:
     return [
         *period_filters(FLOW_LINES_VIEW.c.period, start_period, end_period),
         *(_spend_cube_dimension(name) == value for name, value in filters.items()),
+        *spend_flow_conditions(
+            FLOW_LINES_VIEW, one_off=one_off, spend_scope=spend_scope
+        ),
     ]
 
 
@@ -461,6 +502,8 @@ async def get_spend_cube(
     group_by: list[str],
     filters: dict[str, str],
     limit: int | None,
+    one_off: OneOffMode = "include",
+    spend_scope: SpendScope = "total",
 ) -> SpendCubeResponse:
     lines = FLOW_LINES_VIEW
     unknown = [name for name in group_by if name not in get_args(SpendCubeDimension)]
@@ -471,7 +514,11 @@ async def get_spend_cube(
         )
     dimensions = [_spend_cube_dimension(name) for name in dict.fromkeys(group_by)]
     conditions = spend_cube_line_conditions(
-        start_period=start_period, end_period=end_period, filters=filters
+        start_period=start_period,
+        end_period=end_period,
+        filters=filters,
+        one_off=one_off,
+        spend_scope=spend_scope,
     )
     amount = func.coalesce(func.sum(-lines.c.amount), 0)
     # A refund can be split across several buckets. Count its transaction ID
@@ -507,12 +554,22 @@ async def get_spend_cube(
         db_session, start_date=None, end_date=None, extra_filters=conditions
     )
     context = await load_metric_context(db_session)
+    total_group_count = await count_spend_cube_groups(
+        db_session,
+        start_period=start_period,
+        end_period=end_period,
+        group_by=group_by,
+        filters=filters,
+        one_off=one_off,
+        spend_scope=spend_scope,
+    )
     return SpendCubeResponse(
         contract=MetricContract(
             definition=SPEND_CUBE_DEFINITION,
             scope=(
                 "지출 큐브: 유효 KRW 지출을 월 × 카테고리 × 거래처 × 지급 형태 × "
-                "조정 가능성으로 나눈 순지출(환불 차감, 대출 포함)"
+                f"조정 가능성으로 나눈 순지출(환불 차감). "
+                f"{SPEND_SCOPE_LABELS[spend_scope]}, {ONE_OFF_MODE_LABELS[one_off]}."
             ),
             inclusion=flow_inclusion(),
             as_of=context.as_of,
@@ -528,6 +585,9 @@ async def get_spend_cube(
             dimension for dimension in dict.fromkeys(group_by)
         ],  # validated against SpendCubeDimension by the response model
         total_amount=total_amount,
+        total_group_count=total_group_count,
+        one_off=one_off,
+        spend_scope=spend_scope,
         rows=rows,
     )
 
@@ -539,12 +599,18 @@ async def count_spend_cube_groups(
     end_period: str | None,
     group_by: list[str],
     filters: dict[str, str],
+    one_off: OneOffMode = "include",
+    spend_scope: SpendScope = "total",
 ) -> int:
     """Number of spend-cube groups before any limit (same scope as the cube)."""
     lines = FLOW_LINES_VIEW
     dimensions = [_spend_cube_dimension(name) for name in dict.fromkeys(group_by)]
     conditions = spend_cube_line_conditions(
-        start_period=start_period, end_period=end_period, filters=filters
+        start_period=start_period,
+        end_period=end_period,
+        filters=filters,
+        one_off=one_off,
+        spend_scope=spend_scope,
     )
     groups = (
         select(*dimensions)
