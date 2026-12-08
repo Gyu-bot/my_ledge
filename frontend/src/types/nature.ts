@@ -7,6 +7,7 @@ export type AdjustabilitySource =
   | 'fixed_installment'
   | 'transaction'
   | 'commitment'
+  | 'category_commitment'
   | 'category_default'
   | 'none'
   | 'not_applicable'
@@ -41,6 +42,8 @@ export interface RecurringCommitmentMembers {
     commitment_match: 'rule' | 'explicit'
     outside_period: boolean
     membership_eligible: boolean
+    adjustability: ResolvedAdjustability
+    adjustability_source: AdjustabilitySource
   })[]
   excluded_count: number
   excluded: RecurringMembershipTransaction[]
@@ -121,6 +124,7 @@ export interface NatureLevels {
   fixed: AdjustabilityValue | null
   transaction: AdjustabilityValue | null
   commitment: AdjustabilityValue | null
+  category_commitment: AdjustabilityValue | null
   category_default: AdjustabilityValue | null
 }
 
@@ -152,6 +156,7 @@ export interface TransactionNature {
   loan_account_id: number | null
   installment_plan_id: number | null
   commitment: NatureCommitmentRef | null
+  inherited_category_commitment: NatureCommitmentRef | null
   adjustability: ResolvedAdjustability | null
   adjustability_source: AdjustabilitySource | null
   levels: NatureLevels

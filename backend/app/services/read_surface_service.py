@@ -26,6 +26,7 @@ from app.schemas.metrics import (
 from app.schemas.comparison import ContributionItem, OneOffMode
 from app.schemas.read_surface import (
     ADJUSTABILITY_LABELS,
+    ADJUSTABILITY_SOURCE_LABELS,
     COMMITMENT_KIND_LABELS,
     COVERAGE_LABELS,
     FLOW_ROW_LABELS,
@@ -102,6 +103,7 @@ MONTHLY_FLOW_FIELD_LABELS: dict[str, str] = {
     "signed_total": "원부호 합계",
     "transaction_count": "거래 수",
     "adjustability_undecided_share": "조정 가능성 미정 비중",
+    "adjustability_source_totals": "조정 가능성 출처별 순지출",
 }
 
 
@@ -483,6 +485,10 @@ def flow_labels() -> dict[str, str]:
         **{f"flow_row.{key}": value for key, value in FLOW_ROW_LABELS.items()},
         **{f"flow_section.{key}": value for key, value in FLOW_SECTION_LABELS.items()},
         **{f"field.{key}": value for key, value in MONTHLY_FLOW_FIELD_LABELS.items()},
+        **{
+            f"adjustability_source.{key}": value
+            for key, value in ADJUSTABILITY_SOURCE_LABELS.items()
+        },
     }
 
 

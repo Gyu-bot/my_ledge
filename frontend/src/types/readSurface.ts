@@ -3,6 +3,7 @@ import type { MonthlyProjection } from './incomeProjection'
 // backend/app/schemas/read_surface.py
 
 import type { ExcludedCurrencyItem, MonthStatus, ReadStatusReason, SnapshotAsOf } from './metrics'
+import type { AdjustabilityValue } from './nature'
 
 export type ReadStatus = 'ok' | 'classification_incomplete' | 'no_transactions' | 'not_imported' | 'query_failed'
 
@@ -85,6 +86,7 @@ export interface CommitmentItem {
   adjustability: 'protected' | 'adjustable' | 'undecided'
   adjustability_label: string
   adjustability_basis: string
+  category_commitment_member_counts: Partial<Record<AdjustabilityValue, number>>
   last_observed_period: string | null
   last_observed_amount: number | null
   observation: CommitmentObservation

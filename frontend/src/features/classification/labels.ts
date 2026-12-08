@@ -29,6 +29,7 @@ export const ADJUSTABILITY_SOURCE_TEXT: Record<AdjustabilitySource, string> = {
   fixed_installment: '할부에 연결된 거래라 끝날 때까지 보호',
   transaction: '이 거래에서 직접 정한 값',
   commitment: '정기 지급 묶음에서 정한 값',
+  category_commitment: '카테고리 묶음에서 상속',
   category_default: '카테고리 기본값',
   none: '아직 아무 단계에서도 정하지 않음',
   not_applicable: '수입·이체는 묻지 않음',

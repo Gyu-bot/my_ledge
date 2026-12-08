@@ -211,7 +211,7 @@ function CommitmentForm({
         </Field>
         <Field label="조정 가능성">
           <Select value={form.adjustability} disabled={!hasWrite} onChange={(event) => set('adjustability', event.target.value as FormState['adjustability'])}>
-            <option value="">아직 정하지 않음 (카테고리 기본값 적용)</option>
+            <option value="">{form.match_scope === 'merchant' ? '아직 정하지 않음 (해당 카테고리 묶음에서 상속, 없으면 기본값)' : '아직 정하지 않음 (카테고리 기본값 적용)'}</option>
             <option value="protected">보호 — {ADJUSTABILITY_HELP.protected}</option>
             <option value="adjustable">조정 가능 — {ADJUSTABILITY_HELP.adjustable}</option>
           </Select>
@@ -309,6 +309,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
             {item.cycle === 'n_times' && item.total_count != null ? ` (${item.total_count}회)` : ''}
             {' · '}{item.amount_kind ? AMOUNT_KIND_TEXT[item.amount_kind] : '금액 미정'}
             {' · '}조정 가능성 {item.adjustability ? ADJUSTABILITY_TEXT[item.adjustability] : '미정'}
+            {item.match_scope === 'merchant' && !item.adjustability ? ' (소속 거래는 해당 카테고리 묶음에서 상속 가능)' : ''}
           </p>
           <p className="tnum text-caption text-text-muted">
             기간 {item.start_date ? formatDateKo(item.start_date) : '처음부터'} ~ {item.end_date ? formatDateKo(item.end_date) : '끝 없음'}

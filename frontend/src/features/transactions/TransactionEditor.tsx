@@ -105,12 +105,15 @@ function textDraft(tx: TransactionResponse) {
   }
 }
 
-/** 거래 단위 값이 없을 때 적용되는 값 (약정 → 카테고리 기본값 → 미정) */
+/** 거래 단위 값이 없을 때 적용되는 값 (소속 묶음 → 카테고리 묶음 → 기본값 → 미정) */
 function inheritedAdjustability(nature: TransactionNature): string {
-  const value = nature.levels.commitment ?? nature.levels.category_default
-  if (!value) return '미정'
-  const from = nature.levels.commitment ? '정기 지급 묶음' : '카테고리 기본값'
-  return `${ADJUSTABILITY_TEXT[value]} (${from})`
+  const { commitment, category_commitment: inherited, category_default: categoryDefault } = nature.levels
+  if (commitment) return `${ADJUSTABILITY_TEXT[commitment]} (정기 지급 묶음)`
+  if (inherited) {
+    const label = nature.inherited_category_commitment?.label
+    return `${ADJUSTABILITY_TEXT[inherited]} (${ADJUSTABILITY_SOURCE_TEXT.category_commitment}${label ? ` · ${label}` : ''})`
+  }
+  return categoryDefault ? `${ADJUSTABILITY_TEXT[categoryDefault]} (카테고리 기본값)` : '미정'
 }
 
 function paymentFormText(nature: TransactionNature): string {

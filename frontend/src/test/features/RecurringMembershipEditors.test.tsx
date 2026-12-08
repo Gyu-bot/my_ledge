@@ -37,8 +37,8 @@ const member = (item: TransactionResponse) => ({ ...item, transaction_id: item.i
 const members: RecurringCommitmentMembers = {
   commitment_id: 7, member_transaction_count: 2, excluded_count: 1, overlap_count: 2,
   members: [
-    { ...member(direct), commitment_match: 'explicit', outside_period: true, membership_eligible: true },
-    { ...member(rule), commitment_match: 'rule', outside_period: false, membership_eligible: true },
+    { ...member(direct), commitment_match: 'explicit', outside_period: true, membership_eligible: true, adjustability: 'protected', adjustability_source: 'category_commitment' },
+    { ...member(rule), commitment_match: 'rule', outside_period: false, membership_eligible: true, adjustability: 'adjustable', adjustability_source: 'transaction' },
   ],
   excluded: [member(excluded)],
   overlaps: [
@@ -50,7 +50,8 @@ const nature: TransactionNature = {
   ...member(direct), effective: true, payment_form: 'committed', commitment_kind: 'recurring',
   loan_account_id: null, installment_plan_id: null, commitment: { ...bundle, match: 'explicit' },
   adjustability: 'undecided', adjustability_source: 'none',
-  levels: { fixed: null, transaction: null, commitment: null, category_default: null },
+  inherited_category_commitment: null,
+  levels: { fixed: null, transaction: null, commitment: null, category_commitment: null, category_default: null },
   excluded_from_commitments: false, membership_mode: 'explicit', membership_eligible: true,
   explicit_commitment_id: 7, outside_period: true, matching_rule_commitments: [],
   installment_link_unconfirmed: false, necessity_conflict: false,
@@ -101,6 +102,7 @@ describe('RecurringCommitmentsEditor membership', () => {
     expect(within(list).getByText('직접 넣음')).toBeInTheDocument()
     expect(within(list).getByText('기간 밖')).toBeInTheDocument()
     expect(within(list).getByText('이름 규칙')).toBeInTheDocument()
+    expect(within(list).getByText('보호 · 카테고리 묶음에서 상속')).toBeInTheDocument()
     expect(within(list).getByText('2026-01-30')).toBeInTheDocument()
     expect(screen.getByText('겹침 2건')).toBeInTheDocument()
     fireEvent.click(screen.getByText('겹침 2건 자세히'))
@@ -137,6 +139,22 @@ describe('RecurringCommitmentsEditor membership', () => {
 })
 
 describe('TransactionEditor recurring membership', () => {
+  it('shows the inherited value and donor separately from the actual merchant membership', async () => {
+    const app = setup({
+      adjustability: 'protected',
+      adjustability_source: 'category_commitment',
+      inherited_category_commitment: {
+        ...bundle, id: 9, label: '합성 카테고리 묶음', match_scope: 'category', merchant: null, match: 'rule',
+      },
+      levels: { ...nature.levels, category_commitment: 'protected', category_default: 'adjustable' },
+    })
+    app.render(<TransactionEditor transactionId={21} onClose={vi.fn()} />)
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText(/현재 소속.*합성 정기 묶음/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/지금 값/)).toHaveTextContent('보호 (카테고리 묶음에서 상속)')
+    expect(within(dialog).getByText(/적용되는 값/)).toHaveTextContent('보호 (카테고리 묶음에서 상속 · 합성 카테고리 묶음)')
+  })
+
   it.each(['rule', 'excluded'] as const)('shows the current outside-period member and saves %s', async (mode) => {
     const app = setup()
     const close = vi.fn()

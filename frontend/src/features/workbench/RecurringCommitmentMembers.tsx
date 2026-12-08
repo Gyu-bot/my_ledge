@@ -9,7 +9,7 @@ import { useEditCommitmentMembers, useRecurringCommitmentMembers } from '../../h
 import { useTransactionList } from '../../hooks/useTransactions'
 import type { MembershipAction, RecurringMembershipTransaction } from '../../types/nature'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
-import { categoryText } from '../classification/labels'
+import { ADJUSTABILITY_SOURCE_TEXT, ADJUSTABILITY_TEXT, categoryText } from '../classification/labels'
 import { membershipRejections } from '../classification/membership'
 
 function TransactionLabel({ date, merchant, major, minor, amount }: {
@@ -154,6 +154,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
             {members.map((item) => <MemberRow key={item.transaction_id} item={item}>
               <Badge variant="neutral">{item.commitment_match === 'explicit' ? '직접 넣음' : '이름 규칙'}</Badge>
               {item.outside_period ? <Badge variant="warn">기간 밖</Badge> : null}
+              {item.adjustability_source === 'category_commitment' ? <Badge variant="neutral">{ADJUSTABILITY_TEXT[item.adjustability]} · {ADJUSTABILITY_SOURCE_TEXT.category_commitment}</Badge> : null}
               {!item.membership_eligible ? <Badge variant="neutral">소속 변경 불가</Badge> : null}
               <Button size="sm" variant="ghost" disabled={!writable || !item.membership_eligible} onClick={() => void change('remove', single(item))}>묶음에서 빼기</Button>
             </MemberRow>)}

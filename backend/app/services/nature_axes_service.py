@@ -12,6 +12,7 @@ import re
 from fastapi import HTTPException, status
 from sqlalchemy import case, delete, exists, func, inspect, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan_transaction_link import LoanTransactionLink
@@ -56,6 +57,7 @@ from app.services.metric_views import (
     _is_effective,
     commitment_match_order,
     commitment_match_predicate,
+    inherited_category_commitment_join,
 )
 
 
@@ -656,7 +658,10 @@ async def list_commitment_members(
     member_rows = (
         await db_session.execute(
             base.add_columns(
-                nature.c.commitment_match, eligible.label("membership_eligible")
+                nature.c.commitment_match,
+                eligible.label("membership_eligible"),
+                nature.c.adjustability,
+                nature.c.adjustability_source,
             ).where(is_member)
         )
     ).mappings()
@@ -920,16 +925,29 @@ async def explain_transaction(
     if override is not None:
         await db_session.refresh(override)
     nature = TRANSACTION_NATURE_VIEW
+    commitments = RecurringCommitment.__table__
+    member = commitments.alias("member_commitment")
+    donor = commitments.alias("inherited_category_commitment")
+    donor_model = aliased(RecurringCommitment, donor, name=donor.name)
     row = (
         (
             await db_session.execute(
-                select(nature).where(nature.c.transaction_id == transaction_id)
+                select(nature, donor_model)
+                .select_from(
+                    nature.outerjoin(
+                        member, member.c.id == nature.c.recurring_commitment_id
+                    ).outerjoin(
+                        donor, inherited_category_commitment_join(nature, member, donor)
+                    )
+                )
+                .where(nature.c.transaction_id == transaction_id)
             )
         )
         .mappings()
         .one_or_none()
     )
     major, minor = _effective_category(transaction)
+    inherited = row[donor.name] if row is not None else None
     commitment_ref: NatureCommitmentRef | None = None
     if row is not None and row["recurring_commitment_id"] is not None:
         commitment = await db_session.get(
@@ -989,12 +1007,18 @@ async def explain_transaction(
         loan_account_id=row["loan_account_id"] if row is not None else None,
         installment_plan_id=row["installment_plan_id"] if row is not None else None,
         commitment=commitment_ref,
+        inherited_category_commitment=(
+            _commitment_ref(inherited, "rule") if inherited is not None else None
+        ),
         adjustability=row["adjustability"] if row is not None else None,
         adjustability_source=row["adjustability_source"] if row is not None else None,
         levels=NatureLevels(
             fixed="protected" if is_expense and linked else None,
             transaction=override.adjustability if override is not None else None,  # type: ignore[arg-type]
             commitment=row["commitment_adjustability"] if row is not None else None,
+            category_commitment=inherited.adjustability
+            if inherited is not None
+            else None,
             category_default=row["category_default_adjustability"]
             if row is not None
             else None,

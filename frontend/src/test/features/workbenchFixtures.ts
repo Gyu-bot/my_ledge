@@ -45,6 +45,7 @@ export function commitmentItem(overrides: Partial<CommitmentItem> & { state?: Ob
     adjustability: 'protected',
     adjustability_label: '보호',
     adjustability_basis: '대출·할부는 끝날 때까지 보호로 고정한다(2.2).',
+    category_commitment_member_counts: {},
     last_observed_period: '2026-07',
     last_observed_amount: 450_000,
     observation: {

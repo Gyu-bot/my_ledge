@@ -9,15 +9,16 @@ AdjustabilityValue = Literal["protected", "adjustable"]
 ResolvedAdjustability = Literal[
     "protected", "adjustable", "undecided", "not_applicable"
 ]
-AdjustabilitySource = Literal[
+ExpenseAdjustabilitySource = Literal[
     "fixed_loan",
     "fixed_installment",
     "transaction",
     "commitment",
+    "category_commitment",
     "category_default",
     "none",
-    "not_applicable",
 ]
+AdjustabilitySource = ExpenseAdjustabilitySource | Literal["not_applicable"]
 PaymentForm = Literal["committed", "ad_hoc", "not_applicable"]
 CommitmentKind = Literal["loan", "installment", "recurring"]
 MerchantMatch = Literal["exact", "prefix"]
@@ -279,6 +280,8 @@ class RecurringCommitmentMember(RecurringMembershipTransaction):
     commitment_match: Literal["rule", "explicit"]
     outside_period: bool
     membership_eligible: bool
+    adjustability: ResolvedAdjustability
+    adjustability_source: AdjustabilitySource
 
 
 class RecurringCommitmentOverlap(RecurringMembershipTransaction):
@@ -303,6 +306,10 @@ class NatureLevels(BaseModel):
     )
     transaction: AdjustabilityValue | None
     commitment: AdjustabilityValue | None
+    category_commitment: AdjustabilityValue | None = Field(
+        default=None,
+        description="Fallback from a matching category bundle for an unset merchant bundle.",
+    )
     category_default: AdjustabilityValue | None
 
 
@@ -339,6 +346,13 @@ class TransactionNatureResponse(BaseModel):
     loan_account_id: int | None
     installment_plan_id: int | None
     commitment: NatureCommitmentRef | None
+    inherited_category_commitment: NatureCommitmentRef | None = Field(
+        default=None,
+        description=(
+            "Source bundle for levels.category_commitment, not a second membership. "
+            "A transaction override can take precedence over this fallback."
+        ),
+    )
     adjustability: ResolvedAdjustability | None
     adjustability_source: AdjustabilitySource | None
     levels: NatureLevels
@@ -354,6 +368,7 @@ class TransactionNatureResponse(BaseModel):
     precedence: str = Field(
         default=(
             "지출 only: loan/installment link (fixed protected) > transaction > "
-            "commitment > category_default > undecided. 수입·이체 are not_applicable."
+            "commitment > category_commitment > category_default > undecided. "
+            "Non-expenses are not_applicable."
         )
     )

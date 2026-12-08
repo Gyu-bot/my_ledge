@@ -26,6 +26,7 @@ LEGACY_RETIREMENT_MIGRATION = (
     VERSIONS / "20261117_0041_retire_legacy_classification_views.py"
 )
 LATEST_METRIC_MIGRATION = VERSIONS / "20261125_0046_one_off_events.py"
+NATURE_MIGRATION = VERSIONS / "20261208_0047_commitment_adjustability_inheritance.py"
 
 # sha256 of 0035's frozen METRIC_VIEW_SQL + LEGACY_VIEW_SQL, recorded when 0038
 # was written. 0038's downgrade recreates exactly this SQL.
@@ -51,9 +52,7 @@ def test_frozen_metric_view_sql_matches_runtime_definitions() -> None:
     migration = _load(LATEST_METRIC_MIGRATION)
     frozen = dict(_load(LEGACY_RETIREMENT_MIGRATION).METRIC_VIEW_SQL)
     frozen.update(migration.AFTER_VIEWS)
-    frozen["vw_transaction_nature"] = _load(
-        VERSIONS / "20261117_0045_recurring_merchant_prefix.py"
-    ).AFTER
+    frozen["vw_transaction_nature"] = _load(NATURE_MIGRATION).AFTER
 
     assert list(frozen) == [view.name for view in METRIC_VIEWS]
     for view in METRIC_VIEWS:
@@ -92,7 +91,7 @@ def test_legacy_aggregate_views_read_the_flow_lines_only() -> None:
 
 def test_metric_views_read_the_two_axis_tables() -> None:
     frozen = _load(LATEST_METRIC_MIGRATION).AFTER_VIEWS
-    nature = _load(VERSIONS / "20261117_0045_recurring_merchant_prefix.py").AFTER
+    nature = _load(NATURE_MIGRATION).AFTER
     for table in (
         "transaction_nature_overrides",
         "recurring_commitments",
@@ -124,3 +123,8 @@ def test_t067_downgrade_uses_0045_flow_dependents():
     prior = dict(_load(LEGACY_RETIREMENT_MIGRATION).UPGRADE_VIEWS)
     for name, sql in migration.BEFORE_VIEWS:
         assert sql == prior[name]
+
+
+def test_t069_downgrade_restores_0045_nature_sql():
+    prior = _load(VERSIONS / "20261117_0045_recurring_merchant_prefix.py").AFTER
+    assert _load(NATURE_MIGRATION).BEFORE == prior

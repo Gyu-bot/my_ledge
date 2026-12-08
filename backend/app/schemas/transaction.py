@@ -9,6 +9,7 @@ from app.schemas.common import PaginatedResponse
 AxisSource = Literal[
     "transaction",
     "commitment",
+    "category_commitment",
     "category_default",
     "loan_link",
     "installment_link",
@@ -25,7 +26,8 @@ class TransactionAxes(BaseModel):
     Read from vw_transaction_nature and vw_metric_flow_lines; never re-derived.
     Sources: transaction (set on the transaction, including putting it in a
     bundle), commitment (a recurring bundle's rule or attribute),
-    category_default, loan_link / installment_link, none (nothing set:
+    category_commitment (inherited adjustability), category_default,
+    loan_link / installment_link, none (nothing set:
     ad_hoc or undecided), not_applicable (수입·이체 등), not_effective
     (deleted / merged / superseded rows are outside the metric views).
     """

@@ -11,6 +11,7 @@ up to the period's ``committed_total``.
 """
 
 import calendar
+from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -22,8 +23,10 @@ from app.models.loan import Loan
 from app.models.nature_axes import RecurringCommitment
 from app.schemas.metrics import MetricAsOf
 from app.schemas.metrics import MONTH_DATA_COVERAGE_RULE
+from app.schemas.nature_axes import AdjustabilityValue
 from app.schemas.read_surface import (
     ADJUSTABILITY_LABELS,
+    ADJUSTABILITY_SOURCE_LABELS,
     COMMITMENT_KIND_LABELS,
     CYCLE_LABELS,
     END_DATE_STATUS_LABELS,
@@ -47,6 +50,7 @@ from app.services.metric_views import (
     FLOW_LINES_VIEW,
     METRIC_TRANSACTIONS_VIEW,
     MONTHLY_FLOW_SUMMARY_VIEW,
+    TRANSACTION_NATURE_VIEW,
 )
 from app.services.metrics_service import load_as_of
 from app.services.read_surface_service import (
@@ -641,6 +645,23 @@ async def _recurring_items(
         .scalars()
         .all()
     )
+    # Count member transactions themselves, not KRW posting/allocated refund
+    # lines. A bundle can have members with different dates, categories and
+    # overrides, so there is no single inherited value on the bundle.
+    nature = TRANSACTION_NATURE_VIEW
+    inherited_counts: dict[int, dict[AdjustabilityValue, int]] = defaultdict(dict)
+    for row in await db_session.execute(
+        select(
+            nature.c.recurring_commitment_id,
+            nature.c.adjustability,
+            func.count().label("member_count"),
+        )
+        .where(nature.c.adjustability_source == "category_commitment")
+        .group_by(nature.c.recurring_commitment_id, nature.c.adjustability)
+    ):
+        inherited_counts[row.recurring_commitment_id][row.adjustability] = (
+            row.member_count
+        )
     items: list[CommitmentItem] = []
     for commitment in commitments:
         key: KeyTuple = ("recurring", commitment.id)
@@ -701,7 +722,12 @@ async def _recurring_items(
                 adjustability_basis=(
                     "약정 단위로 사람이 정한 값"
                     if commitment.adjustability
+                    else "묶음 기록값 없음. 거래 지정이 우선이며, 없으면 카테고리 묶음 상속·기본값을 거래마다 적용한다."
+                    if commitment.match_scope == "merchant"
                     else "약정 단위 값이 없음(미정). 거래 지정·카테고리 기본값은 거래마다 따로 적용된다."
+                ),
+                category_commitment_member_counts=inherited_counts.get(
+                    commitment.id, {}
                 ),
                 last_observed_period=last[0] if last else None,
                 last_observed_amount=last[1] if last else None,
@@ -725,6 +751,7 @@ def _summary_item(item: CommitmentItem) -> CommitmentSummaryItem:
         monthly_burden_basis=item.monthly_burden_basis,
         monthly_burden_origin=item.monthly_burden_origin,
         adjustability=item.adjustability,
+        category_commitment_member_counts=item.category_commitment_member_counts,
         end_date=item.end_date,
         end_date_status=item.end_date_status,
         end_date_reason=item.end_date_reason,
@@ -877,6 +904,11 @@ async def read_commitments(
                     "대출은 스냅샷의 월 상환액, 할부는 계획의 월 금액, 매월 묶음은 최근 "
                     "마감월에 관측된 합계. 매년·회차 묶음은 월 부담을 내지 않는다(월 환산은 T062)."
                 ),
+                "adjustability": (
+                    "정기 지급 묶음의 adjustability는 묶음에 기록된 값(없으면 미정). "
+                    "category_commitment_member_counts는 값을 실제로 상속한 유효 거래 수"
+                    "(선택 월과 무관한 전체 기간·모든 통화)다."
+                ),
             },
             assumptions=[
                 "이 목록은 기록된 약정의 속성이며 앞으로의 지급을 전망하지 않는다.",
@@ -895,6 +927,9 @@ async def read_commitments(
             **{f"lifecycle.{k}": v for k, v in LIFECYCLE_LABELS.items()},
             **{f"commitment_kind.{k}": v for k, v in COMMITMENT_KIND_LABELS.items()},
             **{f"adjustability.{k}": v for k, v in ADJUSTABILITY_LABELS.items()},
+            "adjustability_source.category_commitment": ADJUSTABILITY_SOURCE_LABELS[
+                "category_commitment"
+            ],
             "totals.monthly_burden_recorded": "기록된 월 부담 합계(진행 중 약정)",
             "totals.observed_committed_total": "이 기간 관측된 약정 지급 합계(월 흐름표)",
         },

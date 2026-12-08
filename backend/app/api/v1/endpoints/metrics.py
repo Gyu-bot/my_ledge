@@ -20,6 +20,7 @@ from app.schemas.metrics import (
     SpendCubeDimension,
     SpendCubeResponse,
 )
+from app.schemas.nature_axes import ExpenseAdjustabilitySource
 from app.services.comparison_service import (
     get_change_contributions,
     get_monthly_flow_comparison,
@@ -73,6 +74,7 @@ async def get_metrics_spend_cube(
     payment_form: str | None = Query(default=None, max_length=20),
     commitment_kind: str | None = Query(default=None, max_length=20),
     adjustability: str | None = Query(default=None, max_length=20),
+    adjustability_source: ExpenseAdjustabilitySource | None = Query(default=None),
     flow_row: str | None = Query(default=None, max_length=40),
     limit: int = Query(default=200, ge=1, le=2000),
     db_session: AsyncSession = Depends(get_db_session),
@@ -93,6 +95,7 @@ async def get_metrics_spend_cube(
             "payment_form": payment_form,
             "commitment_kind": commitment_kind,
             "adjustability": adjustability,
+            "adjustability_source": adjustability_source,
             "flow_row": flow_row,
         }.items()
         if value is not None

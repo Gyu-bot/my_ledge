@@ -1,5 +1,9 @@
 // T054/T057/T060/T061/T064 지표 계약 응답 — backend/app/schemas/{metrics,comparison,read_surface,income_projection,transfer_purpose}.py
 
+import type { AdjustabilitySource } from './nature'
+
+type ExpenseAdjustabilitySource = Exclude<AdjustabilitySource, 'not_applicable'>
+
 export type MonthStatus = 'closed' | 'in_progress'
 
 export interface SnapshotAsOf {
@@ -85,6 +89,7 @@ export interface MonthlyFlowMonth {
   protected_spend: number
   adjustability_undecided_total: number
   adjustability_undecided_share: number | null
+  adjustability_source_totals: Partial<Record<ExpenseAdjustabilitySource, number>>
   residual: number
   residual_rate: number | null
   transfer_net: number
@@ -120,6 +125,7 @@ export type SpendCubeDimension =
   | 'payment_form'
   | 'commitment_kind'
   | 'adjustability'
+  | 'adjustability_source'
   | 'flow_row'
 
 export interface SpendCubeFilters {
@@ -129,6 +135,7 @@ export interface SpendCubeFilters {
   payment_form?: 'committed' | 'ad_hoc'
   commitment_kind?: 'loan' | 'installment' | 'recurring'
   adjustability?: 'protected' | 'adjustable' | 'undecided'
+  adjustability_source?: ExpenseAdjustabilitySource
   flow_row?: FlowRowKey
 }
 
@@ -147,6 +154,7 @@ export interface SpendCubeRow {
   payment_form: string | null
   commitment_kind: string | null
   adjustability: string | null
+  adjustability_source: ExpenseAdjustabilitySource | null
   flow_row: string | null
   amount: number
   charge_total: number

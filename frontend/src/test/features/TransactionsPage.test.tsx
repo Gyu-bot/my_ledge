@@ -31,8 +31,8 @@ function nature(id: number, overrides: Partial<TransactionNature> = {}): Transac
   return {
     transaction_id: id, effective: true, type: '지출', date: '2026-06-09', merchant: '샘플배달', effective_category_major: '식비', effective_category_minor: '배달',
     payment_form: 'ad_hoc', commitment_kind: null, loan_account_id: null, installment_plan_id: null, commitment: null,
-    adjustability: 'adjustable', adjustability_source: 'category_default',
-    levels: { fixed: null, transaction: null, commitment: null, category_default: 'adjustable' },
+    adjustability: 'adjustable', adjustability_source: 'category_default', inherited_category_commitment: null,
+    levels: { fixed: null, transaction: null, commitment: null, category_commitment: null, category_default: 'adjustable' },
     excluded_from_commitments: false, installment_link_unconfirmed: false, necessity_conflict: false,
     membership_mode: 'rule', membership_eligible: true, explicit_commitment_id: null, outside_period: false, matching_rule_commitments: [],
     ...overrides,

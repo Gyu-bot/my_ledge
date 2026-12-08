@@ -13,6 +13,7 @@ import type { CommitmentItem, CommitmentItemKind, ObservationState } from '../..
 import { DataStatusStrip } from '../analysis/DataStatusStrip'
 import { formatDateKo, formatPeriodKo } from '../analysis/periods'
 import { loadErrorMessage } from '../analysis/text'
+import { ADJUSTABILITY_SOURCE_TEXT, ADJUSTABILITY_TEXT } from '../classification/labels'
 import { TransactionIdRows } from '../transactions/TransactionRows'
 
 /** 관측 상태 — 계획 3.1의 세 상태와 API의 두 상태. "미납"이라는 말은 쓰지 않는다. */
@@ -85,7 +86,14 @@ function endText(item: CommitmentItem): string {
 
 function adjustabilityText(item: CommitmentItem): string {
   if (item.kind !== 'recurring') return '보호 (대출·할부는 끝날 때까지 고정)'
-  if (item.adjustability === 'undecided') return '미정 (묶음 단위 값 없음 — 거래마다 카테고리 기본값이 적용됩니다)'
+  if (item.adjustability === 'undecided') {
+    const counts = item.category_commitment_member_counts
+    const inherited = (['protected', 'adjustable'] as const).flatMap((value) =>
+      counts?.[value] ? [`${ADJUSTABILITY_TEXT[value]} ${counts[value]}건`] : [],
+    )
+    const summary = inherited.length ? ` · ${ADJUSTABILITY_SOURCE_TEXT.category_commitment} ${inherited.join(', ')} (전체 기간)` : ''
+    return `미정 (묶음에 기록된 값 없음)${summary}`
+  }
   return `${item.adjustability_label} (묶음에서 정함)`
 }
 
