@@ -31,12 +31,21 @@ const OBSERVATION_TEXT: Record<ObservationState, string> = {
   not_determinable: '판단할 기록 없음',
 }
 
-const OBSERVATION_STYLE: Record<ObservationState, { variant: 'accent' | 'warn' | 'default'; Icon: ComponentType<{ className?: string }> }> = {
+const SHORT_OBSERVATION_TEXT: Record<ObservationState, string> = {
+  observed: '관측됨',
+  expected_not_observed: '관측 안 됨',
+  unlinked_transaction_present: '연결 미확인',
+  not_expected: '예정 없음',
+  not_determinable: '판단 불가',
+}
+
+const NEUTRAL_OBSERVATION_BADGE = 'border-ui-border bg-muted text-muted-foreground'
+const OBSERVATION_STYLE: Record<ObservationState, { variant: 'accent' | 'warn' | 'outline'; Icon: ComponentType<{ className?: string }> }> = {
   observed: { variant: 'accent', Icon: CheckCircle2 },
   expected_not_observed: { variant: 'warn', Icon: CircleAlert },
   unlinked_transaction_present: { variant: 'warn', Icon: Link2Off },
-  not_expected: { variant: 'default', Icon: CircleMinus },
-  not_determinable: { variant: 'default', Icon: CircleHelp },
+  not_expected: { variant: 'outline', Icon: CircleMinus },
+  not_determinable: { variant: 'outline', Icon: CircleHelp },
 }
 
 const STATE_ORDER: ObservationState[] = ['observed', 'expected_not_observed', 'unlinked_transaction_present', 'not_expected', 'not_determinable']
@@ -123,7 +132,7 @@ function ObservationBlock({ item }: { item: CommitmentItem }) {
     <div className="mt-2 rounded-md border border-border-subtle bg-bg-inset px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
         <span className="text-text-muted">{observation.period ? formatPeriodKo(observation.period) : '이 달'}</span>
-        <Badge variant={style.variant} className="items-center gap-1">
+        <Badge variant={style.variant} className={cn('items-center gap-1', style.variant === 'outline' && NEUTRAL_OBSERVATION_BADGE)}>
           <style.Icon className="h-3 w-3" aria-hidden="true" />
           {OBSERVATION_TEXT[observation.state]}
         </Badge>
@@ -225,10 +234,9 @@ const COLUMNS: ColumnDef<CommitmentItem>[] = [
     cell: ({ row }) => {
       const state = row.original.observation.state
       const style = OBSERVATION_STYLE[state]
-      const short = { observed: '관측됨', expected_not_observed: '관측 안 됨', unlinked_transaction_present: '연결 미확인', not_expected: '예정 없음', not_determinable: '판단 불가' }
-      return <Badge variant={style.variant} className="max-w-full items-center gap-1 px-1.5" title={OBSERVATION_TEXT[state]}>
+      return <Badge variant={style.variant} className={cn('max-w-full items-center gap-1 px-1.5', style.variant === 'outline' && NEUTRAL_OBSERVATION_BADGE)} title={OBSERVATION_TEXT[state]}>
         <style.Icon className="hidden size-3 shrink-0 sm:block" aria-hidden="true" />
-        <span className="sr-only">{OBSERVATION_TEXT[state]}</span><span aria-hidden="true">{short[state]}</span>
+        <span className="sr-only">{OBSERVATION_TEXT[state]}</span><span aria-hidden="true">{SHORT_OBSERVATION_TEXT[state]}</span>
       </Badge>
     },
   },
@@ -321,6 +329,9 @@ export function CommitmentsPage() {
   const data = commitments.data?.data
   const shownPeriod = data?.period ?? period
   const items = data?.items ?? EMPTY_ITEMS
+  const allCounts = new Map(STATE_ORDER.map((state) => [
+    state, items.filter((item) => item.observation.state === state).length,
+  ]))
   const endedCount = items.filter((item) => item.lifecycle !== 'active').length
   const visible = useMemo(() => sortItems(items).filter(
     (item) =>
@@ -374,7 +385,16 @@ export function CommitmentsPage() {
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <MonthlyBurdenBreakdown items={items} total={data.totals.monthly_burden_recorded} />
             <TitledCard title={shownPeriod ? `${formatPeriodKo(shownPeriod)} 관측된 약정 지급` : '관측된 약정 지급'} description="월 흐름표의 약정 지급과 같은 거래의 합계">
-              <p className="tnum text-kpi">{data.totals.observed_committed_total == null ? '기록 없음' : formatNetWon(data.totals.observed_committed_total)}</p>
+              <p className="tnum text-kpi font-semibold">{data.totals.observed_committed_total == null ? '기록 없음' : formatNetWon(data.totals.observed_committed_total)}</p>
+              <dl aria-label="약정별 관측 상태 요약" className="mt-2 grid grid-cols-3 gap-2">
+                {(['observed', 'expected_not_observed', 'unlinked_transaction_present'] as const).map((state) => (
+                  <div key={state} className="min-w-0 rounded-md bg-muted px-2.5 py-2">
+                    <dt className="break-keep text-caption text-muted-foreground">{SHORT_OBSERVATION_TEXT[state]}</dt>
+                    <dd className="tnum text-sm font-semibold">{allCounts.get(state)}개</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 text-caption text-muted-foreground">예정 없음 {allCounts.get('not_expected')}개 · 판단 불가 {allCounts.get('not_determinable')}개</p>
             </TitledCard>
           </div>
           <InstallmentRoadmap items={items} />
@@ -396,7 +416,7 @@ export function CommitmentsPage() {
           ) : null}
 
           {data.pending_confirmation_count > 0 ? (
-            <p className="text-caption text-text-secondary">
+            <p className="rounded-md border border-ui-border bg-muted px-3 py-2 text-caption text-text-secondary">
               예전 분류에서 옮긴 정기 지급 {data.pending_confirmation_count}개의 주기·금액 확인이 필요합니다. 끝난 약정도 포함합니다.
               {' '}<Link to="/data/nature?tab=recurring&confirmation=pending" className="text-transfer hover:underline">확인할 정기 지급 열기</Link>
             </p>
@@ -414,7 +434,7 @@ export function CommitmentsPage() {
                     size="sm"
                     aria-pressed={kind === value}
                     onClick={() => setParam('kind', value === 'all' ? null : value)}
-                    className={cn('text-caption', kind === value && 'border border-accent-border text-accent')}
+                    className={cn('text-caption', kind === value && 'border border-accent-border bg-bg-selected text-accent')}
                   >
                     {value === 'all' ? '모든 종류' : KIND_TEXT[value]}
                   </Button>
@@ -426,7 +446,7 @@ export function CommitmentsPage() {
                   size="sm"
                   aria-pressed={stateFilter === 'all'}
                   onClick={() => setParam('state', null)}
-                  className={cn('text-caption', stateFilter === 'all' && 'border border-accent-border text-accent')}
+                  className={cn('text-caption', stateFilter === 'all' && 'border border-accent-border bg-bg-selected text-accent')}
                 >
                   모든 상태
                 </Button>
@@ -438,11 +458,13 @@ export function CommitmentsPage() {
                       variant={stateFilter === state ? 'secondary' : 'outline'}
                       size="sm"
                       aria-pressed={stateFilter === state}
+                      aria-label={`${OBSERVATION_TEXT[state]} ${count}`}
+                      title={OBSERVATION_TEXT[state]}
                       onClick={() => setParam('state', stateFilter === state ? null : state)}
-                      className={cn('h-auto max-w-full whitespace-normal text-caption', stateFilter === state && 'border border-accent-border text-accent')}
+                      className={cn('whitespace-nowrap text-caption', stateFilter === state && 'border border-accent-border bg-bg-selected text-accent')}
                     >
                       <style.Icon className="h-3 w-3" aria-hidden="true" />
-                      {OBSERVATION_TEXT[state]} <span className="tnum">{count}</span>
+                      {SHORT_OBSERVATION_TEXT[state]} <span className="tnum">{count}</span>
                     </Button>
                   )
                 })}

@@ -1,3 +1,4 @@
+import { Checkbox } from '../../components/ui/checkbox'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Button } from '../../ds/Button'
@@ -88,7 +89,7 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
         </div>}
         {!status.data.mapping_connected && <div className="space-y-1">
           <label className="flex items-start gap-2 text-caption">
-            <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--ds-accent-fg)]" checked={confirmed} disabled={unavailable} onChange={(event) => setConfirmed(event.target.checked)} />
+            <Checkbox className="mt-0.5 shrink-0" checked={confirmed} disabled={unavailable} onCheckedChange={(value) => setConfirmed(value === true)} />
             <span>내 토스 계좌는 하나이며, 뱅샐의 토스증권 투자 그룹과 같은 계좌이고 이 그룹에는 국내·미국 주식(ETF 포함)만 있습니다</span>
           </label>
           <p className="text-caption text-text-muted">확인하지 않아도 조회할 수 있습니다. 연결이 확인되지 않은 외부 계좌는 합산에서 제외됩니다.</p>

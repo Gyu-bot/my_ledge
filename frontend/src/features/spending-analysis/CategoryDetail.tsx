@@ -19,6 +19,8 @@ import { DataTable, QueryMessage } from './AnalysisPrimitives'
 import { categoryLabel, cubeParams, signedWon, won, type AnalysisBasis } from './analysisModel'
 import { CategoryDetailTrend } from './CategoryCharts'
 
+const normalizedText = (value: string) => value.trim().replace(/\s+/g, ' ')
+
 const emptyMerchantCell = { charge_total: 0, refund_total: 0, amount: 0 }
 
 type DateRange = { start_date: string; end_date: string }
@@ -92,7 +94,9 @@ function CategoryTransactions({ basis, dates, category, merchant, clearMerchant 
     <p className="text-xs text-muted-foreground">{dates.start_date} ~ {dates.end_date}</p>
     <QueryMessage loading={list.isLoading} error={list.error} retry={() => void list.refetch()} />
     {!list.isLoading && !list.error && <TransactionRows caption="선택 범위의 거래" rows={transactions.map((tx) => ({
-      id: tx.id, title: tx.merchant, sub: tx.memo ?? tx.description, date: tx.date, amount: tx.amount,
+      id: tx.id, title: tx.merchant,
+      sub: tx.memo ?? (normalizedText(tx.merchant) === normalizedText(tx.description) ? '' : tx.description),
+      date: tx.date, amount: tx.amount,
     }))} />}
     {pageCount > 1 && <div className="flex flex-wrap items-center gap-2 text-xs">
       <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>이전</Button>

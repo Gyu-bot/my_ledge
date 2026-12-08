@@ -114,10 +114,6 @@ export function SourcePolicyEditor() {
           </section>}
         </div>
       )}
-      <div className="mt-5 border-t border-border pt-4">
-        <h3 className="mb-3 text-label font-semibold">현재 적용 내역</h3>
-        {selected.isLoading ? <ListSkeleton rows={2} /> : selected.error || !selected.data ? <ErrorState message="현재 소스 내역을 불러오지 못했습니다" onRetry={() => void selected.refetch()} /> : <SourceSelectionDetails data={selected.data} />}
-      </div>
     </Card>
   )
 }

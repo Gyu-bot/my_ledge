@@ -6,9 +6,9 @@ import type { CommitmentItem, CommitmentItemKind } from '../../types/readSurface
 import { formatDateKo } from '../analysis/periods'
 
 const config = {
-  loan: { label: '대출', color: 'var(--ds-accent-fg)' },
-  installment: { label: '할부', color: 'var(--ds-transfer-fg)' },
-  recurring: { label: '정기 결제', color: 'var(--ds-income-fg)' },
+  loan: { label: '대출', color: 'var(--ds-chart-4)' },
+  installment: { label: '할부', color: 'var(--ds-chart-2)' },
+  recurring: { label: '정기 결제', color: 'var(--ds-chart-1)' },
 } satisfies ChartConfig
 
 const kinds: CommitmentItemKind[] = ['loan', 'installment', 'recurring']

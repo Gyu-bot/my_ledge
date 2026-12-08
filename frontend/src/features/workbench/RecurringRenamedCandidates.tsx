@@ -99,11 +99,11 @@ export function RecurringRenamedCandidates() {
                   )}
                   <div className="flex flex-wrap gap-2">
                     {dismissed ? (
-                      <Button size="sm" disabled={!hasWrite || busy} onClick={() => void change(item, 'pending')}>복원</Button>
+                      <Button size="sm" variant="outline" disabled={!hasWrite || busy} onClick={() => void change(item, 'pending')}>복원</Button>
                     ) : (
                       <>
-                        <Button size="sm" disabled={!hasWrite || busy} onClick={() => void change(item, 'add')}>묶음에 넣기</Button>
-                        <Button size="sm" disabled={!hasWrite || busy} onClick={() => void change(item, 'dismissed')}>기각</Button>
+                        <Button size="sm" variant="outline" disabled={!hasWrite || busy} onClick={() => void change(item, 'add')}>묶음에 넣기</Button>
+                        <Button size="sm" variant="outline" disabled={!hasWrite || busy} onClick={() => void change(item, 'dismissed')}>기각</Button>
                       </>
                     )}
                   </div>

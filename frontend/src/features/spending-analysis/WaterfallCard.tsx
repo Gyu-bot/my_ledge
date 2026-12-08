@@ -10,8 +10,8 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
     {loading || error ? <QueryMessage loading={loading} error={error} retry={retry} /> : !steps.length ? (
       <p role="status" className="text-sm text-muted-foreground">{data?.comparison.baseline_status === 'none' ? '전달 비교 자료가 없어 워터폴을 보류합니다.' : '비교 자료 없음'}</p>
     ) : <>
-      <div className="hidden sm:block"><WaterfallGraph steps={steps} /></div>
-      <SignedBars className="sm:hidden" items={steps.filter((step) => step.kind === 'delta').map((step) => ({
+      <div className="hidden lg:block"><WaterfallGraph steps={steps} /></div>
+      <SignedBars className="lg:hidden" items={steps.filter((step) => step.kind === 'delta').map((step) => ({
         id: step.id, name: step.label, amount: step.amount, signed: true,
       }))} />
       <p className="mt-2 text-sm text-muted-foreground">전달 {won(steps[0].end)} {signedWon(data?.change_total ?? 0)} → 선택월 {won(steps[steps.length - 1].end)}</p>
@@ -21,25 +21,39 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
 }
 
 function WaterfallGraph({ steps }: { steps: WaterfallStep[] }) {
-  const min = Math.min(0, ...steps.flatMap((step) => [step.start, step.end]))
-  const max = Math.max(1, ...steps.flatMap((step) => [step.start, step.end]))
+  const first = steps[0]
+  const levels = [first.end, ...steps.slice(1).map((step) => step.end)]
+  const low = Math.min(...levels)
+  const high = Math.max(...levels)
+  const spread = high - low
+  // On positive, closely clustered totals, zoom in on the running balances.
+  // All deltas still use one linear scale. Only the total columns are clipped.
+  const zoomed = spread > 0 && low > spread * 2 && steps.some((step) => step.kind === 'delta')
+  const floor = zoomed ? Math.floor(low - spread * 0.15) : Math.min(0, low)
+  const ceiling = zoomed ? high + spread * 0.15 : Math.max(1, high)
   const width = 960
   const pitch = width / steps.length
-  const y = (value: number) => 166 - (value - min) / (max - min) * 140
-  return <div aria-hidden="true">
-    <svg viewBox={`0 0 ${width} 180`} className="block max-h-48 w-full" preserveAspectRatio="none">
-      <line x1={0} x2={width} y1={y(0)} y2={y(0)} stroke="var(--ds-chart-axis)" />
-      {steps.map((step, index) => {
-        const left = (index + 0.21) * pitch
-        const top = Math.min(y(step.start), y(step.end))
-        return <g key={step.id}>
-          {index < steps.length - 1 && <line x1={left + pitch * 0.58} x2={left + pitch} y1={y(step.end)} y2={y(step.end)} stroke="var(--ds-chart-axis)" strokeDasharray="4 3" />}
-          <rect x={left} y={top} width={pitch * 0.58} height={Math.max(1, Math.abs(y(step.start) - y(step.end)))} rx={2} fill={step.kind === 'total' ? 'var(--ds-chart-2)' : step.amount > 0 ? 'var(--ds-chart-expense)' : 'var(--ds-chart-income)'} />
-        </g>
-      })}
-    </svg>
-    <div className="grid text-center text-xs" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-      {steps.map((step) => <div key={step.id} className="min-w-0 break-words px-0.5"><span>{step.label}</span><br /><span className="tabular-nums">{step.kind === 'delta' ? signedWon(step.amount) : won(step.amount)}</span></div>)}
+  const y = (value: number) => 166 - (Math.max(value, floor) - floor) / (ceiling - floor) * 140
+  return <>
+    {zoomed && <p className="mb-1 text-xs text-muted-foreground">축 하단 {won(floor)}부터 확대해 표시합니다. 전달·선택월 막대의 아랫부분은 생략했습니다.</p>}
+    <div aria-hidden="true">
+      <svg viewBox={`0 0 ${width} 180`} className="block h-40 w-full" preserveAspectRatio="none">
+        <line x1={0} x2={width} y1={y(zoomed ? floor : 0)} y2={y(zoomed ? floor : 0)} stroke="var(--ds-chart-axis)" strokeDasharray={zoomed ? '4 3' : undefined} />
+        {steps.map((step, index) => {
+          const left = (index + 0.21) * pitch
+          const top = Math.min(y(step.start), y(step.end))
+          const delta = step.kind === 'delta'
+          const color = delta ? step.amount > 0 ? 'var(--ds-chart-expense)' : 'var(--ds-chart-income)' : 'var(--ds-chart-2)'
+          return <g key={step.id}>
+            {index < steps.length - 1 && <line x1={left + pitch * 0.58} x2={left + pitch} y1={y(step.end)} y2={y(step.end)} stroke="var(--ds-chart-axis)" strokeDasharray="4 3" />}
+            <rect x={left} y={top} width={pitch * 0.58} height={Math.max(1, Math.abs(y(step.start) - y(step.end)))} rx={2} fill={color} />
+            {zoomed && !delta && <path d={`M ${left} 165 l ${pitch * 0.58} -5`} stroke="var(--card)" strokeWidth={2} />}
+          </g>
+        })}
+      </svg>
+      <div className="grid text-center text-xs" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        {steps.map((step) => <div key={step.id} className="min-w-0 px-0.5"><span className="break-keep break-words">{step.label}</span><br /><span className="whitespace-nowrap font-semibold tabular-nums">{step.kind === 'delta' ? signedWon(step.amount) : won(step.amount)}</span></div>)}
+      </div>
     </div>
-  </div>
+  </>
 }

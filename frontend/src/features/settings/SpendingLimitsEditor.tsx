@@ -1,3 +1,4 @@
+import { Checkbox } from '../../components/ui/checkbox'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Button } from '../../ds/Button'
@@ -56,8 +57,8 @@ export function SpendingLimitsEditor() {
                 <Field label="적용 시작월"><TextInput type="month" required value={effective} disabled={!hasWrite} onChange={(event) => setEffective(event.target.value)} /></Field>
                 <Field label="월 한도 (원)" help={<InfoTooltip label="월 한도" content="0원도 한도입니다. 한도를 해제하려면 아래에서 직접 선택합니다." />}><TextInput type="number" min={0} step={1} required={!release} value={amount} disabled={!hasWrite || release} onChange={(event) => setAmount(event.target.value)} /></Field>
               </div>
-              {kind === 'category' ? <label className="flex items-center gap-2 text-text-secondary"><input type="checkbox" checked={uncategorized} disabled={!hasWrite} onChange={(event) => { setUncategorized(event.target.checked); setTarget('') }} />미분류 카테고리를 대상으로 지정</label> : null}
-              <label className="flex items-center gap-2 text-text-secondary"><input type="checkbox" checked={release} disabled={!hasWrite} onChange={(event) => setRelease(event.target.checked)} />이 달부터 한도 해제</label>
+              {kind === 'category' ? <label className="flex items-center gap-2 text-text-secondary"><Checkbox checked={uncategorized} disabled={!hasWrite} onCheckedChange={(value) => { setUncategorized(value === true); setTarget('') }} /><span>미분류 카테고리를 대상으로 지정</span></label> : null}
+              <label className="flex items-center gap-2 text-text-secondary"><Checkbox checked={release} disabled={!hasWrite} onCheckedChange={(value) => setRelease(value === true)} /><span>이 달부터 한도 해제</span></label>
               <Button type="submit" variant="primary" disabled={!hasWrite || !valid || create.isPending}>새 한도 이력 저장</Button>
               {message ? <p role="status" className="text-text-secondary">{message}</p> : null}
             </form>

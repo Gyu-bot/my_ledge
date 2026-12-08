@@ -26,7 +26,7 @@ export function TransactionRows({ rows, caption }: { rows: TxRow[]; caption: str
             <span className="tnum w-[4.5rem] shrink-0 text-micro text-text-muted">{row.date}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-label text-text-primary">{row.title}</span>
-              <span className="block truncate text-micro text-text-muted">{row.sub}</span>
+              {row.sub && <span className="block truncate text-micro text-text-muted">{row.sub}</span>}
             </span>
             <span className="tnum shrink-0 text-label font-semibold text-text-primary">{formatSignedWon(row.amount)}</span>
             <button

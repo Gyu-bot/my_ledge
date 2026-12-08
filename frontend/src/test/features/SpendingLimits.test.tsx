@@ -69,14 +69,28 @@ describe('T062 참고 표시와 한도 대비', () => {
   it('미설정과 진행월은 차이를 만들어 내지 않고 빠진 이유를 보인다', () => {
     reference.data.comparisons[0] = { ...reference.data.comparisons[0], limit_amount: null, difference_amount: null, missing_reason: 'no_limit_set', missing_reason_label: '이 달에 적용할 한도가 없습니다.' }
     const view = card()
-    expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('한도 미설정')
-    expect(screen.getByText('이 달에 적용할 한도가 없습니다.')).toBeInTheDocument()
+    expect(screen.getByText('아직 설정된 월 한도가 없습니다')).toBeVisible()
+    expect(screen.getByRole('link', { name: '설정에서 한도 추가 →' })).toHaveAttribute('href', '/data/settings#spending-limits')
+    const toggle = screen.getByText('한도 미설정 1개 항목 보기')
+    expect(toggle.closest('details')).not.toHaveAttribute('open')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('이 달에 적용할 한도가 없습니다.')
     reference.data.annual_items = []; reference.data.annual_missing_reason_label = '진행월에는 12개월 월 환산을 표시하지 않습니다.'
     reference.data.comparisons[0] = { ...reference.data.comparisons[0], missing_reason: 'month_in_progress', missing_reason_label: '진행월은 한도와 비교하지 않습니다.' }
     view.rerender(<MemoryRouter><SpendingReferenceCard period="2031-01" /></MemoryRouter>)
     expect(screen.getByText('진행월은 한도와 비교하지 않습니다.')).toBeInTheDocument()
     expect(screen.queryByText(/₩20 초과/)).not.toBeInTheDocument()
   })
+  it('한도가 있는 항목을 먼저 보여주고 문자 미분류와 빈 값 실적을 구별한다', () => {
+    reference.data.comparisons[0] = { ...reference.data.comparisons[0], target_value: '미분류', target_label: '미분류' }
+    reference.data.comparisons.push({ ...reference.data.comparisons[0], target_value: '', limit_amount: null, difference_amount: null })
+    card()
+    expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('대분류 · 미분류')
+    expect(screen.getByText('대분류 · 미분류(빈 값)')).not.toBeVisible()
+    fireEvent.click(screen.getByText('한도 미설정 1개 항목 보기'))
+    expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('대분류 · 미분류(빈 값)')
+  })
+
   it('불완전한 12개월 창, 오류와 대기 상태를 처리한다', () => {
     reference.data.annual_items = []; reference.data.annual_missing_reason_label = '최근 12개월이 완전한 자료가 아닙니다.'
     const view = card()

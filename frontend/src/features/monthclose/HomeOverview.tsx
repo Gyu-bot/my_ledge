@@ -1,20 +1,26 @@
+import type { ReactNode } from 'react'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Card, CardContent, CardHeader, CardTitle, TitledCard } from '../../components/ui/card'
 import { ErrorState } from '../../ds/States'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
 import { useNetWorthHistory } from '../../hooks/useAssets'
 import { useCommitments, useMonthlyFlowComparison, useReadHygieneSummary } from '../../hooks/useMetrics'
+import { cn } from '../../lib/utils'
 import type { MonthlyFlowMonth } from '../../types/metrics'
 import { BasisNote } from '../analysis/ComparisonBasis'
 import { formatPeriodKo } from '../analysis/periods'
 import { loadErrorMessage, sharePct } from '../analysis/text'
 import { HygieneItems } from '../data/HygieneItems'
 
-function Kpi({ title, value, basis, help }: { title: string; value: string; basis?: string; help?: string }) {
+function signedTone(amount: number | null | undefined) {
+  return amount == null || amount === 0 ? undefined : amount < 0 ? 'text-expense' : 'text-income'
+}
+
+function Kpi({ title, value, basis, help, valueTone }: { title: string; value: string; basis?: ReactNode; help?: string; valueTone?: string }) {
   return <Card className="flex h-full flex-col">
     <CardHeader><div className="flex items-center gap-1"><CardTitle className="break-keep text-sm text-muted-foreground">{title}</CardTitle><InfoTooltip label={title} content={help} /></div></CardHeader>
     <CardContent className="space-y-1 pt-2">
-      <p className="tnum break-words text-xl font-semibold xl:text-2xl" title={value}>{value}</p>
+      <p className={cn('tnum break-words text-xl font-semibold xl:text-2xl', valueTone)} title={value}>{value}</p>
       {basis && <p className="break-keep text-xs text-muted-foreground">{basis}</p>}
     </CardContent>
   </Card>
@@ -34,19 +40,22 @@ export function HomeKpis({ latest, period }: { latest: MonthlyFlowMonth | undefi
   const previous = sorted[sorted.length - 2]
   const currentNetWorth = parseDecimal(current?.net_worth)
   const previousNetWorth = parseDecimal(previous?.net_worth)
+  const netWorthChange = currentNetWorth != null && previousNetWorth != null ? currentNetWorth - previousNetWorth : null
   const compact = { compact: true }
   const monthlyBurden = commitments.data?.data.totals.monthly_burden_recorded
   const periodLabel = period ? formatPeriodKo(period) : '마감월 자료 없음'
   return (
     <section aria-label="핵심 지표" className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
       <Kpi title="순자산" value={currentNetWorth != null ? formatNetWon(currentNetWorth, compact) : '—'}
-        basis={history.error ? loadErrorMessage(history.error) : current ? `스냅샷 기준일 ${current.snapshot_date}${currentNetWorth != null && previousNetWorth != null ? ` · 직전 대비 ${formatSignedWon(currentNetWorth - previousNetWorth, compact)}` : ''}` : '스냅샷 기준일 —'} />
+        valueTone={currentNetWorth != null && currentNetWorth < 0 ? 'text-expense' : undefined}
+        basis={history.error ? loadErrorMessage(history.error) : <>스냅샷 기준일 {current?.snapshot_date ?? '—'}{netWorthChange != null && <> · 직전 대비 <span className={signedTone(netWorthChange)}>{formatSignedWon(netWorthChange, compact)}</span></>}</>} />
       <Kpi title="최근 마감월 현금 잔여" value={latest ? formatSignedWon(latest.residual, compact) : '—'}
+        valueTone={signedTone(latest?.residual)}
         basis={`${periodLabel} · 잔여율 ${sharePct(latest?.residual_rate)}`} />
       <Kpi title="조정 가능 지출" value={latest ? formatNetWon(latest.adjustable_spend, compact) : '—'}
         basis={`${periodLabel} · 미정 비중 ${sharePct(latest?.adjustability_undecided_share)}`} />
       <Kpi title="월 약정 부담" value={monthlyBurden == null ? '—' : formatNetWon(monthlyBurden, compact)}
-        basis={commitments.error ? loadErrorMessage(commitments.error) : undefined}
+        basis={commitments.error ? loadErrorMessage(commitments.error) : '대출·할부·정기 지급의 기록 합계'}
         help="기록된 진행 중 약정 기준" />
     </section>
   )
@@ -64,11 +73,11 @@ export function CleanupChecklist() {
 }
 
 const flowSegments = [
-  { key: 'committed_total', label: '약정', color: 'var(--ds-transfer-fg)' },
-  { key: 'ad_hoc_protected_total', label: '수시 보호', color: 'var(--ds-expense-fg)' },
-  { key: 'ad_hoc_adjustable_total', label: '수시 조정 가능', color: 'var(--ds-warn-fg)' },
-  { key: 'undecided_total', label: '미정', color: 'var(--ds-text-muted)' },
-  { key: 'residual', label: '잔여', color: 'var(--ds-income-fg)' },
+  { key: 'committed_total', label: '약정', color: 'var(--ds-flow-committed)' },
+  { key: 'ad_hoc_protected_total', label: '수시 보호', color: 'var(--ds-flow-protected)' },
+  { key: 'ad_hoc_adjustable_total', label: '수시 조정 가능', color: 'var(--ds-flow-adjustable)' },
+  { key: 'undecided_total', label: '미정', color: 'var(--ds-flow-undecided)' },
+  { key: 'residual', label: '잔여', color: 'var(--ds-flow-residual)' },
 ] as const
 
 const comparisonKeys: ReadonlySet<string> = new Set(['income_total', 'total_outflow', 'residual'])
@@ -77,7 +86,7 @@ export function CoreFlowSummary({ month }: { month: MonthlyFlowMonth }) {
   const comparison = useMonthlyFlowComparison(month.period, 'median_of_recent_closed_months')
   const comparisonItems = comparison.data?.measures.filter((item) => comparisonKeys.has(item.key)) ?? []
   const income = month.income_total > 0 ? month.income_total : null
-  const segments = flowSegments.map(({ key, label, color }) => ({ label, color, value: month[key] }))
+  const segments = flowSegments.map(({ key, label, color }) => ({ key, label, color, value: month[key] }))
   const stacked = income != null && segments.every(({ value }) => value >= 0)
 
   return (
@@ -91,10 +100,10 @@ export function CoreFlowSummary({ month }: { month: MonthlyFlowMonth }) {
       )}
       {!stacked && <p className="mb-2 text-xs text-muted-foreground">{income ? '적자 또는 순환급이 있어 단일 구성비 대신 항목별 비율을 표시합니다.' : '양의 수입 기록이 없어 수입 대비 비율을 내지 않습니다.'}</p>}
       <dl className="divide-y divide-border-subtle text-xs">
-        {segments.map(({ label, value, color }) => (
+        {segments.map(({ key, label, value, color }) => (
           <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-2">
             <dt className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: color }} />{label}</dt>
-            <dd className="tnum text-right">{formatSignedWon(value)}</dd>
+            <dd className="tnum text-right">{key === 'residual' ? formatSignedWon(value) : formatNetWon(value)}</dd>
             <dd className="tnum min-w-10 text-right text-muted-foreground">{sharePct(income == null ? null : value / income)}</dd>
             {income != null && !stacked && (
               <div aria-hidden="true" className="col-span-full h-1.5 rounded-full bg-secondary">

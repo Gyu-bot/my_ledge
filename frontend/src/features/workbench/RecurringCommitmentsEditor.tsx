@@ -129,12 +129,14 @@ function requestFrom(form: FormState): RecurringCommitmentCreateRequest {
 function CommitmentForm({
   initial,
   submitLabel,
+  primary = false,
   pending,
   onSubmit,
   onCancel,
 }: {
   initial: FormState
   submitLabel: string
+  primary?: boolean
   pending: boolean
   onSubmit: (form: FormState) => void
   onCancel: () => void
@@ -233,7 +235,7 @@ function CommitmentForm({
       {error ? <p role="alert" className="text-caption text-warn">{error}</p> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>취소</Button>
-        <Button type="submit" disabled={!hasWrite || pending}>{pending ? '저장 중…' : submitLabel}</Button>
+        <Button type="submit" variant={primary ? 'default' : 'outline'} disabled={!hasWrite || pending}>{pending ? '저장 중…' : submitLabel}</Button>
       </div>
     </form>
   )
@@ -324,10 +326,10 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">
-          <Button size="sm" aria-expanded={showMembers} onClick={() => setShowMembers(!showMembers)}>소속 거래 {item.member_transaction_count}건</Button>
+          <Button size="sm" variant="outline" aria-expanded={showMembers} onClick={() => setShowMembers(!showMembers)}>소속 거래 {item.member_transaction_count}건</Button>
           <Button size="sm" variant="secondary" disabled={!hasWrite} onClick={startEditing}>고치기</Button>
           <Button size="sm" variant="secondary" disabled={!hasWrite} aria-expanded={ending} onClick={() => setEnding((value) => !value)}>끝내기</Button>
-          <Button size="sm" variant="destructive" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
+          <Button size="sm" variant="ghost" className="text-expense hover:bg-expense-bg hover:text-expense" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
         </div>
       </div>
       {showMembers ? <RecurringCommitmentMembersPanel id={item.id} hasWrite={hasWrite} /> : null}
@@ -343,7 +345,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
           <Field label="마지막 날">
             <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           </Field>
-          <Button disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
+          <Button variant="outline" disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
           <InfoTooltip label="정기 지급 끝내기" content="이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다." />
         </div>
       ) : null}
@@ -430,6 +432,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
             key={`${prefill.merchant}-${prefill.category_major}-${prefill.category_minor}`}
             initial={prefill}
             submitLabel="정기 지급 등록"
+            primary
             pending={create.isPending}
             onSubmit={(form) => void add(form)}
             onCancel={() => setParams({ new: null, merchant: null, category_major: null, category_minor: null })}
@@ -439,7 +442,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <SegmentedControl
           ariaLabel="정기 지급 보기"
-          options={[{ value: 'active', label: '진행 중' }, { value: 'ended', label: '끝난 것' }, { value: 'all', label: '모두' }, { value: 'pending', label: `확인 필요 ${commitments.data?.pending_confirmation_count ?? 0}` }, { value: 'low', label: `1회만 관측 (이전 분류에서 옮김, 미확인) ${items.filter((item) => item.low_observation).length}` }] as const}
+          options={[{ value: 'active', label: '진행 중' }, { value: 'ended', label: '끝난 것' }, { value: 'all', label: '모두' }, { value: 'pending', label: `확인 필요 ${commitments.data?.pending_confirmation_count ?? 0}` }, { value: 'low', label: `1회 관측·미확인 ${items.filter((item) => item.low_observation).length}` }] as const}
           value={filter}
           onChange={(next) => setParams({
             observation: next === 'low' ? 'low' : null,
@@ -449,7 +452,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
         />
         <label className="flex items-center gap-2 text-caption text-text-muted">
           찾기
-          <TextInput value={search} onChange={(event) => setParams({ search: event.target.value || null })} className="w-40 max-w-full" />
+          <TextInput placeholder="묶음 이름 검색" value={search} onChange={(event) => setParams({ search: event.target.value || null })} className="w-40 max-w-full" />
         </label>
       </div>
       <RecurringRenamedCandidates />

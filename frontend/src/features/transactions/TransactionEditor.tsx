@@ -446,7 +446,7 @@ function OneOffMembership({ id, name, transactionId, hasWrite }: { id: number; n
 function OneOffAttach({ transactionId }: { transactionId: number }) {
   const [expanded, setExpanded] = useState(false)
   return <div className="mt-3">
-    <Button size="sm" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? '일회성 묶기 접기' : '일회성 묶기'}</Button>
+    <Button size="sm" variant="outline" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>{expanded ? '일회성 묶기 접기' : '일회성 묶기'}</Button>
     {expanded && <ExistingOneOffPicker transactionId={transactionId} onSuccess={() => setExpanded(false)} />}
   </div>
 }
@@ -469,7 +469,7 @@ function ExistingOneOffPicker({ transactionId, onSuccess }: { transactionId: num
       <option value="">{events.isLoading ? '불러오는 중…' : '묶음 선택'}</option>
       {(events.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
     </Select></Field>
-    <Button size="sm" disabled={!eventId || editMembers.isPending} onClick={() => void attach()}>연결</Button>
+    <Button size="sm" variant="outline" disabled={!eventId || editMembers.isPending} onClick={() => void attach()}>연결</Button>
     {events.error && <p role="alert" className="text-warn">{loadErrorMessage(events.error)}</p>}
   </div>
 }

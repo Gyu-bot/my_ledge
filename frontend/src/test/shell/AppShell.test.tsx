@@ -59,6 +59,7 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: /정리할 항목.*3개 유형/ }))
     const popup = screen.getByRole('dialog', { name: '정리할 항목' })
     expect(within(popup).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(popup).getByRole('link', { name: '데이터 정리 센터 열기 →' })).toHaveAttribute('href', '/data/inbox')
     expect(within(popup).getByText('42 건')).toBeInTheDocument()
     expect(within(popup).getByText('₩300,000')).toBeInTheDocument()
     expect(within(popup).queryByText(/원화 순액/)).not.toBeInTheDocument()

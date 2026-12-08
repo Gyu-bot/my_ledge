@@ -11,7 +11,7 @@ export function NetWorthTrend({ points }: { points: Array<{ date: string; value:
       <ChartContainer config={config} className="h-60">
         <LineChart data={points} margin={{ top: 10, left: 4, right: 12 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke="var(--ds-border-subtle)" />
-          <XAxis dataKey="date" minTickGap={22} tickFormatter={(value: string) => value.slice(2)} />
+          <XAxis dataKey="date" padding={{ left: 10, right: 10 }} minTickGap={22} tickFormatter={(value: string) => value.slice(2)} />
           <YAxis width={72} tickFormatter={(value: number) => formatNetWon(value, { compact: true })} />
           <ReferenceLine y={0} stroke="var(--ds-border-default)" />
           <ChartTooltip content={<ChartTooltipContent formatValue={(value) => formatNetWon(value)} />} />

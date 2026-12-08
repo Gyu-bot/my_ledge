@@ -126,6 +126,9 @@ export function NetWorthPage() {
   const emergencyMonths = emergency.data?.emergency_fund_months ?? null
 
   const compareData = compare.data
+  const baselineNetWorth = decimal(compareData?.baseline?.net_worth)
+  const change = decimal(compareData?.delta?.net_worth)
+  const changePct = baselineNetWorth != null && baselineNetWorth > 0 ? compareData?.delta?.net_worth_pct : null
   const compareMeta = compareData?.baseline
     ? `${compareData.baseline.snapshot_date} 대비${compareData.comparison_days != null ? ` · ${compareData.comparison_days}일` : ''}`
     : compareData?.comparison_label
@@ -200,20 +203,20 @@ export function NetWorthPage() {
             <>
               <SnapshotMetric
                 label="순자산"
-                className="border-t-2 border-t-accent"
+                className={netWorth == null ? 'border-t-2' : netWorth < 0 ? 'border-t-2 border-t-expense' : 'border-t-2 border-t-accent'}
                 value={netWorth != null ? formatNetWon(netWorth, { compact: true }) : EM_DASH}
                 badge={<Provenance title="순자산 비교 기준" rows={[
                   { label: '현재 기준', value: currentSnapshot?.snapshot_date ?? EM_DASH },
                   { label: '현재 순자산', value: netWorth != null ? formatNetWon(netWorth) : EM_DASH },
                   { label: '비교 기준', value: compareData?.baseline?.snapshot_date ?? '비교 스냅샷 없음' },
-                  { label: '비교 순자산', value: compareData?.baseline ? formatNetWon(decimal(compareData.baseline.net_worth) ?? 0) : EM_DASH },
+                  { label: '비교 순자산', value: baselineNetWorth != null ? formatNetWon(baselineNetWorth) : EM_DASH },
                 ]} note={compareData?.can_compare ? '두 스냅샷 모두 음수 자산 행을 제외한 동일 기준입니다.' : '선택한 기간에 비교 가능한 스냅샷이 없습니다. 마감월 비교에는 각 월말의 저장 스냅샷이 필요합니다.'} />}
                 sub={
-                  compareData?.delta
-                    ? `대비 ${formatSignedWon(decimal(compareData.delta.net_worth) ?? 0, { compact: true })} (${formatPct(compareData.delta.net_worth_pct != null ? compareData.delta.net_worth_pct * 100 : null)})`
+                  change != null
+                    ? `대비 ${formatSignedWon(change, { compact: true })}${changePct != null ? ` (${formatPct(changePct * 100)})` : ''}`
                     : '비교 가능한 기준 스냅샷이 없습니다'
                 }
-                subTone={compareData?.delta ? (decimal(compareData.delta.net_worth) ?? 0) >= 0 ? 'good' : 'bad' : undefined}
+                subTone={change == null || change === 0 ? undefined : change > 0 ? 'good' : 'bad'}
               />
               <SnapshotMetric
                 label="총자산"
@@ -288,6 +291,7 @@ export function NetWorthPage() {
           {profile.data?.credit_score_kcb != null && (
             <NetWorthCard
               title="신용점수 (KCB)"
+              className="self-start"
               summary={profile.data.snapshot_date ? `기준 ${formatDay(profile.data.snapshot_date)}` : undefined}
             >
               <div className="flex items-end justify-between gap-3">

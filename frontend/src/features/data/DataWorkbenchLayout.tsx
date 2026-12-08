@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '../../lib/utils'
 
@@ -16,14 +17,25 @@ const tabStyle = 'rounded-md px-2.5 py-1.5 text-center text-xs font-medium focus
 /** These tabs navigate between real routes. Query parameters belong to each deep link. */
 export function DataWorkbenchLayout() {
   const { pathname, search } = useLocation()
+  const tabList = useRef<HTMLElement>(null)
   const view = pathname.split('/')[2]
   const selected = groups.find((group) => group.views.some(([slug]) => slug === view))
+  useEffect(() => {
+    const list = tabList.current
+    const activeTab = list?.querySelector('[aria-current="true"]')
+    if (!list || !activeTab) return
+    const visible = list.getBoundingClientRect()
+    const active = activeTab.getBoundingClientRect()
+    if (active.left < visible.left) list.scrollLeft += active.left - visible.left - 4
+    else if (active.right > visible.right) list.scrollLeft += active.right - visible.right + 4
+  }, [selected])
+
   return <>
-    <nav aria-label="거래·데이터 탭" className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1 xl:flex xl:flex-wrap">
+    <nav ref={tabList} aria-label="거래·데이터 탭" className="mt-3 flex min-w-0 gap-1 overflow-x-auto rounded-lg border border-ui-border bg-muted p-1">
       {groups.map((group) => (
         <Link key={group.label} to={selected === group ? pathname + search : `/data/${group.views[0][0]}`}
           preventScrollReset aria-current={selected === group ? 'true' : undefined}
-          className={cn(tabStyle, selected === group ? 'bg-card text-card-foreground shadow-sm' : 'text-secondary-foreground hover:bg-card/50')}
+          className={cn(tabStyle, 'shrink-0 whitespace-nowrap focus-visible:ring-inset', selected === group ? 'bg-bg-selected text-foreground' : 'text-secondary-foreground hover:bg-card')}
           onClick={selected === group ? (event) => event.preventDefault() : undefined}>
           {group.label}
         </Link>

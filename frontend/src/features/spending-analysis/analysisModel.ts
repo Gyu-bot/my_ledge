@@ -1,3 +1,4 @@
+import { formatNetWon } from '../../ds/format'
 import type { OneOffMode, SpendCubeRow, SpendScope } from '../../types/metrics'
 import type { ReadContributionsResponse } from '../../types/readSurface'
 
@@ -7,12 +8,10 @@ export function categoryLabel(category: string) {
   return category === '' ? '미분류(빈 값)' : category
 }
 
-export function signedWon(amount: number) {
-  return `${amount > 0 ? '+' : amount < 0 ? '−' : ''}${Math.abs(amount).toLocaleString('ko-KR')}원`
-}
+export { formatSignedWon as signedWon } from '../../ds/format'
 
 export function won(amount: number | null | undefined) {
-  return amount == null ? '자료 없음' : `${amount.toLocaleString('ko-KR')}원`
+  return amount == null ? '자료 없음' : formatNetWon(amount)
 }
 
 export function percent(rate: number | null | undefined) {

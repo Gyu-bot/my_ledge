@@ -52,18 +52,18 @@ export function RecurringCleanupControls({ items, visibleIds, selected, setSelec
   }
   return <div className="mb-3 flex min-w-0 flex-col gap-2">
     <div className="flex flex-wrap items-center gap-2">
-      <Button size="sm" disabled={!hasWrite || !visibleIds.length} onClick={() => setSelected(visibleIds)}>보이는 항목 모두 선택</Button>
+      <Button size="sm" variant="outline" disabled={!hasWrite || !visibleIds.length} onClick={() => setSelected(visibleIds)}>보이는 항목 모두 선택</Button>
       <span className="text-caption">선택 {chosen.length}개</span>
-      <Button size="sm" disabled={!chosen.length} onClick={() => setSelected([])}>선택 해제</Button>
-      <Button size="sm" variant="destructive" disabled={!hasWrite || !chosen.length} onClick={() => setDeleting(true)}>선택 일괄 삭제</Button>
-      <Button size="sm" disabled={!hasWrite || !sameCategory} onClick={() => openMerge(chosen)}>선택 합치기</Button>
+      <Button size="sm" variant="outline" disabled={!chosen.length} onClick={() => setSelected([])}>선택 해제</Button>
+      <Button size="sm" variant="outline" className="border-expense-border text-expense hover:bg-expense-bg" disabled={!hasWrite || !chosen.length} onClick={() => setDeleting(true)}>선택 일괄 삭제</Button>
+      <Button size="sm" variant="outline" disabled={!hasWrite || !sameCategory} onClick={() => openMerge(chosen)}>선택 합치기</Button>
     </div>
     {chosen.length >= 2 && !sameCategory ? <p className="text-caption text-warn">대분류와 소분류가 같은 항목만 합칠 수 있습니다.</p> : null}
     {suggestions.map((suggestion) => {
       const rows = items.filter((item) => suggestion.ids.includes(item.id))
       return <div key={suggestion.target_id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-bg-inset p-3">
         <div className="min-w-0 text-caption"><p className="font-semibold">합치기 제안 · {rows.length}개</p><p className="break-all">{rows.map(name).join(' · ')}</p><p className="break-all text-text-muted">제안 접두어: {suggestion.suggested_prefix} · 자동으로 합치지 않습니다.</p></div>
-        <Button size="sm" disabled={!hasWrite || rows.length < 2} onClick={() => openMerge(rows, suggestion.suggested_prefix, suggestion.target_id)}>{rows.length}개를 하나로 합치기</Button>
+        <Button size="sm" variant="outline" disabled={!hasWrite || rows.length < 2} onClick={() => openMerge(rows, suggestion.suggested_prefix, suggestion.target_id)}>{rows.length}개를 하나로 합치기</Button>
       </div>
     })}
     <ConfirmDanger key={deleting ? 'delete-open' : 'delete-closed'} open={deleting} onClose={() => setDeleting(false)} title={`정기 지급 ${chosen.length}개 일괄 삭제`} description={`${chosen.length}개 묶음과 주기·금액·조정 가능성 기록을 지웁니다. 명시적 묶음 연결을 해제하며 거래 원본과 거래별 조정 가능성·제외 설정은 유지됩니다. 남은 규칙이 있으면 다시 매칭되고, 없으면 수시 지출로 집계됩니다.`} confirmPhrase="지우기" confirmLabel={`${chosen.length}개 삭제`} pending={remove.isPending} confirmDisabled={!hasWrite} onConfirm={() => void destroy()} />

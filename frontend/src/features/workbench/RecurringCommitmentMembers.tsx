@@ -75,9 +75,9 @@ function SearchResults({ search, selection, setSelection, pending }: {
       )}
       {pages > 1 || page > 1 ? (
         <div className="flex flex-wrap items-center gap-2 text-caption text-text-muted">
-          <Button size="sm" disabled={page === 1 || pending} onClick={() => setPage(page - 1)}>이전</Button>
+          <Button size="sm" variant="outline" disabled={page === 1 || pending} onClick={() => setPage(page - 1)}>이전</Button>
           <span>{page} / {pages}쪽</span>
-          <Button size="sm" disabled={page >= pages || pending} onClick={() => setPage(page + 1)}>다음</Button>
+          <Button size="sm" variant="outline" disabled={page >= pages || pending} onClick={() => setPage(page + 1)}>다음</Button>
         </div>
       ) : null}
     </>
@@ -118,7 +118,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
         <Badge variant="neutral">소속 {member_transaction_count}건</Badge>
         <Badge variant={overlap_count ? 'warn' : 'neutral'}>겹침 {overlap_count}건</Badge>
         <Badge variant="neutral">제외됨 {excluded_count}건</Badge>
-        <Button size="sm" disabled={!writable} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>거래 검색해 넣기</Button>
+        <Button size="sm" variant="outline" disabled={!writable} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>거래 검색해 넣기</Button>
       </div>
       {failure ? (
         <div role="alert" className="text-caption text-warn">
@@ -145,11 +145,11 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
             <Field label="지출 거래 검색">
               <Input value={draftSearch} onChange={(event) => setDraftSearch(event.target.value)} placeholder="거래처 또는 설명" disabled={!writable} />
             </Field>
-            <Button type="submit" size="sm" disabled={!writable || !draftSearch.trim()}>검색</Button>
+            <Button type="submit" size="sm" variant="outline" disabled={!writable || !draftSearch.trim()}>검색</Button>
           </form>
           <p className="text-micro text-text-muted">선택한 거래는 규칙이나 기간과 관계없이 이 묶음에 직접 넣습니다. 이미 속한 묶음이 있으면 소속이 바뀝니다.</p>
           {search ? <SearchResults key={search} search={search} selection={selection} setSelection={setSelection} pending={!writable} /> : null}
-          <div><Button size="sm" disabled={!writable || !selection.size} onClick={() => void change('add', selection)}>{selection.size}건 직접 넣기</Button></div>
+          <div><Button size="sm" variant="outline" disabled={!writable || !selection.size} onClick={() => void change('add', selection)}>{selection.size}건 직접 넣기</Button></div>
         </div>
       ) : null}
       {members.length ? (

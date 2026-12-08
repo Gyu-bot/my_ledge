@@ -8,10 +8,10 @@ import { DataTable, QueryMessage, SignedBars } from './AnalysisPrimitives'
 import { cubeParams, percent, won, type AnalysisBasis } from './analysisModel'
 
 const buckets = [
-  { id: 'protected', name: '보호', color: 'var(--ds-chart-2)' },
-  { id: 'recurring', name: '조정 가능 정기', color: 'var(--ds-chart-1)' },
-  { id: 'ad-hoc', name: '조정 가능 수시', color: 'var(--ds-chart-7)' },
-  { id: 'undecided', name: '미정', color: 'var(--ds-chart-other)' },
+  { id: 'protected', name: '보호', color: 'var(--ds-flow-protected)' },
+  { id: 'recurring', name: '조정 가능 정기', color: 'var(--ds-flow-adjustable-recurring)' },
+  { id: 'ad-hoc', name: '조정 가능 수시', color: 'var(--ds-flow-adjustable)' },
+  { id: 'undecided', name: '미정', color: 'var(--ds-flow-undecided)' },
 ] as const
 
 export function LeversView({ basis, observed }: { basis: AnalysisBasis; observed: boolean }) {
@@ -44,7 +44,10 @@ export function LeversView({ basis, observed }: { basis: AnalysisBasis; observed
         <div className="mb-3 flex h-4 overflow-hidden rounded-sm bg-muted" aria-hidden="true">
           {parts.map((part) => <div key={part.id} className="h-full" style={{ width: total > 0 ? `${part.amount / total * 100}%` : 0, background: part.color }} />)}
         </div>
-        <DataTable label="조정 가능성 합계" headers={['구간', '순액', '비중']} rows={parts.map((part) => ({ key: part.id, cells: [part.name, won(part.amount), percent(total > 0 ? part.amount / total : null)] }))} />
+        <DataTable label="조정 가능성 합계" headers={['구간', '순액', '비중']} rows={parts.map((part) => ({ key: part.id, cells: [
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: part.color }} aria-hidden="true" />{part.name}</span>,
+          won(part.amount), percent(total > 0 ? part.amount / total : null),
+        ] }))} />
       </>)}
     </TitledCard>
     <TitledCard title="조정 가능으로 등록한 정기 지급 · 구독" summary={`${windowStart} ~ ${basis.period}`} description="등록 약정에 실제로 귀속된 12개월 관측 순액입니다. 월 예상액을 곱한 값이 아닙니다.">

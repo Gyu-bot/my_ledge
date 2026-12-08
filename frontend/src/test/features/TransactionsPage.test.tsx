@@ -282,6 +282,21 @@ describe('TransactionsPage', () => {
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toEqual(expect.objectContaining({ adjustability: 'undecided', type: '지출' }))
   })
 
+  it('접힌 필터는 적용된 조건 수를 표시하고 검색이 기존 주소 조건을 유지한다', () => {
+    renderPage('/data/transactions?type=지출&merchant=&sort=date_desc&include_deleted=0')
+    const toggle = screen.getByRole('button', { name: '필터 (적용 2개)' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('거래 유형')).toHaveValue('지출')
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '합성 거래처' } })
+    fireEvent.click(screen.getByRole('button', { name: '거래 검색' }))
+    expect(renderPath().get('search')).toBe('합성 거래처')
+    expect(renderPath().get('type')).toBe('지출')
+    expect(renderPath().get('merchant')).toBe('')
+  })
+
   it.each(['date_desc', 'date_asc', 'abs_amount_desc', 'abs_amount_asc'])('서버 정렬 %s를 주소와 API에 적용한다', (sort) => {
     renderPage('/data/transactions?page=2')
     fireEvent.change(screen.getByLabelText('정렬'), { target: { value: sort } })

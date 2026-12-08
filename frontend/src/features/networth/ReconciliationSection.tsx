@@ -27,6 +27,11 @@ import {
 import { pairKey, transferPurposeLink, type SnapshotPair } from './pairs'
 import { NetWorthCard } from './NetWorthCard'
 
+/** Keep formatting local to display so evidence strings stay intact in the API. */
+function groupWonInText(text: string) {
+  return text.replace(/(?<![\d,.])\d{4,}(?=(?:\.\d+)?\s*원)/g, (digits) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ','))
+}
+
 interface EquationRowProps {
   sign: '=' | '+' | ''
   label: string
@@ -171,11 +176,10 @@ function ReconciliationSummary({ data, assetSnapshotCount }: {
             : <strong className="tnum">{formatSignedWon(items.unexplained_difference)}</strong>}</span>
           {withheld.length > 0 && <span className="text-warn">계산 보류 · {withheld.join(', ')}</span>}
           {items.investment_valuation_change_provisional && (
-            <span className="text-warn"><Badge variant="warn">잠정</Badge> 투자 평가 변동{items.investment_valuation_change_provisional_reason ? ` · ${items.investment_valuation_change_provisional_reason}` : ''}</span>
+            <span className="text-warn"><Badge variant="warn">잠정</Badge> 투자 평가 변동{items.investment_valuation_change_provisional_reason ? ` · ${groupWonInText(items.investment_valuation_change_provisional_reason)}` : ''}</span>
           )}
         </div>
       )}
-      {data.status_note && <p className="break-words text-caption text-text-muted">{data.status_note.replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>}
       {reasons.length > 0 ? (
         <ul aria-label="상태의 이유" className="list-inside list-disc space-y-0.5 text-caption text-text-secondary">
           {reasons.map((reason) => <li key={reason}>{reason}</li>)}
@@ -444,7 +448,10 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
   ) : null
 
   return (
-    <NetWorthCard title="순자산 대조" meta="두 자산 스냅샷 사이의 변동을 같은 구간의 거래와 대출·투자 스냅샷으로 설명합니다.">
+    <NetWorthCard title="순자산 대조" meta={<div className="space-y-1.5">
+      <p>두 자산 스냅샷 사이의 변동을 같은 구간의 거래와 대출·투자 스냅샷으로 설명합니다.</p>
+      {data?.status_note && <p>{groupWonInText(data.status_note).replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>}
+    </div>}>
       {picker ? (
         <label className="mb-3 flex flex-wrap items-center gap-2 text-caption text-text-muted">
           대조할 구간

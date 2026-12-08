@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   reconciliationError: null as Error | null,
   emergency: null as unknown,
   hasWrite: false,
+  negativeCompare: false,
   pairs: [] as Array<{ start_date: string; end_date: string } | null>,
   txParams: [] as unknown[],
 }))
@@ -72,9 +73,9 @@ vi.mock('../../hooks/useAssets', async (importOriginal) => ({
   useAssetSnapshotCompare: () =>
     query({
       comparison_mode: 'latest_available_vs_previous_available',
-      current: { snapshot_date: '2026-06-07', asset_total: '684000000', liability_total: '263000000', net_worth: '421000000' },
-      baseline: { snapshot_date: '2026-05-01', asset_total: '662000000', liability_total: '268000000', net_worth: '394000000' },
-      delta: { asset_total: '22000000', liability_total: '-5000000', net_worth: '27000000', asset_total_pct: 0.033, liability_total_pct: -0.018, net_worth_pct: 0.0685 },
+      current: { snapshot_date: '2026-06-07', asset_total: '684000000', liability_total: '263000000', net_worth: state.negativeCompare ? '-300000' : '421000000' },
+      baseline: { snapshot_date: '2026-05-01', asset_total: '662000000', liability_total: '268000000', net_worth: state.negativeCompare ? '-6800000' : '394000000' },
+      delta: { asset_total: '22000000', liability_total: '-5000000', net_worth: state.negativeCompare ? '6500000' : '27000000', asset_total_pct: 0.033, liability_total_pct: -0.018, net_worth_pct: state.negativeCompare ? -0.956 : 0.0685 },
       comparison_days: 37,
       is_partial: false,
       is_stale: false,
@@ -255,14 +256,14 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('상세가 닫혀 있어도 대조 보류·잠정·차이·기준일 불일치를 표시한다', () => {
     const data = reconciliationFixture('snapshot_dates_mismatched')
-    state.reconciliation = { ...data, items: { ...data.items!, investment_valuation_change_provisional: true, investment_valuation_change_provisional_reason: '합성 잠정 사유' } }
+    state.reconciliation = { ...data, items: { ...data.items!, investment_valuation_change_provisional: true, investment_valuation_change_provisional_reason: '합성 잠정 사유 350000원' } }
     renderPage()
     expect(screen.getByRole('button', { name: '대조 상세 보기' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('region', { name: '순자산 변동 대조식' })).not.toBeInTheDocument()
     expect(screen.getByText('기준일 불일치')).toBeVisible()
     const summary = screen.getByRole('group', { name: '순자산 대조 요약' })
     expect(summary).toHaveTextContent(/설명되지 않는 차이 계산 보류/)
-    expect(summary).toHaveTextContent(/잠정.*합성 잠정 사유/)
+    expect(summary).toHaveTextContent(/잠정.*합성 잠정 사유 350,000원/)
     expandReconciliation()
     expect(equation()).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '대조 상세 접기' }))
@@ -273,6 +274,20 @@ describe('NetWorthPage (재무상태)', () => {
     renderPage()
     expect(screen.getByRole('tablist', { name: '스냅샷 비교 모드' })).toBeInTheDocument()
     expect(screen.getByText(/2026-05-01 대비/)).toBeInTheDocument()
+  })
+
+  it('음수 기준 순자산의 개선은 양의 원화 증감만 보여준다', () => {
+    state.negativeCompare = true
+    try {
+      renderPage()
+      const kpis = screen.getByLabelText('자산·부채 핵심 지표')
+      const value = within(kpis).getByText('-₩30만')
+      expect(value.closest('section')).toHaveClass('border-t-expense')
+      expect(within(kpis).getByText('대비 +₩650만')).toBeVisible()
+      expect(within(kpis).queryByText(/95.6%/)).not.toBeInTheDocument()
+    } finally {
+      state.negativeCompare = false
+    }
   })
 
   it('신용점수와 대출·투자·보험 탭을 보이고 구간 주소를 유지한다', () => {
@@ -494,7 +509,8 @@ it('투자 평가 변동의 잠정 사유·서버 비중·대조 완료의 한�
   expect(screen.getByText('잠정')).toBeInTheDocument()
   expect(screen.getByText(/목적 미정 이체의 분류 후/)).toBeInTheDocument()
   expect(screen.getByText(/순자산 변동 절댓값 대비.*-123.4%/)).toBeInTheDocument()
-  expect(screen.getByText('합성 안내: 계산 완료가 차이의 해소를 뜻하지 않습니다.')).toBeInTheDocument()
+  expect(screen.queryByText('합성 안내: 계산 완료가 차이의 해소를 뜻하지 않습니다.')).not.toBeInTheDocument()
+  expectInfoTooltip(screen.getByRole('button', { name: '순자산 대조 설명' }), '합성 안내: 계산 완료가 차이의 해소를 뜻하지 않습니다.')
 })
 
 it('순자산 변동이 0이면 비중을 새로 계산하지 않고 보류 사유를 표시한다', () => {

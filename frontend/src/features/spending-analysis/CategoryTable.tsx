@@ -46,19 +46,21 @@ export function CategoryTable({ rows, selected, onSelect }: { rows: CategoryRow[
     { accessorKey: 'previousDelta', header: '전달比', cell: ({ row }) => delta(row.original.previousDelta) },
   ], [selected, onSelect])
   const table = useReactTable({ data: rows, columns, getRowId: (row) => row.category, state: { sorting }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel() })
-  return <Table>
-    <TableCaption>카테고리 비교</TableCaption>
-    <colgroup><col className="w-[22%]" /><col className="w-[12%]" /><col className="w-[19%]" /><col className="w-[13%]" /><col className="w-[17%]" /><col className="w-[17%]" /></colgroup>
-    <TableHeader>{table.getHeaderGroups().map((group) => <TableRow key={group.id}>{group.headers.map((header) => {
-      const sort = header.column.getIsSorted()
-      return <TableHead key={header.id} aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : 'none'}>
-        {header.column.getCanSort() ? <button type="button" onClick={header.column.getToggleSortingHandler()} className="rounded text-left focus-visible:ring-2 focus-visible:ring-ring">
-          {flexRender(header.column.columnDef.header, header.getContext())}<span aria-hidden="true"> {sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}</span>
-        </button> : flexRender(header.column.columnDef.header, header.getContext())}
-      </TableHead>
-    })}</TableRow>)}</TableHeader>
-    <TableBody>{table.getRowModel().rows.map((row) => <TableRow key={row.id} data-selected={selected === row.original.category} className="data-[selected=true]:bg-secondary">{row.getVisibleCells().map((cell) => (
-      <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
-    ))}</TableRow>)}</TableBody>
-  </Table>
+  return <div className="overflow-x-auto">
+    <Table className="min-w-[35rem]">
+      <TableCaption>카테고리 비교</TableCaption>
+      <colgroup><col className="w-[19%]" /><col className="w-[11%]" /><col className="w-[19%]" /><col className="w-[15%]" /><col className="w-[19%]" /><col className="w-[17%]" /></colgroup>
+      <TableHeader>{table.getHeaderGroups().map((group) => <TableRow key={group.id}>{group.headers.map((header) => {
+        const sort = header.column.getIsSorted()
+        return <TableHead key={header.id} className="whitespace-nowrap" aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : 'none'}>
+          {header.column.getCanSort() ? <button type="button" onClick={header.column.getToggleSortingHandler()} className="inline-flex items-center gap-0.5 whitespace-nowrap rounded text-left focus-visible:ring-2 focus-visible:ring-ring">
+            {flexRender(header.column.columnDef.header, header.getContext())}<span aria-hidden="true">{sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}</span>
+          </button> : flexRender(header.column.columnDef.header, header.getContext())}
+        </TableHead>
+      })}</TableRow>)}</TableHeader>
+      <TableBody>{table.getRowModel().rows.map((row) => <TableRow key={row.id} data-selected={selected === row.original.category} className="data-[selected=true]:bg-bg-selected">{row.getVisibleCells().map((cell) => (
+        <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+      ))}</TableRow>)}</TableBody>
+    </Table>
+  </div>
 }

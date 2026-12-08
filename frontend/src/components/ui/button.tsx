@@ -17,6 +17,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
   size?: keyof typeof sizes
 }>(({ asChild, variant = 'default', size = 'default', className, type = 'button', ...props }, ref) => {
   const Component = asChild ? Slot : 'button'
-  return <Component ref={ref} {...(!asChild && { type })} className={cn('inline-flex items-center justify-center gap-1.5 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50', variants[variant], sizes[size], className)} {...props} />
+  return <Component ref={ref} {...(!asChild && { type })} className={cn('inline-flex items-center justify-center gap-1.5 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:border-ui-border disabled:bg-muted disabled:text-muted-foreground', variants[variant], sizes[size], className)} {...props} />
 })
 Button.displayName = 'Button'

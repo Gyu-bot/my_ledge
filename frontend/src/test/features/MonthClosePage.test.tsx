@@ -193,7 +193,9 @@ describe('MonthClosePage — 월 결산', () => {
   it('순자산 직전 스냅샷 차이와 월 약정 부담의 근거를 표시한다', () => {
     renderPage()
     const kpis = screen.getByRole('region', { name: '핵심 지표' })
-    expect(within(kpis).getByText(/스냅샷 기준일 2026-07-31 · 직전 대비 \+₩60만/)).toBeInTheDocument()
+    expect(within(kpis).getByText(/스냅샷 기준일 2026-07-31 · 직전 대비/)).toHaveTextContent('+₩60만')
+    expect(within(kpis).getByText('+₩60만')).toHaveClass('text-income')
+    expect(within(kpis).getByText('대출·할부·정기 지급의 기록 합계')).toBeInTheDocument()
     expect(within(kpis).queryByText('기록된 진행 중 약정 기준')).not.toBeInTheDocument()
     expectInfoTooltip(within(kpis).getByRole('button', { name: '월 약정 부담 설명' }), '기록된 진행 중 약정 기준')
     expect(within(kpis).getByText(/미정 비중 11.8%/)).toBeInTheDocument()

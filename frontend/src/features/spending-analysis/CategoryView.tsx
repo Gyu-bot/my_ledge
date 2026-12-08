@@ -66,7 +66,7 @@ export function CategoryView({ basis, baseline, selected, observed, asOf, onSele
     ) : <CategoryTrend periods={periods} rows={rows} observed={observed} hasRefund={hasRefund} />}
     <WaterfallCard data={previous.data?.data} loading={previous.isLoading} error={previous.error} retry={() => void previous.refetch()} />
     {!cube.isLoading && !cube.error && !incomplete && <CategoryShare rows={current} total={total} observed={observed.has(period)} />}
-    <div className={selected !== null ? 'grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]' : ''}>
+    <div className={selected !== null ? 'grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]' : ''}>
       <TitledCard title="카테고리 비교" description="카테고리를 누르면 상세가 열립니다. 비교값을 제공하지 않는 항목은 ‘—’로 표시합니다.">
         <QueryMessage loading={median.isLoading} error={median.error} retry={() => void median.refetch()} />
         {incomplete && <p className="text-xs text-warn">집계가 잘려 표를 보류합니다.</p>}

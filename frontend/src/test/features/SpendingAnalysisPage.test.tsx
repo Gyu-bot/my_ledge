@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { SpendingAnalysisPage } from '../../features/spending-analysis/SpendingAnalysisPage'
+import { WaterfallCard } from '../../features/spending-analysis/WaterfallCard'
 import { waterfallSteps } from '../../features/spending-analysis/analysisModel'
 import type { MetricDataStatusResponse, SpendCubeQuery } from '../../types/metrics'
 import type { ReadContributionQuery, ReadContributionsResponse } from '../../types/readSurface'
@@ -128,8 +129,8 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('T074 spending analysis', () => {
   it.each([
-    ['total', 'exclude', '85,000원'], ['total', 'include', '99,000원'],
-    ['living', 'exclude', '45,000원'], ['living', 'include', '59,000원'],
+    ['total', 'exclude', '₩85,000'], ['total', 'include', '₩99,000'],
+    ['living', 'exclude', '₩45,000'], ['living', 'include', '₩59,000'],
   ] as const)('keeps the %s/%s basis across the cube, waterfall, sorted table and drilldown', (spend_scope, one_off, amount) => {
     renderPage(`/analysis?period=2026-07&spend_scope=${spend_scope}&one_off=${one_off}&category=`)
     const scope = { spend_scope, one_off }
@@ -145,7 +146,7 @@ describe('T074 spending analysis', () => {
     expect(waterfall).toHaveTextContent('기타')
     const amountNumber = Number(amount.replace(/[^0-9]/g, ''))
     const target = amountNumber + 40_000
-    expect(waterfall).toHaveTextContent(`선택월 ${target.toLocaleString('ko-KR')}원`)
+    expect(waterfall).toHaveTextContent(`선택월 ₩${target.toLocaleString('ko-KR')}`)
     const share = screen.getByRole('heading', { name: '선택월 카테고리 비중' }).closest('section')!
     const shareRows = within(share).getAllByRole('listitem')
     expect(shareRows.slice(-1)[0]).toHaveTextContent('기타')
@@ -168,7 +169,7 @@ describe('T074 spending analysis', () => {
     const url = new URLSearchParams(screen.getByTestId('analysis-url').textContent ?? '')
     expect(Object.fromEntries(url)).toMatchObject({ view: 'levers', one_off: 'only', spend_scope: 'living', baseline: 'previous_month', category: '식비' })
     expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('합성 구독')
-    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('123,456원')
+    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('₩123,456')
     expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).not.toHaveTextContent('789,000')
     expect(cubeCalls).toContainEqual(expect.objectContaining({ start_period: '2025-08', end_period: '2026-07', group_by: ['recurring_commitment_id'], commitment_kind: 'recurring', one_off: 'only', spend_scope: 'living' }))
     expect(screen.getByTestId('spending-reference')).toHaveTextContent('2026-07')
@@ -176,7 +177,9 @@ describe('T074 spending analysis', () => {
 
   it('keeps official flow values and the empty months while stating observed count', () => {
     renderPage('/analysis?view=flow&spend_scope=living&one_off=only')
-    expect(screen.getByRole('heading', { name: '최근 6개월 누적 잔여 (관측 3개월)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '최근 6개월 누적 잔여' }).closest('section')).toHaveTextContent('관측 3개월')
+    expect(screen.getByRole('heading', { name: '월평균 잔여' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '최근 마감월 잔여율' }).closest('section')).toHaveTextContent('2026년 7월')
     expectInfoTooltip(screen.getByRole('button', { name: '최근 12개 마감월 설명' }), '공식 잔여 금액에는 적용하지 않습니다')
     expect(screen.getByText(/자료 없음 ·/)).toHaveTextContent('2026년 5월')
     fireEvent.click(screen.getByRole('button', { name: '수입 vs 지출' }))
@@ -193,8 +196,18 @@ describe('T074 spending analysis', () => {
     renderPage()
     expect(screen.getByRole('button', { name: '비중 100%' })).toBeDisabled()
     expect(screen.getByRole('note')).toHaveTextContent('순환급(음수)')
-    expect(screen.getByRole('table', { name: '선택월 순액 순위' })).toHaveTextContent('−3,000원')
+    expect(screen.getByRole('table', { name: '선택월 순액 순위' })).toHaveTextContent('-₩3,000')
     expect(screen.queryByRole('heading', { name: '선택월 카테고리 비중' })).not.toBeInTheDocument()
+  })
+
+  it('zooms small deltas on a positive total and keeps the exact running balance', () => {
+    const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
+    render(<WaterfallCard data={{ ...data, baseline_total: 3_615_000, target_total: 3_640_000 }} retry={vi.fn()} />)
+    const chart = screen.getByRole('heading', { name: '전달 → 선택월 지출 변화' }).closest('section')
+    expect(chart).toHaveTextContent(/축 하단.*막대의 아랫부분은 생략/)
+    expect(chart).toHaveTextContent('전달 ₩3,615,000 +₩25,000 → 선택월 ₩3,640,000')
+    fireEvent.click(screen.getByText('워터폴 값 · 표로 보기'))
+    expect(screen.getByRole('table', { name: '워터폴 값' })).toHaveTextContent('선택월₩3,640,000₩3,640,000')
   })
 
   it('compares elapsed days and uses the server range for in-progress drilldown', () => {

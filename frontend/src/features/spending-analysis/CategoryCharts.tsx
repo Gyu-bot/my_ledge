@@ -16,7 +16,7 @@ const colorFor = (index: number) => SERIES_PALETTE[index % SERIES_PALETTE.length
 export function CategoryTrend({ periods, rows, observed, hasRefund }: { periods: string[]; rows: CategorySeries[]; observed: Set<string>; hasRefund: boolean }) {
   const [requestedMode, setMode] = useState<'amount' | 'share'>('amount')
   const mode = hasRefund ? 'amount' : requestedMode
-  const config: ChartConfig = Object.fromEntries(rows.map((row, index) => [`c${index}`, { label: categoryLabel(row.category), color: colorFor(index) }]))
+  const config: ChartConfig = Object.fromEntries(rows.map((row, index) => [`c${index}`, { label: categoryLabel(row.category), color: row.category === '기타' ? 'var(--ds-chart-other)' : colorFor(index) }]))
   const points = periods.map((period, periodIndex) => {
     const values = rows.map((row) => row.amounts[periodIndex])
     const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0)

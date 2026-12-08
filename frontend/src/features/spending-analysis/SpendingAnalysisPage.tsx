@@ -83,7 +83,7 @@ function AnalysisReviewCards({ period }: { period: string }) {
   const flow = useMonthlyFlow({ start_period: period, end_period: period })
   const month = flow.data?.items.find((item) => item.period === period) ?? null
   return <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
-    {flow.isLoading || flow.error ? <TitledCard title="기존 할부 회차를 뺀 지출"><QueryMessage loading={flow.isLoading} error={flow.error} retry={() => void flow.refetch()} /></TitledCard> : <NewPurchaseCard key={period} month={month} />}
+    {flow.isLoading || flow.error ? <TitledCard title="기존 할부 회차를 뺀 지출" className="self-start"><QueryMessage loading={flow.isLoading} error={flow.error} retry={() => void flow.refetch()} /></TitledCard> : <NewPurchaseCard key={period} month={month} />}
     <ReviewItemsCard period={period} />
   </div>
 }

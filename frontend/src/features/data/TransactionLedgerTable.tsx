@@ -10,7 +10,7 @@ import { categoryText } from '../classification/labels'
 
 const desktopColumn: Record<string, string> = {
   select: 'w-8',
-  date: 'hidden w-24 lg:table-cell',
+  date: 'hidden w-28 whitespace-nowrap lg:table-cell',
   category: 'hidden lg:table-cell',
   type: 'hidden w-14 lg:table-cell',
   status: 'hidden w-32 lg:table-cell',
@@ -50,7 +50,7 @@ export function TransactionLedgerTable({
       />,
       cell: ({ row }) => <Checkbox aria-label={`${merchantText(row.original)} 선택`} checked={row.getIsSelected()} disabled={disabled} onClick={(event) => event.stopPropagation()} onCheckedChange={(value) => row.toggleSelected(value === true)} />,
     },
-    { id: 'date', accessorKey: 'date', header: '날짜', cell: ({ row }) => <time dateTime={row.original.date}>{row.original.date}</time> },
+    { id: 'date', accessorKey: 'date', header: '날짜', cell: ({ row }) => <time className="tnum whitespace-nowrap" dateTime={row.original.date}>{row.original.date}</time> },
     {
       id: 'merchant',
       accessorKey: 'merchant',
@@ -64,7 +64,7 @@ export function TransactionLedgerTable({
             {merchantText(transaction)}
           </button>
           <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere] lg:hidden">
-            <time dateTime={transaction.date}>{transaction.date}</time> · {transaction.type} · {categoryText(transaction.effective_category_major, transaction.effective_category_minor)} · {transactionStatus(transaction)}{transaction.one_off_event_id != null ? ' · 일회성' : ''}
+            <time className="tnum whitespace-nowrap" dateTime={transaction.date}>{transaction.date}</time> · {transaction.type} · {categoryText(transaction.effective_category_major, transaction.effective_category_minor)} · {transactionStatus(transaction)}{transaction.one_off_event_id != null ? ' · 일회성' : ''}
           </p>
         </>
       ),
@@ -74,8 +74,8 @@ export function TransactionLedgerTable({
     {
       id: 'status', header: '상태', cell: ({ row: { original: tx } }) => (
         <span className="flex flex-wrap gap-1">
-          <Badge variant={tx.is_deleted ? 'warn' : tx.is_edited ? 'accent' : 'default'}>{transactionStatus(tx)}</Badge>
-          {tx.one_off_event_id != null && <Badge variant="outline">일회성</Badge>}
+          <Badge variant={tx.is_deleted ? 'warn' : tx.is_edited ? 'accent' : 'outline'} className={cn(!tx.is_deleted && !tx.is_edited && 'text-text-muted')}>{transactionStatus(tx)}</Badge>
+          {tx.one_off_event_id != null && <Badge variant="outline" className="border-transfer-border bg-transfer-bg text-transfer">일회성</Badge>}
         </span>
       ),
     },
@@ -110,7 +110,7 @@ export function TransactionLedgerTable({
       <TableBody>
         {table.getRowModel().rows.map((row) => (
           <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}
-            className="cursor-pointer hover:bg-secondary/60 data-[state=selected]:bg-secondary"
+            className="cursor-pointer hover:bg-secondary/60 data-[state=selected]:bg-bg-selected"
             onClick={(event) => onOpen(row.original.id, event.currentTarget.querySelector<HTMLButtonElement>('[data-transaction-edit]') ?? undefined)}>
             {row.getVisibleCells().map((cell) => (
               <TableCell key={cell.id}

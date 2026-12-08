@@ -265,7 +265,7 @@ export function ImportPage() {
                 <p className="text-caption text-text-muted">업로드 되돌리기와 자료 초기화는 장부를 크게 바꿉니다. 평소 가져오기에는 필요 없습니다.</p>
               </div>
             </div>
-            <Button variant="secondary" aria-expanded={dangerOpen} aria-controls="danger-actions" onClick={() => setDangerOpen((open) => !open)}>
+            <Button variant="outline" className="border-expense-border text-expense hover:bg-expense-bg" aria-expanded={dangerOpen} aria-controls="danger-actions" onClick={() => setDangerOpen((open) => !open)}>
               {dangerOpen ? '위험한 작업 닫기' : '위험한 작업 열기'}
             </Button>
           </div>

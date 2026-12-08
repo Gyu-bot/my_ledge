@@ -17,8 +17,8 @@ export function CardDescription({ className, ...props }: HTMLAttributes<HTMLPara
 export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('min-w-0 p-4', className)} {...props} />
 }
-export function TitledCard({ title, description, summary, children }: { title: string; description?: ReactNode; summary?: ReactNode; children: ReactNode }) {
-  return <Card>
+export function TitledCard({ title, description, summary, children, className }: { title: string; description?: ReactNode; summary?: ReactNode; children: ReactNode; className?: string }) {
+  return <Card className={className}>
     <CardHeader>
       <div className="flex items-center gap-1"><CardTitle>{title}</CardTitle><InfoTooltip label={title} content={description} /></div>
       {summary != null && <CardDescription>{summary}</CardDescription>}
