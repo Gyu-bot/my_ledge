@@ -19,6 +19,7 @@ from app.schemas.metrics import (
     MonthlyFlowResponse,
     SpendCubeDimension,
     SpendCubeResponse,
+    SpendScope,
 )
 from app.schemas.nature_axes import ExpenseAdjustabilitySource
 from app.services.comparison_service import (
@@ -76,6 +77,8 @@ async def get_metrics_spend_cube(
     adjustability: str | None = Query(default=None, max_length=20),
     adjustability_source: ExpenseAdjustabilitySource | None = Query(default=None),
     flow_row: str | None = Query(default=None, max_length=40),
+    one_off: OneOffMode = Query(default="include"),
+    spend_scope: SpendScope = Query(default="total"),
     limit: int = Query(default=200, ge=1, le=2000),
     db_session: AsyncSession = Depends(get_db_session),
 ) -> SpendCubeResponse:
@@ -107,6 +110,8 @@ async def get_metrics_spend_cube(
         group_by=dimensions,
         filters=filters,
         limit=limit,
+        one_off=one_off,
+        spend_scope=spend_scope,
     )
 
 
@@ -160,11 +165,12 @@ async def get_metrics_change_contributions(
     ),
     adjustability: ComparisonAdjustabilityView = Query(default="all"),
     one_off: OneOffMode = Query(default="exclude"),
+    spend_scope: SpendScope = Query(default="total"),
     level: ComparisonLevel = Query(default="category"),
     category: str | None = Query(
         default=None,
         max_length=50,
-        description="이 카테고리(대분류, 빈 값은 '미분류') 안으로 좁힌다.",
+        description="이 카테고리(대분류, 빈 값은 '') 안으로 좁힌다.",
     ),
     limit: int = Query(default=100, ge=1, le=1000),
     db_session: AsyncSession = Depends(get_db_session),
@@ -178,4 +184,5 @@ async def get_metrics_change_contributions(
         limit=limit,
         baseline=baseline,
         one_off=one_off,
+        spend_scope=spend_scope,
     )

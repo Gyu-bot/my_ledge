@@ -16,7 +16,9 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.transaction import Transaction
 from app.models.transfer_purpose import TransferPurposeOverride, TransferPurposeRule
+from app.schemas.bulk_transaction_edit import BulkTransactionEditResponse
 from app.schemas.transfer_purpose import (
+    BulkTransferPurposeRequest,
     TransferPurposeListResponse,
     TransferPurposeResponse,
     TransferPurposeRuleCreateRequest,
@@ -24,6 +26,10 @@ from app.schemas.transfer_purpose import (
     TransferPurposeRuleResponse,
     TransferPurposeRuleUpdateRequest,
     check_rule_scope,
+)
+from app.services.bulk_transaction_edit_service import (
+    bulk_transaction_edit,
+    lock_transaction_rows,
 )
 from app.services.metric_views import METRIC_CURRENCY, TRANSFER, TRANSFER_PURPOSE_VIEW
 
@@ -44,9 +50,43 @@ async def _transaction_or_404(
     return transaction
 
 
+async def bulk_set_transfer_purpose(
+    db_session: AsyncSession, payload: BulkTransferPurposeRequest
+) -> BulkTransactionEditResponse:
+    ids = payload.transaction_ids
+    purpose = payload.purpose
+    changed_count = 0
+    async with bulk_transaction_edit(db_session, ids, required_type=TRANSFER):
+        overrides = {
+            row.transaction_id: row
+            for row in await db_session.scalars(
+                select(TransferPurposeOverride).where(
+                    TransferPurposeOverride.transaction_id.in_(ids)
+                )
+            )
+        }
+        for tx_id in ids:
+            override = overrides.get(tx_id)
+            if purpose is None:
+                if override is None:
+                    continue
+                await db_session.delete(override)
+            elif override is None:
+                db_session.add(
+                    TransferPurposeOverride(transaction_id=tx_id, purpose=purpose)
+                )
+            elif override.purpose == purpose:
+                continue
+            else:
+                override.purpose = purpose
+            changed_count += 1
+    return BulkTransactionEditResponse(transaction_ids=ids, changed_count=changed_count)
+
+
 async def set_transfer_purpose(
     db_session: AsyncSession, transaction_id: int, purpose: str
 ) -> TransferPurposeResponse:
+    await lock_transaction_rows(db_session, [transaction_id])
     transaction = await _transaction_or_404(db_session, transaction_id)
     if transaction.type != TRANSFER:
         raise HTTPException(
@@ -65,6 +105,7 @@ async def set_transfer_purpose(
 async def clear_transfer_purpose(
     db_session: AsyncSession, transaction_id: int
 ) -> TransferPurposeResponse:
+    await lock_transaction_rows(db_session, [transaction_id])
     await _transaction_or_404(db_session, transaction_id)
     override = await db_session.get(TransferPurposeOverride, transaction_id)
     if override is not None:

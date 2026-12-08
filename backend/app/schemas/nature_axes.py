@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.bulk_transaction_edit import BulkTransactionEditRequest
+
 AdjustabilityValue = Literal["protected", "adjustable"]
 ResolvedAdjustability = Literal[
     "protected", "adjustable", "undecided", "not_applicable"
@@ -230,6 +232,12 @@ class RecurringCommitmentListResponse(BaseModel):
 
 class TransactionAdjustabilityRequest(BaseModel):
     adjustability: AdjustabilityValue
+
+
+class BulkTransactionAdjustabilityRequest(BulkTransactionEditRequest):
+    adjustability: AdjustabilityValue | None = Field(
+        description="Null clears only the transaction-level adjustability."
+    )
 
 
 class RecurringMembershipBulkRequest(BaseModel):

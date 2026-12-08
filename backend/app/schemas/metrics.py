@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 from app.schemas.nature_axes import ExpenseAdjustabilitySource
 
 MonthStatus = Literal["closed", "in_progress"]
+OneOffMode = Literal["include", "exclude", "only"]
+SpendScope = Literal["total", "living"]
 # One per-month data-coverage rule shared by /read/data-status (period
 # states), the comparison contract (target month) and the month projection.
 # It sits next to the calendar status (closed / in_progress) and never claims
@@ -237,7 +239,10 @@ class SpendCubeRow(BaseModel):
 class SpendCubeResponse(BaseModel):
     contract: MetricContract
     group_by: list[SpendCubeDimension]
+    one_off: OneOffMode = "include"
+    spend_scope: SpendScope = "total"
     total_amount: int
+    total_group_count: int = Field(description="Number of groups before limit.")
     rows: list[SpendCubeRow]
 
 

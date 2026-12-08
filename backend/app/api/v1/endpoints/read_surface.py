@@ -24,7 +24,8 @@ from app.schemas.comparison import (
     ComparisonLevel,
     OneOffMode,
 )
-from app.schemas.metrics import SpendCubeDimension
+from app.schemas.hygiene_summary import ReadHygieneSummaryResponse
+from app.schemas.metrics import SpendCubeDimension, SpendScope
 from app.schemas.nature_axes import ExpenseAdjustabilitySource
 from app.schemas.read_surface import (
     CommitmentStatusFilter,
@@ -47,6 +48,7 @@ from app.schemas.read_surface import (
     SpendCubePaymentForm,
 )
 from app.services.read_commitments_service import read_commitments
+from app.services.hygiene_summary_service import read_hygiene_summary
 from app.services.read_review_items_service import read_review_items
 from app.services.read_surface_index import build_index
 from app.services.read_surface_service import (
@@ -151,6 +153,8 @@ async def get_read_spend_cube(
     adjustability: SpendCubeAdjustability | None = Query(default=None),
     adjustability_source: ExpenseAdjustabilitySource | None = Query(default=None),
     flow_row: SpendCubeFlowRow | None = Query(default=None),
+    one_off: OneOffMode = Query(default="include"),
+    spend_scope: SpendScope = Query(default="total"),
     limit: int = Query(default=200, ge=1, le=2000),
     db_session: AsyncSession = Depends(get_db_session),
 ) -> ReadSpendCubeResponse | JSONResponse:
@@ -189,6 +193,8 @@ async def get_read_spend_cube(
             group_by=dimensions,
             filters=filters,
             limit=limit,
+            one_off=one_off,
+            spend_scope=spend_scope,
         ),
     )
 
@@ -233,6 +239,7 @@ async def get_read_contributions(
         description=BASELINE_DESCRIPTION,
     ),
     one_off: OneOffMode = Query(default="exclude"),
+    spend_scope: SpendScope = Query(default="total"),
     lists: ContributionLists = Query(
         default="both",
         description=(
@@ -255,6 +262,7 @@ async def get_read_contributions(
             baseline=baseline,
             lists=lists,
             one_off=one_off,
+            spend_scope=spend_scope,
         ),
     )
 
@@ -333,6 +341,19 @@ async def get_read_data_status(
     db_session: AsyncSession = Depends(get_db_session),
 ) -> ReadDataStatusResponse | JSONResponse:
     return await _guard("data_status", db_session, lambda: read_data_status(db_session))
+
+
+@router.get(
+    "/hygiene-summary",
+    response_model=ReadHygieneSummaryResponse,
+    responses=_ERROR_RESPONSES,
+)
+async def get_read_hygiene_summary(
+    db_session: AsyncSession = Depends(get_db_session),
+) -> ReadHygieneSummaryResponse | JSONResponse:
+    return await _guard(
+        "hygiene_summary", db_session, lambda: read_hygiene_summary(db_session)
+    )
 
 
 @router.get(

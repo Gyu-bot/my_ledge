@@ -23,9 +23,15 @@ from app.models.nature_axes import (
 )
 from app.models.one_off_event import OneOffEventMember
 from app.models.transaction import Transaction
+from app.schemas.bulk_transaction_edit import BulkTransactionEditResponse
+from app.services.bulk_transaction_edit_service import (
+    bulk_transaction_edit,
+    lock_transaction_rows,
+)
 from app.services.recurring_configuration_lock import lock_recurring_configuration
 from app.services.upload_rollback_service import lock as lock_upload_rollback
 from app.schemas.nature_axes import (
+    BulkTransactionAdjustabilityRequest,
     CategoryAdjustabilityDefaultListResponse,
     CategoryAdjustabilityDefaultRequest,
     CategoryAdjustabilityDefaultResponse,
@@ -727,17 +733,6 @@ async def _membership_write(db_session: AsyncSession):
         raise
 
 
-async def _lock_transactions(db_session: AsyncSession, ids: list[int]) -> None:
-    # Loan/installment writers also lock these transaction rows. Read links in
-    # a subsequent statement so a writer that just released its lock is visible.
-    await db_session.execute(
-        select(Transaction.id)
-        .where(Transaction.id.in_(ids))
-        .order_by(Transaction.id)
-        .with_for_update()
-    )
-
-
 def _reject_memberships(rejected: list[MembershipRejection]) -> None:
     if rejected:
         raise HTTPException(
@@ -825,7 +820,7 @@ async def edit_commitment_members(
 ) -> None:
     async with _membership_write(db_session):
         await _commitment_or_404(db_session, commitment_id)
-        await _lock_transactions(db_session, ids)
+        await lock_transaction_rows(db_session, ids)
         matches = await _validate_memberships(
             db_session, ids, action=action, commitment_id=commitment_id
         )
@@ -858,7 +853,7 @@ async def set_transaction_membership(
     async with _membership_write(db_session):
         if payload.commitment_id is not None:
             await _commitment_or_404(db_session, payload.commitment_id)
-        await _lock_transactions(db_session, [transaction_id])
+        await lock_transaction_rows(db_session, [transaction_id])
         await _validate_memberships(db_session, [transaction_id])
         override = await db_session.get(TransactionNatureOverride, transaction_id)
         await _store_membership(
@@ -877,10 +872,60 @@ async def _transaction_or_404(
     return transaction
 
 
+async def bulk_set_transaction_adjustability(
+    db_session: AsyncSession, payload: BulkTransactionAdjustabilityRequest
+) -> BulkTransactionEditResponse:
+    ids = payload.transaction_ids
+    adjustability = payload.adjustability
+    changed_count = 0
+    async with bulk_transaction_edit(db_session, ids, required_type=EXPENSE):
+        overrides = {
+            row.transaction_id: row
+            for row in await db_session.scalars(
+                select(TransactionNatureOverride).where(
+                    TransactionNatureOverride.transaction_id.in_(ids)
+                )
+            )
+        }
+        for tx_id in ids:
+            override = overrides.get(tx_id)
+            if adjustability is None:
+                if override is None:
+                    continue
+                if override.adjustability is None:
+                    if not _is_empty(override):
+                        continue
+                    await _store_or_drop(db_session, override)
+                    changed_count += 1
+                    continue
+                override.adjustability = None
+            else:
+                if override is None:
+                    override = TransactionNatureOverride(
+                        transaction_id=tx_id,
+                        excluded_from_commitments=False,
+                        installment_link_unconfirmed=False,
+                    )
+                elif (
+                    override.adjustability == adjustability
+                    and not override.necessity_conflict
+                    and override.source == "user"
+                ):
+                    continue
+                override.adjustability = adjustability
+                override.necessity_conflict = False
+                override.source = "user"
+            await _store_or_drop(db_session, override)
+            changed_count += 1
+    return BulkTransactionEditResponse(transaction_ids=ids, changed_count=changed_count)
+
+
 async def set_transaction_adjustability(
     db_session: AsyncSession, transaction_id: int, adjustability: str
 ) -> TransactionNatureResponse:
-    await _lock_transactions(db_session, [transaction_id])
+    await lock_upload_rollback(db_session)
+    await lock_recurring_configuration(db_session)
+    await lock_transaction_rows(db_session, [transaction_id])
     transaction = await _transaction_or_404(db_session, transaction_id)
     if transaction.type != EXPENSE:
         raise HTTPException(
@@ -905,7 +950,9 @@ async def set_transaction_adjustability(
 async def clear_transaction_adjustability(
     db_session: AsyncSession, transaction_id: int
 ) -> TransactionNatureResponse:
-    await _lock_transactions(db_session, [transaction_id])
+    await lock_upload_rollback(db_session)
+    await lock_recurring_configuration(db_session)
+    await lock_transaction_rows(db_session, [transaction_id])
     await _transaction_or_404(db_session, transaction_id)
     override = await db_session.get(TransactionNatureOverride, transaction_id)
     if override is not None:

@@ -7,7 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db_session
 from app.core.security import require_api_key
+from app.schemas.bulk_transaction_edit import (
+    BulkTransactionEditErrorResponse,
+    BulkTransactionEditResponse,
+)
 from app.schemas.transfer_purpose import (
+    BulkTransferPurposeRequest,
     ResolvedTransferPurpose,
     TransferPurposeListResponse,
     TransferPurposeRequest,
@@ -37,6 +42,18 @@ async def get_transfers(
         purpose=purpose,
         limit=limit,
     )
+
+
+@router.put(
+    "/transactions/bulk",
+    response_model=BulkTransactionEditResponse,
+    responses={422: {"model": BulkTransactionEditErrorResponse}},
+)
+async def put_bulk_transfer_purpose(
+    payload: BulkTransferPurposeRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> BulkTransactionEditResponse:
+    return await service.bulk_set_transfer_purpose(db_session, payload)
 
 
 @router.get("/transactions/{transaction_id}", response_model=TransferPurposeResponse)

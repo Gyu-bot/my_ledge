@@ -41,9 +41,11 @@ from app.schemas.metrics import (
     MonthDataCoverageReason,
     MonthlyFlowMonth,
     MonthStatus,
+    OneOffMode,
     SnapshotAsOf,
     SpendCubeDimension,
     SpendCubeRow,
+    SpendScope,
 )
 
 READ_SURFACE_VERSION = "read_surface.v1"
@@ -344,6 +346,8 @@ class ReadMonthlyFlowResponse(ReadEnvelope):
 class ReadSpendCubeData(BaseModel):
     group_by: list[SpendCubeDimension]
     filters: dict[str, str]
+    one_off: OneOffMode = "include"
+    spend_scope: SpendScope = "total"
     total_amount: int
     row_count: int
     truncated: bool = Field(
@@ -401,6 +405,7 @@ class ReadContributionsData(BaseModel):
     one_off: OneOffContributionReference
     comparison: ComparisonBasis
     adjustability: str
+    spend_scope: SpendScope = "total"
     level: str
     category: str | None
     ordering: str

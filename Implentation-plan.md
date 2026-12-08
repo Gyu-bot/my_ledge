@@ -275,7 +275,7 @@ T062의 월 환산 참고는 T057 대분류 기여 목록과 별도로 대상 �
 
 - **쉽게 말하면**: 새 대시보드의 차트와 정리 기능이 숫자를 틀림없이, 그리고 빠르게 보여줄 수 있도록 서버 API 4가지를 보강한다. DB 스키마 변경이나 엑셀 업로드 규칙 변경은 없다.
 - 우선순위: P1
-- 상태: 계획됨 — 설계 확정, 다음 세션에서 `T074`·`T075`와 묶어 구현
+- 상태: 완료 (`gpt-6.2-sol` 구현 · `gpt-6.2-astra` 1차 검토 및 최종 종합 검토·수정 통과)
 - 선행 조건: `T072` (완료)
 - 범위:
   1. **차트·원인 분석의 기준 통일**:
@@ -293,13 +293,13 @@ T062의 월 환산 참고는 T057 대분류 기여 목록과 별도로 대상 �
      - 큰 금액 순 정렬(`sort=date_desc|date_asc|abs_amount_desc|abs_amount_asc`)과 정확한 `merchant`·`category_minor` 필터를 추가한다. 흐름 줄 조건이 있으면 **단일 `EXISTS`**로 같은 줄에 맞춰 차트 칸과 거래 목록이 100% 일치하게 한다.
 - 하지 않을 것: DB 마이그레이션, `/upload/*` 계약 변경, `/read/hygiene-summary`에서 무거운 후보 탐색 실행, 자동 분류·추천.
 - 완료 기준:
-  - [ ] 두 큐브에서 `include = exclude + only`, `include = total_outflow`, `exclude = ongoing_outflow`, `living = living_spend`, `living + exclude = ongoing_living_spend`가 성립한다.
-  - [ ] 마감월 큐브 카테고리 합과 같은 조건의 기여 분석 `target_amount`가 일치한다.
-  - [ ] `/read/hygiene-summary`의 각 건수·금액이 대응 정리 화면의 실제 전체 건수·금액과 일치하며 `/read/index`에 등록된다.
-  - [ ] 일괄 쓰기 2종이 부적격 1건 포함 시 전체 0건 반영, `null` 해제 시 기존 소속·플래그 보존, 동일 값 재요청 시 지문 불변, PostgreSQL 업로드 잠금을 통과한다.
-  - [ ] `abs_amount_desc`가 지출 음수 부호와 무관하게 큰 지출부터 정렬하고, 동일 흐름 줄 드릴다운이 큐브 칸 거래 집합과 일치한다.
-  - [ ] 계약 문서(`docs/backend-api-ssot.md`, `docs/backend-api-and-metrics-reference.md`, `docs/agents/canonical-read-surface-reference.md`)가 함께 갱신된다.
-- 검증: 합성 SQLite + 격리 PostgreSQL 회귀 테스트, 기존 `/upload/*` 테스트 무수정 통과, ruff check/format.
+  - [x] 두 큐브에서 `include = exclude + only`, `include = total_outflow`, `exclude = ongoing_outflow`, `living = living_spend`, `living + exclude = ongoing_living_spend`가 성립한다.
+  - [x] 마감월 큐브 카테고리 합과 같은 조건의 기여 분석 `target_amount`가 일치한다.
+  - [x] `/read/hygiene-summary`의 각 건수·금액이 대응 정리 화면의 대상 기준과 일치하며 `/read/index`에 등록된다. 할부는 저장된 미확인 표식이 있는 미연결 거래만 세고, 추천 후보·환불 배분 줄은 세지 않는다.
+  - [x] 일괄 쓰기 2종이 부적격 1건 포함 시 전체 0건 반영, `null` 해제 시 기존 소속·플래그 보존, 동일 값 재요청 시 지문 불변, PostgreSQL 업로드 잠금을 통과한다.
+  - [x] `abs_amount_desc`가 지출 음수 부호와 무관하게 큰 지출부터 정렬하고, 동일 흐름 줄 드릴다운이 큐브 칸 거래 집합과 일치한다.
+  - [x] 계약 문서(`docs/backend-api-ssot.md`, `docs/backend-api-and-metrics-reference.md`, `docs/agents/canonical-read-surface-reference.md`)가 함께 갱신된다.
+- 검증: Ruff 검사·포맷 통과. 합성 SQLite(92건 통과) 및 격리 PostgreSQL 컨테이너 회귀(24건 통과: 큐브/기여 빈 대분류 vs 실제 `미분류` 분리, `/read/spend-cube` 필터 연동 미정 사유 월, `/installment-transaction-links?unconfirmed_only=true` 직접 일치, `INT32_MIN` 오버플로 방지, 정기 결제 삭제·일괄 조정 가능성 동시 잠금 직렬화, 빈 override 정리·원장 지문 불변). 기존 `/upload/*` 계약·테스트 및 DB 마이그레이션 무수정.
 
 ##### 작업 T074. 새 대시보드 1차: `shadcn/ui` 기반 · 지출 분석 3개 보기 · 통합 우측 편집창
 

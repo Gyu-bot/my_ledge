@@ -15,7 +15,9 @@ from app.schemas.metrics import (
     MonthDataCoverage,
     MonthDataCoverageReason,
     MonthStatus,
+    SpendScope,
 )
+from app.schemas.metrics import OneOffMode as OneOffMode
 
 ComparisonAdjustabilityView = Literal["all", "protected", "adjustable"]
 ComparisonLevel = Literal["category", "merchant"]
@@ -242,9 +244,6 @@ class TwelveMonthWindowBasis(BaseModel):
     ) = None
 
 
-OneOffMode = Literal["exclude", "include"]
-
-
 class OneOffContributionItem(BaseModel):
     event_id: int
     name: str
@@ -262,6 +261,7 @@ class ContributionResponse(BaseModel):
     contract: MetricContract
     comparison: ComparisonBasis
     adjustability: ComparisonAdjustabilityView
+    spend_scope: SpendScope = "total"
     level: ComparisonLevel
     category: str | None = None
     ordering: Literal["abs_change_amount_desc"] = "abs_change_amount_desc"

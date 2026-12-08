@@ -100,13 +100,16 @@ def build_index() -> ReadSurfaceIndexResponse:
                     "adjustability",
                     "adjustability_source",
                     "flow_row",
+                    "one_off",
+                    "spend_scope",
                     "limit",
                 ],
                 notes=(
                     "할부 회차를 뺀 지출은 group_by=commitment_kind로 할부 줄을 따로 보거나 "
                     "월 흐름표의 total_outflow − committed_installment_total로 읽는다. "
                     "조정 가능성 출처는 group_by=adjustability_source 또는 "
-                    "adjustability_source=category_commitment로 읽는다."
+                    "adjustability_source=category_commitment로 읽는다. "
+                    "기본은 일회성 포함·총지급이며 living은 대출 줄을 제외한다."
                 ),
             ),
             entry(
@@ -132,6 +135,7 @@ def build_index() -> ReadSurfaceIndexResponse:
                     "baseline",
                     "lists",
                     "one_off",
+                    "spend_scope",
                 ],
             ),
             ReadSurfaceEntry(
@@ -231,6 +235,18 @@ def build_index() -> ReadSurfaceIndexResponse:
                 path=f"{READ_PREFIX}/data-status",
                 questions=["Q6"],
                 definition="data_status.v1",
+            ),
+            ReadSurfaceEntry(
+                key="hygiene_summary",
+                name="정리할 항목",
+                path=f"{READ_PREFIX}/hygiene-summary",
+                response_field="data.items",
+                questions=["Q6"],
+                definition="hygiene_summary.v1",
+                availability="live",
+                availability_label=live,
+                provided_by="T073",
+                notes="정리 화면별 건수·금액·기준일·경로. 항목 간 합계나 후보 탐색 없음.",
             ),
             ReadSurfaceEntry(
                 key="month_end_projection",

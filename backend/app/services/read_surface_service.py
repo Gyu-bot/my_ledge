@@ -22,8 +22,13 @@ from app.schemas.metrics import (
     MetricAsOf,
     MetricContract,
     MetricInclusion,
+    SpendScope,
 )
-from app.schemas.comparison import ContributionItem, OneOffMode
+from app.schemas.comparison import (
+    ComparisonAdjustabilityView,
+    ContributionItem,
+    OneOffMode,
+)
 from app.schemas.read_surface import (
     ADJUSTABILITY_LABELS,
     ADJUSTABILITY_SOURCE_LABELS,
@@ -64,17 +69,20 @@ from app.schemas.read_surface import (
 )
 from app.services.comparison_service import (
     FLOW_MEASURES,
+    contribution_line_conditions,
     get_change_contributions,
     get_monthly_flow_comparison,
 )
 from app.services.one_off_event_service import list_events
 from app.services.metric_views import EXPENSE, FLOW_LINES_VIEW, flow_summary_columns
 from app.services.metrics_service import (
-    count_spend_cube_groups,
+    ONE_OFF_MODE_LABELS,
+    SPEND_SCOPE_LABELS,
     get_metric_data_status,
     get_monthly_flow,
     get_spend_cube,
     load_as_of,
+    line_date_filters,
     month_data_coverage,
     build_flow_contract,
     period_filters,
@@ -378,6 +386,7 @@ def resolve_status(
     classification: ReadClassificationState | None,
     non_krw_count: int = 0,
     extra_incomplete: list[ReadStatusReason] | None = None,
+    undecided_periods: list[str] | None = None,
 ) -> tuple[str, list[ReadStatusReason]]:
     """Single status for a response plus every reason that applies.
 
@@ -410,7 +419,9 @@ def resolve_status(
         reasons.append(
             _reason(
                 "adjustability_undecided",
-                [
+                undecided_periods
+                if undecided_periods is not None
+                else [
                     p.period
                     for p in (scope.periods if scope else [])
                     if p.adjustability_undecided_transaction_count
@@ -502,6 +513,13 @@ def axis_labels() -> dict[str, str]:
             f"commitment_kind.{key}": value
             for key, value in COMMITMENT_KIND_LABELS.items()
         },
+    }
+
+
+def spend_basis_labels() -> dict[str, str]:
+    return {
+        **{f"one_off.{key}": label for key, label in ONE_OFF_MODE_LABELS.items()},
+        **{f"spend_scope.{key}": label for key, label in SPEND_SCOPE_LABELS.items()},
     }
 
 
@@ -597,6 +615,8 @@ async def read_spend_cube(
     group_by: list[str],
     filters: dict[str, str],
     limit: int,
+    one_off: OneOffMode = "include",
+    spend_scope: SpendScope = "total",
 ) -> ReadSpendCubeResponse:
     cube = await get_spend_cube(
         db_session,
@@ -605,15 +625,11 @@ async def read_spend_cube(
         group_by=group_by,
         filters=filters,
         limit=limit,
+        one_off=one_off,
+        spend_scope=spend_scope,
     )
     rows = cube.rows
-    total_group_count = await count_spend_cube_groups(
-        db_session,
-        start_period=start_period,
-        end_period=end_period,
-        group_by=group_by,
-        filters=filters,
-    )
+    total_group_count = cube.total_group_count
     as_of = cube.contract.as_of
     scope = build_period_scope(
         as_of=as_of,
@@ -623,21 +639,39 @@ async def read_spend_cube(
         start_period=start_period,
         end_period=end_period,
     )
+    cube_conditions = spend_cube_line_conditions(
+        start_period=start_period,
+        end_period=end_period,
+        filters=filters,
+        one_off=one_off,
+        spend_scope=spend_scope,
+    )
     classification = classification_from_completeness(
         int(cube.contract.adjustability_undecided_total or 0),
         cube.total_amount,
-        await load_completeness(
-            db_session,
-            spend_cube_line_conditions(
-                start_period=start_period, end_period=end_period, filters=filters
-            ),
-        ),
+        await load_completeness(db_session, cube_conditions),
     )
+    undecided_periods: list[str] | None = None
+    if not classification.complete:
+        lines = FLOW_LINES_VIEW
+        undecided_periods = list(
+            await db_session.scalars(
+                select(lines.c.period)
+                .where(
+                    lines.c.type == EXPENSE,
+                    lines.c.adjustability == "undecided",
+                    *cube_conditions,
+                )
+                .distinct()
+                .order_by(lines.c.period.asc())
+            )
+        )
     state, reasons = resolve_status(
         as_of=as_of,
         scope=scope,
         classification=classification,
         non_krw_count=cube.contract.non_krw_transaction_count,
+        undecided_periods=undecided_periods,
     )
     return ReadSpendCubeResponse(
         surface="spend_cube",
@@ -654,13 +688,15 @@ async def read_spend_cube(
             [
                 *FLOW_ASSUMPTIONS,
                 "같은 거래처라도 카테고리가 다르면 다른 칸으로 센다.",
-                "필터는 값이 정확히 같은 칸만 고른다. 미분류 카테고리는 빈 문자열이다.",
+                "필터는 값이 정확히 같은 칸만 고른다. 빈 카테고리는 빈 문자열을 쓰며 '미분류'라는 실제 값은 별개다.",
             ],
         ),
-        labels={**flow_labels(), **axis_labels()},
+        labels={**flow_labels(), **axis_labels(), **spend_basis_labels()},
         data=ReadSpendCubeData(
             group_by=cube.group_by,
             filters=filters,
+            one_off=cube.one_off,
+            spend_scope=cube.spend_scope,
             total_amount=cube.total_amount,
             row_count=len(rows),
             truncated=total_group_count > len(rows),
@@ -820,23 +856,25 @@ async def read_contributions(
     db_session: AsyncSession,
     *,
     period: str | None,
-    adjustability: str,
+    adjustability: ComparisonAdjustabilityView,
     level: str,
     category: str | None,
     limit: int,
     baseline: str = "median_of_recent_closed_months",
     lists: str = "both",
     one_off: OneOffMode = "exclude",
+    spend_scope: SpendScope = "total",
 ) -> ReadContributionsResponse:
     result = await get_change_contributions(
         db_session,
         period=period,
-        adjustability=adjustability,  # type: ignore[arg-type]
+        adjustability=adjustability,
         level=level,  # type: ignore[arg-type]
         category=category,
         limit=None,
         baseline=baseline,  # type: ignore[arg-type]
         one_off=one_off,
+        spend_scope=spend_scope,
     )
     items, items_summary = contribution_list_summary(
         result.items, limit=limit, requested=lists in ("both", "monthly")
@@ -858,9 +896,27 @@ async def read_contributions(
         as_of=as_of,
         period=target,
     )
-    classification = (
-        scope_classification(scope) if scope.periods else classification_state(0, 0)
-    )
+    classification = classification_state(0, 0)
+    if result.target_total is not None:
+        classification = classification_from_completeness(
+            result.contract.adjustability_undecided_total or 0,
+            result.target_total,
+            await load_completeness(
+                db_session,
+                [
+                    *line_date_filters(
+                        start_date=result.comparison.target_start_date,
+                        end_date=result.comparison.target_end_date,
+                    ),
+                    *contribution_line_conditions(
+                        adjustability=adjustability,
+                        category=category,
+                        one_off=one_off,
+                        spend_scope=spend_scope,
+                    ),
+                ],
+            ),
+        )
     state, reasons = resolve_status(
         as_of=as_of,
         scope=scope,
@@ -878,11 +934,12 @@ async def read_contributions(
         period_scope=scope,
         classification=classification,
         basis=comparison_basis_for(result.contract, baseline, contributions=True),
-        labels={**flow_labels(), **axis_labels()},
+        labels={**flow_labels(), **axis_labels(), **spend_basis_labels()},
         data=ReadContributionsData(
             comparison=result.comparison,
             one_off=result.one_off,
             adjustability=result.adjustability,
+            spend_scope=result.spend_scope,
             level=result.level,
             category=result.category,
             ordering=result.ordering,

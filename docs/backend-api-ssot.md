@@ -169,7 +169,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 
 | Method | Path | Status | Notes |
 |---|---|---|---|
-| `GET` | `/api/v1/transactions` | live | pagination, search, edited/deleted/merged filters 지원. T059: optional monthly-flow line filters `flow_row`, `payment_form`, `adjustability` (read from `vw_metric_flow_lines`) |
+| `GET` | `/api/v1/transactions` | live | Pagination, search and raw-posting filters. Exact `merchant`, `category_major`, `category_minor`; `sort=date_desc\|date_asc\|abs_amount_desc\|abs_amount_asc`. Cube drilldown can use the flow-line filters below. |
 | `GET` | `/api/v1/transactions/{id}` | live | one stored transaction by id; `404` if absent; independent of list filters |
 | `GET` | `/api/v1/transactions/filter-options` | live | category/payment method distinct options |
 | `GET` | `/api/v1/transactions/summary` | live | `group_by=month|week|day`; response includes `basis` metadata for raw signed aggregation |
@@ -269,7 +269,7 @@ All aggregate analytics responses above now also carry an optional `contract` ob
 | Method | Path | Status | Notes |
 |---|---|---|---|
 | `GET` | `/api/v1/metrics/monthly-flow` | live | API key required. `start_period`/`end_period` (`YYYY-MM`). Month totals and per-row lines of `vw_monthly_flow_summary`/`vw_monthly_flow`, `month_status`, `residual_rate` (closed months only), `contract` |
-| `GET` | `/api/v1/metrics/spend-cube` | live | API key required. `group_by` = comma list of `period, effective_category_major, effective_category_minor, merchant, payment_form, commitment_kind, adjustability, flow_row`; same-named equality filters; `limit` 1–2000. Groups expense lines from `vw_metric_flow_lines` and counts distinct posting IDs in each returned group. An empty `effective_category_minor=` selects blank and null minor categories |
+| `GET` | `/api/v1/metrics/spend-cube` | live | API key required. `group_by` = comma list of `period, effective_category_major, effective_category_minor, merchant, payment_form, commitment_kind, adjustability, adjustability_source, flow_row`; `start_period`/`end_period`, exact dimension filters and `limit` 1–2000. `one_off=include\|exclude\|only` (default `include`), `spend_scope=total\|living` (default `total`). Response includes both selected modes and the pre-limit `total_amount` and `total_group_count`. Empty category filters match blank/null, not the literal `미분류`. |
 | `GET` | `/api/v1/metrics/data-status` | live | API key required. Transaction/snapshot as-of dates, closed months, in-progress month, 미정 share, excluded non-KRW summary |
 | `GET` | `/api/v1/metrics/comparison/monthly-flow` | live | API key required. T057. Optional `period` (`YYYY-MM`, default latest closed month; 422 after the transaction as-of month). Accepts `baseline` (see Comparison Contract). Unknown query parameters or an invalid `baseline` return 422. Each monthly-flow measure: `target_amount`, `baseline_amount`, `change_amount`, `baseline_values`; `residual_rate` (target vs selected baseline) for a closed target only; `comparison` basis and `contract` |
 | `GET` | `/api/v1/metrics/comparison/contributions` | live | API key required. T057. `period`, `adjustability=all\|protected\|adjustable`, `level=category\|merchant` (merchant stays inside its category), optional `category`, `limit` 1–1000, and `baseline` (see Comparison Contract). Unknown query parameters or an invalid `baseline` return 422. Monthly `items` and 12-month-window `twelve_month_items` ordered by `abs(change_amount)` (won); view totals `target_total`/`baseline_total`/`change_total`; `twelve_month_window`; `comparison`; `contract` |
@@ -302,6 +302,7 @@ T056 확인 보완: 약정 행에 `attributes_confirmed_at`, `needs_attribute_co
 | `PUT` | `/api/v1/nature/transactions/{id}/commitment` | live | `{mode: rule\|explicit\|excluded, commitment_id?}` → updated transaction nature. Non-null `commitment_id` is required for explicit mode only. Missing bundle `404`. |
 | `PUT` | `/api/v1/nature/transactions/{id}/adjustability` | live | Transaction-level `{adjustability: protected\|adjustable}` (below fixed loan/installment links); `422` for 수입/이체; clears `necessity_conflict` |
 | `DELETE` | `/api/v1/nature/transactions/{id}/adjustability` | live | Clears the transaction-level value so the lower precedence levels can apply again. |
+| `PUT` | `/api/v1/nature/transactions/bulk-adjustability` | live | API key required. `{transaction_ids, adjustability: protected\|adjustable\|null}`. Atomic eligibility check and explicit override edit (T073). |
 
 T066 정리 계약:
 
@@ -339,6 +340,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 | `GET` | `/api/v1/transfer-purposes/transactions/{id}` | live | Resolved `purpose`, `purpose_source` (`transaction`, `rule_merchant`, `rule_category`, `none`), the transaction-level value and the applied rule. `effective=false` for deleted/merged/superseded rows; `422` for non-이체; `404` when missing |
 | `PUT` | `/api/v1/transfer-purposes/transactions/{id}` | live | `{purpose: investment\|savings\|internal_move}` (highest precedence); `422` for non-이체 |
 | `DELETE` | `/api/v1/transfer-purposes/transactions/{id}` | live | Clears the transaction-level purpose; a rule or `undecided` applies again |
+| `PUT` | `/api/v1/transfer-purposes/transactions/bulk` | live | API key required. `{transaction_ids, purpose: investment\|savings\|internal_move\|null}`. Atomic eligibility check and explicit override edit (T073). |
 | `GET` | `/api/v1/transfer-purposes/rules` | live | Human rules with `matched_transfer_count` (effective 이체 currently resolved by the rule) |
 | `POST` | `/api/v1/transfer-purposes/rules` | live | `201`. `match_scope=merchant` with `merchant`, or `match_scope=category` with `category_major` and optional `category_minor` (null = whole major); `purpose`; `label?`, `memo?`. `409` for an existing key, `422` for scope/field mismatch |
 | `PATCH` | `/api/v1/transfer-purposes/rules/{id}` | live | Partial update; switching scope clears the other scope's fields; same validation |
@@ -392,7 +394,8 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   `ongoing_outflow` and `ongoing_living_spend`. Comparison appends the same
   measures and takes the median of the monthly values after subtraction.
 - `/read/comparison/contributions` and `/metrics/comparison/contributions`
-  accept `one_off=exclude|include` (default `exclude`). The `one_off` block
+  accept `one_off=exclude|include|only` (default `exclude`) and
+  `spend_scope=total|living` (default `total`). The `one_off` block
   carries target event net amounts and baseline-month amounts at the same
   scope, including the same elapsed days for an in-progress month.
 - `/read/one-off-events` shares the event list in the authenticated read
@@ -401,6 +404,13 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   aggregation. Spending-limit actuals include one-off with the subset in
   `one_off_amount`. `/read/review-items` removes one-off from both detectors'
   input and aggregate amounts.
+
+### Dashboard aggregation and edits (T073)
+
+- On both spend-cube paths and both contributions paths, filter the expense lines before grouping. `exclude` keeps null `one_off_event_id`, `only` keeps non-null, and `living` excludes `flow_row=committed_loan`. This includes split settlement refunds by their attributed line, not by their raw posting fields. For an unfiltered month, cube `total_amount` reconciles to `total_outflow` (total/include), `ongoing_outflow` (total/exclude), `living_spend` (living/include), or `ongoing_living_spend` (living/exclude). Within either scope, include = exclude + only. The definition of `vw_spend_cube` is unchanged.
+- Cube group counts, net, charges, refunds, per-cell distinct posting IDs, and undecided totals/shares use the same predicates. `/read/spend-cube.classification` also uses that scope for gross amounts and distinct counts. `period_scope` still describes the ledger's overall period coverage. Contribution target/baseline totals, both item windows, and list summaries use the selected scope. The one-off reference always shows the one-off subset at the same scope, even in an ongoing comparison. For monthly chart reconciliation, use monthly `target_amount` or annual-like `target_period_amount`, not a 12-month sum.
+- Bulk edits require 1–200 distinct positive integer IDs and an explicit value or `null`. Success is `200 {transaction_ids, changed_count}` in input order. If any ID is ineligible, every edit is rejected with HTTP `422` and `detail: {code: "bulk_transaction_edit_rejected", rejections: [{transaction_id, reason_code, detail}]}`. Reasons are `not_found`, `inactive` (deleted, merged, superseded), `not_krw`, `wrong_type`, and for adjustability only, `loan_linked`, `installment_linked`, `fully_allocated_refund`. Duplicate or invalid IDs fail input validation.
+- PostgreSQL bulk writes take the upload/rollback advisory lock and lock all target postings before validation. Adjustability `null` clears only the transaction adjustability value, preserving membership, exclusion, installment and conflict flags. Non-null values are user overrides and clear necessity conflicts. Transfer purpose `null` restores rule fallback or undecided without changing the rule. An identical stored target state causes no write and preserves `updated_at` and the ledger fingerprint.
 
 ### Net Worth Reconciliation (T061)
 
@@ -424,6 +434,8 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   - `type`
   - `source`
   - `category_major`
+  - `category_minor` and `merchant` (exact)
+  - `sort` (`date_desc` default, `date_asc`, `abs_amount_desc`, `abs_amount_asc`)
   - `payment_method`
   - `cost_kind`
   - `fixed_cost_necessity`
@@ -438,7 +450,8 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   - `flow_row` (T059): `income_undetermined`, `committed_loan`, `committed_installment`, `committed_recurring`, `ad_hoc_protected`, `ad_hoc_adjustable`, `undecided`, `transfer_undetermined`, `other_type`
   - `payment_form` (T059): `committed`, `ad_hoc`, `not_applicable`
   - `adjustability` (T059): `protected`, `adjustable`, `undecided`, `not_applicable`
-- Monthly-flow line filters (T059, additive and optional; existing parameters and the response shape are unchanged): a transaction is kept when one of its `vw_metric_flow_lines` lines has every given value (`EXISTS` on the view; the classification is not re-derived). With `start_date`/`end_date` covering one month, `flow_row` lists exactly the transactions behind that monthly-flow line, and `total` equals the line's `transaction_count`. Consequences of reading the lines: only effective KRW transactions have lines, so any of these filters drops deleted, merged, superseded and non-KRW rows even with `include_deleted`/`include_merged`; a refund whose part is allocated to a purchase is listed under the purchase's row (and under its own row for the unallocated remainder), while `amount` stays the raw signed amount of the whole refund row. Unknown values return `422`.
+  - `commitment_kind` (`loan`, `installment`, `recurring`, or empty for no commitment), `adjustability_source`, `one_off_event_id`, `one_off` (`include\|exclude\|only` or legacy `true\|false` for only/exclude), `spend_scope` (`total\|living`)
+- Any explicit flow-line filter switches category, merchant, payment method, dates and type into the same `EXISTS` over `vw_metric_flow_lines`. For a cube cell pass `type=지출`, the cell's posting-date bounds and dimensions, and explicit `one_off`/`spend_scope`, even for `include`/`total`. Empty category selectors match null/blank, not a literal `미분류`. Matches are distinct effective KRW posting IDs, even when one refund is split across cells. No raw inactive or non-KRW posting can match a flow line. Returned `amount` is still the whole raw signed transaction amount, not the amount attributed to the cell. Both absolute sorts break ties by date, time and ID descending. Without a flow filter, the list keeps raw-posting behavior.
 - Transaction response includes live fields that matter to frontend/workbench:
   - `merchant`
   - `cost_kind`
@@ -501,7 +514,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 - `GET /api/v1/installment-transaction-suggestions` returns deterministic matching candidates for active installment plans only.
 - Suggestions respect payment method and can use confirmed alias continuity with exact amount evidence. Cross-plan ambiguity, competing transactions and occupied installments are flagged across all active plans before a plan filter is applied. Suggestions never create links automatically.
 - Deleted/merged transaction links stay stored but are excluded from plan linked counts and observed forecasts. `inactive_installment_link` exposes `conflicting_transaction_id/state`. Explicit unlink with `require_inactive=true` requires that transaction still be inactive (`409` if restored); there is no automatic link deletion.
-- `GET /api/v1/installment-transaction-links` returns expense candidates with installment classification, an existing link, or a read-only active-plan matching suggestion. It supports `linked`, date, search, plan, and pagination filters.
+- `GET /api/v1/installment-transaction-links` returns expense candidates with installment classification, an existing link, or a read-only active-plan matching suggestion. It supports `linked`, `unconfirmed_only` (effective KRW unlinked expenses with a stored `installment_link_unconfirmed` flag, skipping suggestion scans so it matches `/read/hygiene-summary`), date, search, plan, and pagination filters.
 - The recurring-classification screen may classify a merchant group as `installment`, but the ledger, installment count, per-transaction installment number, and forecast are managed through installment plan/link APIs.
 - `GET /api/v1/installments/forecast` was removed. `/read/commitments?period=YYYY-MM` returns installment `monthly_burden`, `remaining_count`, `end_date`, and observation state. No future schedule or missed-payment inference is returned.
 
@@ -744,13 +757,14 @@ Small read responses for consulting agents (plan 3.2). Code: `backend/app/api/v1
 |---|---|---|---|
 | `GET` | `/api/v1/read/index` | live | Entries (`key`, `name`, `path`, `questions` Q1–Q6, `definition`, `availability=live\|reserved`, `provided_by`, `parameters`), the status vocabulary, format rules. Q5 entries point at the live `/metrics/net-worth/*` paths. |
 | `GET` | `/api/v1/read/monthly-flow` | live | `start_period`/`end_period`. `data.items` = the `/metrics/monthly-flow` items unchanged. |
-| `GET` | `/api/v1/read/spend-cube` | live | Same parameters as `/metrics/spend-cube`. `data`: `group_by`, `filters`, `total_amount` (before truncation), `row_count`, `truncated`, `rows` (same row model). |
+| `GET` | `/api/v1/read/spend-cube` | live | Same scope parameters as `/metrics/spend-cube`. `data`: `group_by`, `filters`, `one_off`, `spend_scope`, `total_amount` and `total_group_count` before truncation, `row_count`, `truncated`, `rows` (same row model). |
 | `GET` | `/api/v1/read/comparison/monthly-flow` | live | `period`, `baseline`. `data`: `comparison`, `measures`, `residual_rate` of `/metrics/comparison/monthly-flow`. |
 | `GET` | `/api/v1/read/comparison/contributions` | live | Same parameters as `/metrics/comparison/contributions`, plus `lists` (`both\|monthly\|twelve_month`, default `both`). `data` contains the requested lists, their summaries, and the comparison totals. |
 | `GET` | `/api/v1/read/review-items` | live | `period` (default latest closed month), `limit` 1–500. One post-hoc review list: purchase-level candidates (`subject=transaction`, the existing `purchase-gate-candidates` detector) and category changes (`subject=category_month`, the existing `spending-anomalies` detector). Each item has `listed_because[]` (`source`, `code`, `code_label`, the detector's own `detail` sentence and `signals`). No new score; `risk_level`, `review_priority`, `confidence`, `future_friction_suggestion` are not carried. Order: transactions by amount, then category items by absolute change. |
 | `GET` | `/api/v1/read/commitments` | live | `period` (default latest closed month). Loans, installment plans, recurring bundles in one list: `monthly_burden` + `monthly_burden_basis` (`recorded_monthly_payment`, `plan_monthly_amount`, `last_observed_closed_month`, `not_available`), `cycle`, `start_date`/`end_date`, `total_count`, `remaining_count`, `linked_count`, `adjustability` + basis, `lifecycle`, last observed month, and `observation` for the period: `observed`, `expected_not_observed`, `unlinked_transaction_present`, `not_expected`, `not_determinable`, each with a `reason`. `data.totals.observed_committed_total` equals the period's `committed_total`. |
 | `GET` | `/api/v1/read/month-projection` | live | Optional `reference_date`. Shared envelope with `data=MonthlyProjection`; single T064 calculation, `completeness` and separate forecast/data dates. |
 | `GET` | `/api/v1/read/data-status` | live | Transaction coverage, closed periods, in-progress period, per-kind snapshots (`assets`, `loans`, `investments`, `insurance`, `profile`, each with `days_before_transaction_as_of`), classification completeness (undecided amount/share/count, uncategorized expense, installment-link-unconfirmed count, commitments without cycle/adjustability), `coverage_gaps` (imported months with zero transactions), per-period states, excluded currency, and where the month-end forecast lives. `/metrics/data-status` is unchanged. |
+| `GET` | `/api/v1/read/hygiene-summary` | live | No query parameters. `data.items` has seven independent cleanup counts with units, amount basis, as-of date and workbench route. See [detailed bases](backend-api-and-metrics-reference.md#dashboard-hygiene-summary-t073). |
 
 Envelope (every route except `index`): `surface`, `surface_label`, `read_surface_version` (`read_surface.v1`), `questions`, `status`, `status_label`, `status_reasons[]` (`code`, `label`, `periods`, `detail`), `as_of` (`transaction_as_of`, `first_transaction_date`, `last_closed_period`, `in_progress_period`, `snapshot_as_of` per kind), `period_scope` (`start_period`, `end_period`, `periods[]` with `coverage`, `month_status`, `status`, `transaction_count`, `total_outflow`, undecided total/share), `classification` (undecided total, total outflow, share, `complete`), `basis` (`definition`, `scope`, `rules`, `field_scopes`, `assumptions[]`), `labels` (English key → Korean name), `data`.
 

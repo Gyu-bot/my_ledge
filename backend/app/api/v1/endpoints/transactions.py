@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db_session
 from app.core.security import require_api_key
+from app.schemas.metrics import SpendScope
+from app.schemas.nature_axes import AdjustabilitySource
 from app.schemas.transaction import (
     CategorySummaryResponse,
     CategoryTimelineResponse,
@@ -15,6 +17,7 @@ from app.schemas.transaction import (
     TransactionBulkMutationRequest,
     TransactionBulkMutationResponse,
     TransactionCategoryLevel,
+    TransactionCommitmentKindFilter,
     TransactionCreateRequest,
     TransactionAdjustabilityFilter,
     TransactionEditedFilter,
@@ -24,7 +27,9 @@ from app.schemas.transaction import (
     TransactionGroupBy,
     TransactionListResponse,
     TransactionMergeRequest,
+    TransactionOneOffFilter,
     TransactionResponse,
+    TransactionSort,
     TransactionSourceFilter,
     TransactionSummaryResponse,
     TransactionTypeFilter,
@@ -59,6 +64,11 @@ async def get_transactions(
     type: TransactionTypeFilter = Query(default="all"),
     source: TransactionSourceFilter = Query(default="all"),
     category_major: str | None = Query(default=None),
+    category_minor: str | None = Query(
+        default=None,
+        description="Exact effective minor category. Empty matches null or empty.",
+    ),
+    merchant: str | None = Query(default=None, description="Exact merchant match."),
     payment_method: str | None = Query(default=None),
     is_edited: TransactionEditedFilter = Query(default="all"),
     include_deleted: bool = Query(default=False),
@@ -66,6 +76,7 @@ async def get_transactions(
     search: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=50, ge=1, le=200),
+    sort: TransactionSort = Query(default="date_desc"),
     flow_row: TransactionFlowRowFilter | None = Query(
         default=None,
         description=(
@@ -77,6 +88,10 @@ async def get_transactions(
         default=None,
         description="Payment form of a flow line (vw_metric_flow_lines).",
     ),
+    commitment_kind: TransactionCommitmentKindFilter | None = Query(
+        default=None,
+        description="Commitment kind of a flow line. Empty matches no commitment.",
+    ),
     adjustability: TransactionAdjustabilityFilter | None = Query(
         default=None,
         description=(
@@ -84,11 +99,19 @@ async def get_transactions(
             "Combined filters must match on the same line."
         ),
     ),
+    adjustability_source: AdjustabilitySource | None = Query(
+        default=None, description="Resolved adjustability source of a flow line."
+    ),
     one_off_event_id: int | None = Query(
         default=None, gt=0, description="Event attributed to a flow line."
     ),
-    one_off: bool | None = Query(
-        default=None, description="Whether a flow line carries one-off attribution."
+    one_off: TransactionOneOffFilter | None = Query(
+        default=None,
+        description="One-off basis of flow lines. Legacy true means only, false means exclude.",
+    ),
+    spend_scope: SpendScope | None = Query(
+        default=None,
+        description="Flow-line basis. Total includes loans, living excludes committed_loan lines.",
     ),
     db_session: AsyncSession = Depends(get_db_session),
 ) -> TransactionListResponse:
@@ -111,6 +134,8 @@ async def get_transactions(
         tx_type=type,
         source=source,
         category_major=category_major,
+        category_minor=category_minor,
+        merchant=merchant,
         payment_method=payment_method,
         is_edited=is_edited,
         include_deleted=include_deleted,
@@ -118,11 +143,15 @@ async def get_transactions(
         search=search,
         page=page,
         per_page=per_page,
+        sort=sort,
         flow_row=flow_row,
         payment_form=payment_form,
+        commitment_kind=commitment_kind,
         adjustability=adjustability,
+        adjustability_source=adjustability_source,
         one_off_event_id=one_off_event_id,
         one_off=one_off,
+        spend_scope=spend_scope,
     )
 
 

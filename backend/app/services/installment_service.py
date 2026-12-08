@@ -26,6 +26,7 @@ from app.schemas.installment import (
     TransactionInstallmentLinkResponse,
 )
 from app.services.canonical_views import build_transactions_effective_select
+from app.services.metric_views import METRIC_CURRENCY, _is_effective
 
 
 async def list_installment_plans(
@@ -114,21 +115,24 @@ async def list_installment_transaction_mappings(
     search: str | None,
     linked: InstallmentLinkStateFilter,
     installment_plan_id: int | None,
+    unconfirmed_only: bool = False,
     page: int,
     per_page: int,
 ) -> InstallmentTransactionMappingListResponse:
-    # Reuse the same evidence as the review suggestions, so unclassified next
-    # installments are visible without turning every expense into a candidate.
-    from app.services.installment_suggestion_service import (
-        load_installment_suggestion_candidates,
-    )
+    candidate_ids: set[int] = set()
+    if not unconfirmed_only:
+        # Reuse the same evidence as the review suggestions, so unclassified next
+        # installments are visible without turning every expense into a candidate.
+        from app.services.installment_suggestion_service import (
+            load_installment_suggestion_candidates,
+        )
 
-    suggestions = await load_installment_suggestion_candidates(db_session)
-    candidate_ids = {
-        item.transaction.id
-        for item in suggestions
-        if installment_plan_id is None or item.plan.id == installment_plan_id
-    }
+        suggestions = await load_installment_suggestion_candidates(db_session)
+        candidate_ids = {
+            item.transaction.id
+            for item in suggestions
+            if installment_plan_id is None or item.plan.id == installment_plan_id
+        }
     base_query = _build_mapping_query(
         start_date=start_date,
         end_date=end_date,
@@ -136,6 +140,7 @@ async def list_installment_transaction_mappings(
         linked=linked,
         installment_plan_id=installment_plan_id,
         candidate_ids=candidate_ids,
+        unconfirmed_only=unconfirmed_only,
     )
     total = (
         await db_session.scalar(select(func.count()).select_from(base_query.subquery()))
@@ -303,8 +308,12 @@ def _build_mapping_query(
     linked: InstallmentLinkStateFilter,
     installment_plan_id: int | None,
     candidate_ids: set[int],
+    unconfirmed_only: bool = False,
 ) -> Select:
     canonical = build_transactions_effective_select().subquery("tx")
+    unconfirmed_ids = select(TransactionNatureOverride.transaction_id).where(
+        TransactionNatureOverride.installment_link_unconfirmed.is_(True)
+    )
     query = (
         select(
             canonical,
@@ -329,18 +338,22 @@ def _build_mapping_query(
             InstallmentPlan.id == InstallmentTransactionLink.installment_plan_id,
         )
         .where(canonical.c.type == "지출")
-        .where(
+    )
+    if unconfirmed_only:
+        query = query.where(
+            _is_effective(canonical),
+            func.upper(canonical.c.currency) == METRIC_CURRENCY,
+            InstallmentTransactionLink.id.is_(None),
+            canonical.c.id.in_(unconfirmed_ids),
+        )
+    else:
+        query = query.where(
             or_(
-                canonical.c.id.in_(
-                    select(TransactionNatureOverride.transaction_id).where(
-                        TransactionNatureOverride.installment_link_unconfirmed.is_(True)
-                    )
-                ),
+                canonical.c.id.in_(unconfirmed_ids),
                 InstallmentTransactionLink.id.is_not(None),
                 canonical.c.id.in_(candidate_ids),
             )
         )
-    )
     if start_date is not None:
         query = query.where(canonical.c.date >= start_date)
     if end_date is not None:
