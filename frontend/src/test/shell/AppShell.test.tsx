@@ -12,6 +12,7 @@ vi.mock('../../hooks/useMetrics', () => ({
 
 function renderShell(initialPath = '/') {
   localStorage.removeItem('ds-theme')
+  localStorage.removeItem('ds-sidebar-collapsed')
   const router = createMemoryRouter(
     [{
       path: '/', element: <AppShell />,
@@ -82,5 +83,19 @@ describe('AppShell', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
     fireEvent.click(screen.getAllByRole('button', { name: '라이트 테마로 전환' })[0])
     expect(document.documentElement.dataset.theme).toBe('light')
+  })
+
+  it('왼쪽 사이드바를 접고 펼 수 있으며 상태를 저장한다', () => {
+    renderShell()
+    const collapse = screen.getByRole('button', { name: '사이드바 접기' })
+    expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(collapse)
+    const expand = screen.getByRole('button', { name: '사이드바 펼치기' })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    expect(localStorage.getItem('ds-sidebar-collapsed')).toBe('1')
+    expect(within(screen.getByRole('navigation', { name: '주 메뉴' })).getByRole('link', { name: '지출 분석' })).toBeInTheDocument()
+    fireEvent.click(expand)
+    expect(screen.getByRole('button', { name: '사이드바 접기' })).toHaveAttribute('aria-expanded', 'true')
+    expect(localStorage.getItem('ds-sidebar-collapsed')).toBe('0')
   })
 })

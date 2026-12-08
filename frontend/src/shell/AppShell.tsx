@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react'
 import { useWriteAccess } from '../hooks/useWriteAccess'
 import { cn } from '../lib/utils'
 import { Toaster } from '../components/ui/sonner'
@@ -10,27 +10,36 @@ import { MAIN_NAV, isNavActive, type NavItem } from './navigation'
 
 type Theme = 'dark' | 'light'
 const THEME_KEY = 'ds-theme'
+const SIDEBAR_KEY = 'ds-sidebar-collapsed'
 
 function readTheme(): Theme {
   if (typeof window === 'undefined') return 'dark'
   return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'
 }
 
-function SideNavLink({ item }: { item: NavItem }) {
+function readSidebarCollapsed(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.localStorage.getItem(SIDEBAR_KEY) === '1'
+}
+
+function SideNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const { pathname } = useLocation()
   const active = isNavActive(item, pathname)
   return (
     <NavLink
       to={item.path}
+      title={collapsed ? item.label : undefined}
+      aria-label={collapsed ? item.label : undefined}
       className={cn(
-        'flex items-center gap-2.5 rounded-md px-3 py-2 text-label transition-colors duration-fast',
+        'flex items-center rounded-md py-2 text-label transition-colors duration-fast',
+        collapsed ? 'justify-center px-2' : 'gap-2.5 px-3',
         active
           ? 'bg-bg-selected font-semibold text-accent'
           : 'text-text-secondary hover:bg-bg-inset hover:text-text-primary',
       )}
     >
-      <item.Icon className="h-4 w-4 shrink-0" />
-      {item.label}
+      <item.Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className={collapsed ? 'sr-only' : 'truncate'}>{item.label}</span>
     </NavLink>
   )
 }
@@ -96,11 +105,16 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null)
   useScrollMemory(mainRef)
   const [theme, setTheme] = useState<Theme>(readTheme)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     window.localStorage.setItem(THEME_KEY, theme)
   }, [theme])
+
+  useEffect(() => {
+    window.localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
 
   const themeButton = (className: string) => (
     <button
@@ -115,12 +129,30 @@ export function AppShell() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-bg-base md:h-auto md:min-h-screen md:overflow-visible">
-      <aside className="sticky top-0 hidden h-screen w-52 shrink-0 flex-col border-r border-border-subtle bg-bg-surface px-3 py-4 md:flex">
-        <div className="px-3 pb-4 text-section text-text-primary">MyLedge</div>
+      <aside
+        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        className={cn(
+          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border-subtle bg-bg-surface py-4 transition-[width] duration-base md:flex',
+          sidebarCollapsed ? 'w-14 px-2' : 'w-52 px-3',
+        )}
+      >
+        <div className={cn('flex items-center pb-4', sidebarCollapsed ? 'justify-center' : 'justify-between px-3')}>
+          {!sidebarCollapsed && <span className="truncate text-section text-text-primary">MyLedge</span>}
+          <button
+            type="button"
+            aria-label={sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
+            title={sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
+            aria-expanded={!sidebarCollapsed}
+            onClick={() => setSidebarCollapsed((current) => !current)}
+            className="rounded-md border border-transparent p-1.5 text-text-muted hover:border-border hover:bg-bg-inset hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        </div>
         <nav aria-label="주 메뉴" className="flex flex-1 flex-col gap-0.5">
-          {MAIN_NAV.map((item) => <SideNavLink key={item.path} item={item} />)}
+          {MAIN_NAV.map((item) => <SideNavLink key={item.path} item={item} collapsed={sidebarCollapsed} />)}
         </nav>
-        {themeButton('ml-3 self-start')}
+        {themeButton(sidebarCollapsed ? 'self-center' : 'ml-3 self-start')}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:overflow-visible md:pb-0 md:[--page-header-top:2.75rem]">
