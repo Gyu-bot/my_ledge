@@ -26,6 +26,7 @@ LEGACY_RETIREMENT_MIGRATION = (
     VERSIONS / "20261117_0041_retire_legacy_classification_views.py"
 )
 LATEST_METRIC_MIGRATION = VERSIONS / "20261125_0046_one_off_events.py"
+CONTAINS_MIGRATION = VERSIONS / "20261212_0050_recurring_contains.py"
 COMPLETION_MIGRATION = VERSIONS / "20261212_0049_installment_completion_reviews.py"
 NATURE_MIGRATION = VERSIONS / "20261208_0047_commitment_adjustability_inheritance.py"
 
@@ -53,7 +54,9 @@ def test_frozen_metric_view_sql_matches_runtime_definitions() -> None:
     migration = _load(LATEST_METRIC_MIGRATION)
     frozen = dict(_load(LEGACY_RETIREMENT_MIGRATION).METRIC_VIEW_SQL)
     frozen.update(migration.AFTER_VIEWS)
-    frozen["vw_transaction_nature"] = _load(COMPLETION_MIGRATION).AFTER
+    contains = _load(CONTAINS_MIGRATION)
+    assert contains.BEFORE == _load(COMPLETION_MIGRATION).AFTER
+    frozen["vw_transaction_nature"] = contains.AFTER
 
     assert list(frozen) == [view.name for view in METRIC_VIEWS]
     for view in METRIC_VIEWS:

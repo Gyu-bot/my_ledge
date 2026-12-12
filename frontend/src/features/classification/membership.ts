@@ -1,5 +1,14 @@
+import type { MerchantMatch } from '../../types/nature'
 import { writeErrorMessage } from '../analysis/text'
 import { categoryText } from './labels'
+
+export function merchantRuleError(mode: MerchantMatch, merchant: string): string | null {
+  if (!merchant.trim()) return '거래처 단위로 묶으려면 거래처 이름이 필요합니다.'
+  if (mode !== 'exact' && [...merchant.replace(/\s/g, '')].length < 2) {
+    return '시작 또는 포함할 글자는 공백을 빼고 2글자 이상 입력하세요.'
+  }
+  return null
+}
 
 export function recurringCommitmentName(item: {
   label: string | null

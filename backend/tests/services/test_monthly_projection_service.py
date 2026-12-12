@@ -1418,7 +1418,10 @@ async def test_ambiguous_installment_matches_still_block_month_end(db_session):
     assert recurring_source(result, "Example New Subscription").confidence == "low"
 
 
-async def test_t066_prefix_next_month_and_exact_projection_conservation(db_session):
+@pytest.mark.parametrize("mode", ["prefix", "contains"])
+async def test_recurring_rule_next_month_and_exact_projection_conservation(
+    db_session, mode
+):
     """다음 달 다른 끝 숫자도 같은 약정이며 exact 기준 전망 숫자를 보존한다."""
     await seed_history(db_session)
     await classify(db_session)
@@ -1437,8 +1440,9 @@ async def test_t066_prefix_next_month_and_exact_projection_conservation(db_sessi
         )
     ).all()
     for row in rows:
-        row.merchant = f"Example Recurring{row.date.month:02d}"
-    commitment.merchant_match = "prefix"
+        leading = "Card " if mode == "contains" else ""
+        row.merchant = f"{leading}Example Recurring{row.date.month:02d}"
+    commitment.merchant_match = mode
     await db_session.commit()
     after = await get_monthly_projection(db_session, reference_date=REFERENCE)
     assert after.expected_remaining_expense == baseline.expected_remaining_expense

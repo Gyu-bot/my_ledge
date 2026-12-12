@@ -125,6 +125,8 @@ def _already_matches_merchant(
     old = _normalize(commitment.merchant)
     if commitment.merchant_match == "prefix":
         return merchant_key.replace(" ", "").startswith(old.replace(" ", ""))
+    if commitment.merchant_match == "contains":
+        return old.replace(" ", "") in merchant_key.replace(" ", "")
     return merchant_key == old
 
 
