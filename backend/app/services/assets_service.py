@@ -1,7 +1,5 @@
 import calendar
 import hashlib
-import re
-from collections import Counter
 from datetime import date
 from decimal import Decimal
 from statistics import median
@@ -23,6 +21,7 @@ from app.schemas.asset import (
     AssetLiquidityPatchRequest,
     AssetSnapshotItemResponse,
     AssetSnapshotsResponse,
+    CashEquivalentBasis,
     InvestmentItemResponse,
     InvestmentSummaryResponse,
     InvestmentTotalsResponse,
@@ -44,9 +43,15 @@ from app.schemas.asset import (
     TossLiquidityPatchResponse,
 )
 from app.services.metric_views import FLOW_LINES_VIEW
+from app.services.net_worth_views import (
+    CATEGORY_CASH_MARKERS,
+    HUMAN_CASH_TIERS,
+    LOCKED_MARKERS,
+    PRODUCT_CASH_MARKERS,
+)
 from app.services.settings_service import get_analytics_settings
 from app.services import loan_mapping_service, upload_rollback_service
-from app.services.asset_source_service import normalized, stock_scope_supported
+from app.services.asset_source_service import matching_toss_stock_assets
 
 REPAYMENT_METHOD_BY_LOAN_KIND = {
     "equal_principal_interest": "principal_interest",
@@ -55,13 +60,53 @@ REPAYMENT_METHOD_BY_LOAN_KIND = {
 }
 
 
+NON_CASH_TIERS = ("near_liquid", "illiquid", "locked")
+KNOWN_LIQUIDITY_TIERS = (*HUMAN_CASH_TIERS, *NON_CASH_TIERS)
+
+
+def _cash_decision(asset: AssetSnapshot) -> tuple[bool | None, CashEquivalentBasis]:
+    """Explain the existing vw_net_worth_snapshots rule without storing the result."""
+    if asset.side != "asset" or asset.amount < 0:
+        return False, "excluded_amount"
+    # Both the canonical and emergency-fund views include immediate assets
+    # even when the stored flag is false. Surface the conflict explicitly.
+    if asset.is_cash_equivalent is False and asset.liquidity_tier in HUMAN_CASH_TIERS:
+        return True, "immediate_with_manual_exclusion"
+    if asset.is_cash_equivalent is not None:
+        return asset.is_cash_equivalent, "manual"
+    if asset.liquidity_tier in KNOWN_LIQUIDITY_TIERS:
+        return asset.liquidity_tier in HUMAN_CASH_TIERS, "liquidity_tier"
+    if asset.liquidity_tier is None:
+        category, name = asset.category, asset.product_name.casefold()
+        if any(marker in category or marker in name for marker in LOCKED_MARKERS):
+            return False, "locked_name"
+        if any(marker in category for marker in CATEGORY_CASH_MARKERS):
+            return True, "asset_category"
+        if any(marker.casefold() in name for marker in PRODUCT_CASH_MARKERS):
+            return True, "product_name"
+    return None, "unknown"
+
+
+def _asset_item(row: AssetSnapshot) -> AssetSnapshotItemResponse:
+    effective, basis = _cash_decision(row)
+    return AssetSnapshotItemResponse(
+        id=row.id,
+        snapshot_date=row.snapshot_date,
+        side=row.side,
+        category=row.category,
+        product_name=row.product_name,
+        amount=row.amount,
+        liquidity_tier=row.liquidity_tier,
+        is_cash_equivalent=row.is_cash_equivalent,
+        cash_equivalent_effective=effective,
+        cash_equivalent_basis=basis,
+    )
+
+
 async def list_asset_snapshots(db_session: AsyncSession) -> AssetSnapshotsResponse:
     items = await _load_asset_snapshot_totals(db_session)
     rows = await _load_asset_snapshot_rows(db_session)
-    asset_items = [
-        AssetSnapshotItemResponse.model_validate(row, from_attributes=True)
-        for row in rows
-    ]
+    asset_items = [_asset_item(row) for row in rows]
     return AssetSnapshotsResponse(
         items=items,
         asset_items=asset_items,
@@ -233,29 +278,7 @@ async def _toss_asset_group(
         )
     ).all()
 
-    # The importer numbers duplicate names independently in the two sections.
-    # Matching a generated suffix, or the first row of such a set, is unsafe.
-    def base_name(name: str) -> str:
-        return re.sub(r" \([1-9][0-9]*\)$", "", name)
-
-    asset_counts = Counter(base_name(a.product_name) for a in assets)
-    holding_counts = Counter(base_name(h.product_name) for h in holdings)
-    eligible = {
-        (h.product_name, h.market_value)
-        for h in holdings
-        if normalized(h.broker) == "토스증권"
-        and stock_scope_supported([h.product_type])
-        and h.product_name.strip()
-        and holding_counts[base_name(h.product_name)] == 1
-    }
-    members = [
-        a
-        for a in assets
-        if normalized(a.category) in {"투자성자산", "투자", "주식"}
-        and a.amount >= 0
-        and asset_counts[base_name(a.product_name)] == 1
-        and (a.product_name, a.amount) in eligible
-    ]
+    members = matching_toss_stock_assets(assets, holdings)
     if not members:
         return None
     digest = hashlib.sha256()
@@ -566,10 +589,7 @@ async def patch_toss_group_liquidity(
     rows = await _load_asset_snapshot_rows(db_session, for_update=True)
     group = await _toss_asset_group(
         db_session,
-        [
-            AssetSnapshotItemResponse.model_validate(row, from_attributes=True)
-            for row in rows
-        ],
+        [_asset_item(row) for row in rows],
     )
     ids = set(payload.asset_ids)
     if (
@@ -605,7 +625,7 @@ async def patch_asset_liquidity(
         setattr(asset, field, value)
     await db_session.commit()
     await db_session.refresh(asset)
-    return AssetSnapshotItemResponse.model_validate(asset, from_attributes=True)
+    return _asset_item(asset)
 
 
 async def patch_loan_repayment_metadata(

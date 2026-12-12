@@ -266,7 +266,7 @@ async def _assert_hygiene_parity(
     missing_assets = [
         row
         for row in (await read("assets/snapshots"))["asset_items"]
-        if not row["liquidity_tier"] or row["is_cash_equivalent"] is None
+        if not row["liquidity_tier"] or row["cash_equivalent_effective"] is None
     ]
 
     async def no_scan(*args, **kwargs):
@@ -355,10 +355,8 @@ async def _assert_hygiene_parity(
     assert item["as_of"] == LOAN_SNAPSHOT.isoformat()
 
     item = items["asset_liquidity_metadata_missing"]
-    assert item["count"] == len(missing_assets) == 3
-    assert (
-        item["amount"] == sum(Decimal(row["amount"]) for row in missing_assets) == 404
-    )
+    assert item["count"] == len(missing_assets) == 2
+    assert item["amount"] == sum(Decimal(row["amount"]) for row in missing_assets) == 99
     assert item["unit"] == "asset"
     assert item["as_of"] == ASSET_SNAPSHOT.isoformat()
 

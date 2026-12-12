@@ -24,6 +24,7 @@ from app.schemas.read_surface import (
     ReadStatusReason,
 )
 from app.services.assets_service import (
+    KNOWN_LIQUIDITY_TIERS,
     REPAYMENT_METHOD_BY_LOAN_KIND,
     latest_asset_side_snapshot_date,
 )
@@ -251,16 +252,17 @@ async def _asset_issue(db_session: AsyncSession) -> HygieneItem:
                 select(func.count(), func.sum(AssetSnapshot.amount)).where(
                     AssetSnapshot.side == "asset",
                     AssetSnapshot.snapshot_date == as_of,
-                    or_(
-                        func.coalesce(AssetSnapshot.liquidity_tier, "") == "",
-                        AssetSnapshot.is_cash_equivalent.is_(None),
+                    # Every supported tier resolves automatic cash status.
+                    # Name-based decisions still need a liquidity tier.
+                    func.coalesce(AssetSnapshot.liquidity_tier, "").not_in(
+                        KNOWN_LIQUIDITY_TIERS
                     ),
                 )
             )
         ).one()
     return HygieneItem(
         key="asset_liquidity_metadata_missing",
-        label="유동성·현금성 정보가 빈 최신 자산",
+        label="유동성 등급 미지정 자산",
         unit="asset",
         unit_label="개",
         count=int(count),
@@ -268,7 +270,7 @@ async def _asset_issue(db_session: AsyncSession) -> HygieneItem:
         amount_basis="대상 자산의 최신 스냅샷 기록 금액 합(원 단위 반올림, 대상 없으면 null).",
         as_of=as_of,
         route="/data/assets",
-        description="최신 자산 스냅샷에서 유동성 등급 또는 명시적 현금성 표시가 비어 있는 자산을 센다. 자동 추정값을 기록값으로 보지 않는다.",
+        description="최신 자산 스냅샷에서 유동성 등급이 없거나 인식되지 않는 자산을 센다. 등급이 있으면 현금성을 자동으로 판단할 수 있다.",
     )
 
 

@@ -467,3 +467,176 @@ async def test_transaction_only_reset_preserves_observations_and_selected_source
     )
     assert result.investment_total == 150
     assert result.coverage.raw == 2
+
+
+STOCK_PROVENANCE = {"cash_scope": "holdings_only", "holdings_scope": "kr_us_stocks"}
+TOSS_POLICY = SourcePolicy(investment_source="toss_securities_api")
+
+
+def itemized_snapshot():
+    data = snapshot()
+    data.asset_snapshots[0]["product_name"] = "알파벳"
+    data.investments[0]["return_rate"] = Decimal("0.132")
+    for name, value, broker in [
+        ("이전 종목", "40.32", "토스 증권"),
+        ("타사 종목", "80", "다른 증권"),
+    ]:
+        data.asset_snapshots.append(
+            dict(data.asset_snapshots[0], product_name=name, amount=Decimal(value))
+        )
+        data.investments.append(
+            dict(
+                data.investments[0],
+                broker=broker,
+                product_name=name,
+                product_type="ETF",
+                market_value=Decimal(value),
+            )
+        )
+    return data
+
+
+@pytest.mark.parametrize("holdings", [True, False])
+async def test_complete_group_replaces_only_toss_stocks_once(
+    db_session, async_client, api_headers, holdings
+):
+    await replace_snapshots(db_session, OLD, itemized_snapshot())
+    await db_session.commit()
+    await mapping(db_session, components=False)
+    # An older, complete run (including a truly empty portfolio) stays usable
+    # after a failed attempt. No per-stock mixing or price/name matching to API.
+    await external(db_session, days=10, holdings=holdings, provenance=STOCK_PROVENANCE)
+    await external(db_session, days=2, status="failed", holdings=False)
+    current = await select_investments(db_session)
+    assert current.investment_total == Decimal("220.32")
+    assert all(h.return_rate == Decimal("0.132") for h in current.items)
+    assert all(not a.replaced_asset_ids for a in current.accounts)
+    preview = await preview_policy(db_session, TOSS_POLICY)
+    assert preview.net_worth_delta == Decimal("9.68" if holdings else "-140.32")
+    response = await async_client.patch(
+        "/api/v1/assets/source-policy",
+        headers=api_headers,
+        json={
+            "policy": TOSS_POLICY.model_dump(),
+            "preview_token": preview.preview_token,
+            "confirmed": True,
+        },
+    )
+    assert response.status_code == 200
+    result = (await async_client.get("/api/v1/investments/selected")).json()
+    assert Decimal(result["investment_total"]) == (230 if holdings else 80)
+    assert Decimal(result["confirmed_net_worth"]) == Decimal("720.32")
+    assert Decimal(result["estimated_net_worth"]) == (730 if holdings else 580)
+    selected = next(
+        a for a in result["accounts"] if a["effective_source"] == "toss_securities_api"
+    )
+    assert selected["is_stale"] and "latest_sync_failed" in selected["conflicts"]
+    snapshot_rows = (await async_client.get("/api/v1/assets/snapshots")).json()
+    assert selected["replaced_asset_ids"] == sorted(
+        snapshot_rows["toss_group"]["asset_ids"]
+    )
+    assert len(selected["replaced_asset_ids"]) == 2
+    for item in result["items"]:
+        if item["source"] == "banksalad_snapshot":
+            assert item["product_name"] == "타사 종목"
+            assert Decimal(item["return_rate"]) == Decimal("0.132")
+        else:
+            assert item["return_rate"] is None
+    assert (
+        await select_investments(db_session, as_of_date=OLD)
+    ).investment_total == Decimal("220.32")
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "missing_asset",
+        "mismatched_value",
+        "duplicate_asset",
+        "other_broker_homonym",
+        "outdated_assets",
+        "unknown_cash",
+        "unverified_run_scope",
+        "hidden_api_holding",
+    ],
+)
+async def test_unconfirmed_stock_coverage_never_subtracts_partial_group(
+    db_session, problem
+):
+    data = itemized_snapshot()
+    if problem == "missing_asset":
+        data.asset_snapshots.pop(2)
+    if problem == "mismatched_value":
+        data.asset_snapshots[2]["amount"] += Decimal("0.01")
+    if problem == "duplicate_asset":
+        data.asset_snapshots.append(dict(data.asset_snapshots[0]))
+    if problem == "other_broker_homonym":
+        data.investments[-1]["product_name"] = "알파벳"
+    await replace_snapshots(db_session, OLD, data)
+    if problem == "outdated_assets":
+        db_session.add_all(
+            AssetSnapshot(**row, snapshot_date=TODAY) for row in data.asset_snapshots
+        )
+    await db_session.commit()
+    await mapping(
+        db_session,
+        components=False,
+        cash_scope="unknown" if problem == "unknown_cash" else "holdings_only",
+    )
+    run = await external(
+        db_session,
+        provenance={} if problem == "unverified_run_scope" else STOCK_PROVENANCE,
+    )
+    if problem == "hidden_api_holding":
+        obs = await db_session.scalar(
+            select(AssetSourceObservation).where(
+                AssetSourceObservation.run_id == run.id
+            )
+        )
+        obs.lifecycle_status = "hidden_by_user"
+        await db_session.commit()
+    selected = await select_investments(db_session, policy=TOSS_POLICY)
+    account = next(
+        a for a in selected.accounts if a.effective_source == "toss_securities_api"
+    )
+    assert not account.replaced_asset_ids
+    assert "net_worth_replacement_scope_unconfirmed" in account.conflicts
+    assert selected.confirmed_net_worth is not None
+    assert selected.estimated_net_worth is None
+
+
+async def test_legacy_selected_returns_original_bank_return_rate(db_session):
+    data = itemized_snapshot()
+    db_session.add_all(Investment(**row, snapshot_date=OLD) for row in data.investments)
+    await db_session.commit()
+    result = await select_investments(db_session)
+    assert len(result.items) == 3
+    assert all(i.return_rate == Decimal("0.132") for i in result.items)
+
+
+async def test_explicit_component_can_become_partial_on_next_upload(db_session):
+    data = itemized_snapshot()
+    initial = snapshot()
+    initial.asset_snapshots[0]["product_name"] = "알파벳"
+    await replace_snapshots(db_session, OLD, initial)
+    await db_session.commit()
+    await create_mapping(
+        db_session,
+        SourceMappingRequest(
+            account_key=account_key("토스증권"),
+            external_account_key="toss:account:1",
+            asset_components=[{"category": "투자", "product_name": "알파벳"}],
+            cash_scope="holdings_only",
+            confirmed=True,
+            reason="단일 주식",
+        ),
+    )
+    await external(db_session, provenance=STOCK_PROVENANCE)
+    assert (
+        await select_investments(db_session, policy=TOSS_POLICY)
+    ).estimated_net_worth == 650
+    await replace_snapshots(db_session, TODAY, data)
+    await db_session.commit()
+    result = await select_investments(db_session, policy=TOSS_POLICY)
+    assert result.estimated_net_worth is None
+    assert not any(a.replaced_asset_ids for a in result.accounts)

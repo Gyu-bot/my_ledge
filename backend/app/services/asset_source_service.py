@@ -1,14 +1,16 @@
 """Whole-account selection. Historical BankSalad tables are never rewritten here.
 
 BankSalad has broker groups, not real account IDs. Only an explicit mapping can
-assert that an external account covers the entire group and its asset component.
+assert that an external account covers the entire group. The snapshot rows to
+subtract must be explicitly mapped or proven by complete same-date evidence.
 """
 
 import hashlib
 import hmac
 import json
+import re
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
@@ -53,6 +55,85 @@ def stock_scope_supported(product_types) -> bool:
     return all(
         normalized(kind or "") in {"주식", "etf", "etn"} for kind in product_types
     )
+
+
+def matching_toss_stock_assets(assets, holdings):
+    """Unique BankSalad stock rows from a single date, in asset display order."""
+
+    # The importer numbers duplicates separately in each section.
+    def base_name(name: str) -> str:
+        return re.sub(r" \([1-9][0-9]*\)$", "", name)
+
+    asset_rows = [a for a in assets if a.side == "asset"]
+    asset_counts = Counter(base_name(a.product_name) for a in asset_rows)
+    holding_counts = Counter(base_name(h.product_name) for h in holdings)
+    eligible = {
+        (h.product_name, h.market_value)
+        for h in holdings
+        if normalized(h.broker) == "토스증권"
+        and stock_scope_supported([h.product_type])
+        and h.product_name.strip()
+        and holding_counts[base_name(h.product_name)] == 1
+    }
+    return [
+        a
+        for a in asset_rows
+        if normalized(a.category) in {"투자성자산", "투자", "주식"}
+        and a.amount >= 0
+        and asset_counts[base_name(a.product_name)] == 1
+        and (a.product_name, a.amount) in eligible
+    ]
+
+
+def _replacement_components(
+    assets: list[AssetSnapshot],
+    bank_groups: dict[str, list[Investment]],
+    mapping: AssetSourceMapping,
+    selected: AssetSourceRun,
+    bank_observations: list[AssetSourceObservation] | None,
+) -> list[tuple[str, str, str]]:
+    """A metadata group may cover some stocks. Replacement requires every stock."""
+    explicit = [
+        (c["side"], c["category"], c["product_name"]) for c in mapping.asset_components
+    ]
+    holdings = bank_groups.get(mapping.account_key, [])
+    if not assets or mapping.account_key != account_key("토스증권"):
+        return []
+    if holdings and holdings[0].snapshot_date != assets[0].snapshot_date:
+        return []
+    all_holdings = [h for group in bank_groups.values() for h in group]
+    members = matching_toss_stock_assets(assets, all_holdings)
+    # Confirmed account-level BankSalad assets need not share a stock name.
+    # When an upload is itemized, an old mapping must still cover the full set.
+    if explicit and not members:
+        return explicit
+    if not holdings or len(members) != len(holdings):
+        return []
+    inferred = [(a.side, a.category, a.product_name) for a in members]
+    if explicit:
+        if not set(inferred).issubset(explicit):
+            return []
+        if mapping.cash_scope == "holdings_only" and len(explicit) != len(members):
+            return []
+    elif (
+        mapping.cash_scope != "holdings_only"
+        or selected.cash_included
+        or selected.provenance.get("cash_scope") != "holdings_only"
+        or selected.provenance.get("holdings_scope") != "kr_us_stocks"
+    ):
+        return []
+    # Import observations precede deduplication. Reject divergence from the
+    # snapshot rather than pricing a subset or a generated duplicate name.
+    if bank_observations is not None:
+        if any(
+            o.lifecycle_status != "active" or o.payload.get("market_value") is None
+            for o in bank_observations
+        ) or Counter(
+            (o.payload["product_name"], Decimal(str(o.payload["market_value"])))
+            for o in bank_observations
+        ) != Counter((h.product_name, h.market_value) for h in holdings):
+            return []
+    return explicit or inferred
 
 
 def account_key(broker: str) -> str:
@@ -422,7 +503,11 @@ async def select_investments(
             else [
                 (
                     instrument_key(o.product_name),
-                    {"product_name": o.product_name, "market_value": o.market_value},
+                    {
+                        "product_name": o.product_name,
+                        "market_value": o.market_value,
+                        "return_rate": o.return_rate,
+                    },
                 )
                 for o in old
             ]
@@ -435,6 +520,9 @@ async def select_investments(
                 market_value=p.get("market_value"),
                 currency=p.get("currency", "KRW"),
                 source=effective_source,
+                return_rate=p.get("return_rate")
+                if effective_source == BANKSALAD
+                else None,
                 quantity=p.get("quantity"),
                 native_currency=p.get("native_currency"),
                 native_market_value=p.get("native_market_value"),
@@ -469,39 +557,46 @@ async def select_investments(
             conflicts.append("stale_comparison")
         if valuation:
             dates.add(valuation.date())
+        replaced_asset_ids = []
         if effective_source == TOSS:
             if selected.provenance.get("valuation_time_basis") == "observation_proxy":
                 conflicts.append("provider_valuation_timestamp_unavailable")
             if bank_run and bank_run.valuation_at != selected.valuation_at:
                 conflicts.append("different_valuation_dates")
-            bank_values = (
-                [
-                    o.payload.get("market_value")
-                    for o in by_run[bank_run.id]
-                    if o.kind == "investment"
-                ]
+            bank_observations = (
+                [o for o in by_run[bank_run.id] if o.kind == "investment"]
                 if bank_run
-                else []
+                else None
             )
+            bank_values = [
+                o.payload.get("market_value") for o in bank_observations or []
+            ]
             if (
                 bank_values
                 and all(v is not None for v in bank_values)
                 and sum((Decimal(str(v)) for v in bank_values), Decimal(0)) != total
             ):
                 conflicts.append("value_difference")
-            components = [
-                (c["side"], c["category"], c["product_name"])
-                for c in mapping.asset_components
-            ]
+            components = _replacement_components(
+                assets, legacy, mapping, selected, bank_observations
+            )
+            component_set = set(components)
             matches = [
-                a for a in assets if (a.side, a.category, a.product_name) in components
+                a
+                for a in assets
+                if (a.side, a.category, a.product_name) in component_set
             ]
             safe = (
                 components
                 and len(matches) == len(components)
-                and len(set(components)) == len(components)
-                and not (set(components) & used_components)
-                and all(a.amount >= 0 for a in matches)
+                and len(component_set) == len(components)
+                and not (component_set & used_components)
+                and all(a.side == "asset" and a.amount >= 0 for a in matches)
+                and all(
+                    o.lifecycle_status == "active"
+                    for o in by_run[selected.id]
+                    if o.kind == "investment"
+                )
                 and mapping.cash_scope != "unknown"
                 and "instrument_mapping_ambiguous" not in conflicts
                 and "missing_valuation" not in conflicts
@@ -513,6 +608,7 @@ async def select_investments(
             )
             if safe:
                 used_components.update(components)
+                replaced_asset_ids = sorted(a.id for a in matches)
                 if estimate is not None:
                     estimate += (
                         total
@@ -561,6 +657,7 @@ async def select_investments(
                 conflicts=conflicts,
                 holdings_count=len(account_items),
                 market_value=total,
+                replaced_asset_ids=replaced_asset_ids,
             )
         )
         items.extend(account_items)

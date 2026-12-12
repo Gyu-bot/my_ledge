@@ -9,6 +9,7 @@ import { EmptyState } from '../../ds/States'
 import { usePatchAssetLiquidity } from '../../hooks/useAssets'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier } from '../../types/asset'
+import { CashDecision } from '../assets/CashDecision'
 import { writeErrorMessage } from '../analysis/text'
 import { NetWorthCard } from './NetWorthCard'
 
@@ -53,6 +54,7 @@ function AssetRow({ asset, hasWrite }: { asset: AssetSnapshotItemResponse; hasWr
       <div className="min-w-0">
         <p className="break-words text-label font-medium">{name}</p>
         <p className="break-words text-caption text-muted-foreground">{asset.category} · {formatNetWon(Number(asset.amount))}</p>
+        <CashDecision asset={asset} editing={changed} />
       </div>
       <div className="grid min-w-0 grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">

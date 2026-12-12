@@ -9,8 +9,13 @@ import { EmptyState, ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { useAssetSnapshots, usePatchAssetLiquidity, usePatchTossGroupLiquidity } from '../../hooks/useAssets'
+import { useSelectedInvestments } from '../../hooks/useSourcePolicy'
+import { InvestmentSourceNotes } from '../assets/InvestmentSourceNotes'
+import { TossCurrentHoldings } from './TossCurrentHoldings'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier, TossAssetGroup } from '../../types/asset'
+import { CashDecision } from '../assets/CashDecision'
+import { cashDecisionText } from '../assets/cashDecisionText'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 
@@ -47,7 +52,7 @@ function toPatch(draft: Partial<AssetDraft>): AssetLiquidityPatchRequest {
 }
 
 function missingMetadata(asset: AssetSnapshotItemResponse) {
-  return !asset.liquidity_tier || asset.is_cash_equivalent == null
+  return !asset.liquidity_tier || asset.cash_equivalent_effective == null
 }
 
 function LiquidityFields({ name, draft, disabled, bulk, onEdit }: {
@@ -66,7 +71,7 @@ function LiquidityFields({ name, draft, disabled, bulk, onEdit }: {
         {Object.entries(LIQUIDITY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </Select>
     </Field>
-    <Field label="현금성" help={<InfoTooltip label={`${name} 현금성`} content="자동은 자산 종류와 이름으로 추정합니다." />}>
+    <Field label="현금성" help={<InfoTooltip label={`${name} 현금성`} content="비상금 계산에 반영되는 값입니다. 자동 추정은 유동성 등급을 먼저 보고, 등급이 없으면 자산 종류와 상품명을 확인합니다. 근거가 부족하면 현금성 합계에서 제외합니다." />}>
       <Select aria-label={`${name} 현금성`} disabled={disabled} value={draft.is_cash_equivalent ?? 'keep'}
         onChange={({ target: { value } }) => onEdit({ is_cash_equivalent: value === 'keep' ? undefined : value as AssetDraft['is_cash_equivalent'] })}>
         {bulk && <option value="keep">변경 안 함</option>}
@@ -91,9 +96,9 @@ function TossGroupRow({ group, members, disabled, dirty, expanded, toggleExpande
   const tier = members.every((item) => item.liquidity_tier === members[0].liquidity_tier)
     ? first.liquidity_tier ? LIQUIDITY_LABEL[first.liquidity_tier] : '미지정'
     : '혼합'
-  const cash = members.every((item) => item.is_cash_equivalent === members[0].is_cash_equivalent)
-    ? CASH_LABEL[first.is_cash_equivalent] : '혼합'
-  const missing = members.filter(missingMetadata).length
+  const firstDecision = cashDecisionText(members[0])
+  const cash = members.every((item) => cashDecisionText(item) === firstDecision) ? firstDecision : '혼합'
+  const missing = members.filter((item) => !item.liquidity_tier).length
   const changes = toPatch(draft ?? {})
   const changed = members.some((asset) =>
     (changes.liquidity_tier !== undefined && asset.liquidity_tier !== changes.liquidity_tier) ||
@@ -122,7 +127,7 @@ function TossGroupRow({ group, members, disabled, dirty, expanded, toggleExpande
           토스증권
           <InfoTooltip label="토스증권 묶음" content="같은 기준일의 뱅크샐러드 자산과 토스증권 투자 내역에서 상품명과 평가액이 하나씩 일치하는 종목입니다." />
           <span className="tnum">{members.length}종목 · {formatNetWon(Number(group.amount))}</span>
-          {missing > 0 && <span className="text-micro text-warn">미지정 {missing}종목</span>}
+          {missing > 0 && <span className="text-micro text-warn">유동성 미지정 {missing}종목</span>}
         </div>
         <div className="text-caption text-text-muted">유동성 {tier} · 현금성 {cash}</div>
       </div>
@@ -158,6 +163,10 @@ function TossGroupRow({ group, members, disabled, dirty, expanded, toggleExpande
 export function AssetMetaPage() {
   const hasWrite = useWriteAccess()
   const snapshots = useAssetSnapshots()
+  const selection = useSelectedInvestments()
+  const current = selection.error ? undefined : selection.data
+  const apiAccounts = current?.accounts.filter((a) => a.effective_source === 'toss_securities_api') ?? []
+  const fallbackAccounts = current?.accounts.filter((a) => a.fallback_reason) ?? []
   const patch = usePatchAssetLiquidity()
   const bulk = usePatchTossGroupLiquidity()
   const disabled = !hasWrite || patch.isPending || bulk.isPending
@@ -174,6 +183,13 @@ export function AssetMetaPage() {
   const memberIds = new Set(group?.asset_ids)
   const members = assetRows.filter((asset) => asset.snapshot_date === group?.snapshot_date && memberIds.has(asset.id))
   const grouped = group && members.length > 0 && members.length === group.asset_ids.length
+
+  // The API owns current valuations, while writes still target the original snapshot IDs.
+  const snapshotOnly = new Set(apiAccounts.flatMap((account) => account.replaced_asset_ids ?? []))
+  if (apiAccounts.length && grouped) for (const id of memberIds) snapshotOnly.add(id)
+
+  const records = assetRows.filter((asset) => snapshotOnly.has(asset.id))
+  const missingTiers = records.filter((asset) => !asset.liquidity_tier).length
 
   function editDraft(asset: AssetSnapshotItemResponse, values: Partial<AssetDraft>) {
     setDrafts((current) => {
@@ -207,16 +223,37 @@ export function AssetMetaPage() {
           <div className="flex flex-wrap items-center gap-1.5 break-all text-label text-text-primary">
             {asset.product_name || asset.category || `자산 ${asset.id}`}
             {!asset.liquidity_tier ? <span className="text-micro text-warn">유동성 미지정</span> : null}
-            {asset.is_cash_equivalent == null ? <span className="text-micro text-warn">현금성 미지정</span> : null}
           </div>
           <div className="tnum text-caption text-text-muted">
             {[asset.category, asset.amount ? formatNetWon(parseFloat(asset.amount)) : null].filter(Boolean).join(' · ') || EM_DASH}
           </div>
+          <CashDecision asset={asset} editing={Object.keys(changes).length > 0} />
         </div>
         <LiquidityFields name={asset.product_name} disabled={disabled || editingGroup} draft={draft} onEdit={(values) => editDraft(asset, values)} />
         <Button disabled={disabled || editingGroup || Object.keys(changes).length === 0} onClick={() => void save(asset)}>저장</Button>
       </div>
     )
+  }
+
+  function renderSnapshot(asset: AssetSnapshotItemResponse) {
+    if (!grouped || !memberIds.has(asset.id)) return assetRow(asset)
+    if (asset !== members[0]) return null
+    // A revision change must also dismiss any open confirmation for the previous set.
+    return <TossGroupRow key={group.revision} group={group} members={members} disabled={disabled}
+      expanded={expanded} toggleExpanded={() => setExpanded(!expanded)}
+      dirty={members.some((item) => Object.keys(changedAssetDraft(item, drafts[item.id])).length > 0)}
+      onSave={async (changes) => {
+        const { snapshot_date, asset_ids, revision } = group
+        const result = await bulk.mutateAsync({ snapshot_date, asset_ids, revision, changes })
+        setDrafts((current) => {
+          const next = { ...current }
+          for (const id of asset_ids) delete next[id]
+          return next
+        })
+        toast.success(`토스증권 ${result.updated_count}종목 설정을 저장했습니다.`)
+      }}>
+      {(editing) => members.map((item) => assetRow(item, editing))}
+    </TossGroupRow>
   }
 
   return (
@@ -226,31 +263,27 @@ export function AssetMetaPage() {
         meta={snapshotDate ? <span className="tnum rounded-sm border border-border bg-bg-inset px-2 py-0.5">기준일 {snapshotDate}</span> : undefined}
       />
 
-      <Card title="자산 유동성 설정" summary={snapshots.data ? `${assetRows.length}개 자산 · 미지정 ${assetRows.filter(missingMetadata).length}개` : undefined} meta="최신 자산 스냅샷 기준">
+      {selection.isLoading && <ListSkeleton rows={1} />}
+      {selection.error && <ErrorState message="투자 소스를 확인할 수 없어 저장된 자산 기록만 표시합니다." onRetry={() => void selection.refetch()} />}
+      {current && !selection.error && (apiAccounts.length > 0 || fallbackAccounts.length > 0) && (
+        <Card title="현재 투자 소스" meta="토스증권은 계좌별로 선택한 한 곳의 보유 종목을 표시합니다.">
+          {apiAccounts.map((account) => <TossCurrentHoldings key={account.account_key} account={account} data={current} />)}
+          {fallbackAccounts.map((account) => <InvestmentSourceNotes key={account.account_key} account={account} />)}
+        </Card>
+      )}
+      <Card title={apiAccounts.length ? '스냅샷 유동성 설정' : '자산 유동성 설정'} summary={snapshots.data ? `${assetRows.length}개 자산 · 유동성 미지정 ${assetRows.filter((item) => !item.liquidity_tier).length}개 · 현금성 판단 보류 ${assetRows.filter((item) => item.cash_equivalent_effective == null).length}개` : undefined} meta="최신 자산 스냅샷 기준">
         {snapshots.isLoading ? <ListSkeleton rows={5} /> :
          snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} /> :
          assetRows.length > 0 ? (
           <div className="divide-y divide-border-subtle">
-            {assetRows.map((asset) => {
-              if (!grouped || !memberIds.has(asset.id)) return assetRow(asset)
-              if (asset !== members[0]) return null
-              // A revision change must also dismiss any open confirmation for the previous set.
-              return <TossGroupRow key={group.revision} group={group} members={members} disabled={disabled}
-                expanded={expanded} toggleExpanded={() => setExpanded(!expanded)}
-                dirty={members.some((item) => Object.keys(changedAssetDraft(item, drafts[item.id])).length > 0)}
-                onSave={async (changes) => {
-                  const { snapshot_date, asset_ids, revision } = group
-                  const result = await bulk.mutateAsync({ snapshot_date, asset_ids, revision, changes })
-                  setDrafts((current) => {
-                    const next = { ...current }
-                    for (const id of asset_ids) delete next[id]
-                    return next
-                  })
-                  toast.success(`토스증권 ${result.updated_count}종목 설정을 저장했습니다.`)
-                }}>
-                {(editing) => members.map((item) => assetRow(item, editing))}
-              </TossGroupRow>
-            })}
+            {assetRows.filter((asset) => !snapshotOnly.has(asset.id)).map(renderSnapshot)}
+            {records.length > 0 && (
+              <details className="py-3">
+                <summary className="cursor-pointer text-label font-medium">토스증권 · 뱅샐 기록 설정{missingTiers > 0 && <span className="text-warn"> · 유동성 미지정 {missingTiers}개</span>}</summary>
+                <p className="my-2 text-caption text-muted-foreground">스냅샷의 유동성·현금성만 편집합니다. 현재 투자 평가액에는 합산하지 않습니다.</p>
+                {records.map(renderSnapshot)}
+              </details>
+            )}
           </div>
         ) : <EmptyState message="최신 자산 설정 대상이 없습니다" actionLabel="가져오기" actionTo="/data/import" />}
       </Card>

@@ -33,10 +33,10 @@ _loans = Loan.__table__
 _investments = Investment.__table__
 
 # Same markers and precedence as vw_asset_snapshot_canonical (migration 0025).
-_LOCKED_MARKERS = ("부동산", "전세", "보증금", "연금", "보험", "청약", "저금통")
-_CATEGORY_CASH_MARKERS = ("현금", "예금", "자유입출금", "전자금융")
-_PRODUCT_CASH_MARKERS = ("입출금", "CMA", "파킹", "보통예금", "통장")
-_HUMAN_CASH_TIERS = ("immediate", "cash", "cash_equivalent")
+LOCKED_MARKERS = ("부동산", "전세", "보증금", "연금", "보험", "청약", "저금통")
+CATEGORY_CASH_MARKERS = ("현금", "예금", "자유입출금", "전자금융")
+PRODUCT_CASH_MARKERS = ("입출금", "CMA", "파킹", "보통예금", "통장")
+HUMAN_CASH_TIERS = ("immediate", "cash", "cash_equivalent")
 
 
 def _contains_any(column, markers: tuple[str, ...]) -> ColumnElement[bool]:  # type: ignore[no-untyped-def]
@@ -46,7 +46,7 @@ def _contains_any(column, markers: tuple[str, ...]) -> ColumnElement[bool]:  # t
 def _human_flag_cash() -> ColumnElement[bool]:
     return or_(
         _assets.c.is_cash_equivalent.is_(True),
-        _assets.c.liquidity_tier.in_(_HUMAN_CASH_TIERS),
+        _assets.c.liquidity_tier.in_(HUMAN_CASH_TIERS),
     )
 
 
@@ -56,13 +56,13 @@ def _name_rule_cash() -> ColumnElement[bool]:
         _assets.c.liquidity_tier.is_(None),
         not_(
             or_(
-                _contains_any(_assets.c.category, _LOCKED_MARKERS),
-                _contains_any(_assets.c.product_name, _LOCKED_MARKERS),
+                _contains_any(_assets.c.category, LOCKED_MARKERS),
+                _contains_any(_assets.c.product_name, LOCKED_MARKERS),
             )
         ),
         or_(
-            _contains_any(_assets.c.category, _CATEGORY_CASH_MARKERS),
-            _contains_any(_assets.c.product_name, _PRODUCT_CASH_MARKERS),
+            _contains_any(_assets.c.category, CATEGORY_CASH_MARKERS),
+            _contains_any(_assets.c.product_name, PRODUCT_CASH_MARKERS),
         ),
     )
 
