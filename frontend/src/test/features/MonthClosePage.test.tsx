@@ -187,6 +187,7 @@ describe('MonthClosePage — 월 결산', () => {
     for (const item of [screen.getByRole('region', { name: '핵심 지표' }), screen.getByTestId('trend-chart'), screen.getByRole('heading', { name: '업로드 후 정리 체크리스트' })]) {
       expect(item.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }
+    expect(screen.getByRole('link', { name: '미분류 대분류' })).toHaveAttribute('href', '/data/transactions?uncategorized_major=1')
     expect(screen.getByRole('link', { name: '할부 연결 미확인' })).toHaveAttribute('href', '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
   })
 

@@ -14,7 +14,10 @@ from app.models.transaction import Transaction
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.services.canonical_views import build_transactions_effective_select
 from app.services.metric_views import FLOW_LINES_VIEW
-from app.services.metrics_service import spend_flow_conditions
+from app.services.metrics_service import (
+    spend_flow_conditions,
+    uncategorized_expense_line,
+)
 from app.services.transaction_axes_service import load_transaction_axes
 from app.schemas.metrics import OneOffMode, SpendScope
 from app.schemas.nature_axes import AdjustabilitySource
@@ -73,6 +76,7 @@ async def list_transactions(
     one_off_event_id: int | None = None,
     one_off: TransactionOneOffFilter | None = None,
     spend_scope: SpendScope | None = None,
+    uncategorized_major: bool = False,
 ) -> TransactionListResponse:
     base_query, canonical = _build_transaction_query(
         source=source,
@@ -91,7 +95,8 @@ async def list_transactions(
         "one_off_event_id": one_off_event_id,
     }
     use_flow_lines = (
-        one_off is not None
+        uncategorized_major
+        or one_off is not None
         or spend_scope is not None
         or any(value is not None for value in flow_filters.values())
     )
@@ -109,6 +114,8 @@ async def list_transactions(
         # Every predicate must match the same line. In particular, allocated
         # refund parts have the category and axes of the original purchase
         # but keep the refund's posting date and transaction ID.
+        if uncategorized_major:
+            conditions.append(uncategorized_expense_line(lines))
         one_off_mode: OneOffMode
         if isinstance(one_off, bool):
             one_off_mode = "only" if one_off else "exclude"

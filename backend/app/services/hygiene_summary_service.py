@@ -35,7 +35,7 @@ from app.services.metric_views import (
     METRIC_TRANSACTIONS_VIEW,
     TRANSFER_PURPOSE_VIEW,
 )
-from app.services.metrics_service import load_as_of
+from app.services.metrics_service import load_as_of, uncategorized_expense_line
 from app.services.read_surface_service import read_as_of
 
 
@@ -45,10 +45,7 @@ async def _expense_issues(
     lines = FLOW_LINES_VIEW
     line_amount = cast(lines.c.amount, BigInteger)
     undecided = lines.c.adjustability == "undecided"
-    # Same category and settlement attribution as the data-status screen.
-    uncategorized = func.coalesce(lines.c.effective_category_major, "").in_(
-        ("", "미분류")
-    )
+    uncategorized = uncategorized_expense_line(lines)
     row = (
         await db_session.execute(
             select(
@@ -93,7 +90,7 @@ async def _expense_issues(
             amount=int(row.uncategorized_net),
             amount_basis="대분류 미분류 지출 순액(지급 − 환불).",
             as_of=as_of,
-            route="/data/transactions",
+            route="/data/transactions?uncategorized_major=1",
             description="자료 현황과 같은 유효 원화 지출 흐름 줄에서 사용자 값을 우선한 대분류가 비었거나 '미분류'인 거래를 중복 없이 센다.",
         ),
     ]

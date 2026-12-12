@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useBulkSetAdjustability, useBulkSetTransferPurpose } from '../../hooks/useNature'
+import { useUpdateTransaction } from '../../hooks/useTransactions'
 import { usePatchAnalyticsSettings } from '../../hooks/useSettings'
 import { useApplyUploadPreview, useResetData, useRollbackUpload, useUploadFile, useUploadPreview } from '../../hooks/useUpload'
 
@@ -14,6 +15,9 @@ vi.mock('../../api/upload', () => ({
     reset: vi.fn().mockResolvedValue({}),
     rollback: vi.fn().mockResolvedValue({}),
   },
+}))
+vi.mock('../../api/transactions', () => ({
+  transactionApi: { update: vi.fn().mockResolvedValue({}) },
 }))
 vi.mock('../../api/nature', () => ({
   natureApi: {
@@ -77,19 +81,22 @@ describe('ledger mutation cache invalidation', () => {
     client.clear()
   })
 
-  it.each(['adjustability', 'purpose'] as const)('원자적 %s 저장 성공 후 상태바와 홈 정리 목록을 다시 읽는다', async (action) => {
+  it.each(['adjustability', 'purpose', 'category'] as const)('%s 저장 성공 후 상태바와 홈 정리 목록, 미분류 거래를 다시 읽는다', async (action) => {
     const { client, Wrapper } = createHarness()
     seedLedger(client)
-    const liveKeys = [['read', 'data-status'], ['read', 'hygiene-summary']]
+    const filtered = ['transactions', 'list', { page: 1, uncategorized_major: true }]
+    client.setQueryData(filtered, { revision: 1 })
+    const liveKeys = [['read', 'data-status'], ['read', 'hygiene-summary'], filtered]
     const subscribers = liveKeys.map((queryKey) => new QueryObserver(client, {
       queryKey, queryFn: async () => ({ revision: 2 }),
     }).subscribe(() => undefined))
     try {
       const { result } = renderHook(() => ({
-        adjustability: useBulkSetAdjustability(), purpose: useBulkSetTransferPurpose(),
+        adjustability: useBulkSetAdjustability(), purpose: useBulkSetTransferPurpose(), category: useUpdateTransaction(),
       }), { wrapper: Wrapper })
       await act(async () => {
         if (action === 'adjustability') await result.current.adjustability.mutateAsync({ transaction_ids: [1, 2], adjustability: 'protected' })
+        else if (action === 'category') await result.current.category.mutateAsync({ id: 1, data: { category_major_user: '식비' } })
         else await result.current.purpose.mutateAsync({ transaction_ids: [1, 2], purpose: 'savings' })
       })
       for (const key of liveKeys) expect(client.getQueryData(key)).toEqual({ revision: 2 })

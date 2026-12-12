@@ -398,8 +398,32 @@ describe('InstallmentsPage', () => {
     expect(linkSpy).not.toHaveBeenCalled()
   })
 
-})
+  it('종료·중단과 시작 전은 예정 없음으로 구분하고 마지막 예정 월의 경고와 실제 결제는 유지한다', async () => {
+    installApiMocks()
+    const plan = { kind: 'installment', kind_label: '할부', remaining_count: 0 } as const
+    vi.spyOn(metricsApi, 'commitments').mockResolvedValue(commitmentsFixture([
+      commitmentItem({ ...plan, commitment_key: 'installment:1', name: '완료 계획', lifecycle: 'ended', lifecycle_detail: 'completed', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:2', name: '중단 계획', lifecycle: 'ended', lifecycle_detail: 'cancelled', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:3', name: '예정 기간 경과', end_date: '2026-06-30', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:4', name: '미래 계획', start_date: '2026-08-01', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:5', name: '마지막 예정 월', end_date: '2026-07-01', state: 'expected_not_observed' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:6', name: '과거 결제', lifecycle: 'ended', lifecycle_detail: 'completed', state: 'observed' }),
+    ]))
+    vi.spyOn(metricsApi, 'readDataStatus').mockResolvedValue(readDataStatusFixture())
 
+    renderPage(createQueryClient(), '/data/installments?tab=observations&month=2026-07')
+    const rows = await screen.findAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('종료 · 예정 없음')
+    expect(rows[1]).toHaveTextContent('중단 · 예정 없음')
+    expect(rows[2]).toHaveTextContent('종료 · 예정 없음')
+    expect(rows[2]).toHaveTextContent('마지막 회차 예정일 2026-06-30')
+    expect(rows[3]).toHaveTextContent('시작 전 · 예정 없음')
+    for (const row of rows.slice(0, 4)) expect(row).not.toHaveTextContent(/월 부담|남은 회차|연결된 결제|관측 안 됨/)
+    expect(rows[4]).toHaveTextContent('주기상 있어야 하는데 관측 안 됨')
+    expect(rows[5]).toHaveTextContent('종료 · 관측됨')
+    expect(rows[5]).toHaveTextContent('이 달 연결된 결제 ₩450,000')
+  })
+})
 
 it('할부의 월별 관측과 남은 회차를 읽고 미래 예측은 표시하지 않는다', async () => {
   installApiMocks()

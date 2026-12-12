@@ -67,7 +67,7 @@ export function TransactionLedgerFilters({
   const eventId = Number(draft.one_off_event_id)
   const lineFilter = [
     applied.flow_row, applied.payment_form, applied.adjustability, applied.adjustability_source, applied.one_off_event_id,
-    applied.one_off, applied.commitment_kind, applied.spend_scope,
+    applied.one_off, applied.commitment_kind, applied.spend_scope, applied.uncategorized_major,
   ].some((value) => value !== undefined)
 
   return (
@@ -82,6 +82,13 @@ export function TransactionLedgerFilters({
         <CardContent className="p-2 md:p-4">
           <fieldset disabled={disabled} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 md:grid-cols-2 xl:grid-cols-4">
             <legend className="sr-only">거래 원장 조회 조건</legend>
+            {isLedgerFlagOn(applied.uncategorized_major) && (
+              <div className="col-span-full flex flex-wrap items-center gap-1">
+                <Badge>미분류 대분류 · 원화 지출</Badge>
+                <InfoTooltip label="미분류 대분류" content="대분류가 비었거나 ‘미분류’인 지출입니다. 정산된 환불은 원거래의 분류를 따르므로 원장에 표시된 환불의 대분류와 다를 수 있습니다." />
+                <Button size="sm" variant="ghost" aria-label="미분류 대분류 필터 해제" onClick={() => onApply({ ...applied, uncategorized_major: undefined })}>필터 해제</Button>
+              </div>
+            )}
             <div className="relative grid min-w-0 gap-1 text-xs text-muted-foreground">
               <label className="grid min-w-0 gap-1">
                 <span className="sr-only md:not-sr-only">거래처·설명·메모 찾기</span>
