@@ -32,7 +32,7 @@ export const ADVANCED_KEYS = [
   'merchant', 'category_minor', 'source', 'payment_method', 'flow_row', 'payment_form', 'commitment_kind',
   'adjustability', 'adjustability_source', 'one_off_event_id', 'one_off', 'spend_scope', 'include_deleted', 'is_edited',
 ] as const
-const FILTER_KEYS = ['search', 'sort', 'type', 'category_major', 'start_date', 'end_date', ...ADVANCED_KEYS] as const
+const FILTER_KEYS = ['search', 'sort', 'type', 'category_major', 'uncategorized_major', 'start_date', 'end_date', ...ADVANCED_KEYS] as const
 type FilterKey = (typeof FILTER_KEYS)[number]
 export type LedgerFilters = Partial<Record<FilterKey, string>>
 
@@ -81,6 +81,7 @@ export function ledgerListParams(filter: LedgerFilters, page: number): Transacti
     type: enumValue(TYPES, filter.type),
     source: enumValue(SOURCES, filter.source),
     category_major: filter.category_major,
+    uncategorized_major: isLedgerFlagOn(filter.uncategorized_major) || undefined,
     category_minor: filter.category_minor,
     payment_method: filter.payment_method || undefined,
     flow_row: enumValue(FLOW_ROW_LABELS, filter.flow_row),

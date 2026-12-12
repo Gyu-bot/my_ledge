@@ -319,6 +319,19 @@ async def _assert_hygiene_parity(
         item["count"] == classification["uncategorized_expense_transaction_count"] == 3
     )
     assert item["amount"] == classification["uncategorized_expense_total"] == 1_100
+    assert item["route"] == "/data/transactions?uncategorized_major=1"
+    ledger = await read("transactions", uncategorized_major="1")
+    assert ledger["total"] == item["count"]
+    assert {tx["description"] for tx in ledger["items"]} == {
+        "flagged purchase",
+        "refund",
+        "explicit uncategorized",
+    }
+    blank = await read("transactions", uncategorized_major="1", category_major="")
+    assert {tx["description"] for tx in blank["items"]} == {
+        "flagged purchase",
+        "refund",
+    }
 
     item = items["installment_link_unconfirmed"]
     assert item["count"] == unlinked["total"] == len(unlinked["items"]) == 1
@@ -361,6 +374,56 @@ async def _assert_hygiene_parity(
     )
     assert item["unit"] == "asset"
     assert item["as_of"] == ASSET_SNAPSHOT.isoformat()
+
+
+async def test_uncategorized_ledger_updates_split_refund_after_edit(
+    db_session: AsyncSession,
+    async_client: AsyncClient,
+    api_headers: dict[str, str],
+) -> None:
+    first = _tx("prior purchase", -100, category="")
+    first.date = OLD_SNAPSHOT
+    second = _tx("purchase", -200, category="미분류")
+    refund = _tx("split refund", 150)
+    db_session.add_all([first, second, refund])
+    await db_session.flush()
+    for purchase, amount in [(first, 100), (second, 50)]:
+        db_session.add(
+            SettlementMatch(
+                original_transaction_id=purchase.id,
+                settlement_transaction_id=refund.id,
+                status="user_confirmed",
+                matched_amount=amount,
+            )
+        )
+    await db_session.commit()
+
+    async def assert_ledger(expected: set[int]) -> None:
+        checklist = await async_client.get(
+            "/api/v1/read/hygiene-summary", headers=api_headers
+        )
+        assert checklist.status_code == 200
+        item = next(
+            i
+            for i in checklist.json()["data"]["items"]
+            if i["key"] == "uncategorized_major"
+        )
+        response = await async_client.get(
+            "/api/v1/transactions?uncategorized_major=true"
+        )
+        assert response.status_code == 200
+        assert response.json()["total"] == item["count"] == len(expected)
+        assert {tx["id"] for tx in response.json()["items"]} == expected
+
+    await assert_ledger({first.id, second.id, refund.id})
+    for purchase, remaining in [(first, {second.id, refund.id}), (second, set())]:
+        result = await async_client.patch(
+            f"/api/v1/transactions/{purchase.id}",
+            headers=api_headers,
+            json={"category_major_user": "식비"},
+        )
+        assert result.status_code == 200
+        await assert_ledger(remaining)
 
 
 async def test_hygiene_summary_matches_cleanup_sources(

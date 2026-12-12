@@ -9,7 +9,7 @@ It never re-sums transaction amounts in Python.
 
 from datetime import date
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -88,6 +88,7 @@ from app.services.metrics_service import (
     period_filters,
     ratio,
     spend_cube_line_conditions,
+    uncategorized_expense_line,
 )
 
 MONTH_END_FORECAST_LOCATION = {
@@ -100,7 +101,6 @@ MONTH_END_FORECAST_LOCATION = {
 }
 
 MAX_PERIOD_SPAN = 240
-UNCATEGORIZED_NAMES = ("", "미분류")
 
 MONTHLY_FLOW_FIELD_LABELS: dict[str, str] = {
     **dict(FLOW_MEASURES),
@@ -970,10 +970,7 @@ async def read_contributions(
 async def _classification_counts(db_session: AsyncSession) -> dict[str, int]:
     lines = FLOW_LINES_VIEW
     is_expense = lines.c.type == EXPENSE
-    uncategorized = or_(
-        lines.c.effective_category_major.is_(None),
-        lines.c.effective_category_major.in_(UNCATEGORIZED_NAMES),
-    )
+    uncategorized = uncategorized_expense_line(lines)
     row = (
         await db_session.execute(
             select(

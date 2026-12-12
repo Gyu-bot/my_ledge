@@ -64,6 +64,10 @@ async def get_transactions(
     type: TransactionTypeFilter = Query(default="all"),
     source: TransactionSourceFilter = Query(default="all"),
     category_major: str | None = Query(default=None),
+    uncategorized_major: bool = Query(
+        default=False,
+        description="Match a KRW expense flow line with a blank or 미분류 effective major category.",
+    ),
     category_minor: str | None = Query(
         default=None,
         description="Exact effective minor category. Empty matches null or empty.",
@@ -134,6 +138,7 @@ async def get_transactions(
         tx_type=type,
         source=source,
         category_major=category_major,
+        uncategorized_major=uncategorized_major,
         category_minor=category_minor,
         merchant=merchant,
         payment_method=payment_method,
