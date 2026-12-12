@@ -7,6 +7,8 @@ import { useBulkDeleteRecurringCommitments, useMergeRecurringCommitments } from 
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { MerchantMatch, RecurringCommitment, RecurringMergeSuggestion } from '../../types/nature'
 import { writeErrorMessage } from '../analysis/text'
+import { MERCHANT_MATCH_TEXT } from '../classification/labels'
+import { merchantRuleError } from '../classification/membership'
 
 function name(item: RecurringCommitment) { return item.label || item.merchant || item.category_major }
 
@@ -25,7 +27,8 @@ export function RecurringCleanupControls({ items, visibleIds, selected, setSelec
   const chosen = items.filter((item) => selected.includes(item.id))
   const sameCategory = chosen.length >= 2 && chosen.every((item) => item.category_major === chosen[0].category_major && item.category_minor === chosen[0].category_minor)
   const target = merging?.find((item) => item.id === targetId)
-  const valid = target && (target.match_scope === 'category' || (merchant.trim() && (mode === 'exact' || merchant.replace(/\s/g, '').length >= 2)))
+  const problem = target?.match_scope === 'merchant' ? merchantRuleError(mode, merchant) : null
+  const valid = target && !problem
 
   function openMerge(rows: RecurringCommitment[], prefix?: string, suggestedTarget?: number) {
     const initial = rows.find((item) => item.id === suggestedTarget) ?? rows[0]
@@ -71,10 +74,10 @@ export function RecurringCleanupControls({ items, visibleIds, selected, setSelec
       <p>{merging?.length}개를 하나로 합칩니다. 대상의 주기·금액·조정 가능성·종료일·메모를 유지하고 시작일은 가장 이른 범위로 넓힙니다. 속성이 다르면 확인 상태를 해제합니다. 원본 거래는 지우지 않고 명시적 연결만 대상으로 옮깁니다. 규칙에 따른 관측과 월말 전망은 달라질 수 있습니다.</p>
       <Field label="남길 대상"><Select value={targetId} disabled={merge.isPending} onChange={(event) => { const id = Number(event.target.value); setTargetId(id); const row = merging?.find((item) => item.id === id); if (row) { setMerchant(row.merchant ?? ''); setMode(row.merchant_match) } }}>{merging?.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}</Select></Field>
       {target?.match_scope === 'merchant' ? <>
-        <Field label="합친 뒤 일치 방식"><Select value={mode} disabled={merge.isPending} onChange={(event) => setMode(event.target.value as MerchantMatch)}><option value="exact">정확히 같음</option><option value="prefix">이 글자로 시작</option></Select></Field>
-        <Field label="합친 뒤 거래처·접두어" hint="접두어는 공백을 빼고 2글자 이상입니다."><TextInput value={merchant} disabled={merge.isPending} onChange={(event) => setMerchant(event.target.value)} /></Field>
+        <Field label="합친 뒤 일치 방식"><Select value={mode} disabled={merge.isPending} onChange={(event) => setMode(event.target.value as MerchantMatch)}>{Object.entries(MERCHANT_MATCH_TEXT).map(([mode, text]) => <option key={mode} value={mode}>{text}</option>)}</Select></Field>
+        <Field label="합친 뒤 거래처 규칙" hint="시작·포함은 공백과 대소문자를 무시하고 2글자부터 비교합니다."><TextInput value={merchant} disabled={merge.isPending} onChange={(event) => setMerchant(event.target.value)} /></Field>
       </> : null}
-      {!valid ? <p role="alert">거래처·접두어를 확인하세요.</p> : null}
+      {problem ? <p role="alert">{problem}</p> : null}
     </div>} />
   </div>
 }

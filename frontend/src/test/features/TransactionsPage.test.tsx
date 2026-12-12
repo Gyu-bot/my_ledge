@@ -143,6 +143,28 @@ describe('TransactionsPage', () => {
     vi.restoreAllMocks()
   })
 
+  it('미분류 마지막 페이지가 비면 같은 조건의 마지막 유효 페이지로 이동한다', async () => {
+    mocks.rows = []
+    renderPage('/data/transactions?uncategorized_major=1&page=2')
+    await waitFor(() => expect(renderPath().has('page')).toBe(false))
+    expect(renderPath().get('uncategorized_major')).toBe('1')
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ page: 1, uncategorized_major: true })
+  })
+
+  it('미분류 체크리스트에서 전체 기간으로 시작하고 검색과 필터 해제 시 다른 조건을 유지한다', () => {
+    renderPage('/data/transactions?uncategorized_major=1')
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ uncategorized_major: true, start_date: undefined, end_date: undefined })
+    expect(screen.getByText('미분류 대분류 · 원화 지출')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('거래처·설명·메모 찾기'), { target: { value: '배달' } })
+    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    expect(renderPath().get('uncategorized_major')).toBe('1')
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ uncategorized_major: true, search: '배달' })
+    fireEvent.click(screen.getByRole('button', { name: '미분류 대분류 필터 해제' }))
+    expect(renderPath().has('uncategorized_major')).toBe(false)
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ uncategorized_major: undefined, search: '배달' })
+    expect(screen.queryByText('미분류 대분류 · 원화 지출')).not.toBeInTheDocument()
+  })
+
   it('거래 목록과 새 축(지급 형태·조정 가능성·흐름표 줄) 조회 조건을 보인다 — 예전 반복 입력은 없다', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: '거래 원장' })).toBeInTheDocument()

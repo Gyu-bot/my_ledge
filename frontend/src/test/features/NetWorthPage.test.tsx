@@ -1,3 +1,4 @@
+import { selectedInvestments } from './sourcePolicyFixtures'
 import { expectInfoTooltip } from '../expectInfoTooltip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -61,8 +62,8 @@ vi.mock('../../hooks/useAssets', async (importOriginal) => ({
     query({
       items: [{ snapshot_date: '2026-06-07', asset_total: '684000000', liability_total: '263000000', net_worth: '421000000' }],
       asset_items: [
-        { id: 1, snapshot_date: '2026-06-07', side: 'asset', category: '자유입출금', product_name: '토스뱅크', amount: '8100000', liquidity_tier: 'immediate', is_cash_equivalent: true },
-        { id: 2, snapshot_date: '2026-06-07', side: 'asset', category: '부동산', product_name: '아파트', amount: '650000000', liquidity_tier: null, is_cash_equivalent: null },
+        { id: 1, snapshot_date: '2026-06-07', side: 'asset', category: '자유입출금', product_name: '토스뱅크', amount: '8100000', liquidity_tier: 'immediate', is_cash_equivalent: true, cash_equivalent_effective: true, cash_equivalent_basis: 'manual' },
+        { id: 2, snapshot_date: '2026-06-07', side: 'asset', category: '부동산', product_name: '아파트', amount: '650000000', liquidity_tier: null, is_cash_equivalent: null, cash_equivalent_effective: false, cash_equivalent_basis: 'locked_name' },
       ],
     }),
   useNetWorthHistory: () =>
@@ -108,14 +109,6 @@ vi.mock('../../hooks/useAssets', async (importOriginal) => ({
         },
       ],
     }),
-  useInvestmentSummary: () =>
-    query({
-      snapshot_date: '2026-06-07',
-      totals: { cost_basis: '120000000', market_value: '160000000' },
-      items: [
-        { product_type: '주식', broker: '증권사A', product_name: '미국주식ETF', cost_basis: '60000000', market_value: '67200000', return_rate: '12.4', pct_of_investment_total: 0.42 },
-      ],
-    }),
   useInsuranceSummary: () =>
     query({
       snapshot_date: '2026-06-07',
@@ -124,6 +117,10 @@ vi.mock('../../hooks/useAssets', async (importOriginal) => ({
       ],
       monthly_premium_estimate: { period: '2026-05', amount: '214000', assumptions: ['최근 마감월 보험 카테고리 지출 기반'] },
     }),
+}))
+
+vi.mock('../../hooks/useSourcePolicy', () => ({
+  useSelectedInvestments: () => query(selectedInvestments),
 }))
 
 vi.mock('../../hooks/useProfile', () => ({
@@ -225,7 +222,7 @@ describe('NetWorthPage (재무상태)', () => {
     state.hasWrite = true
     const patch = vi.spyOn(assetApi, 'patchAssetLiquidity').mockResolvedValue({
       id: 2, product_name: '아파트', category: '부동산', amount: '650000000', side: 'asset',
-      liquidity_tier: 'illiquid', is_cash_equivalent: false, snapshot_date: '2026-06-07',
+      liquidity_tier: 'illiquid', is_cash_equivalent: false, snapshot_date: '2026-06-07', cash_equivalent_effective: false, cash_equivalent_basis: 'manual',
     })
     const { client } = renderPage()
     const keys = [['assets', 'snapshots'], ['metrics', 'net-worth', 'emergency-fund'], ['read', 'hygiene-summary'], ['read', 'data-status']]
@@ -297,7 +294,8 @@ describe('NetWorthPage (재무상태)', () => {
     const tabs = screen.getByRole('tablist', { name: '대출·투자·보험' })
     expect(within(tabs).getByRole('tab', { name: '대출' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.mouseDown(within(tabs).getByRole('tab', { name: '투자' }), { button: 0 })
-    expect(screen.getByText('미국주식ETF')).toBeInTheDocument()
+    expect(screen.getByText('테스트 주식')).toBeInTheDocument()
+    expect(screen.getByText(/선택한 소스의 정상 수집 결과가 없어/)).toBeVisible()
     expect(screen.getByTestId('location')).toHaveTextContent('/net-worth?start=2026-05-31&end=2026-06-30&tab=investments')
     fireEvent.mouseDown(within(tabs).getByRole('tab', { name: '보험' }), { button: 0 })
     expect(screen.getByText('종신보험')).toBeInTheDocument()

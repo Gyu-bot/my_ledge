@@ -35,12 +35,13 @@ import type {
 } from '../../types/nature'
 import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
-import { recurringCommitmentName as bundleName } from '../classification/membership'
+import { merchantRuleError, recurringCommitmentName as bundleName } from '../classification/membership'
 import {
   ADJUSTABILITY_HELP,
   ADJUSTABILITY_TEXT,
   AMOUNT_KIND_TEXT,
   CYCLE_TEXT,
+  MERCHANT_MATCH_TEXT,
   ORIGIN_TEXT,
   SCOPE_TEXT,
   categoryText,
@@ -98,8 +99,10 @@ function formFrom(item: RecurringCommitment): FormState {
 
 function validate(form: FormState): string | null {
   if (!form.category_major.trim()) return '대분류를 고르세요.'
-  if (form.match_scope === 'merchant' && !form.merchant.trim()) return '거래처 단위로 묶으려면 거래처 이름이 필요합니다.'
-  if (form.match_scope === 'merchant' && form.merchant_match === 'prefix' && form.merchant.replace(/\s/g, '').length < 2) return '접두어는 공백을 빼고 2글자 이상 입력하세요.'
+  if (form.match_scope === 'merchant') {
+    const problem = merchantRuleError(form.merchant_match, form.merchant)
+    if (problem) return problem
+  }
   if (form.cycle === 'n_times') {
     const count = Number(form.total_count)
     if (!Number.isInteger(count) || count < 1) return '정해진 횟수 약정은 전체 횟수(1 이상)가 필요합니다.'
@@ -172,13 +175,13 @@ function CommitmentForm({
           </Select>
         </Field>
         {form.match_scope === 'merchant' ? (
-          <Field label="거래처 (분석용 거래처 이름 그대로)">
+          <Field label={form.merchant_match === 'exact' ? '거래처 (분석용 거래처 이름 그대로)' : form.merchant_match === 'prefix' ? '거래처 이름의 시작 글자' : '거래처 이름에 포함할 글자'}>
             <TextInput value={form.merchant} disabled={!hasWrite} onChange={(event) => set('merchant', event.target.value)} />
           </Field>
         ) : null}
-        {form.match_scope === 'merchant' ? <Field label="일치 방식" hint="접두 일치는 공백과 대소문자를 정규화합니다. 카테고리와 기간도 같아야 합니다.">
+        {form.match_scope === 'merchant' ? <Field label="일치 방식" hint="시작·포함은 공백과 대소문자를 무시하고 2글자부터 비교합니다. 카테고리와 기간도 맞아야 합니다.">
           <Select value={form.merchant_match} onChange={(event) => set('merchant_match', event.target.value as MerchantMatch)} disabled={!hasWrite}>
-            <option value="exact">정확히 같음</option><option value="prefix">이 글자로 시작</option>
+            {Object.entries(MERCHANT_MATCH_TEXT).map(([mode, text]) => <option key={mode} value={mode}>{text}</option>)}
           </Select>
         </Field> : null}
         <Field label="대분류">
@@ -308,7 +311,7 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
             </div>
             <Badge variant="neutral">{SCOPE_TEXT[item.match_scope]}</Badge>
             {item.low_observation ? <Badge variant="warn">1회만 관측 (이전 분류에서 옮김, 미확인)</Badge> : null}
-            {item.match_scope === 'merchant' ? <Badge variant="neutral">{item.merchant_match === 'prefix' ? '이 글자로 시작' : '정확히 같음'}</Badge> : null}
+            {item.match_scope === 'merchant' ? <Badge variant="neutral">{MERCHANT_MATCH_TEXT[item.merchant_match]}</Badge> : null}
             {item.needs_attribute_confirmation ? <Badge variant="warn">확인 필요</Badge> : null}
             {item.origin !== 'user' ? <Badge variant="neutral">{ORIGIN_TEXT[item.origin]}</Badge> : null}
           </div>

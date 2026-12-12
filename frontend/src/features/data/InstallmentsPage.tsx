@@ -9,7 +9,7 @@ import { Stat } from '../../ds/Stat'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
-import { formatWon } from '../../ds/format'
+import { formatNetWon, formatWon } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { InstallmentLinksTab } from './InstallmentLinksTab'
 import { InstallmentCompletedTab } from './InstallmentCompletedTab'
@@ -23,6 +23,7 @@ import {
 } from '../../hooks/useTransactions'
 import { useCommitments, useReadDataStatus } from '../../hooks/useMetrics'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
+import type { CommitmentItem } from '../../types/readSurface'
 import type {
   InstallmentPlanResponse,
   InstallmentPlanStatus,
@@ -124,6 +125,39 @@ function PlansTab() {
   )
 }
 
+function InstallmentObservation({ item }: { item: CommitmentItem }) {
+  const { observation, start_date: start, end_date: end } = item
+  const noPaymentDue = observation.state === 'not_expected'
+  const cancelled = item.lifecycle_detail === 'cancelled'
+  const ended = item.lifecycle === 'ended' || (end != null && observation.period > end.slice(0, 7))
+  const beforeStart = observation.period !== '' && start != null && observation.period < start.slice(0, 7)
+  const status = cancelled ? '중단' : ended ? '종료' : beforeStart ? '시작 전' : null
+  const label = noPaymentDue ? '예정 없음' : observation.state_label
+  const needsReview = observation.state === 'expected_not_observed' || observation.state === 'unlinked_transaction_present'
+
+  return (
+    <li className="space-y-1 py-3 text-caption text-text-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong className="text-label text-text-primary">{item.name}</strong>
+        <Badge variant={needsReview ? 'warn' : 'neutral'}>{status ? `${status} · ${label}` : label}</Badge>
+      </div>
+      {ended || noPaymentDue ? (
+        <p>첫 결제일 {start ?? '확인 불가'} · 마지막 회차 예정일 {end ?? '확인 불가'}</p>
+      ) : (
+        <>
+          <p>월 부담 {item.monthly_burden == null ? '기록 없음' : formatWon(item.monthly_burden)} · {item.monthly_burden_basis_label}</p>
+          <p>남은 회차 {item.remaining_count == null ? '확인 불가' : `${item.remaining_count}회`} · 마지막 회차 예정일 {end ?? '확인 불가'}</p>
+        </>
+      )}
+      {observation.observed_transaction_count > 0 ? (
+        <p>이 달 연결된 결제 {formatNetWon(observation.observed_amount)} · {observation.reason_label}</p>
+      ) : observation.state === 'observed' ? (
+        <p>이 달 회차에 다른 달의 거래가 연결되어 있습니다.</p>
+      ) : !noPaymentDue && <p>{observation.reason_label}</p>}
+    </li>
+  )
+}
+
 function ObservationsTab() {
   const [params, setParams] = useSearchParams()
   const requested = params.get('month')
@@ -152,17 +186,7 @@ function ObservationsTab() {
         <ErrorState message="할부 관측 기록을 불러오지 못했습니다." onRetry={() => void commitments.refetch()} />
       ) : items.length === 0 ? <EmptyState message="기록된 할부가 없습니다" /> : (
         <ul className="divide-y divide-border-subtle">
-          {items.map((item) => (
-            <li key={item.commitment_key} className="space-y-1 py-3 text-caption text-text-secondary">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="text-label text-text-primary">{item.name}</strong>
-                <Badge variant="neutral">{item.observation.state_label}</Badge>
-              </div>
-              <p>월 부담 {item.monthly_burden == null ? '기록 없음' : formatWon(item.monthly_burden)} · {item.monthly_burden_basis_label}</p>
-              <p>남은 회차 {item.remaining_count == null ? '확인 불가' : `${item.remaining_count}회`} · 마지막 회차 예정일 {item.end_date ?? '확인 불가'}</p>
-              <p>이 달 연결된 결제 {formatWon(item.observation.observed_amount)} · {item.observation.reason_label}</p>
-            </li>
-          ))}
+          {items.map((item) => <InstallmentObservation key={item.commitment_key} item={item} />)}
         </ul>
       )}
     </Card>

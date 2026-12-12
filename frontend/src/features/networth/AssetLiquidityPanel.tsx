@@ -1,3 +1,4 @@
+import { displayTier } from '../assets/liquidityTier'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
@@ -9,6 +10,7 @@ import { EmptyState } from '../../ds/States'
 import { usePatchAssetLiquidity } from '../../hooks/useAssets'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier } from '../../types/asset'
+import { CashDecision } from '../assets/CashDecision'
 import { writeErrorMessage } from '../analysis/text'
 import { NetWorthCard } from './NetWorthCard'
 
@@ -26,9 +28,9 @@ function AssetRow({ asset, hasWrite }: { asset: AssetSnapshotItemResponse; hasWr
   const patch = usePatchAssetLiquidity()
   const [draft, setDraft] = useState<AssetLiquidityPatchRequest>({})
   const name = asset.product_name || asset.category || `자산 ${asset.id}`
-  const tier = draft.liquidity_tier === undefined ? asset.liquidity_tier : draft.liquidity_tier
+  const tier = draft.liquidity_tier === undefined ? displayTier(asset.liquidity_tier) : draft.liquidity_tier
   const cash = draft.is_cash_equivalent === undefined ? asset.is_cash_equivalent : draft.is_cash_equivalent
-  const changed = tier !== asset.liquidity_tier || cash !== asset.is_cash_equivalent
+  const changed = tier !== displayTier(asset.liquidity_tier) || cash !== asset.is_cash_equivalent
   const disabled = !hasWrite || patch.isPending
 
   async function save() {
@@ -37,7 +39,7 @@ function AssetRow({ asset, hasWrite }: { asset: AssetSnapshotItemResponse; hasWr
       await patch.mutateAsync({
         id: asset.id,
         data: {
-          ...(tier !== asset.liquidity_tier ? { liquidity_tier: tier } : {}),
+          ...(tier !== displayTier(asset.liquidity_tier) ? { liquidity_tier: tier } : {}),
           ...(cash !== asset.is_cash_equivalent ? { is_cash_equivalent: cash } : {}),
         },
       })
@@ -53,6 +55,7 @@ function AssetRow({ asset, hasWrite }: { asset: AssetSnapshotItemResponse; hasWr
       <div className="min-w-0">
         <p className="break-words text-label font-medium">{name}</p>
         <p className="break-words text-caption text-muted-foreground">{asset.category} · {formatNetWon(Number(asset.amount))}</p>
+        <CashDecision asset={asset} editing={changed} />
       </div>
       <div className="grid min-w-0 grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <label className="flex min-w-0 flex-col gap-1 text-caption text-muted-foreground">
@@ -86,7 +89,7 @@ function AssetRow({ asset, hasWrite }: { asset: AssetSnapshotItemResponse; hasWr
 
 export function AssetLiquidityPanel({ rows, date }: { rows: AssetSnapshotItemResponse[]; date: string | null }) {
   const hasWrite = useWriteAccess()
-  const unassigned = rows.filter((row) => row.liquidity_tier == null).length
+  const unassigned = rows.filter((row) => displayTier(row.liquidity_tier) == null).length
   return (
     <NetWorthCard title="유동성 등급별 자산" summary={date ? `자산 스냅샷 ${date}` : '자산 스냅샷 없음'} meta="사람이 정한 등급 기준" action={
       <Link to="/data/assets" className="inline-flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
@@ -98,7 +101,7 @@ export function AssetLiquidityPanel({ rows, date }: { rows: AssetSnapshotItemRes
           {TIERS.map(({ value, label }) => (
             <div key={value} className="min-w-0 rounded-md bg-muted p-2">
               <dt className="text-caption text-muted-foreground">{label}</dt>
-              <dd className="tnum break-words text-sm font-semibold">{formatWonCompact(rows.reduce((total, row) => row.liquidity_tier === value ? total + Number(row.amount) : total, 0))}</dd>
+              <dd className="tnum break-words text-sm font-semibold">{formatWonCompact(rows.reduce((total, row) => displayTier(row.liquidity_tier) === value ? total + Number(row.amount) : total, 0))}</dd>
             </div>
           ))}
           <div className="min-w-0 rounded-md bg-muted p-2">

@@ -50,6 +50,9 @@ export interface AssetSnapshotItemResponse {
   amount: string
   liquidity_tier: LiquidityTier | null
   is_cash_equivalent: boolean | null
+  cash_equivalent_effective: boolean | null
+  cash_equivalent_basis: 'manual' | 'liquidity_tier' | 'asset_category' | 'product_name' | 'locked_name'
+    | 'excluded_amount' | 'immediate_with_manual_exclusion' | 'unknown'
 }
 
 export type SnapshotComparisonMode =

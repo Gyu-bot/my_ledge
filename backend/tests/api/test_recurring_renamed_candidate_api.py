@@ -208,10 +208,12 @@ async def test_month_end_median_and_short_month_wrap(db_session):
     assert candidate.evidence.max_day_diff == 5
 
 
-async def test_ignores_resolved_excluded_linked_and_same_prefix_transactions(
+@pytest.mark.parametrize("mode", ["prefix", "contains"])
+async def test_ignores_resolved_excluded_linked_and_same_rule_transactions(
     db_session,
+    mode,
 ):
-    await _seed(db_session, merchant_match="prefix")
+    await _seed(db_session, merchant_match=mode)
     await _seed(db_session, merchant="합성 다른 묶음", dates=(), cycle="yearly")
     lender = LoanAccount(lender="synthetic-lender", product_name="synthetic-loan")
     plan = InstallmentPlan(
@@ -231,10 +233,10 @@ async def test_ignores_resolved_excluded_linked_and_same_prefix_transactions(
             "합성 대출",
             "합성 할부",
             "합성 일회성",
-            "합성이전 접미",
+            "합성이전 접미" if mode == "prefix" else "새 표기 합성이전 접미",
         )
     ]
-    # Same merchant prefix but different category means it isn't resolved by the rule.
+    # Same merchant rule but different category means it isn't resolved by the rule.
     same_prefix.category_major_user = "synthetic-other-category"
     db_session.add_all(
         [

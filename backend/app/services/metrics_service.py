@@ -451,6 +451,14 @@ def _spend_cube_dimension(name: str) -> ColumnElement:
     return column
 
 
+def uncategorized_expense_line(lines: FromClause) -> ColumnElement[bool]:
+    """Checklist, ledger and data status use the same attributed KRW line."""
+    return and_(
+        lines.c.type == EXPENSE,
+        func.coalesce(lines.c.effective_category_major, "").in_(("", "미분류")),
+    )
+
+
 def spend_flow_conditions(
     lines: FromClause,
     *,

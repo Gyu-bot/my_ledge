@@ -54,6 +54,7 @@ export interface TransactionListParams {
   type?: string
   source?: string
   category_major?: string
+  uncategorized_major?: boolean
   payment_method?: string
   start_date?: string
   end_date?: string

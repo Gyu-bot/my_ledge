@@ -13,7 +13,7 @@ export type AdjustabilitySource =
   | 'not_applicable'
 export type PaymentForm = 'committed' | 'ad_hoc' | 'not_applicable'
 export type CommitmentKind = 'loan' | 'installment' | 'recurring'
-export type MerchantMatch = 'exact' | 'prefix'
+export type MerchantMatch = 'exact' | 'prefix' | 'contains'
 export type CommitmentScope = 'merchant' | 'category'
 export type CommitmentCycle = 'monthly' | 'yearly' | 'n_times'
 export type CommitmentAmountKind = 'fixed' | 'variable'

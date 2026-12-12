@@ -29,6 +29,7 @@ export interface SourceAccount {
   is_stale: boolean
   fallback_reason: string | null
   conflicts: string[]
+  replaced_asset_ids?: number[]
   holdings_count: number
   market_value: string | null
 }
@@ -59,6 +60,7 @@ export interface SelectedInvestments {
     instrument_key: string
     product_name: string
     market_value: string | null
+    return_rate?: string | null
     currency: string
     source: InvestmentSource
   }[]

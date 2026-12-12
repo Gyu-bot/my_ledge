@@ -67,6 +67,7 @@ class SourceHolding(BaseModel):
     market_value: Decimal | None
     currency: str
     source: Source
+    return_rate: Decimal | None = None
     quantity: Decimal | None = None
     native_currency: str | None = None
     native_market_value: Decimal | None = None
@@ -93,6 +94,10 @@ class SourceAccountStatus(BaseModel):
     conflicts: list[str]
     holdings_count: int
     market_value: Decimal
+    replaced_asset_ids: list[int] = Field(
+        default_factory=list,
+        description="BankSalad snapshot rows covered by this account's verified replacement.",
+    )
 
 
 class SourceCoverageCounts(BaseModel):

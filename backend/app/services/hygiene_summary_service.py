@@ -24,6 +24,7 @@ from app.schemas.read_surface import (
     ReadStatusReason,
 )
 from app.services.assets_service import (
+    KNOWN_LIQUIDITY_TIERS,
     REPAYMENT_METHOD_BY_LOAN_KIND,
     latest_asset_side_snapshot_date,
 )
@@ -34,7 +35,7 @@ from app.services.metric_views import (
     METRIC_TRANSACTIONS_VIEW,
     TRANSFER_PURPOSE_VIEW,
 )
-from app.services.metrics_service import load_as_of
+from app.services.metrics_service import load_as_of, uncategorized_expense_line
 from app.services.read_surface_service import read_as_of
 
 
@@ -44,10 +45,7 @@ async def _expense_issues(
     lines = FLOW_LINES_VIEW
     line_amount = cast(lines.c.amount, BigInteger)
     undecided = lines.c.adjustability == "undecided"
-    # Same category and settlement attribution as the data-status screen.
-    uncategorized = func.coalesce(lines.c.effective_category_major, "").in_(
-        ("", "미분류")
-    )
+    uncategorized = uncategorized_expense_line(lines)
     row = (
         await db_session.execute(
             select(
@@ -92,7 +90,7 @@ async def _expense_issues(
             amount=int(row.uncategorized_net),
             amount_basis="대분류 미분류 지출 순액(지급 − 환불).",
             as_of=as_of,
-            route="/data/transactions",
+            route="/data/transactions?uncategorized_major=1",
             description="자료 현황과 같은 유효 원화 지출 흐름 줄에서 사용자 값을 우선한 대분류가 비었거나 '미분류'인 거래를 중복 없이 센다.",
         ),
     ]
@@ -251,16 +249,17 @@ async def _asset_issue(db_session: AsyncSession) -> HygieneItem:
                 select(func.count(), func.sum(AssetSnapshot.amount)).where(
                     AssetSnapshot.side == "asset",
                     AssetSnapshot.snapshot_date == as_of,
-                    or_(
-                        func.coalesce(AssetSnapshot.liquidity_tier, "") == "",
-                        AssetSnapshot.is_cash_equivalent.is_(None),
+                    # Every supported tier resolves automatic cash status.
+                    # Name-based decisions still need a liquidity tier.
+                    func.coalesce(AssetSnapshot.liquidity_tier, "").not_in(
+                        KNOWN_LIQUIDITY_TIERS
                     ),
                 )
             )
         ).one()
     return HygieneItem(
         key="asset_liquidity_metadata_missing",
-        label="유동성·현금성 정보가 빈 최신 자산",
+        label="유동성 등급 미지정 자산",
         unit="asset",
         unit_label="개",
         count=int(count),
@@ -268,7 +267,7 @@ async def _asset_issue(db_session: AsyncSession) -> HygieneItem:
         amount_basis="대상 자산의 최신 스냅샷 기록 금액 합(원 단위 반올림, 대상 없으면 null).",
         as_of=as_of,
         route="/data/assets",
-        description="최신 자산 스냅샷에서 유동성 등급 또는 명시적 현금성 표시가 비어 있는 자산을 센다. 자동 추정값을 기록값으로 보지 않는다.",
+        description="최신 자산 스냅샷에서 유동성 등급이 없거나 인식되지 않는 자산을 센다. 등급이 있으면 현금성을 자동으로 판단할 수 있다.",
     )
 
 

@@ -225,6 +225,124 @@ async def test_members_match_view_overlap_priority_and_global_exclusion(
     assert (await inspect_members())["excluded_count"] == 0
 
 
+async def test_contains_priority_literal_text_and_user_controls(
+    async_client, api_headers, db_session
+):
+    category = _bundle()
+    short = _bundle("pl", merchant_match="contains")
+    long = _bundle("P lAn", merchant_match="contains", start_date=date(2026, 2, 1))
+    tie = _bundle("PLAN", merchant_match="contains", start_date=date(2026, 2, 1))
+    prefix = _bundle("AB", prefix=True)
+    exact = _bundle("ab plan 01")
+    wildcard = _bundle("%_", merchant_match="contains")
+    rows = [
+        _tx("ab plan 01"),
+        _tx("ab plan 02"),
+        _tx(
+            "card P\t L\naN 03",
+            category_major="other",
+            category_major_user="synthetic-category",
+        ),
+        _tx("card Plan 04", date=date(2026, 1, 31)),
+        _tx("card %_ 05"),
+        _tx("card %% 06"),
+        _tx("card Plan 07", category_minor="other"),
+    ]
+    db_session.add_all([category, short, long, tie, prefix, exact, wildcard, *rows])
+    await db_session.commit()
+    nature = TRANSACTION_NATURE_VIEW
+    selected = await db_session.scalars(
+        select(nature.c.recurring_commitment_id).order_by(nature.c.transaction_id)
+    )
+    assert selected.all() == [
+        exact.id,
+        prefix.id,
+        long.id,
+        short.id,
+        wildcard.id,
+        category.id,
+        None,
+    ]
+
+    async def explain(tx):
+        response = await async_client.get(
+            f"{BASE}/transactions/{tx.id}", headers=api_headers
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    matches = (await explain(rows[0]))["matching_rule_commitments"]
+    assert [item["id"] for item in matches] == [
+        exact.id,
+        prefix.id,
+        long.id,
+        tie.id,
+        short.id,
+        category.id,
+    ]
+    assert matches[2]["merchant_match"] == "contains"
+
+    for action, mode, expected in [
+        ("", "explicit", long.id),
+        ("/remove", "excluded", None),
+        ("/restore", "rule", exact.id),
+    ]:
+        result = await async_client.post(
+            f"{BUNDLES}/{long.id}/members{action}",
+            headers=api_headers,
+            json={"transaction_ids": [rows[0].id]},
+        )
+        assert result.status_code == 204, result.text
+        detail = await explain(rows[0])
+        assert detail["membership_mode"] == mode
+        assert (detail["commitment"] or {}).get("id") == expected
+
+
+async def test_contains_rule_create_edit_and_validation(
+    async_client, api_headers, db_session
+):
+    db_session.add(_tx("abc 월구독 10"))
+    await db_session.commit()
+    payload = {
+        "match_scope": "merchant",
+        "merchant_match": "contains",
+        "category_major": "synthetic-category",
+    }
+    for invalid in [
+        {"merchant": " 가 "},
+        {"merchant": "  "},
+        {"match_scope": "category"},
+    ]:
+        assert (
+            await async_client.post(
+                BUNDLES, headers=api_headers, json=payload | invalid
+            )
+        ).status_code == 422
+    response = await async_client.post(
+        BUNDLES, headers=api_headers, json=payload | {"merchant": "월 구독"}
+    )
+    assert response.status_code == 201, response.text
+    bundle = response.json()
+    assert (
+        bundle["merchant_match"] == "contains"
+        and bundle["member_transaction_count"] == 1
+    )
+    path = f"{BUNDLES}/{bundle['id']}"
+    assert (
+        await async_client.patch(path, headers=api_headers, json={"merchant": "x"})
+    ).status_code == 422
+    edit = await async_client.patch(
+        path, headers=api_headers, json={"merchant_match": "exact"}
+    )
+    assert edit.status_code == 200
+    assert edit.json()["member_transaction_count"] == 0
+    assert (
+        await async_client.patch(
+            path, headers=api_headers, json={"merchant_match": "contains"}
+        )
+    ).json()["member_transaction_count"] == 1
+
+
 async def test_bulk_rejects_all_ineligible_rows_without_writes(
     async_client, api_headers, db_session
 ):

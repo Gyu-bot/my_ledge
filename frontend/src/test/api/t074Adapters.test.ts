@@ -29,6 +29,8 @@ describe('T074 adapters', () => {
     await transactionApi.list({ category_major: '미분류' })
     expect(url(5).searchParams.has('category_minor')).toBe(false)
     expect(url(5).searchParams.get('category_major')).toBe('미분류')
+    await transactionApi.list({ uncategorized_major: true })
+    expect(Object.fromEntries(url(6).searchParams)).toEqual({ uncategorized_major: 'true' })
   })
 
   it('routes hygiene, unconfirmed installment mappings and both atomic bulk writes', async () => {

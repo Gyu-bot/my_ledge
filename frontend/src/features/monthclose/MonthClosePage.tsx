@@ -134,7 +134,7 @@ export function MonthClosePage() {
               />
             </Card>
           ) : (
-            <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div className={lastClosed && selectedMonth ? 'grid min-w-0 gap-4 lg:grid-cols-2' : 'grid min-w-0 gap-4'}>
               {lastClosed ? (
                 <TrendCard
                   items={items.filter((item) => item.month_status === 'closed')}

@@ -13,7 +13,7 @@ import { useTransactionSheet } from '../transactions/transactionSheetContext'
 import { TransactionLedgerBulkBar } from './TransactionLedgerBulkBar'
 import { TransactionLedgerFilters } from './TransactionLedgerFilters'
 import { TransactionLedgerTable } from './TransactionLedgerTable'
-import { LEDGER_PAGE_SIZE, ledgerListParams, readLedgerFilters, positiveLedgerInteger, writeLedgerFilters, type LedgerFilters } from './transactionLedgerQuery'
+import { LEDGER_PAGE_SIZE, isLedgerFlagOn, ledgerListParams, readLedgerFilters, positiveLedgerInteger, writeLedgerFilters, type LedgerFilters } from './transactionLedgerQuery'
 
 function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
   const hasWrite = useWriteAccess()
@@ -68,6 +68,13 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
       if (next === 1) params.delete('page')
       else params.set('page', String(next))
     })
+  }
+
+  if (isLedgerFlagOn(applied.uncategorized_major) && list.data && !list.isFetching && !list.error && page > maxPage && !rows.length) {
+    const next = new URLSearchParams(searchParams)
+    if (maxPage === 1) next.delete('page')
+    else next.set('page', String(maxPage))
+    return <Navigate to={{ search: next.toString() }} replace />
   }
 
   const openId = sheet.fallback?.id ?? (hosted ? null : transactionId)

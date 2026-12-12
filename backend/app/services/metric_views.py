@@ -8,7 +8,7 @@ to exactly one monthly-flow row; 이체 lines also carry exactly one transfer
 purpose) -> vw_monthly_flow, vw_monthly_flow_summary, vw_spend_cube.
 
 The PostgreSQL views are created by the metric-view Alembic migrations
-(through 20261212_0049) from frozen copies of the SQL
+(through 20261212_0050) from frozen copies of the SQL
 compiled here;
 ``tests/migrations`` guards that the frozen SQL and these definitions never
 drift. Services read the views by name
@@ -297,7 +297,7 @@ METRIC_TRANSACTIONS_VIEW = view_table(
 
 
 def normalized_commitment_merchant(value):  # type: ignore[no-untyped-def]
-    """접두 일치 전용: 공백(스페이스/탭/개행/CR)을 제거하고 소문자로 맞춘다."""
+    """시작 및 포함 규칙용: 공백(스페이스/탭/개행/CR)을 제거하고 소문자로 맞춘다."""
     result = func.lower(func.trim(value))
     for whitespace in (" ", "\t", "\n", "\r"):
         result = func.replace(result, whitespace, "")
@@ -314,11 +314,13 @@ def commitment_match_predicate(
 ) -> ColumnElement[bool]:
     """A recurring commitment's rule matches a transaction (T056).
 
-    Merchant scope uses exact equality or a literal normalized prefix; both need the same
+    Merchant rules use equality, a normalized prefix or a literal substring and need the same
     effective category (major, and minor including "no minor"), and the date
     must fall in ``[start_date, end_date]`` (open ends allowed). Shared by the
     SQL view and the write-through service so membership has one definition.
     """
+    name = normalized_commitment_merchant(merchant)
+    pattern = normalized_commitment_merchant(commitments.c.merchant)
     return and_(
         commitments.c.category_major == category_major,
         commitments.c.category_minor.is_not_distinct_from(category_minor),
@@ -333,14 +335,12 @@ def commitment_match_predicate(
                     ),
                     and_(
                         commitments.c.merchant_match == "prefix",
-                        func.substr(
-                            normalized_commitment_merchant(merchant),
-                            1,
-                            func.length(
-                                normalized_commitment_merchant(commitments.c.merchant)
-                            ),
-                        )
-                        == normalized_commitment_merchant(commitments.c.merchant),
+                        func.substr(name, 1, func.length(pattern)) == pattern,
+                    ),
+                    and_(
+                        commitments.c.merchant_match == "contains",
+                        # Both dialects replace literal text, including % and _.
+                        func.replace(name, pattern, "") != name,
                     ),
                 ),
             ),
@@ -351,7 +351,7 @@ def commitment_match_predicate(
 
 
 def commitment_match_order(commitments) -> tuple[ColumnElement, ...]:  # type: ignore[no-untyped-def]
-    """Exact merchant, longest normalized prefix, category; then lowest id."""
+    """Exact merchant, longest prefix, longest substring, category, lowest id."""
     return (
         case(
             (
@@ -361,12 +361,13 @@ def commitment_match_order(commitments) -> tuple[ColumnElement, ...]:  # type: i
                 ),
                 0,
             ),
-            (commitments.c.match_scope == "merchant", 1),
-            else_=2,
+            (commitments.c.merchant_match == "prefix", 1),
+            (commitments.c.merchant_match == "contains", 2),
+            else_=3,
         ),
         case(
             (
-                commitments.c.merchant_match == "prefix",
+                commitments.c.merchant_match.in_(("prefix", "contains")),
                 -func.length(normalized_commitment_merchant(commitments.c.merchant)),
             ),
             else_=0,

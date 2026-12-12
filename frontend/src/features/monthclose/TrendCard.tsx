@@ -56,7 +56,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
   }
 
   return (
-    <Card>
+    <Card className="flex flex-col">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1"><CardTitle>최근 12개월 현금 흐름</CardTitle><InfoTooltip label="최근 12개월 현금 흐름" content="마감월만 표시합니다. 막대를 누르거나 표에서 달을 선택하세요." /></div>
@@ -66,10 +66,10 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
           </div>
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         {coverageError ? <p role="note" className="text-xs text-warn">달별 자료 범위를 불러오지 못했습니다.</p> : null}
         {chartData.some((row) => row.residual !== null) ? (
-          <ChartContainer config={chartConfig} className="h-52">
+          <ChartContainer config={chartConfig} className="h-52 lg:flex-auto">
             <BarChart data={chartData} accessibilityLayer={false} margin={{ right: 8, left: 0 }}>
               <CartesianGrid vertical={false} stroke="var(--ds-border-subtle)" />
               <XAxis dataKey="period" minTickGap={13} tickLine={false} tickFormatter={formatMonthAxis} />
@@ -90,7 +90,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
         <details className="mt-3">
           <summary className="cursor-pointer text-sm font-medium text-transfer">12개월 표로 보기 · 마감월 선택</summary>
           <p className="mt-2 text-xs text-muted-foreground">달 전체 범위도 수집 완전성을 뜻하지 않습니다. 거래 기록 없는 달은 추정이며 확인되지 않았습니다.</p>
-          <div className="mt-2 overflow-x-auto">
+          <div className="mt-2 overflow-auto lg:max-h-80">
             <table className="w-full min-w-[32rem] text-left text-xs" aria-label="최근 12개월 월 흐름">
               <thead className="text-muted-foreground">
                 <tr>

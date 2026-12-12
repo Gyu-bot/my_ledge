@@ -68,6 +68,18 @@ class AssetLiquidityPatchRequest(BaseModel):
     is_cash_equivalent: bool | None = None
 
 
+CashEquivalentBasis = Literal[
+    "manual",
+    "liquidity_tier",
+    "asset_category",
+    "product_name",
+    "locked_name",
+    "excluded_amount",
+    "immediate_with_manual_exclusion",
+    "unknown",
+]
+
+
 class AssetSnapshotItemResponse(BaseModel):
     id: int
     snapshot_date: date
@@ -77,6 +89,10 @@ class AssetSnapshotItemResponse(BaseModel):
     amount: Decimal
     liquidity_tier: str | None
     is_cash_equivalent: bool | None
+    cash_equivalent_effective: bool | None = Field(
+        description="Emergency-fund inclusion. Null means no signal, not counted as cash."
+    )
+    cash_equivalent_basis: CashEquivalentBasis
 
 
 class TossAssetGroup(BaseModel):

@@ -16,7 +16,6 @@ import {
   useAssetSnapshotCompare,
   useAssetSnapshots,
   useInsuranceSummary,
-  useInvestmentSummary,
   useLoanSummary,
   useNetWorthBreakdown,
   useNetWorthHistory,
@@ -27,6 +26,7 @@ import { useAnalyticsSettings } from '../../hooks/useSettings'
 import { loadErrorMessage } from '../analysis/text'
 import { AssetLiquidityPanel } from './AssetLiquidityPanel'
 import { NetWorthCard } from './NetWorthCard'
+import { CurrentInvestments } from './CurrentInvestments'
 import { NetWorthTrend } from './NetWorthTrend'
 import { EmergencyFundCard } from './EmergencyFundCard'
 import { ReconciliationSection } from './ReconciliationSection'
@@ -109,7 +109,6 @@ export function NetWorthPage() {
   const compare = useAssetSnapshotCompare(compareMode)
   const breakdown = useNetWorthBreakdown()
   const loans = useLoanSummary()
-  const investments = useInvestmentSummary()
   const insurance = useInsuranceSummary()
   const profile = useProfile()
   const settings = useAnalyticsSettings()
@@ -393,28 +392,7 @@ export function NetWorthPage() {
             </NetWorthCard>
           </TabsContent>
           <TabsContent value="investments" className="mt-2">
-            <NetWorthCard title="뱅샐 스냅샷 투자 내역" summary={investments.data?.snapshot_date ? `뱅샐 스냅샷 ${investments.data.snapshot_date}` : undefined}>
-              {investments.isLoading ? <ListSkeleton rows={4} /> :
-               investments.error ? <ErrorState message={loadErrorMessage(investments.error)} onRetry={() => void investments.refetch()} /> :
-               investments.data && investments.data.items.length > 0 ? (
-                 <HBarList
-                   items={investments.data.items.map((item) => ({
-                     label: item.product_name,
-                     amount: decimal(item.market_value) ?? 0,
-                     sub: (
-                       <>
-                         {item.pct_of_investment_total != null ? `${formatPct(item.pct_of_investment_total * 100, 0)}` : EM_DASH}
-                         {item.return_rate != null ? (
-                           <span className={decimal(item.return_rate)! >= 0 ? 'text-income' : 'text-expense'}>
-                             {' '}{decimal(item.return_rate)! >= 0 ? '+' : ''}{parseFloat(item.return_rate).toFixed(1)}%
-                           </span>
-                         ) : null}
-                       </>
-                     ),
-                   }))}
-                 />
-               ) : <EmptyState message="투자 데이터가 없습니다" />}
-            </NetWorthCard>
+            <CurrentInvestments />
           </TabsContent>
           <TabsContent value="insurance" className="mt-2">
             {insurance.data && insurance.data.items.length > 0 ? (
