@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from adjustability_inheritance_ledger import EXPECTED, MERCHANT_ID, seed
 import test_net_worth_migration_postgresql as helpers
+from app.models.installment_completion_review import InstallmentCompletionReview
 from app.services.metric_views import (
     FLOW_LINES_VIEW,
     TRANSACTION_NATURE_DEFINITION,
@@ -36,6 +37,10 @@ def test_t069_nature_inheritance_round_trip(scratch_url: str) -> None:
                     await db.execute(select(nature).order_by(nature.c.transaction_id))
                 ).all()
                 if upgraded:
+                    # The current expression also consults 0049. Keep the empty
+                    # adapter inside this session's rollback, outside catalog checks.
+                    conn = await db.connection()
+                    await conn.run_sync(InstallmentCompletionReview.__table__.create)
                     runtime = TRANSACTION_NATURE_DEFINITION.subquery()
                     assert (
                         rows

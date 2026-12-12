@@ -95,6 +95,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
   - `PUT /api/v1/transactions/{id}/installment-link`
   - `DELETE /api/v1/transactions/{id}/installment-link`
   - `PUT /api/v1/transactions/installment-links/bulk`
+  - `PUT /api/v1/installment-completion-reviews`
   - `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
   - `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
   - `PATCH /api/v1/analytics/purchase-gate-candidates/{candidate_key}/review`
@@ -164,6 +165,12 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 - `POST /api/v1/installment-plan-candidates/{series_key}/create-plan`: 사람이 `display_name`, 필수 `total_installments`, 확인한 `first_payment_date`, 현재 후보의 `transaction_ids`를 보낸다. 최신 후보 일치·날짜/회차 범위를 검증하고 계획과 관측 회차의 수동 연결을 한 트랜잭션으로 생성한다. 변경된 후보 409, 유효하지 않은 입력 422. 총 횟수/첫 납부일로 관측 이전 회차도 사람이 지정할 수 있다.
 - `POST /api/v1/transactions/installment-links/accept-suggestions`: `{items:[{transaction_id,installment_plan_id,installment_number}]}`. 최대 200건, 최신 high·충돌 없음 제안만 원자적으로 수동 연결한다. 하나라도 변경/모호/충돌/기존 연결이면 409. 모든 쓰기는 X-API-Key 필수.
 - 월말 전망은 같은 게시 월의 서로 다른 nearest 회차를 개별 연결 미확인으로 센다. 같은 회차에 여러 거래가 맞으면 기존처럼 보류한다. 읽기만으로 연결하지 않는다.
+
+#### 종료된 할부 검토 (T077)
+
+- `PUT /api/v1/installment-completion-reviews`는 API 키를 요구한다. `action`은 `complete` 또는 `restore`이고 `transaction_ids`는 중복 없는 양의 정수 1~200개다. 성공 시 `{updated: n}`을 반환한다.
+- `complete`는 계획에 연결되지 않은 유효 원화 지출 중 저장된 미확인 거래만 받는다. `series_key`를 공급한 경우에는 현재 기각되지 않은 계획 후보의 관측 거래 전체와 정확히 일치해야 한다. `restore`는 생략한 거래 ID만 받는다. 형식 오류는 422, 변경되었거나 부적격인 대상은 409로 요청 전체를 거절한다.
+- 0049의 `installment_completion_reviews`에는 확인한 거래마다 한 행을 둔다. 별도 계획은 만들지 않는다. 생략한 거래는 연결 목록, 추천, 미확인 집계에서 제외한다. 직접 연결을 시도하면 409를 반환하며 먼저 복원해야 한다. 기존 `not_installment` 기각 키는 바꾸지 않는다.
 
 ### Transactions Read
 
@@ -515,7 +522,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 - `GET /api/v1/installment-transaction-suggestions` returns deterministic matching candidates for active installment plans only.
 - Suggestions respect payment method and can use confirmed alias continuity with exact amount evidence. Cross-plan ambiguity, competing transactions and occupied installments are flagged across all active plans before a plan filter is applied. Suggestions never create links automatically.
 - Deleted/merged transaction links stay stored but are excluded from plan linked counts and observed forecasts. `inactive_installment_link` exposes `conflicting_transaction_id/state`. Explicit unlink with `require_inactive=true` requires that transaction still be inactive (`409` if restored); there is no automatic link deletion.
-- `GET /api/v1/installment-transaction-links` returns expense candidates with installment classification, an existing link, or a read-only active-plan matching suggestion. It supports `linked`, `unconfirmed_only` (effective KRW unlinked expenses with a stored `installment_link_unconfirmed` flag, skipping suggestion scans so it matches `/read/hygiene-summary`), date, search, plan, and pagination filters.
+- `GET /api/v1/installment-transaction-links` returns expense candidates with installment classification, an existing link, or a read-only active-plan matching suggestion. It supports `linked`, `unconfirmed_only` (effective KRW unlinked expenses with a stored `installment_link_unconfirmed` flag and no completion review, skipping suggestion scans so it matches `/read/hygiene-summary`), date, search, plan, and pagination filters. `completed_only=true` lists only the effective unlinked KRW expenses marked complete. Combining it with `unconfirmed_only=true` returns 422.
 - The recurring-classification screen may classify a merchant group as `installment`, but the ledger, installment count, per-transaction installment number, and forecast are managed through installment plan/link APIs.
 - `GET /api/v1/installments/forecast` was removed. `/read/commitments?period=YYYY-MM` returns installment `monthly_burden`, `remaining_count`, `end_date`, and observation state. No future schedule or missed-payment inference is returned.
 

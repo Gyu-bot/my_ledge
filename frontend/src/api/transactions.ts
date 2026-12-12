@@ -7,6 +7,7 @@ import type {
   LoanSuggestionAcceptRequest,
   InstallmentPlanCandidate,
   InstallmentCandidateCreateRequest,
+  InstallmentCompletionReviewRequest,
   InstallmentSuggestionAcceptRequest,
   TransactionListParams,
   TransactionFilterOptionsResponse,
@@ -178,6 +179,13 @@ export const transactionApi = {
 
   installmentPlanCandidates: (includeDismissed = false) =>
     apiFetch<{ items: InstallmentPlanCandidate[] }>(`/installment-plan-candidates?include_dismissed=${includeDismissed}`),
+
+  reviewInstallmentCompletion: (data: InstallmentCompletionReviewRequest) =>
+    apiFetch<{ updated: number }>('/installment-completion-reviews', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
 
   reviewInstallmentCandidate: (key: string, status: 'pending' | 'not_installment') =>
     apiFetch<{ series_key: string; review_status: 'pending' | 'not_installment' }>(`/installment-plan-candidates/${key}/review`, { method: 'PATCH', body: JSON.stringify({ review_status: status }), headers: { 'Content-Type': 'application/json' } }),

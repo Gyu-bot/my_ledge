@@ -132,7 +132,8 @@ def test_concurrent_add_conflict_is_atomic(scratch_url):
 def test_replacement_moves_direct_membership_and_rollback_restores_it(
     scratch_url, replace_purchase
 ):
-    helpers._alembic(scratch_url, "upgrade", AFTER)
+    # Current rollback fingerprints cover every ledger table, including 0049.
+    helpers._alembic(scratch_url, "upgrade", "head")
 
     async def exercise():
         engine = create_async_engine(scratch_url)
@@ -253,5 +254,6 @@ def test_pre_migration_restore_point_is_schema_changed(scratch_url):
             await engine.dispose()
 
     asyncio.run(exercise(False))
-    helpers._alembic(scratch_url, "upgrade", AFTER)
+    # Current rollback fingerprints cover every ledger table, including 0049.
+    helpers._alembic(scratch_url, "upgrade", "head")
     asyncio.run(exercise(True))

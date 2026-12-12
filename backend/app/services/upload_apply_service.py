@@ -12,6 +12,7 @@ from app.services import upload_rollback_service as rollback_points
 from app.services.auto_classification_service import (
     apply_enabled_auto_classification_after_upload,
 )
+from app.models.installment_completion_review import InstallmentCompletionReview
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.models.one_off_event import OneOffEventMember
@@ -386,6 +387,7 @@ async def _move_transaction_relationships(
 ) -> None:
     for link_model in (
         InstallmentTransactionLink,
+        InstallmentCompletionReview,
         LoanTransactionLink,
         OneOffEventMember,
     ):

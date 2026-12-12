@@ -115,6 +115,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 - `PUT /api/v1/transactions/{transaction_id}/installment-link`
 - `DELETE /api/v1/transactions/{transaction_id}/installment-link`
 - `PUT /api/v1/transactions/installment-links/bulk`
+- `PUT /api/v1/installment-completion-reviews`
 - `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
 - `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
 - `PATCH /api/v1/analytics/purchase-gate-candidates/{candidate_key}/review`
@@ -194,6 +195,8 @@ Coverage and income model:
 - Actual receipts at least 10% of expected amount are matched. A partial total below the full expectation retains its difference when historical split-receipt count is not met or a user expectation exists. Otherwise at least 80% received prevents adding an expected duplicate. An unusually large/out-of-window receipt can be uncertain with zero remainder. Late status requires transaction observation beyond the expected window, not wall-clock time alone.
 
 Expense model (T064 round 2):
+
+A T077 payment marked complete with no linked commitment or one-off attribution stays in the observed installment component. It cannot stand in for an active plan payment, trigger a missing-plan warning, or enter the variable baseline.
 
 0. Partition (R6). Expense rows are read from `vw_metric_flow_lines` (12 months before the reference month through `as_of_date`; monthly assumptions still learn from the six-month window). Every line goes to exactly one component, in this order: `commitment_kind=loan` (loan link) → loan; `commitment_kind=installment` → installment; an unlinked line equal to a person-registered loan merchant rule (`loan_merchant_rules`, merchant or description) → loan (R1); an unlinked line matching an active installment plan exactly (exact amount, shared normalized merchant, payment method, ±7 days of the nearest valid scheduled date, including month-boundary posting) → installment (R2); `commitment_kind=recurring` (T056 recurring commitment) → recurring, grouped by `recurring_commitment_id`; an unlinked line a person marked as installment (`mapping_note=installment_link_unconfirmed`) → installment; everything else → variable. The legacy `cost_kind`/`recurring_payment_kind` columns are no longer read directly; they reach the forecast only through the T056 write-through. Nothing is linked or classified by the forecast.
 1. Loan (R1). For each latest-snapshot loan with a balance, the loan is added only when its loan account has an expense line (linked or rule-matched) in the latest adequately covered closed month or in the reference month. Otherwise it is listed in `not_in_expense_commitments` with a loan-component warning and adds nothing (the repayment may be booked as a transfer, paid from an account outside the ledger, or unlinked and therefore already in the variable baseline). An added loan contributes `max(round(monthly_payment) - this month's linked or rule-matched repayments, 0)`; rule-matched repayments are counted in `link_unconfirmed_*` with a warning. A missing monthly payment on an added loan makes the component incomplete. An unlinked, non-rule expense this month whose category contains `대출` withholds the loan component only when at least one loan is added (it could be that loan's repayment). No repayment day is inferred.
@@ -1967,6 +1970,7 @@ The old columns stay, keep every existing endpoint field and filter, and still f
 - committed (recurring): keep a valid explicit membership; else the matching bundle (rule); else the newest bundle with exactly that merchant/category key (explicit membership); else register a new bundle for the key (`origin='legacy_edit'`, `start_date` = the transaction date, `cycle='monthly'` for `monthly_recurring`, `amount_kind` from `cost_kind`, adjustability null);
 - ad hoc with a payment-form signal (`cost_kind` or `recurring_payment_kind` set): excluded from a matching bundle; a necessity-only edit keeps the current membership;
 - flags `installment_link_unconfirmed` and `necessity_conflict` follow the mapping.
+- T077 preserves the raw installment flag. A row in `installment_completion_reviews` suppresses the resolved flag in `vw_transaction_nature` and the corresponding flow-line note. `PUT /api/v1/installment-completion-reviews` records or reverses the decision for specific IDs. An approved import replacement moves this decision with the original posting. A restore re-evaluates the current rules. Neither operation changes recorded amounts or creates a plan.
 
 Writes through the new API never touch the old columns; the two can diverge and the new tables win.
 
@@ -2399,7 +2403,7 @@ Contributions apply the same predicates in their target and baseline monthly sum
 |---|---|---|
 | `adjustability_undecided` | Distinct effective KRW expense posting IDs having an undecided flow line, with that subset's net and gross amounts. | Transaction as-of |
 | `uncategorized_major` | Distinct expense posting IDs on effective lines with null/blank/literal `미분류` major category after user override and refund attribution, with the same subset's net spend. | Transaction as-of |
-| `installment_link_unconfirmed` | Effective KRW expense postings with a stored unconfirmed-installment flag and no plan link, with net raw posting spend. Refund parts inheriting the marker and new matching suggestions are not extra flagged postings. | Transaction as-of |
+| `installment_link_unconfirmed` | Effective KRW expense postings with a stored unconfirmed-installment flag and neither a plan link nor a completion review, with net raw posting spend. Refund parts inheriting the marker and new matching suggestions are not extra flagged postings. | Transaction as-of |
 | `recurring_confirmation_pending` | Migrated recurring bundles with no confirmation timestamp, including ended bundles. No amount. | Latest recurring catalog update |
 | `transfer_purpose_undecided` | Effective KRW transfers whose resolved purpose is undecided, with total activity (sum of absolute amounts). | Transaction as-of |
 | `loan_repayment_metadata_missing` | Visible, non-matured accounts present in the latest loan snapshot that lack a monthly payment or resolved repayment method. Recorded zero counts as a value. Amount sums known balances, not monthly payments. | Latest loan snapshot |

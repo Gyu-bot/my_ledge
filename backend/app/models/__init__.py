@@ -14,6 +14,7 @@ from app.models.auto_classification import (
 )
 from app.models.asset_snapshot import AssetSnapshot
 from app.models.base import Base, TimestampMixin
+from app.models.installment_completion_review import InstallmentCompletionReview
 from app.models.installment_candidate_review import InstallmentCandidateReview
 from app.models.installment_plan import InstallmentPlan
 from app.models.installment_transaction_link import InstallmentTransactionLink
@@ -53,6 +54,7 @@ __all__ = [
     "CategoryClassificationRule",
     "Investment",
     "InstallmentCandidateReview",
+    "InstallmentCompletionReview",
     "InstallmentPlan",
     "InstallmentTransactionLink",
     "InsuranceContract",

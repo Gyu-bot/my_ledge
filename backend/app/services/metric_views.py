@@ -8,7 +8,7 @@ to exactly one monthly-flow row; 이체 lines also carry exactly one transfer
 purpose) -> vw_monthly_flow, vw_monthly_flow_summary, vw_spend_cube.
 
 The PostgreSQL views are created by the metric-view Alembic migrations
-(through 20261208_0047) from frozen copies of the SQL
+(through 20261212_0049) from frozen copies of the SQL
 compiled here;
 ``tests/migrations`` guards that the frozen SQL and these definitions never
 drift. Services read the views by name
@@ -40,6 +40,7 @@ from sqlalchemy.sql.functions import FunctionElement
 from sqlalchemy.sql.selectable import Select, TableClause
 from sqlalchemy.sql.expression import column, table
 
+from app.models.installment_completion_review import completed_installment_ids
 from app.models.asset_snapshot import AssetSnapshot
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.insurance_contract import InsuranceContract
@@ -593,6 +594,7 @@ def _transaction_nature_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
                     is_expense,
                     staged.c.installment_plan_id.is_(None),
                     staged.c.installment_link_flag == true(),
+                    staged.c.transaction_id.not_in(completed_installment_ids()),
                 ),
                 true(),
             ),

@@ -1,10 +1,9 @@
 from datetime import date, datetime, time
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PositiveInt, model_validator
 
 from app.schemas.common import PaginatedResponse
-
 
 InstallmentPlanStatus = Literal["active", "completed", "cancelled"]
 InstallmentLinkStateFilter = Literal["all", "linked", "unlinked"]
@@ -201,3 +200,23 @@ class InstallmentSuggestionAcceptItem(BaseModel):
 
 class InstallmentSuggestionAcceptRequest(BaseModel):
     items: list[InstallmentSuggestionAcceptItem] = Field(min_length=1, max_length=200)
+
+
+class InstallmentCompletionReviewRequest(BaseModel):
+    model_config = {"extra": "forbid", "strict": True}
+
+    action: Literal["complete", "restore"]
+    transaction_ids: list[PositiveInt] = Field(min_length=1, max_length=200)
+    series_key: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def validate_review(self) -> "InstallmentCompletionReviewRequest":
+        if len(set(self.transaction_ids)) != len(self.transaction_ids):
+            raise ValueError("transaction_ids must be unique")
+        if self.action == "restore" and self.series_key is not None:
+            raise ValueError("restore uses transaction_ids only")
+        return self
+
+
+class InstallmentCompletionReviewResponse(BaseModel):
+    updated: int

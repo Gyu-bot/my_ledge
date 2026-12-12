@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.installment_completion_review import completed_installment_ids
 from app.models.installment_candidate_review import InstallmentCandidateReview
 from app.models.installment_plan import InstallmentPlan
 from app.models.installment_transaction_link import InstallmentTransactionLink
@@ -190,6 +191,7 @@ async def list_installment_plan_candidates(
                 .join(canonical, canonical.c.transaction_id == Transaction.id)
                 .where(
                     Transaction.type == "지출",
+                    Transaction.id.not_in(completed_installment_ids()),
                     Transaction.amount < 0,
                     Transaction.currency == "KRW",
                     Transaction.is_deleted.is_(False),

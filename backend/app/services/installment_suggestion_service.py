@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auto_classification import MerchantAliasRule
 from app.models.loan_transaction_link import LoanTransactionLink
+from app.models.installment_completion_review import completed_installment_ids
 from app.models.installment_plan import InstallmentPlan
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.transaction import Transaction
@@ -131,6 +132,7 @@ async def _load_unlinked_expense_transactions(
         .where(Transaction.is_deleted.is_(False))
         .where(Transaction.merged_into_id.is_(None))
         .where(InstallmentTransactionLink.id.is_(None))
+        .where(Transaction.id.not_in(completed_installment_ids()))
         .where(
             ~select(LoanTransactionLink.id)
             .where(LoanTransactionLink.transaction_id == Transaction.id)
