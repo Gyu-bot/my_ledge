@@ -614,8 +614,19 @@ async def test_legacy_selected_returns_original_bank_return_rate(db_session):
     assert all(i.return_rate == Decimal("0.132") for i in result.items)
 
 
-async def test_explicit_component_can_become_partial_on_next_upload(db_session):
-    data = itemized_snapshot()
+@pytest.mark.parametrize("problem", ["partial", "duplicate", "mismatched_value"])
+async def test_explicit_component_can_become_partial_on_next_upload(
+    db_session, problem
+):
+    data = itemized_snapshot() if problem == "partial" else snapshot()
+    data.asset_snapshots[0]["product_name"] = "알파벳"
+    if problem == "duplicate":
+        data.asset_snapshots.append(
+            dict(data.asset_snapshots[0], product_name="알파벳 (1)")
+        )
+        data.investments.append(dict(data.investments[0], product_name="알파벳 (1)"))
+    elif problem == "mismatched_value":
+        data.asset_snapshots[0]["amount"] = Decimal("95")
     initial = snapshot()
     initial.asset_snapshots[0]["product_name"] = "알파벳"
     await replace_snapshots(db_session, OLD, initial)

@@ -57,30 +57,30 @@ def stock_scope_supported(product_types) -> bool:
     )
 
 
+def _stock_base_name(name: str) -> str:
+    # The importer numbers duplicates separately in each section.
+    return re.sub(r" \([1-9][0-9]*\)$", "", name)
+
+
 def matching_toss_stock_assets(assets, holdings):
     """Unique BankSalad stock rows from a single date, in asset display order."""
-
-    # The importer numbers duplicates separately in each section.
-    def base_name(name: str) -> str:
-        return re.sub(r" \([1-9][0-9]*\)$", "", name)
-
     asset_rows = [a for a in assets if a.side == "asset"]
-    asset_counts = Counter(base_name(a.product_name) for a in asset_rows)
-    holding_counts = Counter(base_name(h.product_name) for h in holdings)
+    asset_counts = Counter(_stock_base_name(a.product_name) for a in asset_rows)
+    holding_counts = Counter(_stock_base_name(h.product_name) for h in holdings)
     eligible = {
         (h.product_name, h.market_value)
         for h in holdings
         if normalized(h.broker) == "토스증권"
         and stock_scope_supported([h.product_type])
         and h.product_name.strip()
-        and holding_counts[base_name(h.product_name)] == 1
+        and holding_counts[_stock_base_name(h.product_name)] == 1
     }
     return [
         a
         for a in asset_rows
         if normalized(a.category) in {"투자성자산", "투자", "주식"}
         and a.amount >= 0
-        and asset_counts[base_name(a.product_name)] == 1
+        and asset_counts[_stock_base_name(a.product_name)] == 1
         and (a.product_name, a.amount) in eligible
     ]
 
@@ -106,6 +106,21 @@ def _replacement_components(
     # Confirmed account-level BankSalad assets need not share a stock name.
     # When an upload is itemized, an old mapping must still cover the full set.
     if explicit and not members:
+        # A failed item-level match cannot turn a stale stock mapping into
+        # an aggregate account mapping. Only a distinct account row qualifies.
+        names = {_stock_base_name(h.product_name) for h in all_holdings}
+        if any(_stock_base_name(name) in names for _, _, name in explicit):
+            return []
+        if not holdings or any(h.market_value is None for h in holdings):
+            return []
+        if mapping.cash_scope == "holdings_only":
+            mapped = sum(
+                a.amount
+                for a in assets
+                if (a.side, a.category, a.product_name) in explicit
+            )
+            if mapped != sum(h.market_value for h in holdings):
+                return []
         return explicit
     if not holdings or len(members) != len(holdings):
         return []

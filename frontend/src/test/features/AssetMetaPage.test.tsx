@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AssetMetaPage } from '../../features/data/AssetMetaPage'
 
-const state = vi.hoisted(() => ({ cash: null as boolean | null, patch: vi.fn() }))
+const state = vi.hoisted(() => ({ tier: null as string | null, cash: null as boolean | null, patch: vi.fn() }))
 vi.mock('../../hooks/useSourcePolicy', () => ({ useSelectedInvestments: () => ({ data: undefined }) }))
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 vi.mock('../../hooks/useAssets', () => ({
@@ -13,7 +13,7 @@ vi.mock('../../hooks/useAssets', () => ({
       { snapshot_date: '2026-06-01', asset_total: '100', liability_total: '0', net_worth: '100' },
       { snapshot_date: '2026-06-05', asset_total: '0', liability_total: '70', net_worth: '-70' },
     ],
-    asset_items: [{ id: 1, snapshot_date: '2026-06-01', side: 'asset', category: '예금', product_name: '테스트 통장', amount: '100', liquidity_tier: null, is_cash_equivalent: state.cash,
+    asset_items: [{ id: 1, snapshot_date: '2026-06-01', side: 'asset', category: '예금', product_name: '테스트 통장', amount: '100', liquidity_tier: state.tier, is_cash_equivalent: state.cash,
       cash_equivalent_effective: state.cash ?? true, cash_equivalent_basis: state.cash == null ? 'asset_category' : 'manual' }],
   }, isLoading: false, error: null }),
   usePatchTossGroupLiquidity: () => ({ isPending: false }),
@@ -21,7 +21,19 @@ vi.mock('../../hooks/useAssets', () => ({
 }))
 
 describe('AssetMetaPage', () => {
-  beforeEach(() => { state.cash = null; state.patch.mockReset().mockResolvedValue({}) })
+  beforeEach(() => { state.tier = null; state.cash = null; state.patch.mockReset().mockResolvedValue({}) })
+
+  it.each([['cash', 'immediate'], ['cash_equivalent', 'immediate'], ['locked', 'illiquid'], ['unknown', '']])(
+    '이전 등급 %s를 표시하고 현금성만 변경하면 원래 등급을 보존한다', async (tier, expected) => {
+      state.tier = tier
+      render(<MemoryRouter><AssetMetaPage /></MemoryRouter>)
+      expect(screen.getByLabelText('테스트 통장 유동성 등급')).toHaveValue(expected)
+      expect(screen.getByText(new RegExp('1개 자산 · 유동성 미지정 ' + (expected ? 0 : 1) + '개'))).toBeVisible()
+      fireEvent.change(screen.getByLabelText('테스트 통장 현금성'), { target: { value: 'exclude' } })
+      fireEvent.click(screen.getByRole('button', { name: '저장' }))
+      await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { is_cash_equivalent: false } }))
+    },
+  )
 
   it('등급이 비어도 자동 판단 근거를 표시하고 유동성만 바꾸면 현금성은 보내지 않는다', async () => {
     render(<MemoryRouter><AssetMetaPage /></MemoryRouter>)

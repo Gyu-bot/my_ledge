@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { useAssetSnapshots, usePatchAssetLiquidity, usePatchTossGroupLiquidity } from '../../hooks/useAssets'
+import { displayTier } from '../assets/liquidityTier'
 import { useSelectedInvestments } from '../../hooks/useSourcePolicy'
 import { InvestmentSourceNotes } from '../assets/InvestmentSourceNotes'
 import { TossCurrentHoldings } from './TossCurrentHoldings'
@@ -33,7 +34,7 @@ interface AssetDraft {
 }
 
 function storedAssetDraft(asset: AssetSnapshotItemResponse): AssetDraft {
-  return { liquidity_tier: asset.liquidity_tier ?? '', is_cash_equivalent: asset.is_cash_equivalent == null ? 'automatic' : asset.is_cash_equivalent ? 'include' : 'exclude' }
+  return { liquidity_tier: displayTier(asset.liquidity_tier) ?? '', is_cash_equivalent: asset.is_cash_equivalent == null ? 'automatic' : asset.is_cash_equivalent ? 'include' : 'exclude' }
 }
 
 function changedAssetDraft(asset: AssetSnapshotItemResponse, edits: Partial<AssetDraft> = {}): Partial<AssetDraft> {
@@ -52,7 +53,7 @@ function toPatch(draft: Partial<AssetDraft>): AssetLiquidityPatchRequest {
 }
 
 function missingMetadata(asset: AssetSnapshotItemResponse) {
-  return !asset.liquidity_tier || asset.cash_equivalent_effective == null
+  return !displayTier(asset.liquidity_tier) || asset.cash_equivalent_effective == null
 }
 
 function LiquidityFields({ name, draft, disabled, bulk, onEdit }: {
@@ -93,15 +94,15 @@ function TossGroupRow({ group, members, disabled, dirty, expanded, toggleExpande
 }) {
   const [draft, setDraft] = useState<Partial<AssetDraft> | null>(null)
   const first = storedAssetDraft(members[0])
-  const tier = members.every((item) => item.liquidity_tier === members[0].liquidity_tier)
+  const tier = members.every((item) => displayTier(item.liquidity_tier) === displayTier(members[0].liquidity_tier))
     ? first.liquidity_tier ? LIQUIDITY_LABEL[first.liquidity_tier] : '미지정'
     : '혼합'
   const firstDecision = cashDecisionText(members[0])
   const cash = members.every((item) => cashDecisionText(item) === firstDecision) ? firstDecision : '혼합'
-  const missing = members.filter((item) => !item.liquidity_tier).length
+  const missing = members.filter((item) => !displayTier(item.liquidity_tier)).length
   const changes = toPatch(draft ?? {})
   const changed = members.some((asset) =>
-    (changes.liquidity_tier !== undefined && asset.liquidity_tier !== changes.liquidity_tier) ||
+    (changes.liquidity_tier !== undefined && displayTier(asset.liquidity_tier) !== changes.liquidity_tier) ||
     (changes.is_cash_equivalent !== undefined && asset.is_cash_equivalent !== changes.is_cash_equivalent))
   const canApply = !disabled && !dirty && changed
 
@@ -189,7 +190,7 @@ export function AssetMetaPage() {
   if (apiAccounts.length && grouped) for (const id of memberIds) snapshotOnly.add(id)
 
   const records = assetRows.filter((asset) => snapshotOnly.has(asset.id))
-  const missingTiers = records.filter((asset) => !asset.liquidity_tier).length
+  const missingTiers = records.filter((asset) => !displayTier(asset.liquidity_tier)).length
 
   function editDraft(asset: AssetSnapshotItemResponse, values: Partial<AssetDraft>) {
     setDrafts((current) => {
@@ -222,7 +223,7 @@ export function AssetMetaPage() {
         <div className="min-w-44 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 break-all text-label text-text-primary">
             {asset.product_name || asset.category || `자산 ${asset.id}`}
-            {!asset.liquidity_tier ? <span className="text-micro text-warn">유동성 미지정</span> : null}
+            {!displayTier(asset.liquidity_tier) ? <span className="text-micro text-warn">유동성 미지정</span> : null}
           </div>
           <div className="tnum text-caption text-text-muted">
             {[asset.category, asset.amount ? formatNetWon(parseFloat(asset.amount)) : null].filter(Boolean).join(' · ') || EM_DASH}
@@ -266,12 +267,12 @@ export function AssetMetaPage() {
       {selection.isLoading && <ListSkeleton rows={1} />}
       {selection.error && <ErrorState message="투자 소스를 확인할 수 없어 저장된 자산 기록만 표시합니다." onRetry={() => void selection.refetch()} />}
       {current && !selection.error && (apiAccounts.length > 0 || fallbackAccounts.length > 0) && (
-        <Card title="현재 투자 소스" meta="토스증권은 계좌별로 선택한 한 곳의 보유 종목을 표시합니다.">
+        <Card className="mb-4" title="현재 투자 소스" meta="토스증권은 계좌별로 선택한 한 곳의 보유 종목을 표시합니다.">
           {apiAccounts.map((account) => <TossCurrentHoldings key={account.account_key} account={account} data={current} />)}
           {fallbackAccounts.map((account) => <InvestmentSourceNotes key={account.account_key} account={account} />)}
         </Card>
       )}
-      <Card title={apiAccounts.length ? '스냅샷 유동성 설정' : '자산 유동성 설정'} summary={snapshots.data ? `${assetRows.length}개 자산 · 유동성 미지정 ${assetRows.filter((item) => !item.liquidity_tier).length}개 · 현금성 판단 보류 ${assetRows.filter((item) => item.cash_equivalent_effective == null).length}개` : undefined} meta="최신 자산 스냅샷 기준">
+      <Card title={apiAccounts.length ? '스냅샷 유동성 설정' : '자산 유동성 설정'} summary={snapshots.data ? `${assetRows.length}개 자산 · 유동성 미지정 ${assetRows.filter((item) => !displayTier(item.liquidity_tier)).length}개 · 현금성 판단 보류 ${assetRows.filter((item) => item.cash_equivalent_effective == null).length}개` : undefined} meta="최신 자산 스냅샷 기준">
         {snapshots.isLoading ? <ListSkeleton rows={5} /> :
          snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} /> :
          assetRows.length > 0 ? (

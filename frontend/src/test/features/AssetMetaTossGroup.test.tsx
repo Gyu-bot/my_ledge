@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AssetMetaPage } from '../../features/data/AssetMetaPage'
 import { assetKeys } from '../../hooks/useAssets'
 import type { AssetSnapshotsResponse } from '../../types/asset'
+import { selectedInvestments } from './sourcePolicyFixtures'
+import type { SelectedInvestments } from '../../types/sourcePolicy'
 
-const state = vi.hoisted(() => ({ write: true }))
-vi.mock('../../hooks/useSourcePolicy', () => ({ useSelectedInvestments: () => ({ data: undefined }) }))
+const state = vi.hoisted(() => ({ write: true, selected: undefined as SelectedInvestments | undefined }))
+vi.mock('../../hooks/useSourcePolicy', () => ({ useSelectedInvestments: () => ({ data: state.selected }) }))
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => state.write }))
 
 function fixture(): AssetSnapshotsResponse {
@@ -39,7 +41,7 @@ const openPreview = () => fireEvent.click(button('일괄 저장'))
 const confirm = () => fireEvent.click(button('변경 적용'))
 
 describe('자산 메타의 토스증권 묶음', () => {
-  afterEach(() => { state.write = true; vi.unstubAllGlobals() })
+  afterEach(() => { state.write = true; state.selected = undefined; vi.unstubAllGlobals() })
 
   it('자동 판단이 끝난 등급을 미지정에서 빼고 포함과 제외가 다르면 혼합으로 표시한다', async () => {
     const data = fixture()
@@ -53,6 +55,32 @@ describe('자산 메타의 토스증권 묶음', () => {
     expect(screen.getByText('현금성 자동 포함 · 유동성 등급')).toBeVisible()
     expect(screen.getByText('현금성 자동 제외 · 유동성 등급')).toBeVisible()
     expect(screen.getByText('현금성 판단 보류 · 근거 부족')).toBeVisible()
+  })
+
+  it('현재 토스 평가액만 먼저 보여 주고 뱅샐 원본의 일괄 편집은 별도로 유지한다', async () => {
+    state.selected = {
+      ...selectedInvestments,
+      accounts: [{ ...selectedInvestments.accounts[0], effective_source: 'toss_securities_api',
+        conflicts: [], fallback_reason: null, replaced_asset_ids: [10, 20] }],
+      items: [{ ...selectedInvestments.items[0], source: 'toss_securities_api' }],
+    }
+    await setup()
+    expect(screen.getByText(/오래된 평가값/)).toBeVisible()
+    expect(screen.getByText('2종목 · ₩1,400')).not.toBeVisible()
+    fireEvent.click(screen.getByText('현재 보유 1종목 · ₩120,000'))
+    expect(screen.getByText('테스트 주식')).toBeVisible()
+    expect(screen.getByText('다른 자산')).toBeVisible()
+    fireEvent.click(screen.getByText(/토스증권 · 뱅샐 기록 설정/))
+    expect(button('일괄 편집')).toBeEnabled()
+    expect(screen.getByText('2종목 · ₩1,400')).toBeVisible()
+  })
+
+  it('토스 계좌 연결을 확인할 수 없으면 대체 사유와 뱅샐 묶음을 유지한다', async () => {
+    state.selected = selectedInvestments
+    await setup()
+    expect(screen.getByText(/선택한 소스의 정상 수집 결과가 없어/)).toBeVisible()
+    expect(screen.getByText('2종목 · ₩1,400')).toBeVisible()
+    expect(screen.queryByText(/현재 보유/)).toBeNull()
   })
 
   it('서버가 지정한 종목만 접어 합계와 혼합 상태를 표시하고 종목별 편집을 유지한다', async () => {
