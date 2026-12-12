@@ -13,12 +13,6 @@ import { MonthCoverageLabel } from '../analysis/MonthCoverageLabel'
 import { lastMonths } from '../analysis/periods'
 import { sharePct } from '../analysis/text'
 
-const chartConfig = {
-  income: { label: '수입', color: 'var(--ds-income-fg)' },
-  outflow: { label: '총지급', color: 'var(--ds-expense-fg)' },
-  residual: { label: '현금 잔여', color: 'var(--ds-accent-fg)' },
-} satisfies ChartConfig
-
 interface TrendCardProps {
   items: MonthlyFlowMonth[]
   coveragePeriods?: ReadPeriodState[]
@@ -34,12 +28,26 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
   const [cashflow, setCashflow] = useState(false)
   const [includeOneOff, setIncludeOneOff] = useState(false)
   const outflowLabel = includeOneOff ? '총지급' : '경상 지급'
+  const residualLabel = includeOneOff ? '실제 잔여' : '경상 잔여'
+  const chartConfig = {
+    income: { label: '수입', color: 'var(--ds-income-fg)' },
+    outflow: { label: outflowLabel, color: 'var(--ds-expense-fg)' },
+    residual: { label: residualLabel, color: 'var(--ds-accent-fg)' },
+  } satisfies ChartConfig
   const coverageByPeriod = new Map(coveragePeriods?.map((item) => [item.period, item]))
   const periods = lastMonths(endPeriod, 12)
   const byPeriod = new Map(items.map((item) => [item.period, item]))
   const chartData = periods.map((period) => {
-    const row = byPeriod.get(period)
-    return { period, income: row?.income_total ?? null, outflow: (includeOneOff ? row?.total_outflow : row?.ongoing_outflow) ?? null, residual: row?.residual ?? null }
+    const item = byPeriod.get(period)
+    if (!item) return { period, income: null, outflow: null, residual: null, rate: null }
+
+    const income = item.income_total
+    const outflow = includeOneOff ? item.total_outflow : item.ongoing_outflow
+    const residual = includeOneOff ? item.residual : income - outflow
+    const rate = includeOneOff
+      ? item.residual_rate
+      : income > 0 && item.month_status === 'closed' ? Number((residual / income).toFixed(4)) : null
+    return { period, item, income, outflow, residual, rate }
   })
 
   function chooseBar({ originalDataIndex }: BarRectangleItem) {
@@ -61,12 +69,12 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
       <CardContent>
         {coverageError ? <p role="note" className="text-xs text-warn">달별 자료 범위를 불러오지 못했습니다.</p> : null}
         {chartData.some((row) => row.residual !== null) ? (
-          <ChartContainer config={{ ...chartConfig, outflow: { ...chartConfig.outflow, label: outflowLabel } }} className="h-52">
+          <ChartContainer config={chartConfig} className="h-52">
             <BarChart data={chartData} accessibilityLayer={false} margin={{ right: 8, left: 0 }}>
               <CartesianGrid vertical={false} stroke="var(--ds-border-subtle)" />
               <XAxis dataKey="period" minTickGap={13} tickLine={false} tickFormatter={formatMonthAxis} />
               <YAxis width={48} tickLine={false} tickFormatter={(value: number) => `${value / 10000}만`} />
-              {selectedPeriod && <ReferenceLine x={selectedPeriod} stroke="var(--ds-text-muted)" strokeDasharray="3 3" />}
+              {selectedPeriod && <ReferenceLine pointerEvents="none" x={selectedPeriod} stroke="var(--ds-text-muted)" strokeDasharray="3 3" />}
               <ReferenceLine y={0} stroke="var(--ds-text-muted)" />
               <ChartTooltip filterNull={false} content={<ChartTooltipContent formatValue={(amount) => formatSignedWon(amount)} />} />
               {cashflow ? <>
@@ -77,7 +85,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
           </ChartContainer>
         ) : <p className="py-5 text-sm text-muted-foreground">마감월 자료 없음</p>}
         <div className="mt-2 text-xs text-muted-foreground">
-          <p>{cashflow ? `수입(왼쪽) · ${outflowLabel}(오른쪽)` : '현금 잔여 (수입 − 총지급)'} · 빈 달은 자료 없음</p>
+          <p>{cashflow ? `수입(왼쪽) · ${outflowLabel}(오른쪽)` : `${residualLabel} (수입 − ${outflowLabel})`} · 빈 달은 자료 없음</p>
         </div>
         <details className="mt-3">
           <summary className="cursor-pointer text-sm font-medium text-transfer">12개월 표로 보기 · 마감월 선택</summary>
@@ -90,14 +98,13 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                   <th scope="col" className="py-1.5 pr-2 text-right">수입</th>
                   <th scope="col" className="py-1.5 pr-2 text-right">{outflowLabel}</th>
                   <th scope="col" className="py-1.5 pr-2 text-right">일회성</th>
-                  <th scope="col" className="py-1.5 pr-2 text-right">총지급 기준 잔여</th>
-                  <th scope="col" className="py-1.5 pr-2 text-right">잔여율</th>
+                  <th scope="col" className="py-1.5 pr-2 text-right">{residualLabel}</th>
+                  <th scope="col" className="py-1.5 pr-2 text-right">{residualLabel}율</th>
                   <th scope="col" className="py-1.5 text-right">미정 비중</th>
                 </tr>
               </thead>
               <tbody className="tnum divide-y divide-border-subtle">
-                {[...periods].reverse().map((period) => {
-                  const item = byPeriod.get(period)
+                {[...chartData].reverse().map(({ period, item, income, outflow, residual, rate }) => {
                   const selected = period === selectedPeriod
                   return (
                     <tr key={period} className={cn(selected && 'bg-bg-selected')}>
@@ -111,11 +118,11 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                         <MonthCoverageLabel month={coverageByPeriod.get(period)} />
                       </th>
                       {item ? <>
-                        <td className="py-1.5 pr-2 text-right">{formatWon(item.income_total)}</td>
-                        <td className="py-1.5 pr-2 text-right">{formatNetWon(includeOneOff ? item.total_outflow : item.ongoing_outflow)}</td>
+                        <td className="py-1.5 pr-2 text-right">{formatWon(income)}</td>
+                        <td className="py-1.5 pr-2 text-right">{formatNetWon(outflow)}</td>
                         <td className="py-1.5 pr-2 text-right">{formatNetWon(item.one_off_total)}</td>
-                        <td className="py-1.5 pr-2 text-right">{formatSignedWon(item.residual)}</td>
-                        <td className="py-1.5 pr-2 text-right">{sharePct(item.residual_rate)}</td>
+                        <td className="py-1.5 pr-2 text-right">{formatSignedWon(residual)}</td>
+                        <td className="py-1.5 pr-2 text-right">{sharePct(rate)}</td>
                         <td className="py-1.5 text-right">{sharePct(item.adjustability_undecided_share)}</td>
                       </> : (
                         <td colSpan={6} className="py-1.5 text-right text-muted-foreground">

@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChartConfig } from '../../components/ui/chart'
 import { OneOffEventsPage } from '../../features/one-off/OneOffEventsPage'
 import { TrendCard } from '../../features/monthclose/TrendCard'
 import { FlowTable } from '../../features/monthclose/FlowTable'
@@ -13,8 +15,12 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../../api/oneOffEvents', () => ({ oneOffEventsApi: api }))
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
+const captureTrend = vi.hoisted(() => vi.fn())
 vi.mock('../../components/ui/chart', () => ({
-  ChartContainer: () => <div data-testid="flow-trend-chart" />,
+  ChartContainer: ({ config, children }: { config: ChartConfig; children: ReactElement<{ data: unknown[] }> }) => {
+    captureTrend(config, children.props.data)
+    return null
+  },
   ChartTooltip: () => null,
   ChartTooltipContent: () => null,
 }))
@@ -78,18 +84,52 @@ describe('일회성 지출 작업대', () => {
     expect(compact.getByRole('link', { name: /경상 지급/ })).toHaveAttribute('href', expect.stringContaining('one_off=false'))
   })
 
-  it('12개월 추이에서 경상과 총지급을 전환해도 실제 잔여는 총지급 공식으로 유지한다', () => {
-    const refund = { ...monthFixture('2030-02', 'closed'), income_total: 0, total_outflow: -80, residual: 80, one_off_total: -50, ongoing_outflow: -30 }
-    render(<TrendCard items={[refund]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
-    expect(screen.getByTestId('flow-trend-chart')).toBeInTheDocument()
+  it.each([
+    { cashflow: false, includeOneOff: false },
+    { cashflow: false, includeOneOff: true },
+    { cashflow: true, includeOneOff: false },
+    { cashflow: true, includeOneOff: true },
+  ])('12개월 차트·툴팁·표의 기준이 일치한다 (수입·지급 $cashflow, 일회성 포함 $includeOneOff)', ({ cashflow, includeOneOff }) => {
+    const closed = { ...monthFixture('2030-02', 'closed'), one_off_total: 150_000, ongoing_outflow: 400_000 }
+    render(<TrendCard items={[closed]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
+    if (cashflow) fireEvent.click(screen.getByRole('switch', { name: '수입·지급 보기' }))
+    if (includeOneOff) fireEvent.click(screen.getByRole('switch', { name: '일회성 포함' }))
     fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
-    const month = () => within(screen.getByRole('row', { name: /2030-02/ }))
-    expect(screen.getByRole('columnheader', { name: '경상 지급' })).toBeInTheDocument()
-    expect(month().getByRole('cell', { name: '-₩30' })).toBeInTheDocument()
-    expect(month().getByRole('cell', { name: '+₩80' })).toBeInTheDocument()
+
+    const outflowLabel = includeOneOff ? '총지급' : '경상 지급'
+    const residualLabel = includeOneOff ? '실제 잔여' : '경상 잔여'
+    const caption = cashflow ? `수입(왼쪽) · ${outflowLabel}(오른쪽)` : `${residualLabel} (수입 − ${outflowLabel})`
+    expect(screen.getByText(`${caption} · 빈 달은 자료 없음`)).toBeInTheDocument()
+    expect(captureTrend).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        outflow: expect.objectContaining({ label: outflowLabel }),
+        residual: expect.objectContaining({ label: residualLabel }),
+      }),
+      expect.arrayContaining([
+        expect.objectContaining({ period: '2030-01', income: null, outflow: null, residual: null }),
+        expect.objectContaining({ period: '2030-02', income: 1_000_000, outflow: includeOneOff ? 550_000 : 400_000, residual: includeOneOff ? 450_000 : 600_000 }),
+      ]),
+    )
+    for (const name of [outflowLabel, residualLabel, `${residualLabel}율`]) {
+      expect(screen.getByRole('columnheader', { name })).toBeInTheDocument()
+    }
+    const month = within(screen.getByRole('row', { name: /2030-02/ }))
+    expect(month.getByRole('cell', { name: includeOneOff ? '₩550,000' : '₩400,000' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: includeOneOff ? '+₩450,000' : '+₩600,000' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: includeOneOff ? '45.0%' : '60.0%' })).toBeInTheDocument()
+  })
+
+  it('일회성 환불을 제외하면 잔여가 줄고 수입이 0인 달은 잔여율이 없다', () => {
+    const refund = { ...monthFixture('2030-02', 'closed'), income_total: 0, total_outflow: -80, residual: 80, residual_rate: null, one_off_total: -50, ongoing_outflow: -30 }
+    render(<TrendCard items={[refund]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
+    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
+    const month = within(screen.getByRole('row', { name: /2030-02/ }))
+    expect(month.getByRole('cell', { name: '-₩30' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: '+₩30' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: '—' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('switch', { name: '일회성 포함' }))
-    expect(screen.getByRole('columnheader', { name: '총지급' })).toBeInTheDocument()
-    expect(month().getByRole('cell', { name: '-₩80' })).toBeInTheDocument()
-    expect(month().getByRole('cell', { name: '+₩80' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: '-₩80' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: '+₩80' })).toBeInTheDocument()
+    expect(month.getByRole('cell', { name: '—' })).toBeInTheDocument()
   })
 })
