@@ -12,6 +12,7 @@ import { toast } from '../../ds/toastStore'
 import { formatWon } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { InstallmentLinksTab } from './InstallmentLinksTab'
+import { InstallmentCompletedTab } from './InstallmentCompletedTab'
 import { InstallmentCandidatesCard } from './InstallmentCandidatesCard'
 import { installmentMappingFilterParams, readInstallmentWorkbenchFilters } from './installmentWorkbenchFilters'
 import {
@@ -27,7 +28,7 @@ import type {
   InstallmentPlanStatus,
 } from '../../types/transaction'
 
-type Tab = 'plans' | 'links' | 'observations'
+type Tab = 'plans' | 'links' | 'observations' | 'completed'
 
 const PLAN_STATUS_LABEL: Record<InstallmentPlanStatus, string> = { active: '진행 중', completed: '완료', cancelled: '중단' }
 function localDate() {
@@ -171,7 +172,7 @@ function ObservationsTab() {
 export function InstallmentsPage() {
   const [params, setParams] = useSearchParams()
   const requestedTab = params.get('tab')
-  const tab: Tab = requestedTab === 'links' || requestedTab === 'observations' ? requestedTab : 'plans'
+  const tab: Tab = requestedTab === 'links' || requestedTab === 'observations' || requestedTab === 'completed' ? requestedTab : 'plans'
   const setTab = (next: Tab) => setParams((current) => {
     const updated = new URLSearchParams(current)
     if (next === 'plans') updated.delete('tab')
@@ -180,7 +181,10 @@ export function InstallmentsPage() {
   }, { replace: true })
   const plans = useInstallmentPlans()
   const filters = readInstallmentWorkbenchFilters(params)
-  const mappings = useInstallmentTransactionMappings({ page: 1, per_page: 1, ...installmentMappingFilterParams(filters) })
+  const mappings = useInstallmentTransactionMappings({
+    page: 1, per_page: 1,
+    ...(tab === 'completed' ? { completed_only: true } : installmentMappingFilterParams(filters)),
+  })
 
   const activePlans = (plans.data?.items ?? []).filter((p) => p.status === 'active').length
 
@@ -188,20 +192,22 @@ export function InstallmentsPage() {
     <>
       <PageHeader title="작업대 · 할부" />
       <Tabs value={tab} onValueChange={(next) => {
-        if (next === 'plans' || next === 'links' || next === 'observations') setTab(next)
+        if (next === 'plans' || next === 'links' || next === 'observations' || next === 'completed') setTab(next)
       }} activationMode="manual" className="space-y-4">
-        <TabsList aria-label="할부 탭">
+        <TabsList aria-label="할부 탭" className="grid-cols-4">
           <TabsTrigger value="plans">계획</TabsTrigger>
           <TabsTrigger value="links">거래 연결</TabsTrigger>
           <TabsTrigger value="observations">관측 여부</TabsTrigger>
+          <TabsTrigger value="completed">등록 생략</TabsTrigger>
         </TabsList>
         <div className="grid gap-3 sm:grid-cols-2">
           <Stat label="진행 중 계획" value={plans.data ? String(activePlans) : '—'} sub={plans.data ? `전체 ${plans.data.items.length}개` : '기록 조회'} />
-          <Stat label={filters.unconfirmedOnly ? '할부 연결 미확인' : '연결 후보'} value={mappings.data ? String(mappings.data.total) : '—'} sub="현재 필터" />
+          <Stat label={tab === 'completed' ? '등록 생략' : filters.unconfirmedOnly ? '할부 연결 미확인' : '연결 후보'} value={mappings.data ? String(mappings.data.total) : '—'} sub={tab === 'completed' ? '전체 거래' : '현재 필터'} />
         </div>
         <TabsContent value="plans" className="space-y-4"><PlansTab /></TabsContent>
         <TabsContent value="links" className="space-y-4"><InstallmentLinksTab /></TabsContent>
         <TabsContent value="observations"><ObservationsTab /></TabsContent>
+        <TabsContent value="completed"><InstallmentCompletedTab /></TabsContent>
       </Tabs>
     </>
   )

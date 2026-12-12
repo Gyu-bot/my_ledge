@@ -7,7 +7,8 @@ Expense partition (T064 R6): the remaining-period assumptions read the same
 Each expense line goes to exactly one component, in this order:
 
 1. ``commitment_kind = loan`` (loan link) -> loan
-2. ``commitment_kind = installment`` (installment link) -> installment
+2. ``commitment_kind = installment`` (installment link), or a completed
+   payment without a commitment or one-off attribution -> installment
 3. unlinked line matching a person-registered loan merchant rule -> loan (R1)
 4. unlinked line matching an active installment plan's rule exactly
    (amount, merchant, payment method, schedule) -> installment (R2)
@@ -31,6 +32,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auto_classification import LoanMerchantRule
+from app.models.installment_completion_review import completed_installment_ids
 from app.models.installment_plan import InstallmentPlan
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan import Loan
@@ -908,6 +910,9 @@ def _partition_lines(
             kind = "loan"
         elif commitment_kind == "installment":
             kind = "installment"
+        elif row.get("installment_completed") and commitment_kind is None:
+            # Human-confirmed past payment, never a missing future plan.
+            kind = "installment"
         elif (
             rule := matching_loan_rule(
                 rules, merchant=row.get("merchant"), description=row.get("description")
@@ -1330,6 +1335,7 @@ def _expense_components(
             row
             for row in partitions["installment"]
             if row["transaction_id"] not in used_actual_ids
+            and not row.get("installment_completed")
             and row["installment_number"] is None
             and row.get("line_kind") != "refund_allocation"
             and _plan_matches(row, plan)
@@ -1611,6 +1617,9 @@ async def _load_expense_lines(
             lines.c.adjustability,
             lines.c.recurring_commitment_id,
             lines.c.mapping_note,
+            lines.c.attributed_transaction_id.in_(completed_installment_ids()).label(
+                "installment_completed"
+            ),
             lines.c.one_off_event_id,
         )
         .outerjoin(

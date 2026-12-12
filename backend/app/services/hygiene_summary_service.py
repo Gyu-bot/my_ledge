@@ -7,6 +7,7 @@ from sqlalchemy import BigInteger, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.asset_snapshot import AssetSnapshot
+from app.models.installment_completion_review import completed_installment_ids
 from app.models.loan import Loan
 from app.models.loan_account import LoanAccount
 from app.models.nature_axes import RecurringCommitment, TransactionNatureOverride
@@ -114,6 +115,7 @@ async def _installment_issue(
                 func.upper(tx.c.currency) == METRIC_CURRENCY,
                 tx.c.installment_plan_id.is_(None),
                 override.c.installment_link_unconfirmed.is_(True),
+                tx.c.id.not_in(completed_installment_ids()),
             )
         )
     ).one()
@@ -127,7 +129,7 @@ async def _installment_issue(
         amount_basis="미확인 원거래의 지출 순액(지급 − 환불, 배분 줄 아님).",
         as_of=as_of,
         route="/data/installments?tab=links&linked=unlinked&unconfirmed_only=1",
-        description="할부 연결 미확인 표시가 저장된 유효 원화 지출 중 계획에 연결되지 않은 거래만 센다. 연결 추천 후보는 포함하지 않는다.",
+        description="할부 연결 미확인 표시가 저장된 유효 원화 지출 중 계획에 연결되지 않고 종료 확인하지 않은 거래만 센다. 연결 추천 후보는 포함하지 않는다.",
     )
 
 

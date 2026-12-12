@@ -20,6 +20,8 @@ from app.schemas.asset import (
     LoanRepaymentMetadataResponse,
     NetWorthHistoryResponse,
     SnapshotComparisonMode,
+    TossLiquidityPatchRequest,
+    TossLiquidityPatchResponse,
 )
 from app.services.assets_service import (
     get_asset_liability_health,
@@ -31,6 +33,7 @@ from app.services.assets_service import (
     get_net_worth_history,
     list_asset_snapshots,
     patch_asset_liquidity,
+    patch_toss_group_liquidity,
     patch_loan_repayment_metadata,
 )
 
@@ -104,6 +107,18 @@ async def get_assets_snapshot_compare(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.patch(
+    "/assets/snapshots/toss-group/liquidity",
+    response_model=TossLiquidityPatchResponse,
+    dependencies=[Depends(require_api_key)],
+)
+async def patch_toss_liquidity(
+    payload: TossLiquidityPatchRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> TossLiquidityPatchResponse:
+    return await patch_toss_group_liquidity(db_session, payload)
 
 
 @router.patch(

@@ -343,7 +343,14 @@ export interface InstallmentTransactionMappingListResponse {
   items: InstallmentTransactionMappingItem[]
 }
 
+export interface InstallmentCompletionReviewRequest {
+  action: 'complete' | 'restore'
+  transaction_ids: number[]
+  series_key?: string
+}
+
 export interface InstallmentTransactionMappingParams {
+  completed_only?: boolean
   unconfirmed_only?: boolean
   page?: number
   per_page?: number

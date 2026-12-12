@@ -1,4 +1,4 @@
-"""Expose the empty T067 contract to HTTP readers in older migration tests.
+"""Expose empty T067 and T077 tables to HTTP readers in older migration tests.
 
 The adapters live only in a rolled-back transaction on each scratch database.
 The original historical views and their data remain under the catalog checks.
@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from app.models.installment_completion_review import InstallmentCompletionReview
 from app.models.one_off_event import OneOffEvent, OneOffEventMember
 
 
@@ -17,7 +18,7 @@ async def historical_read_factory(engine):
     async with engine.connect() as connection:
         transaction = await connection.begin()
         try:
-            for model in (OneOffEvent, OneOffEventMember):
+            for model in (OneOffEvent, OneOffEventMember, InstallmentCompletionReview):
                 await connection.run_sync(model.__table__.create)
             views = (
                 ("vw_metric_flow_lines", "NULL::integer AS one_off_event_id"),

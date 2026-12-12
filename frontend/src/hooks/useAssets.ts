@@ -57,6 +57,17 @@ export function usePatchAssetLiquidity() {
   })
 }
 
+export function usePatchTossGroupLiquidity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: assetApi.patchTossGroupLiquidity,
+    onSuccess: () => invalidateLedger(qc, 'assets'),
+    onError: (error) => {
+      if (error.message.startsWith('409')) return qc.invalidateQueries({ queryKey: assetKeys.snapshots() })
+    },
+  })
+}
+
 export function usePatchLoanRepaymentMetadata() {
   const qc = useQueryClient()
   return useMutation({

@@ -7,6 +7,10 @@ from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.installment_completion_review import (
+    InstallmentCompletionReview,
+    completed_installment_ids,
+)
 from app.models.installment_plan import InstallmentPlan
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.nature_axes import TransactionNatureOverride
@@ -116,11 +120,14 @@ async def list_installment_transaction_mappings(
     linked: InstallmentLinkStateFilter,
     installment_plan_id: int | None,
     unconfirmed_only: bool = False,
+    completed_only: bool = False,
     page: int,
     per_page: int,
 ) -> InstallmentTransactionMappingListResponse:
     candidate_ids: set[int] = set()
-    if not unconfirmed_only:
+    if completed_only and unconfirmed_only:
+        raise HTTPException(422, "미확인과 종료 확인 필터는 함께 쓸 수 없습니다.")
+    if not unconfirmed_only and not completed_only:
         # Reuse the same evidence as the review suggestions, so unclassified next
         # installments are visible without turning every expense into a candidate.
         from app.services.installment_suggestion_service import (
@@ -141,6 +148,7 @@ async def list_installment_transaction_mappings(
         installment_plan_id=installment_plan_id,
         candidate_ids=candidate_ids,
         unconfirmed_only=unconfirmed_only,
+        completed_only=completed_only,
     )
     total = (
         await db_session.scalar(select(func.count()).select_from(base_query.subquery()))
@@ -179,6 +187,7 @@ async def upsert_transaction_installment_link(
         db_session, transaction_id, for_update=True
     )
     _validate_active_link_target(transaction)
+    await _reject_completed(db_session, [transaction_id])
     plan = await _get_plan_or_404(db_session, payload.installment_plan_id)
     _validate_installment_number(plan, payload.installment_number)
     await _ensure_plan_number_available(
@@ -232,6 +241,7 @@ async def bulk_upsert_transaction_installment_links(
         db_session,
         payload.transaction_ids,
     )
+    await _reject_completed(db_session, payload.transaction_ids)
     existing_result = await db_session.execute(
         select(InstallmentTransactionLink).where(
             InstallmentTransactionLink.transaction_id.in_(payload.transaction_ids),
@@ -309,6 +319,7 @@ def _build_mapping_query(
     installment_plan_id: int | None,
     candidate_ids: set[int],
     unconfirmed_only: bool = False,
+    completed_only: bool = False,
 ) -> Select:
     canonical = build_transactions_effective_select().subquery("tx")
     unconfirmed_ids = select(TransactionNatureOverride.transaction_id).where(
@@ -339,13 +350,16 @@ def _build_mapping_query(
         )
         .where(canonical.c.type == "지출")
     )
-    if unconfirmed_only:
+    completed = canonical.c.id.in_(completed_installment_ids())
+    query = query.where(completed if completed_only else ~completed)
+    if unconfirmed_only or completed_only:
         query = query.where(
             _is_effective(canonical),
             func.upper(canonical.c.currency) == METRIC_CURRENCY,
             InstallmentTransactionLink.id.is_(None),
-            canonical.c.id.in_(unconfirmed_ids),
         )
+        if unconfirmed_only:
+            query = query.where(canonical.c.id.in_(unconfirmed_ids))
     else:
         query = query.where(
             or_(
@@ -419,6 +433,15 @@ async def _get_transaction_or_404(
     return transaction
 
 
+async def _reject_completed(db_session: AsyncSession, ids: list[int]) -> None:
+    tx_id = InstallmentCompletionReview.transaction_id
+    if (
+        await db_session.scalar(select(tx_id).where(tx_id.in_(ids)).limit(1))
+        is not None
+    ):
+        raise HTTPException(409, "종료 확인한 거래는 복원한 뒤 연결하세요.")
+
+
 async def _load_transactions_by_ids_or_404(
     db_session: AsyncSession,
     transaction_ids: list[int],
@@ -426,6 +449,7 @@ async def _load_transactions_by_ids_or_404(
     result = await db_session.execute(
         select(Transaction)
         .where(Transaction.id.in_(transaction_ids))
+        .order_by(Transaction.id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )

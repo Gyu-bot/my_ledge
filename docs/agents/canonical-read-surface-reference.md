@@ -387,7 +387,7 @@ snapshot 단위 자산/부채/유동성/월상환액 표준 surface다. My Ledge
 T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유효 대·소분류가 정확히 같고(null 소분류 포함) 거래일을 포함하는 카테고리 묶음의 값을 상속한다. 양끝 날짜를 포함하며 null 경계는 열려 있다. 값이 있는 후보 중 가장 낮은 ID가 우선이다. 직접 넣은 기간 밖 거래도 거래일로 판단하고, 수시·제외 거래나 카테고리 묶음의 직접 소속 거래에는 상속하지 않는다. `/nature/transactions/{id}`의 `levels.category_commitment`와 `inherited_category_commitment`가 상속 후보를 알려 주며 `commitment`는 실제 소속이다.
 
 월별 순지출의 출처는 `/read/monthly-flow.data.items[].adjustability_source_totals`로, 세부 집계는 `/read/spend-cube?group_by=adjustability,adjustability_source&adjustability_source=category_commitment`로 확인한다. 금액은 유효 원화 지출의 게시월 순액이며 배분된 환불의 출처는 원구매를 따른다. `/read/commitments` 상세·요약의 `category_commitment_member_counts`는 전체 기간·모든 통화의 실제 상속 거래 수를 값별로 준다. 묶음에 저장된 `adjustability`와 구분해서 읽는다.
-| `installment_link_unconfirmed` | 기존에 할부로 표시됐지만 할부 계획에 연결되지 않은 지출(연결 미확인). 수시로 집계된다. |
+| `installment_link_unconfirmed` | 기존에 할부로 표시됐지만 할부 계획 연결이나 종료 확인이 없는 지출(연결 미확인). 수시로 집계된다. |
 | `necessity_conflict` | 기존 고정비 행의 두 필요성 값이 서로 달라 미정으로 둔 행. |
 
 ### `vw_category_monthly_spend`
@@ -614,5 +614,5 @@ T056 확인 보완: `/read/commitments` 상세 행은 `attributes_confirmed_at`�
 - `/read/spend-cube`의 기본은 `one_off=include&spend_scope=total`이다. `exclude`는 경상 지급, `only`는 일회성에 해당하고 `spend_scope=living`은 대출 원리금 줄만 뺀다. 선택값은 `data.one_off`와 `data.spend_scope`에 있다. `data.total_amount`, `data.total_group_count`와 `classification`은 반환된 줄만이 아니라 같은 필터의 전체 집계를 담는다.
 - `/read/comparison/contributions`에도 같은 두 범위를 명시해 차트와 비교를 맞춘다. 여기서는 `one_off=exclude`가 기본이다. 월별 `items[].target_amount` 또는 12개월 창 항목의 `target_period_amount`가 큐브와 맞는 대상 월 금액이다. 12개월 `target_amount`를 월 큐브와 비교하지 않는다. `data.one_off`는 경상 보기에서도 동일 범위의 게시월 일회성 순액을 참고용으로 보여 준다.
 - 큐브 행의 `transaction_count`는 그 칸에 해당하는 원본 게시 거래 ID 수다. 거래 목록에서 `type=지출`, 게시일 범위, 각 차원과 두 범위를 명시하면 같은 거래를 얻는다. 분할 환불의 거래 응답 금액은 원본 전체 금액이므로 큐브 금액을 목록에서 다시 합산하지 않는다.
-- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인, 이행 정기 결제 확인 대기(종료 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성·현금성 정보 누락을 각각 돌려준다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
+- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인(종료 확인 제외), 이행 정기 결제 확인 대기(종료 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성·현금성 정보 누락을 각각 돌려준다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
 - 정리 요약은 검토할 기록의 집계이며 후보·자동 분류·재무 조언은 아니다. 일괄 수정은 사람이 값을 명시한 경우에만 인증된 별도 쓰기 API를 호출한다. 부적격 거래가 포함되면 전부 거절되며, 직접 DB 쓰기는 금지한다.

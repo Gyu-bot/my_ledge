@@ -4,6 +4,7 @@ import { invalidateLedger } from './invalidateLedger'
 import type {
   LoanSuggestionAcceptRequest,
   InstallmentCandidateCreateRequest,
+  InstallmentCompletionReviewRequest,
   InstallmentSuggestionAcceptRequest,
   TransactionListParams,
   TransactionUpdateRequest,
@@ -382,6 +383,15 @@ export function useAcceptLoanSuggestions() {
 
 export function useInstallmentPlanCandidates(includeDismissed = false) {
   return useQuery({ queryKey: ['transactions', 'installmentPlanCandidates', includeDismissed], queryFn: () => transactionApi.installmentPlanCandidates(includeDismissed) })
+}
+
+export function useReviewInstallmentCompletion() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: InstallmentCompletionReviewRequest) => transactionApi.reviewInstallmentCompletion(data),
+    // A conflicting review can also change the visible targets and counts.
+    onSettled: () => invalidateLedger(qc, 'transactions'),
+  })
 }
 
 export function useReviewInstallmentCandidate() {

@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db_session
 from app.core.security import require_api_key
 from app.schemas.installment import (
+    InstallmentCompletionReviewRequest,
+    InstallmentCompletionReviewResponse,
     InstallmentPlanCandidateListResponse,
     InstallmentCandidateReviewRequest,
     InstallmentCandidateReviewResponse,
@@ -24,6 +26,7 @@ from app.schemas.installment import (
     InstallmentTransactionSuggestionListResponse,
     TransactionInstallmentLinkResponse,
 )
+from app.services.installment_completion_service import review_installment_completion
 from app.services.installment_suggestion_service import (
     list_installment_transaction_suggestions,
 )
@@ -85,6 +88,7 @@ async def get_installment_transaction_links(
     linked: InstallmentLinkStateFilter = Query(default="all"),
     installment_plan_id: int | None = Query(default=None),
     unconfirmed_only: bool = Query(default=False),
+    completed_only: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=40, ge=1, le=200),
     db_session: AsyncSession = Depends(get_db_session),
@@ -97,6 +101,7 @@ async def get_installment_transaction_links(
         linked=linked,
         installment_plan_id=installment_plan_id,
         unconfirmed_only=unconfirmed_only,
+        completed_only=completed_only,
         page=page,
         per_page=per_page,
     )
@@ -234,3 +239,15 @@ async def post_accept_installment_suggestions(
     )
 
     return await accept_installment_suggestions(db_session, payload)
+
+
+@router.put(
+    "/installment-completion-reviews",
+    response_model=InstallmentCompletionReviewResponse,
+    dependencies=[Depends(require_api_key)],
+)
+async def put_installment_completion_reviews(
+    payload: InstallmentCompletionReviewRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> InstallmentCompletionReviewResponse:
+    return await review_installment_completion(db_session, payload)

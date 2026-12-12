@@ -1,4 +1,5 @@
 import { Badge } from '../../ds/Badge'
+import { InstallmentCompletionButton } from './InstallmentCompletionButton'
 import { BulkBar } from '../../ds/BulkBar'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
@@ -124,7 +125,7 @@ export function InstallmentMappingsSection({
                           onCheckedChange={() => onToggleRowSelection(item.transaction_id)}
                         />
                       </td>
-                      <td className="tnum px-3 py-2 align-top text-text-faint">{item.date.slice(5)}</td>
+                      <td className="tnum px-3 py-2 align-top text-text-faint">{unconfirmedOnly ? item.date : item.date.slice(5)}</td>
                       <td className="max-w-[140px] px-3 py-2 align-top">
                         <div className="truncate text-text-primary">{item.merchant}</div>
                         <div className="truncate text-micro text-text-faint">{item.payment_method ?? ''}</div>
@@ -238,6 +239,18 @@ export function InstallmentMappingsSection({
         >
           일괄 연결 (연속 회차)
         </Button>
+        {unconfirmedOnly && (
+          <InstallmentCompletionButton
+            key={[...selected].join(',')}
+            disabled={!hasWrite || isBulkPending || isLinkPending || isLoading || !!error}
+            rows={items.filter((item) => selected.has(item.transaction_id))}
+            request={{ action: 'complete', transaction_ids: [...selected] }}
+            onReviewed={() => {
+              onClearBulkSelection()
+              onPageChange(1)
+            }}
+          />
+        )}
       </BulkBar>
     </>
   )

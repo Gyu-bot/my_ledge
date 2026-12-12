@@ -63,6 +63,7 @@ RAW_TABLE_DESCRIPTIONS = {
         "(category_commitment source) without changing membership. "
         "Write only via /api/v1/nature."
     ),
+    "installment_completion_reviews": "Past installment payments explicitly marked complete without a plan. Restore via PUT /api/v1/installment-completion-reviews.",
     "recurring_candidate_reviews": (
         "T069 human dismissals of renamed-payment candidates. Keys are scoped "
         "to a recurring commitment and survive transaction re-uploads. No row "

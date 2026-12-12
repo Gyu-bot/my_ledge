@@ -1,17 +1,18 @@
-import { InfoTooltip } from '../../components/ui/info-tooltip'
-import { useState } from 'react'
-import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger } from '../../components/ui/alert-dialog'
 import { Button } from '../../components/ui/button'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Field, Select } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
-import { toast } from '../../ds/toastStore'
 import { EM_DASH, formatNetWon } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
-import { useAssetSnapshots, usePatchAssetLiquidity } from '../../hooks/useAssets'
+import { useAssetSnapshots, usePatchAssetLiquidity, usePatchTossGroupLiquidity } from '../../hooks/useAssets'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
-import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier } from '../../types/asset'
+import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier, TossAssetGroup } from '../../types/asset'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
+import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
 
 const LIQUIDITY_LABEL: Record<LiquidityTier, string> = {
   immediate: '즉시 사용',
@@ -19,9 +20,11 @@ const LIQUIDITY_LABEL: Record<LiquidityTier, string> = {
   illiquid: '비유동',
 }
 
+const CASH_LABEL = { automatic: '자동 추정', include: '포함', exclude: '제외' }
+
 interface AssetDraft {
   liquidity_tier: LiquidityTier | ''
-  is_cash_equivalent: 'automatic' | 'include' | 'exclude'
+  is_cash_equivalent: keyof typeof CASH_LABEL
 }
 
 function storedAssetDraft(asset: AssetSnapshotItemResponse): AssetDraft {
@@ -36,14 +39,129 @@ function changedAssetDraft(asset: AssetSnapshotItemResponse, edits: Partial<Asse
   return changed
 }
 
+function toPatch(draft: Partial<AssetDraft>): AssetLiquidityPatchRequest {
+  const data: AssetLiquidityPatchRequest = {}
+  if (draft.liquidity_tier !== undefined) data.liquidity_tier = draft.liquidity_tier || null
+  if (draft.is_cash_equivalent !== undefined) data.is_cash_equivalent = draft.is_cash_equivalent === 'automatic' ? null : draft.is_cash_equivalent === 'include'
+  return data
+}
+
 function missingMetadata(asset: AssetSnapshotItemResponse) {
   return !asset.liquidity_tier || asset.is_cash_equivalent == null
+}
+
+function LiquidityFields({ name, draft, disabled, bulk, onEdit }: {
+  name: string
+  draft: Partial<AssetDraft>
+  disabled: boolean
+  bulk?: boolean
+  onEdit: (values: Partial<AssetDraft>) => void
+}) {
+  return <>
+    <Field label="유동성 등급">
+      <Select aria-label={`${name} 유동성 등급`} disabled={disabled} value={draft.liquidity_tier ?? 'keep'}
+        onChange={({ target: { value } }) => onEdit({ liquidity_tier: value === 'keep' ? undefined : value as AssetDraft['liquidity_tier'] })}>
+        {bulk && <option value="keep">변경 안 함</option>}
+        <option value="">미지정</option>
+        {Object.entries(LIQUIDITY_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </Select>
+    </Field>
+    <Field label="현금성" help={<InfoTooltip label={`${name} 현금성`} content="자동은 자산 종류와 이름으로 추정합니다." />}>
+      <Select aria-label={`${name} 현금성`} disabled={disabled} value={draft.is_cash_equivalent ?? 'keep'}
+        onChange={({ target: { value } }) => onEdit({ is_cash_equivalent: value === 'keep' ? undefined : value as AssetDraft['is_cash_equivalent'] })}>
+        {bulk && <option value="keep">변경 안 함</option>}
+        {Object.entries(CASH_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </Select>
+    </Field>
+  </>
+}
+
+function TossGroupRow({ group, members, disabled, dirty, expanded, toggleExpanded, onSave, children }: {
+  group: TossAssetGroup
+  members: AssetSnapshotItemResponse[]
+  disabled: boolean
+  dirty: boolean
+  expanded: boolean
+  toggleExpanded: () => void
+  onSave: (changes: AssetLiquidityPatchRequest) => Promise<void>
+  children: (editing: boolean) => ReactNode
+}) {
+  const [draft, setDraft] = useState<Partial<AssetDraft> | null>(null)
+  const first = storedAssetDraft(members[0])
+  const tier = members.every((item) => item.liquidity_tier === members[0].liquidity_tier)
+    ? first.liquidity_tier ? LIQUIDITY_LABEL[first.liquidity_tier] : '미지정'
+    : '혼합'
+  const cash = members.every((item) => item.is_cash_equivalent === members[0].is_cash_equivalent)
+    ? CASH_LABEL[first.is_cash_equivalent] : '혼합'
+  const missing = members.filter(missingMetadata).length
+  const changes = toPatch(draft ?? {})
+  const changed = members.some((asset) =>
+    (changes.liquidity_tier !== undefined && asset.liquidity_tier !== changes.liquidity_tier) ||
+    (changes.is_cash_equivalent !== undefined && asset.is_cash_equivalent !== changes.is_cash_equivalent))
+  const canApply = !disabled && !dirty && changed
+
+  async function apply() {
+    if (!canApply) return
+    try {
+      await onSave(changes)
+      setDraft(null)
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('409')) {
+        setDraft(null)
+        toast.error('토스증권 내역이 바뀌었습니다. 최신 종목과 설정을 확인한 뒤 다시 선택하세요.')
+      } else {
+        toast.error('일괄 저장 실패', { description: writeErrorMessage(error) })
+      }
+    }
+  }
+
+  return <div className="space-y-3 py-3 first:pt-0">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="min-w-44 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-label font-medium">
+          토스증권
+          <InfoTooltip label="토스증권 묶음" content="같은 기준일의 뱅크샐러드 자산과 토스증권 투자 내역에서 상품명과 평가액이 하나씩 일치하는 종목입니다." />
+          <span className="tnum">{members.length}종목 · {formatNetWon(Number(group.amount))}</span>
+          {missing > 0 && <span className="text-micro text-warn">미지정 {missing}종목</span>}
+        </div>
+        <div className="text-caption text-text-muted">유동성 {tier} · 현금성 {cash}</div>
+      </div>
+      <Button variant="ghost" size="sm" aria-expanded={expanded} onClick={toggleExpanded}>{expanded ? '종목 접기' : '종목 펼치기'}</Button>
+      {!draft && <Button variant="outline" size="sm" disabled={disabled || dirty} onClick={() => setDraft({})}>일괄 편집</Button>}
+    </div>
+    {dirty && <p className="text-caption text-warn">종목별 변경을 저장하거나 되돌린 뒤 일괄 편집할 수 있습니다.</p>}
+    {draft && <div className="flex flex-wrap items-end gap-3 rounded-md bg-muted p-3">
+      <LiquidityFields name="토스증권 일괄" bulk draft={draft} disabled={disabled} onEdit={(values) => setDraft({ ...draft, ...values })} />
+      <div className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => setDraft(null)}>취소</Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild><Button size="sm" disabled={!canApply}>일괄 저장</Button></AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogTitle className="font-semibold">토스증권 {members.length}종목 일괄 변경</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-muted-foreground">
+              {group.snapshot_date} 기준으로 묶인 모든 종목에 적용합니다.<br />
+              유동성 등급 · {draft.liquidity_tier === undefined ? '변경 안 함' : draft.liquidity_tier ? LIQUIDITY_LABEL[draft.liquidity_tier] : '미지정'}<br />
+              현금성 · {draft.is_cash_equivalent === undefined ? '변경 안 함' : CASH_LABEL[draft.is_cash_equivalent]}
+            </AlertDialogDescription>
+            <div className="flex justify-end gap-2">
+              <AlertDialogCancel asChild><Button size="sm" variant="outline">취소</Button></AlertDialogCancel>
+              <AlertDialogAction asChild><Button size="sm" disabled={!canApply} onClick={() => void apply()}>변경 적용</Button></AlertDialogAction>
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </div>}
+    {expanded && <div className="divide-y divide-border-subtle border-l-2 border-ui-border pl-3">{children(!!draft)}</div>}
+  </div>
 }
 
 export function AssetMetaPage() {
   const hasWrite = useWriteAccess()
   const snapshots = useAssetSnapshots()
   const patch = usePatchAssetLiquidity()
+  const bulk = usePatchTossGroupLiquidity()
+  const disabled = !hasWrite || patch.isPending || bulk.isPending
+  const [expanded, setExpanded] = useState(false)
   const [drafts, setDrafts] = useState<Record<number, Partial<AssetDraft>>>({})
 
   // asset_items is scoped to the latest asset-side snapshot by the server,
@@ -52,6 +170,10 @@ export function AssetMetaPage() {
     .filter((item) => item.side === 'asset')
     .sort((a, b) => Number(missingMetadata(b)) - Number(missingMetadata(a)))
   const snapshotDate = assetRows[0]?.snapshot_date ?? null
+  const group = snapshots.data?.toss_group
+  const memberIds = new Set(group?.asset_ids)
+  const members = assetRows.filter((asset) => asset.snapshot_date === group?.snapshot_date && memberIds.has(asset.id))
+  const grouped = group && members.length > 0 && members.length === group.asset_ids.length
 
   function editDraft(asset: AssetSnapshotItemResponse, values: Partial<AssetDraft>) {
     setDrafts((current) => {
@@ -64,22 +186,37 @@ export function AssetMetaPage() {
   }
 
   async function save(asset: AssetSnapshotItemResponse) {
-    if (!hasWrite || patch.isPending) return
+    if (disabled) return
     const draft = changedAssetDraft(asset, drafts[asset.id])
     if (Object.keys(draft).length === 0) return
-    const data: AssetLiquidityPatchRequest = {}
-    if ('liquidity_tier' in draft) data.liquidity_tier = draft.liquidity_tier || null
-    if ('is_cash_equivalent' in draft) data.is_cash_equivalent = draft.is_cash_equivalent === 'automatic' ? null : draft.is_cash_equivalent === 'include'
     try {
-      await patch.mutateAsync({
-        id: asset.id,
-        data,
-      })
+      await patch.mutateAsync({ id: asset.id, data: toPatch(draft) })
       setDrafts((current) => { const next = { ...current }; delete next[asset.id]; return next })
       toast.success('자산 유동성 저장 완료', { description: asset.product_name || asset.category })
     } catch (error) {
       toast.error('저장 실패', { description: writeErrorMessage(error) })
     }
+  }
+
+  function assetRow(asset: AssetSnapshotItemResponse, editingGroup = false) {
+    const changes = changedAssetDraft(asset, drafts[asset.id])
+    const draft = { ...storedAssetDraft(asset), ...changes }
+    return (
+      <div key={asset.id} role="group" aria-label={asset.product_name || asset.category} className="flex flex-wrap items-end gap-3 py-3 first:pt-0">
+        <div className="min-w-44 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 break-all text-label text-text-primary">
+            {asset.product_name || asset.category || `자산 ${asset.id}`}
+            {!asset.liquidity_tier ? <span className="text-micro text-warn">유동성 미지정</span> : null}
+            {asset.is_cash_equivalent == null ? <span className="text-micro text-warn">현금성 미지정</span> : null}
+          </div>
+          <div className="tnum text-caption text-text-muted">
+            {[asset.category, asset.amount ? formatNetWon(parseFloat(asset.amount)) : null].filter(Boolean).join(' · ') || EM_DASH}
+          </div>
+        </div>
+        <LiquidityFields name={asset.product_name} disabled={disabled || editingGroup} draft={draft} onEdit={(values) => editDraft(asset, values)} />
+        <Button disabled={disabled || editingGroup || Object.keys(changes).length === 0} onClick={() => void save(asset)}>저장</Button>
+      </div>
+    )
   }
 
   return (
@@ -95,44 +232,24 @@ export function AssetMetaPage() {
          assetRows.length > 0 ? (
           <div className="divide-y divide-border-subtle">
             {assetRows.map((asset) => {
-              const changes = changedAssetDraft(asset, drafts[asset.id])
-              const draft = { ...storedAssetDraft(asset), ...changes }
-              return (
-                <div key={asset.id} className="flex flex-wrap items-end gap-3 py-3 first:pt-0">
-                  <div className="min-w-44 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 break-all text-label text-text-primary">
-                      {asset.product_name || asset.category || `자산 ${asset.id}`}
-                      {!asset.liquidity_tier ? <span className="text-micro text-warn">유동성 미지정</span> : null}
-                      {asset.is_cash_equivalent == null ? <span className="text-micro text-warn">현금성 미지정</span> : null}
-                    </div>
-                    <div className="tnum text-caption text-text-muted">
-                      {[asset.category, asset.amount ? formatNetWon(parseFloat(asset.amount)) : null].filter(Boolean).join(' · ') || EM_DASH}
-                    </div>
-                  </div>
-                  <Field label="유동성 등급">
-                    <Select
-                      aria-label={`${asset.product_name} 유동성 등급`}
-                      disabled={!hasWrite || patch.isPending}
-                      value={draft.liquidity_tier}
-                      onChange={(event) => editDraft(asset, { liquidity_tier: event.target.value as LiquidityTier | '' })}
-                    >
-                      <option value="">미지정</option>
-                      {(Object.entries(LIQUIDITY_LABEL) as [LiquidityTier, string][]).map(([value, label]) => (
-                        <option key={value} value={value}>{label}</option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="현금성" help={<InfoTooltip label={`${asset.product_name ?? asset.category} 현금성`} content="자동은 자산 종류와 이름으로 추정합니다." />}>
-                    <Select aria-label={`${asset.product_name} 현금성`} disabled={!hasWrite || patch.isPending} value={draft.is_cash_equivalent}
-                      onChange={(event) => editDraft(asset, { is_cash_equivalent: event.target.value as AssetDraft['is_cash_equivalent'] })}>
-                      <option value="automatic">자동 추정</option>
-                      <option value="include">포함</option>
-                      <option value="exclude">제외</option>
-                    </Select>
-                  </Field>
-                  <Button disabled={!hasWrite || patch.isPending || Object.keys(changes).length === 0} onClick={() => void save(asset)}>저장</Button>
-                </div>
-              )
+              if (!grouped || !memberIds.has(asset.id)) return assetRow(asset)
+              if (asset !== members[0]) return null
+              // A revision change must also dismiss any open confirmation for the previous set.
+              return <TossGroupRow key={group.revision} group={group} members={members} disabled={disabled}
+                expanded={expanded} toggleExpanded={() => setExpanded(!expanded)}
+                dirty={members.some((item) => Object.keys(changedAssetDraft(item, drafts[item.id])).length > 0)}
+                onSave={async (changes) => {
+                  const { snapshot_date, asset_ids, revision } = group
+                  const result = await bulk.mutateAsync({ snapshot_date, asset_ids, revision, changes })
+                  setDrafts((current) => {
+                    const next = { ...current }
+                    for (const id of asset_ids) delete next[id]
+                    return next
+                  })
+                  toast.success(`토스증권 ${result.updated_count}종목 설정을 저장했습니다.`)
+                }}>
+                {(editing) => members.map((item) => assetRow(item, editing))}
+              </TossGroupRow>
             })}
           </div>
         ) : <EmptyState message="최신 자산 설정 대상이 없습니다" actionLabel="가져오기" actionTo="/data/import" />}

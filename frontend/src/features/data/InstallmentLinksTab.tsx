@@ -1,5 +1,5 @@
 import { writeErrorMessage } from '../analysis/text'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
@@ -64,6 +64,15 @@ function InstallmentLinksWorkspace({ applied, onApply }: {
     per_page: PAGE_SIZE,
     ...installmentMappingFilterParams(applied),
   })
+  useEffect(() => {
+    if (!applied.unconfirmedOnly || !mappings.data) return
+    const visible = new Set(mappings.data.items.map((item) => item.transaction_id))
+    setSelected((current) => {
+      const remaining = new Set([...current].filter((id) => visible.has(id)))
+      return remaining.size === current.size ? current : remaining
+    })
+  }, [applied.unconfirmedOnly, mappings.data])
+
   const suggestions = useInstallmentTransactionSuggestions({
     page: suggestionPage,
     per_page: PAGE_SIZE,
@@ -240,6 +249,9 @@ function InstallmentLinksWorkspace({ applied, onApply }: {
             미확인 표시가 있는 미연결 거래만
           </label>
         </div>
+        {applied.unconfirmedOnly && (
+          <p className="mt-2 text-caption text-muted-foreground">이미 끝난 할부는 현재 페이지에서 거래를 선택해 등록을 생략할 수 있습니다.</p>
+        )}
       </Card>
 
       {!applied.unconfirmedOnly && <>
@@ -295,7 +307,10 @@ function InstallmentLinksWorkspace({ applied, onApply }: {
         onDraftChange={(transactionId, draft) =>
           setRowDrafts((current) => ({ ...current, [transactionId]: draft }))
         }
-        onPageChange={setPage}
+        onPageChange={(next) => {
+          if (applied.unconfirmedOnly) setSelected(new Set())
+          setPage(next)
+        }}
         onRunBulkLink={applyBulk}
         onSaveRow={saveRow}
         onTogglePageSelection={() =>
