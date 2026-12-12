@@ -1074,7 +1074,7 @@ Send `snapshot_date`, unique `asset_ids`, `revision` and a nonempty `changes` ob
 - Request:
   - `liquidity_tier`: `immediate`, `near_liquid`, `illiquid`, or `null`
   - `is_cash_equivalent`: boolean or `null`
-- Response model: `AssetSnapshotItemResponse`
+- Response model: `AssetSnapshotItemResponse`. The read-only `cash_equivalent_effective` and `cash_equivalent_basis` explain the emergency fund decision. A negative balance is excluded. Immediate tiers are included even with a conflicting manual exclusion, flagged as `immediate_with_manual_exclusion`. When neither field is set, locked-name exclusions precede category and product-name rules. An unresolved decision is null and adds no amount.
 - PATCH omission preserves a field. Explicit null restores automatic/heuristic behavior; `false` remains an explicit cash-equivalent override.
 
 #### `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
@@ -1913,14 +1913,14 @@ Plan reference: `Implentation-plan.md` section 2.2 and task `T056`. Code: `backe
 
 | Table | Grain | Meaning |
 |---|---|---|
-| `recurring_commitments` | bundle | 정기 지급 묶음: `match_scope` (`merchant`/`category`), `merchant_match` (`exact`/`prefix`, 기본 exact), `merchant`, `category_major`, `category_minor`, `cycle` (`monthly`/`yearly`/`n_times`/null), `total_count`, `amount_kind` (`fixed`/`variable`/null), `adjustability` (null = 미정), `start_date`, `end_date`, `origin` (`migration`/`user`/`legacy_edit`), `label`, `memo` |
+| `recurring_commitments` | bundle | 정기 지급 묶음: `match_scope` (`merchant`/`category`), `merchant_match` (`exact`/`prefix`/`contains`, 기본 exact), `merchant`, `category_major`, `category_minor`, `cycle` (`monthly`/`yearly`/`n_times`/null), `total_count`, `amount_kind` (`fixed`/`variable`/null), `adjustability` (null = 미정), `start_date`, `end_date`, `origin` (`migration`/`user`/`legacy_edit`), `label`, `memo` |
 | `category_adjustability_defaults` | category key | `adjustability` default; `category_minor=null` covers the whole major |
 | `transaction_nature_overrides` | transaction | `adjustability` (transaction level), `commitment_id` (explicit membership), `excluded_from_commitments`, `installment_link_unconfirmed`, `necessity_conflict`, `source` |
 | `recurring_candidate_reviews` | candidate key | Human dismissal, with `commitment_id` and timestamps. No row means pending. Not an input to resolved membership. |
 
 ### Resolution (`vw_transaction_nature`)
 
-- Membership: no membership for non-`지출`, loan/installment-linked or excluded rows; else explicit `commitment_id`, else the first bundle whose rule matches — same effective category (`category_major` equal, `category_minor IS NOT DISTINCT FROM`), merchant 범위에서는 `merchant_match=exact` 동등 비교 또는 `prefix` 정규화 접두 비교, `start_date <= date <= end_date` (열린 끝 허용). T066 이후 우선순위는 merchant exact → 긴 merchant prefix → category → id다.
+- Membership: no membership for non-`지출`, loan/installment-linked or excluded rows; else explicit `commitment_id`, else the first bundle whose rule matches — same effective category (`category_major` equal, `category_minor IS NOT DISTINCT FROM`), merchant 범위에서는 `merchant_match=exact` 동등 비교, `prefix` 정규화 접두 비교 또는 `contains` 정규화 부분 문자열 비교, `start_date <= date <= end_date` (열린 끝 허용). T082 이후 우선순위는 merchant exact → 긴 merchant prefix → 긴 merchant contains → category → id다.
 - Adjustability: `not_applicable` for non-`지출`; `protected` while a loan or installment link exists; else `COALESCE(transaction, commitment, inherited category commitment, category default, 'undecided')`. Category default = exact `(major, minor)` row, else the `(major, NULL)` row. `adjustability_source` names the level that supplied the value.
 - `GET /api/v1/nature/transactions/{id}` returns the resolved values from the view plus precedence levels, override flags and recurring membership controls.
 
@@ -2226,7 +2226,7 @@ The source-selection foundation adds an explicit current read surface alongside 
 ### Two distinct value bases
 
 - **BankSalad snapshot net worth**: nonnegative asset rows minus liabilities at one `snapshot_date`, following the existing negative-asset exclusion rule. Snapshot history and comparisons keep this basis.
-- **Selected current estimate**: start with that BankSalad total, subtract each explicitly mapped account component once, then add the selected complete external account value with the same cash scope. Formally `confirmed_net_worth - sum(mapped_bank_account_components) + sum(selected_external_account_values)`.
+- **Selected current estimate**: start with that BankSalad total, subtract each verified component once (explicit account scope or complete same-date unique BankSalad product and value matches for a mapped stocks-only account), then add the selected complete external account value with the same cash scope. Formally `confirmed_net_worth - sum(mapped_bank_account_components) + sum(selected_external_account_values)`.
 - The estimate is unavailable when account/component mapping or cash scope does not establish an equivalent replacement. Unknown values must not be interpreted as zero. Investment detail can be available while the full net-worth estimate is unavailable.
 - Source selection replaces accounts, not individual overlapping fields. A position absent from a complete newer account run is absent; a partial or failed run cannot establish that a holding was sold. A complete empty account is a valid zero, distinct from failure.
 
@@ -2339,7 +2339,7 @@ T056 확인 보완: 이행 약정은 `attributes_confirmed_at`으로 사용자�
 
 계약 상세는 [정기 지급 API](backend-api-ssot.md#nature-axes-t056-지급-형태--조정-가능성)를 따른다. 0045는 `recurring_commitments.merchant_match`를 NOT NULL·server_default exact로 추가하고 `vw_transaction_nature`의 규칙 서브쿼리만 교체한다. 다른 뷰는 교체하지 않는다. downgrade는 직전 뷰 정의를 복원한 뒤 컬럼을 제거한다. 기존 exact 거래 매칭과 수치 산식은 유지한다.
 
-공통 `commitment_match_predicate`/`commitment_match_order`를 뷰와 `nature_axes_service.find_rule_commitment_id`가 함께 사용한다. 월말 전망·약정 읽기·할부 후보는 그 뷰의 최종 commitment id를 사용하므로 별도 merchant 매처를 만들지 않는다. prefix는 공백(스페이스/탭/개행/CR) 제거·소문자화 뒤 `substr(merchant, 1, length(prefix)) = prefix`로 비교해 SQL LIKE 특수문자도 문자 그대로 처리한다. exact는 종전 문자열 동등 비교를 유지한다. 규칙 순서는 exact → 긴 prefix → category → id다. 월말 이후 전망은 추가하지 않는다.
+공통 `commitment_match_predicate`/`commitment_match_order`를 뷰와 `nature_axes_service.find_rule_commitment_id`가 함께 사용한다. 월말 전망·약정 읽기·할부 후보는 그 뷰의 최종 commitment id를 사용하므로 별도 merchant 매처를 만들지 않는다. prefix는 공백(스페이스/탭/개행/CR) 제거·소문자화 뒤 `substr(merchant, 1, length(prefix)) = prefix`로 비교해 SQL LIKE 특수문자도 문자 그대로 처리한다. exact는 종전 문자열 동등 비교를 유지한다. 0050의 contains는 같은 정규화 후 연속된 문자열을 문자 그대로 찾는다. 규칙 순서는 exact → 긴 prefix → 긴 contains → category → id다. 월말 이후 전망은 추가하지 않는다.
 
 관측은 `vw_transaction_nature`의 유효 거래 행(모든 통화)을 약정 id별 count/min(date)/max(date)로 집계한다. 삭제·병합·superseded 거래를 제외하고 기존 정기 지급 편집 화면의 member 집계와 같다. 월 흐름표의 KRW 금액·환불 귀속 line 수와는 구분한다. low_observation은 이행 출처·미확인·관측 ≤1 조건이며 반복성 판정이 아니다.
 
@@ -2408,11 +2408,11 @@ Contributions apply the same predicates in their target and baseline monthly sum
 | Key | Count and amount basis | As of |
 |---|---|---|
 | `adjustability_undecided` | Distinct effective KRW expense posting IDs having an undecided flow line, with that subset's net and gross amounts. | Transaction as-of |
-| `uncategorized_major` | Distinct expense posting IDs on effective lines with null/blank/literal `미분류` major category after user override and refund attribution, with the same subset's net spend. | Transaction as-of |
+| `uncategorized_major` | The same distinct KRW expense posting IDs as `/transactions?uncategorized_major=true`, on effective lines with null/blank/literal `미분류` major category after user override and refund attribution, with the same subset's net spend. | Transaction as-of |
 | `installment_link_unconfirmed` | Effective KRW expense postings with a stored unconfirmed-installment flag and neither a plan link nor a completion review, with net raw posting spend. Refund parts inheriting the marker and new matching suggestions are not extra flagged postings. | Transaction as-of |
 | `recurring_confirmation_pending` | Migrated recurring bundles with no confirmation timestamp, including ended bundles. No amount. | Latest recurring catalog update |
 | `transfer_purpose_undecided` | Effective KRW transfers whose resolved purpose is undecided, with total activity (sum of absolute amounts). | Transaction as-of |
 | `loan_repayment_metadata_missing` | Visible, non-matured accounts present in the latest loan snapshot that lack a monthly payment or resolved repayment method. Recorded zero counts as a value. Amount sums known balances, not monthly payments. | Latest loan snapshot |
-| `asset_liquidity_metadata_missing` | Latest asset-side snapshot rows lacking a liquidity tier or explicit cash-equivalent flag. Amount sums their recorded asset values. | Latest asset-side snapshot |
+| `asset_liquidity_metadata_missing` | Latest asset-side snapshot rows with missing or unsupported liquidity tiers. An automatic cash flag alone never adds a row. Amount sums their recorded asset values. | Latest asset-side snapshot |
 
 The endpoint uses fixed SQL aggregates, not the installment, loan or renamed recurring candidate detectors. Counts may overlap and have different units; no combined count or score is returned.

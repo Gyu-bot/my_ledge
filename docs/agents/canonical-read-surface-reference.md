@@ -315,7 +315,7 @@ snapshot 단위 자산/부채/유동성/월상환액 표준 surface다. My Ledge
 | `negative_asset_excluded_total` | asset-side 음수 row 제외분. `asset_total`, `net_worth`, `cash_equivalent_total`에는 포함하지 않는다. |
 | `liability_total` | 부채 row 총액. |
 | `net_worth` | `asset_total - liability_total`. |
-| `cash_equivalent_total` | 즉시 현금성으로 확인된 자산 합계. `is_cash_equivalent=true` 또는 미지정 상태의 `liquidity_tier='immediate'`를 포함한다. 휴리스틱은 `자유입출금`, `전자금융`, `통장`을 포함하되 `청약`, `저금통`, `보험`, `연금`, `부동산` 후보와 음수 asset row는 제외한다. |
+| `cash_equivalent_total` | 즉시 현금성으로 확인된 자산 합계. `is_cash_equivalent=true` 또는 `liquidity_tier`가 `immediate`, `cash`, `cash_equivalent`인 자산를 포함한다. 휴리스틱은 `자유입출금`, `전자금융`, `통장`을 포함하되 `청약`, `저금통`, `보험`, `연금`, `부동산` 후보와 음수 asset row는 제외한다. |
 | `near_liquid_total` | `liquidity_tier='near_liquid'` 자산 합계. 기본 비상금 계산에는 바로 더하지 않는다. |
 | `illiquid_total` | `liquidity_tier='illiquid'` 자산 합계. |
 | `loan_balance_total` | 최신 대출 snapshot 기준 잔액 합계. |
@@ -485,7 +485,7 @@ T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유�
 - `confirmed_net_worth`는 뱅샐 동일 스냅샷 기준, `estimated_net_worth`는 확인된 계좌 범위를 교체한 별도 추정값이다. `null`은 0이 아니라 계좌 매핑/예수금 범위 등 필요한 근거가 부족한 상태다.
 - `mixed_dates`일 때 소스별 기준일을 사용자에게 설명한다. 소스 시점 사이에 은행→증권 이체가 있었다면 오래된 은행 잔액과 최신 증권 잔액에 동일 자금이 잡힐 수 있다. 이것은 투자 수익이나 같은 날 확정 순자산이 아니며 가용 현금 판단에 그대로 사용하지 않는다.
 - 뱅샐 증권사 그룹은 실제 계좌번호를 의미하지 않는다. 매핑이 불명확하면 에이전트가 이름만으로 임의 연결하거나 원천 금액을 수정하지 않는다. 정책 저장과 계좌 매핑은 인증된 API를 사용하고 직접 DB 쓰기는 금지한다.
-- 실제 토스 API 수집기는 별도 연동 작업이다. 소스 선택 기반의 테스트 성공을 실계좌 연결 또는 운영 배포 증거로 설명하지 않는다.
+- 토스증권 적용 시 `accounts[].replaced_asset_ids`는 추정 차감 대상이다. 직접 매핑이 없으면 확인된 계좌의 뱅샐 주식 전부가 같은 날 자산 행과 상품명·평가액으로 유일하게 대응하고 예수금 범위가 같을 때만 차감한다. `estimated_net_worth`가 null이면 추정을 보류한다. 보유 내역을 확정 순자산에 추가로 더하지 않는다.
 
 - `/investments/selected?as_of_date=...`는 현재 정책·매핑으로 해당 날짜 이하의 평가값을 선택한다. 나중에 업로드된 과거 평가값도 포함할 수 있어 “그날 알고 있던 값”을 복원하는 API가 아니다. 응답의 `total_basis`를 함께 설명한다.
 - `investment_total_complete=false`이면 투자 합계는 불완전한 부분합이다. 누락값을 0으로 해석하지 않고, 계좌/종목 충돌 이유를 함께 표시한다. coverage의 관측 건수와 계좌 그룹 건수는 단위가 다르므로 하나의 완성률로 계산하지 않는다.
@@ -614,5 +614,8 @@ T056 확인 보완: `/read/commitments` 상세 행은 `attributes_confirmed_at`�
 - `/read/spend-cube`의 기본은 `one_off=include&spend_scope=total`이다. `exclude`는 경상 지급, `only`는 일회성에 해당하고 `spend_scope=living`은 대출 원리금 줄만 뺀다. 선택값은 `data.one_off`와 `data.spend_scope`에 있다. `data.total_amount`, `data.total_group_count`와 `classification`은 반환된 줄만이 아니라 같은 필터의 전체 집계를 담는다.
 - `/read/comparison/contributions`에도 같은 두 범위를 명시해 차트와 비교를 맞춘다. 여기서는 `one_off=exclude`가 기본이다. 월별 `items[].target_amount` 또는 12개월 창 항목의 `target_period_amount`가 큐브와 맞는 대상 월 금액이다. 12개월 `target_amount`를 월 큐브와 비교하지 않는다. `data.one_off`는 경상 보기에서도 동일 범위의 게시월 일회성 순액을 참고용으로 보여 준다.
 - 큐브 행의 `transaction_count`는 그 칸에 해당하는 원본 게시 거래 ID 수다. 거래 목록에서 `type=지출`, 게시일 범위, 각 차원과 두 범위를 명시하면 같은 거래를 얻는다. 분할 환불의 거래 응답 금액은 원본 전체 금액이므로 큐브 금액을 목록에서 다시 합산하지 않는다.
-- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인(종료 확인 제외), 이행 정기 결제 확인 대기(종료 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성·현금성 정보 누락을 각각 돌려준다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
+- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인(종료 확인 제외), 이행 정기 결제 확인 대기(종료 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성 등급 누락·미지원을 각각 돌려준다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
+- 미분류 원장은 `/transactions?uncategorized_major=true`를 쓴다. 정산 환불의 분할 귀속 금액과 원장에 표시된 환불 거래 전체 금액은 다를 수 있다.
+- 자산 메타의 자동 판단은 `cash_equivalent_effective`와 `cash_equivalent_basis`로 읽는다. 직접 지정 여부와 실제 비상금 포함 여부를 분리한다. 결과가 null이면 판단 보류다.
+- 할부의 `not_expected`는 해당 월에 예정된 결제가 없음을 뜻한다. 완료·중단과 일정 밖을 구분하고, 연결된 과거 결제는 그대로 읽는다.
 - 정리 요약은 검토할 기록의 집계이며 후보·자동 분류·재무 조언은 아니다. 일괄 수정은 사람이 값을 명시한 경우에만 인증된 별도 쓰기 API를 호출한다. 부적격 거래가 포함되면 전부 거절되며, 직접 DB 쓰기는 금지한다.
