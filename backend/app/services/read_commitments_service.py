@@ -513,17 +513,20 @@ async def _installment_items(
             if ctx.period is not None and period_of(due) == ctx.period
         ]
         linked_due = [plan_links[n] for n in due_numbers if n in plan_links]
-        inactive = plan.status != "active"
-        if ctx.period is None or (not ctx.imported and not ctx.has_observation(key)):
-            observation = ctx.make(key, "not_determinable", ctx.missing_reason)
-        elif ctx.has_observation(key):
+        # A payment can be posted outside its scheduled month. Keep that
+        # evidence even when the plan has since been closed or cancelled.
+        if ctx.has_observation(key):
             observation = ctx.make(key, "observed", "linked_transactions_in_period")
         elif linked_due:
             observation = ctx.make(
                 key, "observed", "linked_transactions_in_period", ids=linked_due
             )
-        elif not due_numbers:
+        elif plan.status != "active":
+            observation = ctx.make(key, "not_expected", "commitment_inactive")
+        elif ctx.period is not None and not due_numbers:
             observation = ctx.make(key, "not_expected", "outside_commitment_dates")
+        elif not ctx.imported:
+            observation = ctx.make(key, "not_determinable", ctx.missing_reason)
         elif flagged.get(plan.merchant):
             observation = ctx.make(
                 key,
@@ -531,8 +534,6 @@ async def _installment_items(
                 "flagged_unlinked_installment_transaction",
                 ids=flagged[plan.merchant][:MAX_IDS],
             )
-        elif inactive:
-            observation = ctx.make(key, "not_expected", "commitment_inactive")
         elif ctx.in_progress:
             observation = ctx.make(
                 key, "not_determinable", "in_progress_month_not_yet_observed"
@@ -878,7 +879,8 @@ async def read_commitments(
                 ),
                 "installment_schedule": (
                     "할부 회차 예정일은 첫 결제일에서 회차마다 한 달씩 더한 날이다"
-                    "(기존 할부 화면과 같은 규칙)."
+                    "(기존 할부 화면과 같은 규칙). 연결 거래와 회차를 먼저 확인하며 "
+                    "연결이 없으면 완료·중단한 계획과 회차 기간 밖은 예정 없음으로 표시한다."
                 ),
                 "yearly_anchor": (
                     "매년 묶음은 시작일의 달, 시작일이 없으면 처음 관측된 거래의 달을 "
