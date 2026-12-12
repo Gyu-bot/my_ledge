@@ -45,7 +45,8 @@ class RecurringCommitment(TimestampMixin, Base):
     __tablename__ = "recurring_commitments"
     __table_args__ = (
         CheckConstraint(
-            "merchant_match IN ('exact', 'prefix')", name="ck_recurring_merchant_match"
+            "merchant_match IN ('exact', 'prefix', 'contains')",
+            name="ck_recurring_merchant_match",
         ),
         Index(
             "ix_recurring_commitments_category_merchant",

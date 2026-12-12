@@ -180,7 +180,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
       {overlaps.length ? (
         <details className="text-caption text-text-secondary">
           <summary className="cursor-pointer">겹침 {overlap_count}건 자세히</summary>
-          <p className="mt-1 text-micro text-text-muted">정확히 같음 → 가장 긴 접두어 → 카테고리 → 먼저 부여된 ID 순으로 규칙이 적용됩니다.</p>
+          <p className="mt-1 text-micro text-text-muted">정확히 같음 → 이 글자로 시작 → 이 글자 포함 → 카테고리 순입니다. 같은 방식이면 더 긴 글자가 우선이고 길이도 같으면 먼저 부여된 ID를 따릅니다.</p>
           <ul className="divide-y divide-border-subtle" aria-label="규칙이 겹친 거래">
             {overlaps.map((item) => <MemberRow key={item.transaction_id} item={item}>
               <Badge variant={item.rule_winner_id === id ? 'neutral' : 'warn'}>{item.rule_winner_id === id ? '규칙 우선 · 이 묶음' : `규칙 우선 · ${item.rule_winner_label}`}</Badge>

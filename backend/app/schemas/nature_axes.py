@@ -23,7 +23,7 @@ ExpenseAdjustabilitySource = Literal[
 AdjustabilitySource = ExpenseAdjustabilitySource | Literal["not_applicable"]
 PaymentForm = Literal["committed", "ad_hoc", "not_applicable"]
 CommitmentKind = Literal["loan", "installment", "recurring"]
-MerchantMatch = Literal["exact", "prefix"]
+MerchantMatch = Literal["exact", "prefix", "contains"]
 CommitmentScope = Literal["merchant", "category"]
 CommitmentCycle = Literal["monthly", "yearly", "n_times"]
 CommitmentAmountKind = Literal["fixed", "variable"]
@@ -101,13 +101,13 @@ def _check_cycle_and_dates(
 
 
 def _check_merchant_match(scope: str, mode: str, merchant: str | None) -> None:
-    if mode not in ("exact", "prefix"):
-        raise ValueError("merchant_match must be exact or prefix")
-    if mode == "prefix" and (
+    if mode not in ("exact", "prefix", "contains"):
+        raise ValueError("merchant_match must be exact, prefix or contains")
+    if mode in ("prefix", "contains") and (
         scope != "merchant" or len("".join((merchant or "").split())) < 2
     ):
         raise ValueError(
-            "prefix requires a merchant scope and at least 2 non-space characters"
+            f"{mode} requires a merchant scope and at least 2 non-space characters"
         )
 
 

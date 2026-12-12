@@ -2,6 +2,7 @@
 
 from datetime import date, datetime, timezone, time
 
+import pytest
 from sqlalchemy import select
 
 from app.models.nature_axes import RecurringCommitment, TransactionNatureOverride
@@ -126,8 +127,9 @@ async def test_observations_suggestions_exclude_deleted_merged(
     ]
 
 
+@pytest.mark.parametrize("mode", ["prefix", "contains"])
 async def test_merge_preserves_target_conflict_and_moves_overrides(
-    async_client, api_headers, db_session
+    async_client, api_headers, db_session, mode
 ):
     a = commitment(
         start_date=date(2031, 1, 1),
@@ -155,12 +157,13 @@ async def test_merge_preserves_target_conflict_and_moves_overrides(
         json={
             "target_id": a.id,
             "source_ids": [b.id],
-            "merchant_match": "prefix",
+            "merchant_match": mode,
             "merchant": "Synthetic Plan",
         },
     )
     assert response.status_code == 200, response.text
     body = response.json()
+    assert body["merchant_match"] == mode
     assert body["start_date"] == "2030-01-01"
     assert body["attributes_confirmed_at"] is None
     assert body["adjustability"] == "protected"

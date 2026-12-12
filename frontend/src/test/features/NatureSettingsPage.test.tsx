@@ -132,6 +132,29 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
     }))
   })
 
+  it('거래처 이름에 포함할 글자를 검증해 등록하고 편집한다', async () => {
+    commitments = [recurringFixture({ label: '합성 포함 묶음', merchant_match: 'contains' })]
+    renderPage('/data/nature?tab=recurring&new=1&merchant=샘플&category_major=샘플')
+    const form = within(screen.getByRole('form', { name: '정기 지급 등록' }))
+    fireEvent.change(form.getByLabelText('일치 방식'), { target: { value: 'contains' } })
+    const pattern = form.getByLabelText('거래처 이름에 포함할 글자')
+    fireEvent.change(pattern, { target: { value: ' 가 ' } })
+    fireEvent.click(form.getByRole('button', { name: '정기 지급 등록' }))
+    expect(form.getByRole('alert')).toHaveTextContent('공백을 빼고 2글자 이상')
+    expect(mocks.create).not.toHaveBeenCalled()
+    fireEvent.change(pattern, { target: { value: '월 구독' } })
+    fireEvent.click(form.getByRole('button', { name: '정기 지급 등록' }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ merchant: '월 구독', merchant_match: 'contains' })))
+
+    const row = within(screen.getByRole('list', { name: '정기 지급 묶음' }))
+    expect(row.getByText('이 글자 포함')).toBeInTheDocument()
+    fireEvent.click(row.getByRole('button', { name: '고치기' }))
+    expect(row.getByLabelText('일치 방식')).toHaveValue('contains')
+    fireEvent.change(row.getByLabelText('거래처 이름에 포함할 글자'), { target: { value: '구독%_' } })
+    fireEvent.click(row.getByRole('button', { name: '고친 내용 저장' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ id: 7, data: expect.objectContaining({ merchant_match: 'contains', merchant: '구독%_' }) }))
+  })
+
   it('입력이 맞지 않으면 쉬운 말로 알리고 보내지 않는다', () => {
     renderPage('/data/nature?tab=recurring&new=1')
     const form = screen.getByRole('form', { name: '정기 지급 등록' })
@@ -216,23 +239,23 @@ describe('T066 정기 지급 정리', () => {
     await waitFor(() => expect(mocks.bulkRemove).toHaveBeenCalledWith([7]))
   })
 
-  it('제안 접두어를 미리 채우고 대상과 일치 방식을 확인한 뒤 합친다', async () => {
+  it.each(['prefix', 'contains'])('제안 접두어를 미리 채우고 %s 규칙으로 합친다', async (mode) => {
     commitments = [recurringFixture({ merchant: '샘플 구독01' }), recurringFixture({ id: 8, merchant: '샘플 구독02' })]
     suggestions = [{ ids: [7, 8], target_id: 7, suggested_prefix: '샘플구독' }]
     renderPage('/data/nature?tab=recurring')
     expect(mocks.merge).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '2개를 하나로 합치기' }))
     const dialog = screen.getByRole('alertdialog', { name: '정기 지급 합치기' })
-    expect(within(dialog).getByLabelText('합친 뒤 거래처·접두어')).toHaveValue('샘플구독')
+    expect(within(dialog).getByLabelText('합친 뒤 거래처 규칙')).toHaveValue('샘플구독')
     expect(within(dialog).getByLabelText('합친 뒤 일치 방식')).toHaveValue('prefix')
-    fireEvent.change(within(dialog).getByLabelText('합친 뒤 거래처·접두어'), { target: { value: 'a' } })
+    fireEvent.change(within(dialog).getByLabelText('합친 뒤 거래처 규칙'), { target: { value: 'a' } })
     fireEvent.change(within(dialog).getByPlaceholderText('확인 문구 입력'), { target: { value: '합치기' } })
     expect(within(dialog).getByRole('button', { name: '확인하고 합치기' })).toBeDisabled()
     fireEvent.change(within(dialog).getByLabelText('남길 대상'), { target: { value: '8' } })
-    fireEvent.change(within(dialog).getByLabelText('합친 뒤 일치 방식'), { target: { value: 'prefix' } })
-    fireEvent.change(within(dialog).getByLabelText('합친 뒤 거래처·접두어'), { target: { value: '샘플구독' } })
+    fireEvent.change(within(dialog).getByLabelText('합친 뒤 일치 방식'), { target: { value: mode } })
+    fireEvent.change(within(dialog).getByLabelText('합친 뒤 거래처 규칙'), { target: { value: '샘플구독' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '확인하고 합치기' }))
-    await waitFor(() => expect(mocks.merge).toHaveBeenCalledWith({ target_id: 8, source_ids: [7], merchant_match: 'prefix', merchant: '샘플구독' }))
+    await waitFor(() => expect(mocks.merge).toHaveBeenCalledWith({ target_id: 8, source_ids: [7], merchant_match: mode, merchant: '샘플구독' }))
   })
 
   it('서로 다른 카테고리 선택은 합칠 수 없다', () => {

@@ -6,6 +6,7 @@ import type {
   CommitmentCycle,
   CommitmentKind,
   CommitmentScope,
+  MerchantMatch,
   NatureOrigin,
   ResolvedAdjustability,
   TransferPurposeValue,
@@ -50,6 +51,12 @@ export const CYCLE_TEXT: Record<CommitmentCycle, string> = {
 export const AMOUNT_KIND_TEXT: Record<CommitmentAmountKind, string> = {
   fixed: '매번 같은 금액',
   variable: '금액이 달라짐',
+}
+
+export const MERCHANT_MATCH_TEXT: Record<MerchantMatch, string> = {
+  exact: '정확히 같음',
+  prefix: '이 글자로 시작',
+  contains: '이 글자 포함',
 }
 
 export const SCOPE_TEXT: Record<CommitmentScope, string> = {
