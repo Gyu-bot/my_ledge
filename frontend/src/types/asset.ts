@@ -20,6 +20,18 @@ export interface AssetSnapshotTotals {
 export interface AssetSnapshotsResponse {
   items: AssetSnapshotTotals[]
   asset_items: AssetSnapshotItemResponse[]
+  toss_group?: TossAssetGroup | null
+}
+
+export interface TossAssetGroup {
+  snapshot_date: string
+  asset_ids: number[]
+  amount: string
+  revision: string
+}
+
+export type TossGroupLiquidityPatchRequest = Omit<TossAssetGroup, 'amount'> & {
+  changes: AssetLiquidityPatchRequest
 }
 
 export type LiquidityTier = 'immediate' | 'near_liquid' | 'illiquid'

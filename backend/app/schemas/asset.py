@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 
 class NetWorthAggregationBasis(BaseModel):
@@ -79,9 +79,42 @@ class AssetSnapshotItemResponse(BaseModel):
     is_cash_equivalent: bool | None
 
 
+class TossAssetGroup(BaseModel):
+    snapshot_date: date
+    asset_ids: list[int]
+    amount: Decimal
+    revision: str
+
+
+class TossLiquidityChanges(AssetLiquidityPatchRequest):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class TossLiquidityPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    snapshot_date: date
+    asset_ids: list[StrictInt] = Field(min_length=1)
+    revision: str = Field(pattern="^[a-f0-9]{64}$")
+    changes: TossLiquidityChanges
+
+    @model_validator(mode="after")
+    def validate_members_and_changes(self):
+        if len(set(self.asset_ids)) != len(self.asset_ids):
+            raise ValueError("Duplicate asset IDs")
+        if not self.changes.model_fields_set:
+            raise ValueError("At least one liquidity field is required")
+        return self
+
+
+class TossLiquidityPatchResponse(BaseModel):
+    updated_count: int
+
+
 class AssetSnapshotsResponse(BaseModel):
     items: list[AssetSnapshotTotalsResponse]
     asset_items: list[AssetSnapshotItemResponse] = Field(default_factory=list)
+    toss_group: TossAssetGroup | None = None
 
 
 class SnapshotComparisonMode(StrEnum):

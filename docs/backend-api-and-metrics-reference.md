@@ -117,6 +117,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 - `PUT /api/v1/transactions/installment-links/bulk`
 - `PUT /api/v1/installment-completion-reviews`
 - `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
+- `PATCH /api/v1/assets/snapshots/toss-group/liquidity`
 - `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
 - `PATCH /api/v1/analytics/purchase-gate-candidates/{candidate_key}/review`
 
@@ -939,6 +940,7 @@ Returns 404 since the owner-approved T060 removal (2026-11-17). See [the final m
     - `is_cash_equivalent`
 - Calculation:
   - groups `asset_snapshots` by `snapshot_date`
+  - T078 adds nullable `toss_group` with `snapshot_date`, ordered `asset_ids`, decimal `amount` and opaque `revision`. Match only the same BankSalad date, exact nonblank product name and equal valuation. Require a unique base name on both sides, excluding ambiguous numbered duplicates. The broker must normalize to 토스증권, product type to 주식, ETF or ETN, and asset category to 투자성자산, 투자 or 주식. Negative assets remain separate. Group totals sum existing members once. Hygiene counts still count individual rows.
   - sums nonnegative `side="asset"` rows and all `side="liability"` rows separately
   - `net_worth = asset_total - liability_total`
   - `asset_items` is the editable asset-row surface for liquidity and cash-equivalent review; it is limited to latest `side="asset"` rows and does not replace the date-level `items` totals.
@@ -1060,6 +1062,10 @@ Returns 404 since the owner-approved T060 removal (2026-11-17). See [the final m
   - monthly debt payment uses `loans.monthly_payment` from the selected loan snapshot once, not the sum of historical snapshots; `debt_payment_snapshot_date` identifies it. Sources distinguish `manual` and `estimated_from_linked_transactions`.
   - `estimated_from_linked_transactions` monthly payments are based on completed linked-transaction months. Overdraft accounts use a recent completed-month average; other loan kinds use completed-month median.
   - if required spend or income is omitted, emergency/debt ratios can be `null`
+
+#### `PATCH /api/v1/assets/snapshots/toss-group/liquidity`
+
+Send `snapshot_date`, unique `asset_ids`, `revision` and a nonempty `changes` object. The server takes the upload lock, locks the latest asset rows and recomputes the group including existing metadata. Any mismatch rejects the entire request with 409. All members receive only explicitly supplied fields in a single commit. A null value clears that field. The response contains `updated_count`. This operation does not change source selection, external observations, holdings, snapshot amounts or future matching rules.
 
 #### `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
 

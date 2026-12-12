@@ -1,4 +1,7 @@
 import calendar
+import hashlib
+import re
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 from statistics import median
@@ -36,10 +39,14 @@ from app.schemas.asset import (
     NetWorthBreakdownItemResponse,
     NetWorthBreakdownResponse,
     SnapshotComparisonMode,
+    TossAssetGroup,
+    TossLiquidityPatchRequest,
+    TossLiquidityPatchResponse,
 )
 from app.services.metric_views import FLOW_LINES_VIEW
 from app.services.settings_service import get_analytics_settings
-from app.services import loan_mapping_service
+from app.services import loan_mapping_service, upload_rollback_service
+from app.services.asset_source_service import normalized, stock_scope_supported
 
 REPAYMENT_METHOD_BY_LOAN_KIND = {
     "equal_principal_interest": "principal_interest",
@@ -50,8 +57,16 @@ REPAYMENT_METHOD_BY_LOAN_KIND = {
 
 async def list_asset_snapshots(db_session: AsyncSession) -> AssetSnapshotsResponse:
     items = await _load_asset_snapshot_totals(db_session)
-    asset_items = await _load_asset_snapshot_items(db_session)
-    return AssetSnapshotsResponse(items=items, asset_items=asset_items)
+    rows = await _load_asset_snapshot_rows(db_session)
+    asset_items = [
+        AssetSnapshotItemResponse.model_validate(row, from_attributes=True)
+        for row in rows
+    ]
+    return AssetSnapshotsResponse(
+        items=items,
+        asset_items=asset_items,
+        toss_group=await _toss_asset_group(db_session, asset_items),
+    )
 
 
 async def get_asset_snapshot_comparison(
@@ -178,13 +193,13 @@ async def _load_asset_snapshot_totals(
     return items
 
 
-async def _load_asset_snapshot_items(
-    db_session: AsyncSession,
-) -> list[AssetSnapshotItemResponse]:
+async def _load_asset_snapshot_rows(
+    db_session: AsyncSession, *, for_update: bool = False
+) -> list[AssetSnapshot]:
     latest_snapshot_date = await latest_asset_side_snapshot_date(db_session)
     if latest_snapshot_date is None:
         return []
-    result = await db_session.execute(
+    query = (
         select(AssetSnapshot)
         .where(AssetSnapshot.side == "asset")
         .where(AssetSnapshot.snapshot_date == latest_snapshot_date)
@@ -193,11 +208,65 @@ async def _load_asset_snapshot_items(
             AssetSnapshot.product_name.asc(),
             AssetSnapshot.id.asc(),
         )
+        .execution_options(populate_existing=True)
     )
-    return [
-        AssetSnapshotItemResponse.model_validate(row, from_attributes=True)
-        for row in result.scalars()
+    if for_update:
+        query = query.with_for_update()
+    return list(await db_session.scalars(query))
+
+
+async def _toss_asset_group(
+    db_session: AsyncSession, assets: list[AssetSnapshotItemResponse]
+) -> TossAssetGroup | None:
+    """Match BankSalad rows only. Live API valuations never replace snapshot amounts."""
+    if not assets:
+        return None
+    day = assets[0].snapshot_date
+    holdings = (
+        await db_session.execute(
+            select(
+                Investment.product_name,
+                Investment.market_value,
+                Investment.broker,
+                Investment.product_type,
+            ).where(Investment.snapshot_date == day)
+        )
+    ).all()
+
+    # The importer numbers duplicate names independently in the two sections.
+    # Matching a generated suffix, or the first row of such a set, is unsafe.
+    def base_name(name: str) -> str:
+        return re.sub(r" \([1-9][0-9]*\)$", "", name)
+
+    asset_counts = Counter(base_name(a.product_name) for a in assets)
+    holding_counts = Counter(base_name(h.product_name) for h in holdings)
+    eligible = {
+        (h.product_name, h.market_value)
+        for h in holdings
+        if normalized(h.broker) == "토스증권"
+        and stock_scope_supported([h.product_type])
+        and h.product_name.strip()
+        and holding_counts[base_name(h.product_name)] == 1
+    }
+    members = [
+        a
+        for a in assets
+        if normalized(a.category) in {"투자성자산", "투자", "주식"}
+        and a.amount >= 0
+        and asset_counts[base_name(a.product_name)] == 1
+        and (a.product_name, a.amount) in eligible
     ]
+    if not members:
+        return None
+    digest = hashlib.sha256()
+    for member in members:
+        digest.update(member.model_dump_json().encode())
+    return TossAssetGroup(
+        snapshot_date=day,
+        asset_ids=[member.id for member in members],
+        amount=sum((member.amount for member in members), Decimal(0)),
+        revision=digest.hexdigest(),
+    )
 
 
 async def latest_asset_side_snapshot_date(db_session: AsyncSession) -> date | None:
@@ -209,7 +278,7 @@ async def latest_asset_side_snapshot_date(db_session: AsyncSession) -> date | No
 
 
 async def get_net_worth_history(db_session: AsyncSession) -> NetWorthHistoryResponse:
-    snapshots = await list_asset_snapshots(db_session)
+    totals = await _load_asset_snapshot_totals(db_session)
     return NetWorthHistoryResponse(
         items=[
             NetWorthPointResponse(
@@ -217,7 +286,7 @@ async def get_net_worth_history(db_session: AsyncSession) -> NetWorthHistoryResp
                 net_worth=item.net_worth,
                 negative_asset_excluded_total=item.negative_asset_excluded_total,
             )
-            for item in snapshots.items
+            for item in totals
         ]
     )
 
@@ -486,6 +555,38 @@ async def get_insurance_summary(
             as_of_date=resolved_snapshot_date,
         ),
     )
+
+
+async def patch_toss_group_liquidity(
+    db_session: AsyncSession, payload: TossLiquidityPatchRequest
+) -> TossLiquidityPatchResponse:
+    # Serialize with imports and rollbacks, then block concurrent per-row edits
+    # until the full membership and the displayed metadata have been checked.
+    await upload_rollback_service.lock(db_session)
+    rows = await _load_asset_snapshot_rows(db_session, for_update=True)
+    group = await _toss_asset_group(
+        db_session,
+        [
+            AssetSnapshotItemResponse.model_validate(row, from_attributes=True)
+            for row in rows
+        ],
+    )
+    ids = set(payload.asset_ids)
+    if (
+        group is None
+        or group.snapshot_date != payload.snapshot_date
+        or set(group.asset_ids) != ids
+        or group.revision != payload.revision
+    ):
+        raise HTTPException(409, "Asset group changed. Reload before saving.")
+
+    changes = payload.changes.model_dump(exclude_unset=True)
+    for row in rows:
+        if row.id in ids:
+            for field, value in changes.items():
+                setattr(row, field, value)
+    await db_session.commit()
+    return TossLiquidityPatchResponse(updated_count=len(ids))
 
 
 async def patch_asset_liquidity(

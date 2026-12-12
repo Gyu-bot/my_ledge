@@ -8,6 +8,7 @@ import type {
   AssetSnapshotComparisonResponse,
   NetWorthBreakdownResponse,
   AssetLiquidityPatchRequest,
+  TossGroupLiquidityPatchRequest,
   AssetSnapshotItemResponse,
   LoanRepaymentMetadataPatchRequest,
   LoanRepaymentMetadataResponse,
@@ -27,6 +28,12 @@ export const assetApi = {
   loans: () => apiFetch<LoanSummaryResponse>('/loans/summary'),
   patchAssetLiquidity: (id: number, data: AssetLiquidityPatchRequest) =>
     apiFetch<AssetSnapshotItemResponse>(`/assets/snapshots/${id}/liquidity`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+  patchTossGroupLiquidity: (data: TossGroupLiquidityPatchRequest) =>
+    apiFetch<{ updated_count: number }>('/assets/snapshots/toss-group/liquidity', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),

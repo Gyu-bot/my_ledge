@@ -97,6 +97,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
   - `PUT /api/v1/transactions/installment-links/bulk`
   - `PUT /api/v1/installment-completion-reviews`
   - `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
+  - `PATCH /api/v1/assets/snapshots/toss-group/liquidity`
   - `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
   - `PATCH /api/v1/analytics/purchase-gate-candidates/{candidate_key}/review`
   - `POST /api/v1/data/reset`
@@ -244,7 +245,7 @@ posted refund can therefore match a different event than its direct membership.
 
 | Method | Path | Status | Notes |
 |---|---|---|---|
-| `GET` | `/api/v1/assets/snapshots` | live | query param 없음, `items` snapshot totals + latest snapshot `asset_items` editable asset rows |
+| `GET` | `/api/v1/assets/snapshots` | live | query param 없음, `items` snapshot totals + latest snapshot `asset_items` editable asset rows + nullable `toss_group` |
 | `GET` | `/api/v1/assets/net-worth-history` | live | query param 없음 |
 | `GET` | `/api/v1/assets/snapshot-compare` | live | `comparison_mode` optional, default `latest_available_vs_previous_available` |
 | `GET` | `/api/v1/investments/summary` | live | optional `snapshot_date`; omitted면 latest; items include `pct_of_investment_total` |
@@ -253,6 +254,7 @@ posted refund can therefore match a different event than its direct membership.
 | `GET` | `/api/v1/loan-accounts` | live | stable loan account candidates from mapped accounts + loan snapshots, with active/historical/user-hidden lifecycle metadata; `include_hidden` optional |
 | `GET` | `/api/v1/analytics/net-worth-breakdown` | live | optional `snapshot_date`; latest if omitted |
 | `GET` | `/api/v1/analytics/liquidity-health` | live | optional `snapshot_date`, `monthly_required_spend`, `monthly_income`; omitted spend/income derive from closed-month data and expose source metadata. Derived required spend = `protected` expense lines (`vw_metric_flow_lines.adjustability`; loan lines are always protected) plus loan lines not protected (always 0 since T056). Legacy since T061 for 비상금 개월 수: unchanged, see `/metrics/net-worth/emergency-fund` |
+| `PATCH` | `/api/v1/assets/snapshots/toss-group/liquidity` | T078 | API key required, atomically edit the displayed group after checking membership and revision |
 | `PATCH` | `/api/v1/assets/snapshots/{asset_snapshot_id}/liquidity` | live | API key required, update `liquidity_tier` and `is_cash_equivalent` |
 | `PATCH` | `/api/v1/loans/{loan_id}/repayment-metadata` | live | API key required, update `monthly_payment` / `repayment_method` and mark changed fields as `manual` source |
 
@@ -544,6 +546,11 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 - Cashflow aggregates (`/api/v1/analytics/monthly-cashflow`, `category-mom`, `fixed-cost-*`, `merchant-spend`, `payment-method-patterns`, `spending-anomalies`, `/metrics/*`, dashboard views) keep every refund in its posting month; a confirmed allocation only re-attributes the allocated part's classification to the original purchase. The signed monthly net is identical whether or not a refund is linked (T055).
 - `/api/v1/analytics/*` and `/api/v1/metrics/*` are read-only and never create, update or reconcile `settlement_matches`.
 - Purchase-level detectors (recurring payments, discretionary velocity, purchase gate/review queue) use `purchase_net.v1`: confirmed allocations net into the original purchase; a partially allocated refund keeps its unallocated remainder (previously the whole refund was dropped).
+
+### 토스증권 자산 메타 (T078)
+
+- `GET /api/v1/assets/snapshots`의 `toss_group`은 `null` 또는 `{snapshot_date, asset_ids, amount, revision}`이다. 같은 날 뱅크샐러드 투자현황의 토스증권 주식·ETF·ETN과 상품명·평가액이 일대일로 일치하는 최신 투자성 자산만 포함한다. 합계는 기존 자산 행을 요약한 값이므로 순자산에 더하지 않는다.
+- `PATCH /api/v1/assets/snapshots/toss-group/liquidity`에는 표시된 `snapshot_date`, `asset_ids`, `revision`과 `changes`를 보낸다. `liquidity_tier`, `is_cash_equivalent` 중 하나 이상을 지정한다. 생략한 필드는 보존하며 명시한 `null`은 미지정으로 되돌린다. 유효하지 않은 요청은 422, 기준일·대상·기존 값 변경은 409로 전체 거절한다. 성공 시 `{updated_count: n}`을 돌려준다.
 
 ### Snapshot Import Behavior
 

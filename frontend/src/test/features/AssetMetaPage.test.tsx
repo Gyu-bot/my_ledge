@@ -14,6 +14,7 @@ vi.mock('../../hooks/useAssets', () => ({
     ],
     asset_items: [{ id: 1, snapshot_date: '2026-06-01', side: 'asset', category: '예금', product_name: '테스트 통장', amount: '100', liquidity_tier: null, is_cash_equivalent: state.cash }],
   }, isLoading: false, error: null }),
+  usePatchTossGroupLiquidity: () => ({ isPending: false }),
   usePatchAssetLiquidity: () => ({ mutateAsync: state.patch, isPending: false }),
 }))
 
