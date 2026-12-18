@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, computed_field, Field, model_validator
 
 from app.schemas.asset import LoanRepaymentEstimateMetadata
 
@@ -46,6 +46,26 @@ class LoanAccountCandidateResponse(BaseModel):
     stable_identity_status: str = "stable_lender_product"
     stable_identity_reason: str | None = None
     latest_interest_rate: Decimal | None
+
+    # T085: /loans/summary and /read/commitments name the same snapshot dates
+    # start_date / maturity_date (end_date). Readers that look for those names
+    # here found nothing, so the same values are also served under them.
+    @computed_field(
+        description="loan_start_date와 같은 값(/loans/summary의 start_date와 같은 이름)."
+    )
+    @property
+    def start_date(self) -> date | None:
+        return self.loan_start_date
+
+    @computed_field(
+        description=(
+            "loan_maturity_date와 같은 값(/loans/summary의 maturity_date, "
+            "/read/commitments의 end_date와 같은 만기일)."
+        )
+    )
+    @property
+    def maturity_date(self) -> date | None:
+        return self.loan_maturity_date
 
 
 class LoanAccountsResponse(BaseModel):

@@ -86,6 +86,8 @@ async def test_loan_accounts_endpoint_returns_snapshot_candidates(
             "stable_identity_status": "stable_lender_product",
             "stable_identity_reason": None,
             "latest_interest_rate": "3.45",
+            "start_date": "2021-06-01",
+            "maturity_date": "2051-05-31",
         }
     ]
 

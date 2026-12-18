@@ -12,6 +12,7 @@ const MISSING_REASON_LABELS: Record<string, string> = {
 export function monthlyPaymentSourceLabel(loan: LoanItem): string {
   if (loan.monthly_payment_source === 'manual') return '수동 입력'
   if (loan.monthly_payment_source === 'estimated_from_linked_transactions') return '연결 거래 자동 추정'
+  if (loan.monthly_payment_source === 'calculated_from_loan_terms') return '약정 조건 계산(원리금균등)'
   return loan.monthly_payment != null ? '출처 미확인' : '자동 추정 대기'
 }
 
@@ -25,6 +26,8 @@ export function monthlyPaymentEvidence(loan: LoanItem): string[] {
   if (loan.monthly_payment_estimate_basis) evidence.push('재계산 기준: 월 흐름표의 원화 대출 지급 순액 · 환불은 기록된 달에 차감')
   if (loan.monthly_payment_estimate_basis === 'median_closed_month_linked_repayments') evidence.push('완료월별 순상환액 중앙값')
   if (loan.monthly_payment_estimate_basis === 'mean_recent_three_closed_month_linked_repayments') evidence.push('최근 관측 완료월 최대 3개월 순상환액 평균')
+  if (loan.monthly_payment_estimate_basis === 'annuity_from_loan_terms') evidence.push('완료월 관측이 부족해 원금·금리·시작일·만기일로 계산한 원리금균등 월상환액 · 관측이 쌓이면 관측값으로 바뀜')
+  if (loan.monthly_payment_first_installment_period) evidence.push(`${loan.monthly_payment_first_installment_period} 첫 회차는 짧은 기간 이자만 붙어 추정에서 뺌`)
   if (loan.monthly_payment_estimate_window_start && loan.monthly_payment_estimate_window_end) evidence.push(`산정 기간 ${loan.monthly_payment_estimate_window_start} ~ ${loan.monthly_payment_estimate_window_end}`)
   if (loan.monthly_payment_observation_months) evidence.push(`관측 ${loan.monthly_payment_observation_months.length}개월${loan.monthly_payment_min_observations != null ? ` / 최소 ${loan.monthly_payment_min_observations}개월` : ''}${loan.monthly_payment_observation_months.length ? ` (${loan.monthly_payment_observation_months.join(', ')})` : ''}`)
   return evidence

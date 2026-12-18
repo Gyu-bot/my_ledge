@@ -24,6 +24,7 @@ export interface IncomeProjectionSource {
   excluded_periods: string[]
   matched_transaction_ids: number[]
   reason: string
+  reference_amount?: number | null
 }
 export interface RecurringExpenseProjectionSource {
   source_key: string
@@ -40,6 +41,11 @@ export interface RecurringExpenseProjectionSource {
   history_periods: string[]
   excluded_periods: string[]
   warnings: string[]
+  end_date?: string | null
+  loan_account_id?: number | null
+  recorded_monthly_payment_source?: string | null
+  reference_monthly_amount?: number | null
+  reference_monthly_amount_basis?: string | null
 }
 export interface ExpenseProjectionComponent {
   kind: 'loan' | 'installment' | 'recurring' | 'variable'
@@ -98,14 +104,21 @@ export interface ProjectionCompleteness {
   status_label: string
   full_projection_available: boolean
   amount_scope: 'all_known_components' | 'known_components' | 'none'
-  left_out: Array<{
-    component: 'income_source' | 'loan' | 'installment' | 'recurring' | 'variable'
-    key: string | null
-    name: string | null
-    reason_code: string
-    reason: string
-  }>
+  left_out: ProjectionLeftOutComponent[]
   basis: string
+}
+/** T085: 빠진 조각의 대략 크기와 반영 시 방향 */
+export type ProjectionLeftOutEffect = 'raises_net' | 'lowers_net' | 'no_change'
+export interface ProjectionLeftOutComponent {
+  component: 'income_source' | 'loan' | 'installment' | 'recurring' | 'variable'
+  key: string | null
+  name: string | null
+  reason_code: string
+  reason: string
+  approx_amount?: number | null
+  approx_amount_basis?: string | null
+  net_effect?: ProjectionLeftOutEffect
+  net_effect_label?: string
 }
 
 export interface MonthlyProjection {
@@ -125,6 +138,10 @@ export interface MonthlyProjection {
   projected_month_expense: number | null
   observed_net_cashflow: number
   projected_month_end_net: number | null
+  /** T085: 이번 달 관측 순지출 중 일회성 이벤트 지출과 그것을 뺀 월말 값 */
+  observed_one_off_net_expense?: number
+  projected_month_end_net_excluding_one_off?: number | null
+  net_after_known_remaining_expense_excluding_one_off?: number
   confidence: ProjectionConfidence
   included_periods: string[]
   excluded_periods: string[]

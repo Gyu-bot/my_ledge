@@ -89,6 +89,15 @@ class IncomeProjectionSource(BaseModel):
         "calendar_month"
     )
     cycle_reassigned_transaction_ids: list[int] = Field(default_factory=list)
+    reference_amount: int | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "T085: 이 출처의 월 크기 참고값(원). 예상 금액이 있으면 그 값, 없으면 관측 "
+            "이력의 월 합계 중앙값. 확인 필요·중단으로 빠진 출처의 크기를 가늠하는 데 쓰며 "
+            "전망 합계에는 넣지 않는다."
+        ),
+    )
 
 
 class RecurringExpenseProjectionSource(BaseModel):
@@ -130,8 +139,20 @@ class RecurringExpenseProjectionSource(BaseModel):
     )
     recorded_monthly_payment_source: str | None = Field(
         default=None,
-        description="대출 행만: 쓴 월 상환액의 출처(manual / estimated_from_linked_transactions).",
+        description=(
+            "대출 행만: 쓴 월 상환액의 출처(manual / estimated_from_linked_transactions / "
+            "calculated_from_loan_terms)."
+        ),
     )
+    reference_monthly_amount: int | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "대출 행만, 남은 상환을 추정하지 못했을 때: 빠진 크기를 가늠하는 참고값(원). "
+            "직전 관측 상환 또는 약정 조건 계산. 전망 합계에는 넣지 않는다."
+        ),
+    )
+    reference_monthly_amount_basis: str | None = None
 
 
 class ProjectionCommitmentNotInExpense(BaseModel):
@@ -250,6 +271,14 @@ PROJECTION_COMPLETENESS_LABELS: dict[str, str] = {
 }
 
 
+ProjectionLeftOutEffect = Literal["raises_net", "lowers_net", "no_change"]
+PROJECTION_LEFT_OUT_EFFECT_LABELS: dict[str, str] = {
+    "raises_net": "반영되면 월말 값이 올라감(수입 추가)",
+    "lowers_net": "반영되면 월말 값이 내려감(지출 추가)",
+    "no_change": "반영해도 남은 금액이 없어 월말 값이 그대로임",
+}
+
+
 class ProjectionLeftOutComponent(BaseModel):
     component: Literal["income_source", "loan", "installment", "recurring", "variable"]
     key: str | None = Field(
@@ -258,6 +287,25 @@ class ProjectionLeftOutComponent(BaseModel):
     name: str | None = None
     reason_code: str
     reason: str
+    # T085: how much the left-out piece weighs, so a 1원 deposit and a
+    # multi-million payment do not read the same.
+    approx_amount: int | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "반영되면 월말 값이 달라질 대략 금액(원, 부호 없음). 방향은 net_effect. "
+            "근거는 approx_amount_basis. null이면 크기를 가늠할 근거가 없다. 추정값이며 "
+            "전망 합계에는 들어가지 않는다."
+        ),
+    )
+    approx_amount_basis: str | None = None
+    net_effect: ProjectionLeftOutEffect = Field(
+        description=(
+            "반영되면 월말 값이 어느 쪽으로 움직이나. 수입은 raises_net, 지출은 "
+            "lowers_net, 대략 금액이 0원이면 no_change."
+        ),
+    )
+    net_effect_label: str
 
 
 class ProjectionCompleteness(BaseModel):
@@ -284,7 +332,8 @@ class ProjectionCompleteness(BaseModel):
         "projected_month_end_net만 읽으면 빠진 구성 요소를 알 수 없다. 남은 금액을 0으로 "
         "둔 수입 출처(확인 필요 uncertain, 규칙으로 자동 중단 stopped), 지출 가정에 넣지 "
         "않은 대출, 추정하지 못한 지출 구성 요소를 left_out에 나열한다. left_out이 "
-        "있으면 known_components_only, 월말 값이 없으면 not_projected. 월말을 넘는 "
+        "있으면 known_components_only, 월말 값이 없으면 not_projected. 각 항목의 "
+        "approx_amount·net_effect는 빠진 조각의 대략 크기와 방향이다. 월말을 넘는 "
         "전망은 하지 않는다."
     )
 
@@ -307,6 +356,31 @@ class MonthlyProjection(BaseModel):
     projected_month_expense: int | None
     observed_net_cashflow: int
     projected_month_end_net: int | None
+    # T085: one-off spending is already left out of the remaining-period
+    # assumption, so removing it from the observed part gives the month-end
+    # value without one-offs (same one-off definition as monthly-flow
+    # one_off_total: expense flow lines tagged with a one-off event).
+    observed_one_off_net_expense: int = Field(
+        default=0,
+        description=(
+            "이번 달 관측 순지출 중 일회성 이벤트에 묶인 지출(환불 차감, 월 흐름표 "
+            "one_off_total과 같은 정의)."
+        ),
+    )
+    projected_month_end_net_excluding_one_off: int | None = Field(
+        default=None,
+        description=(
+            "projected_month_end_net + observed_one_off_net_expense. 남은 기간 가정에는 "
+            "원래 일회성이 없으므로 관측분만 뺀 값이다. 월말 값이 없으면 null."
+        ),
+    )
+    net_after_known_remaining_expense_excluding_one_off: int = Field(
+        default=0,
+        description=(
+            "net_after_known_remaining_expense + observed_one_off_net_expense. 추정한 "
+            "항목만 반영한 부분 합계에서 일회성 관측 지출을 뺀 값."
+        ),
+    )
     confidence: Confidence
     included_periods: list[str]
     excluded_periods: list[str]

@@ -8,6 +8,7 @@ import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { EM_DASH, formatPct, formatWonCompact } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
+import { leftOutName, leftOutSizeText } from '../monthclose/leftOut'
 import { useMonthlyFlow, useMonthProjection, useReadDataStatus } from '../../hooks/useMetrics'
 import { useSchemaDocument } from '../../hooks/useSchema'
 
@@ -88,7 +89,8 @@ export function ReferencePage() {
             </div>
             {projection.projected_month_end_net == null ? <p className="tnum mt-3 text-caption text-warn">추정 가능한 항목의 잔여 지출 {money(projection.known_expected_remaining_expense)} · 일부 항목의 추정만 반영한 차액 {money(projection.net_after_known_remaining_expense)} · 월말 전망 아님 (추정하지 못한 지출 미반영)</p> : null}
             <p className="mt-3 text-caption text-text-muted">{projection.completeness?.full_projection_available ? '알려진 구성 요소 전체 반영' : '전체 전망 아님'} · 금액 범위: {projection.completeness?.amount_scope === 'all_known_components' ? '알려진 모든 구성 요소' : projection.completeness?.amount_scope === 'known_components' ? '반영 가능한 구성 요소만' : '전망 금액 없음'}</p>
-            <ul className="mt-1 list-inside list-disc text-caption text-warn">{projection.completeness?.left_out.map((item, index) => <li key={`${item.component}-${index}`}>{item.name ?? '빠진 구성 요소'}: {item.reason}</li>)}</ul>
+            <ul className="mt-1 list-inside list-disc text-caption text-warn">{projection.completeness?.left_out.map((item, index) => { const size = leftOutSizeText(item); return <li key={`${item.component}-${index}`}>{leftOutName(item)}: {item.reason}{size ? ` (${size})` : ''}</li> })}</ul>
+            {(projection.observed_one_off_net_expense ?? 0) !== 0 ? <p className="tnum mt-1 text-caption text-text-muted">일회성 {money(projection.observed_one_off_net_expense)} 제외 시 {projection.projected_month_end_net == null ? `${money(projection.net_after_known_remaining_expense_excluding_one_off)} (추정한 항목만)` : money(projection.projected_month_end_net_excluding_one_off)}</p> : null}
             <p className="mt-3 text-caption text-text-muted">최신 업로드 {projection.coverage.latest_upload_date ?? '없음'} · 포함 월 {projection.included_periods.join(', ') || '없음'} · 제외 월 {projection.excluded_periods.join(', ') || '없음'} · 누락 월 {projection.coverage.missing_periods.join(', ') || '없음'}</p>
             {projection.missing_reasons.length > 0 ? <p className="mt-2 text-caption text-warn">산출 제한: {projection.missing_reasons.join(' · ')}</p> : null}
             {projection.warnings.length > 0 ? <details className="mt-2 rounded-md border border-border bg-bg-inset p-3 text-caption text-warn">

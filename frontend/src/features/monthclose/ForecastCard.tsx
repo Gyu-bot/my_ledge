@@ -11,6 +11,7 @@ import type { ExpenseProjectionComponent, MonthlyProjection, ProjectionConfidenc
 import type { ProjectionAccuracyBandKey } from '../../types/metrics'
 import { formatDateKo, formatPeriodKo } from '../analysis/periods'
 import { loadErrorMessage, withoutCodeNames } from '../analysis/text'
+import { leftOutName, leftOutSizeText } from './leftOut'
 
 const CONFIDENCE_LABELS: Record<ProjectionConfidence, string> = {
   high: '높음',
@@ -166,7 +167,16 @@ export function ForecastCard({ projection, isLoading, error, onRetry, inProgress
           <Badge variant={complete ? 'neutral' : 'warn'}>{complete ? '알려진 구성 요소 전체 반영' : '전체 전망 아님'}</Badge>
           <p>금액 범위: {projection.completeness?.amount_scope === 'all_known_components' ? '알려진 모든 구성 요소' : projection.completeness?.amount_scope === 'known_components' ? '반영 가능한 구성 요소만의 부분 합계' : '전망 금액 없음'}</p>
           {(projection.completeness?.left_out.length ?? 0) > 0 ? <ul className="list-inside list-disc">
-            {projection.completeness?.left_out.map((item, index) => <li key={`${item.component}-${item.key ?? index}`}>{item.name ?? ({ income_source: '수입 출처', loan: '대출', installment: '할부', recurring: '정기 지급', variable: '그 밖의 지출' })[item.component]}: {item.reason}</li>)}
+            {projection.completeness?.left_out.map((item, index) => {
+              const size = leftOutSizeText(item)
+              return (
+                <li key={`${item.component}-${item.key ?? index}`}>
+                  {leftOutName(item)}: {item.reason}
+                  {size ? <span className="tnum font-medium"> ({size})</span> : null}
+                  {item.approx_amount_basis ? <InfoTooltip label={`${leftOutName(item)} 크기 근거`} content={item.approx_amount_basis} /> : null}
+                </li>
+              )
+            })}
           </ul> : null}
         </section>
         <section aria-label="전망의 관측 부분">
@@ -259,6 +269,19 @@ export function ForecastCard({ projection, isLoading, error, onRetry, inProgress
             <p className="mt-1 text-warn">
               남은 지출 일부를 추정하지 못해 월말 값을 내지 않습니다. 추정한 항목만 반영하면 {formatSignedWon(projection.net_after_known_remaining_expense)}이지만, 이것은 월말 전망이 아닙니다.
             </p>
+          ) : null}
+          {(projection.observed_one_off_net_expense ?? 0) !== 0 ? (
+            <div className="tnum mt-1 flex flex-wrap items-center justify-between gap-2 text-text-secondary">
+              <span className="flex items-center gap-1">
+                일회성 {formatWon(projection.observed_one_off_net_expense ?? 0)} 제외 시
+                <InfoTooltip label="일회성 제외 값" content="이번 달 관측 지출 중 일회성 이벤트로 묶은 지출(환불 차감)만 뺀 값입니다. 남은 기간 가정에는 원래 일회성이 없습니다." />
+              </span>
+              <span className="font-semibold text-text-primary">
+                {withheld
+                  ? `${formatSignedWon(projection.net_after_known_remaining_expense_excluding_one_off ?? 0)} (추정한 항목만)`
+                  : formatSignedWon(projection.projected_month_end_net_excluding_one_off ?? 0)}
+              </span>
+            </div>
           ) : null}
           <div className="mt-1 flex items-center gap-1 text-text-muted">
             <span>신뢰도 표시: {CONFIDENCE_LABELS[projection.confidence]}</span>

@@ -223,6 +223,13 @@ class LoanRepaymentEstimateMetadata(BaseModel):
     monthly_payment_missing_reason: str | None = None
     monthly_payment_estimate_basis: str | None = None
     monthly_payment_observation_months: list[str] = Field(default_factory=list)
+    monthly_payment_first_installment_period: str | None = Field(
+        default=None,
+        description=(
+            "대출 시작 직후 첫 회차가 관측 창에 있어 추정에서 뺀 달(YYYY-MM). 첫 회차는 "
+            "시작일부터 첫 상환일까지 짧은 기간 이자만 붙어 평소 월상환액과 다르다."
+        ),
+    )
     monthly_payment_estimate_window_start: date | None = None
     monthly_payment_estimate_window_end: date | None = None
     monthly_payment_min_observations: int | None = None

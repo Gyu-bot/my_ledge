@@ -136,6 +136,8 @@ export interface InsuranceSummaryResponse {
 export interface LoanRepaymentEstimateMetadata {
   monthly_payment_missing_reason?: string | null
   monthly_payment_estimate_basis?: string | null
+  /** T085: 추정에서 뺀 첫 회차 달 */
+  monthly_payment_first_installment_period?: string | null
   monthly_payment_observation_months?: string[]
   monthly_payment_estimate_window_start?: string | null
   monthly_payment_estimate_window_end?: string | null
@@ -162,6 +164,7 @@ export interface LoanItem extends LoanRepaymentEstimateMetadata {
 export type LoanRepaymentMetadataSource =
   | 'manual'
   | 'estimated_from_linked_transactions'
+  | 'calculated_from_loan_terms'
   | 'derived_from_loan_account'
 
 export type LoanRepaymentMethod =
