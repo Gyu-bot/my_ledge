@@ -176,7 +176,8 @@ Source: `app.services.monthly_projection_service`; model: `MonthlyProjection`. N
 | `projected_month_end_net` | `projected_month_income - projected_month_expense`, or null. A monthly flow scenario, not a cash balance. |
 | `net_after_known_remaining_expense` | `projected_month_income - observed_net_expense - known_expected_remaining_expense`. A partial calculation excluding unknown expenses, **not** a full month-end forecast or safe-to-spend amount. |
 | `observed_one_off_net_expense` | T085: this month's expense flow lines with `one_off_event_id` (refunds net), the same definition as monthly-flow `one_off_total`. |
-| `projected_month_end_net_excluding_one_off` / `net_after_known_remaining_expense_excluding_one_off` | The value above plus `observed_one_off_net_expense`. The remaining-period assumption already excludes one-offs, so only the observed part changes. Null when `projected_month_end_net` is null. |
+| `projected_month_end_net_excluding_one_off` | `projected_month_end_net + observed_one_off_net_expense`; null when `projected_month_end_net` is null. The remaining-period assumption already excludes one-offs, so only the observed part changes. |
+| `net_after_known_remaining_expense_excluding_one_off` | `net_after_known_remaining_expense + observed_one_off_net_expense`; always present, same partial-calculation caveat. |
 | `confidence`, `warnings`, `missing_reasons`, `limitations` | Warnings identify reviewable low-confidence estimates; missing inputs still make totals unavailable. Null totals must not become zero. |
 | `included_periods`, `excluded_periods`, `coverage` | Historical observation coverage used or excluded, with missing periods and latest successful upload snapshot date when available. |
 | `income_sources[]` | Source key/merchant, expected/observed/remaining amount, `expected_day`, expected date/window, status/confidence, history/exclusions, matched transaction ids and reason. T064 R7 adds `cycle_anchor` (`calendar_month`, `month_end`, `month_start`) and `cycle_reassigned_transaction_ids` (deposits counted for the neighbouring pay cycle). History periods, observed amount and matched ids are per pay cycle. |
@@ -780,7 +781,7 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
   - maps many transaction rows to one stable loan account
   - returns `404` if any requested transaction or account ID does not exist
   - after a successful link write, latest matching loan snapshots may receive an estimated `monthly_payment` / `repayment_method` when their corresponding source is not `manual`; `monthly_payment` uses completed linked-transaction months only, with overdraft accounts using a recent completed-month average and other loan kinds using completed-month median
-  - if linked observations later fall below the configured minimum, stale `estimated_from_linked_transactions` monthly payments are cleared; stale estimated repayment methods are cleared when linked observations no longer support an inferred method
+  - if linked observations later fall below the configured minimum, stale automatic monthly payments are cleared unless `loan_kind='equal_principal_interest'` terms allow `calculated_from_loan_terms` (T085); stale estimated repayment methods are cleared when linked observations no longer support an inferred method
 
 #### `DELETE /api/v1/transactions/{transaction_id}/loan-link`
 
@@ -1061,7 +1062,7 @@ Returns 404 since the owner-approved T060 removal (2026-11-17). See [the final m
   - negative asset rows are excluded from cash-equivalent totals and add `negative_asset_rows_excluded` to assumptions
   - `emergency_fund_target_months` comes from effective `settings/analytics.financial_targets`; `target_progress_ratio = emergency_fund_months / emergency_fund_target_months` when required spend is available
   - same-date snapshot re-import preserves metadata by stable identity. Asset overrides also carry forward from the nearest prior unambiguous `side/category/product_name` identity, including explicit null/false; duplicated/generated-suffix names do not receive cross-date guesses.
-  - monthly debt payment uses `loans.monthly_payment` from the selected loan snapshot once, not the sum of historical snapshots; `debt_payment_snapshot_date` identifies it. Sources distinguish `manual` and `estimated_from_linked_transactions`.
+  - monthly debt payment uses `loans.monthly_payment` from the selected loan snapshot once, not the sum of historical snapshots; `debt_payment_snapshot_date` identifies it. Sources distinguish `manual`, `estimated_from_linked_transactions` and `calculated_from_loan_terms`.
   - `estimated_from_linked_transactions` monthly payments are based on completed linked-transaction months. Overdraft accounts use a recent completed-month average; other loan kinds use completed-month median.
   - if required spend or income is omitted, emergency/debt ratios can be `null`
 
@@ -1089,7 +1090,7 @@ Send `snapshot_date`, unique `asset_ids`, `revision` and a nonempty `changes` ob
   - `monthly_payment_mode`, `repayment_method_mode`: optional `automatic`; supplied null or a simultaneous corresponding value is invalid (`422`)
 - Response model: `LoanRepaymentMetadataResponse`
 - Response/source fields:
-  - `monthly_payment_source`: `manual`, `estimated_from_linked_transactions`, or `null`
+  - `monthly_payment_source`: `manual`, `estimated_from_linked_transactions`, `calculated_from_loan_terms`, or `null`
   - `repayment_method_source`: `manual`, `estimated_from_linked_transactions`, or `null`
 - Behavior:
   - supplied `monthly_payment` and `repayment_method` fields are marked `manual`
@@ -2191,7 +2192,7 @@ Both group counts and values group the same filtered expense rows of `vw_metric_
 ### Commitments
 
 - `end_date_status`: loan `recorded` with maturity, else `not_recorded`; installment `recorded` (first payment date + (total − 1) months), else `not_recorded`; recurring `recorded` with `end_date`, `not_applicable` for `n_times` with `total_count`, `not_recorded` for `n_times` without it, else `open_ended`.
-- `monthly_burden_origin`: loan `manual` → `entered_by_person`, `estimated_from_linked_transactions` → same, other source with a value → `source_not_recorded`, no value → `not_available`; installment → `installment_plan_record`; monthly bundle with a last observed closed month → `observed_closed_month`.
+- `monthly_burden_origin`: loan `manual` → `entered_by_person`, `estimated_from_linked_transactions` → same, `calculated_from_loan_terms` → same, other source with a value → `source_not_recorded`, no value → `not_available`; installment → `installment_plan_record`; monthly bundle with a last observed closed month → `observed_closed_month`.
 - `status` filters `items` by `lifecycle` (`unknown` only in `all`); `view=summary` returns `item_summaries` instead of `items`; a summary row copies `cycle`, `monthly_burden_basis`, `adjustability` and `end_date_reason` from the detail item, so items can be counted by cycle without the detail view. `totals`, `counts_by_state` and `status_reasons` are computed on every commitment.
 
 ### Transaction axes (`transaction_axes_service.load_transaction_axes`)
