@@ -488,3 +488,23 @@ async def test_withheld_loan_component_stays_in_left_out(db_session):
         ("loan", "component_not_estimated", None)
     ]
     assert "중복 여부" in rows[0].reason
+
+
+@pytest.mark.parametrize(("paid", "remaining"), [(950, 0), (900, 0), (500, 500)])
+async def test_terms_payment_forgives_only_a_small_difference(
+    db_session, paid, remaining
+):
+    """Regular month, terms-calculated 1,000: within 10% is paid, more is left."""
+    await seed_history(db_session)
+    await _loan(
+        db_session,
+        repayments=[(date(2031, 6, 10), -1_000), (date(2031, 7, 10), -paid)],
+        monthly=Decimal(1_000),
+        source="calculated_from_loan_terms",
+        start=date(2029, 1, 5),
+        maturity=date(2034, 1, 5),
+    )
+    result = await project(db_session, reference_date=REFERENCE)
+    source = _loan_component(result).sources[0]
+    assert source.expected_remaining == remaining
+    assert result.projected_month_end_net is not None

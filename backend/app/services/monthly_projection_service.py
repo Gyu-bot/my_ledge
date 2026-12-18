@@ -111,7 +111,14 @@ LOAN_SETTLED_FIRST_INSTALLMENT = (
     "대출 시작 직후 첫 회차 상환이 관측됨; 첫 회차는 짧은 기간 이자만 붙어 월상환액과 "
     "달라 차액을 남은 상환으로 보지 않음"
 )
-LOAN_SETTLED_TERMS_ESTIMATE = "월상환액이 약정 조건으로 계산한 참고값이라 이번 달 관측 상환으로 그달 상환을 마친 것으로 봄"
+# T085: a terms-calculated payment is a reference value that can differ from
+# the actual bill by a little; a payment within this share of it counts as the
+# month's payment, a larger shortfall stays as remaining.
+TERMS_ESTIMATE_TOLERANCE_PERCENT = 10
+LOAN_SETTLED_TERMS_ESTIMATE = (
+    "월상환액이 약정 조건으로 계산한 참고값이고 이번 달 관측 상환이 그 "
+    f"{100 - TERMS_ESTIMATE_TOLERANCE_PERCENT}% 이상이라 그달 상환을 마친 것으로 봄"
+)
 RENAMED_PAYER_SOURCE_REASON = (
     "이번 달 이 입금처 급여는 아직 없는데 처음 보는 입금처의 급여 분류 입금이 관측됨; "
     "입금처 이름이 바뀐 같은 급여일 수 있어 예상액을 더하지 않음. "
@@ -1382,9 +1389,10 @@ def _expense_components(
         paid = sum(-row["amount"] for row in current_rows)
         # T085: a loan has one scheduled payment a month. Once this month's
         # repayment is seen, nothing more is assumed when the monthly amount
-        # is unknown, is only the annuity from the loan terms, or this is the
-        # first instalment (short-period interest, so it differs from the
-        # regular payment).
+        # is unknown, or this is the first instalment (short-period interest,
+        # so it differs from the regular payment). For the annuity from the
+        # loan terms only a small difference is forgiven; a larger shortfall
+        # stays as remaining.
         settled_reason = (
             None
             if paid <= 0 or month_covered
@@ -1394,6 +1402,7 @@ def _expense_components(
             if _is_first_installment_month(loan, rows, period)
             else LOAN_SETTLED_TERMS_ESTIMATE
             if loan.monthly_payment_source == CALCULATED_FROM_TERMS
+            and paid * 100 >= monthly * (100 - TERMS_ESTIMATE_TOLERANCE_PERCENT)
             else None
         )
         unconfirmed = [row for row in current_rows if row["_rule"]]
