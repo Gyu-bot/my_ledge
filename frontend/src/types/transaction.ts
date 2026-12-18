@@ -141,6 +141,9 @@ export interface LoanAccountCandidate {
   loan_kind: LoanKind
   loan_start_date: string | null
   loan_maturity_date: string | null
+  /** T085: /loans/summary와 같은 이름의 같은 값 */
+  start_date?: string | null
+  maturity_date?: string | null
   as_of_date: string | null
   latest_snapshot_date: string | null
   is_active: boolean

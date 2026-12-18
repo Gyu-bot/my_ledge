@@ -337,6 +337,31 @@ describe('MonthClosePage — 월 결산', () => {
     expect(screen.getByText('금액 범위: 반영 가능한 구성 요소만의 부분 합계')).toBeInTheDocument()
   })
 
+  it('빠진 조각의 대략 크기와 방향을 부호와 말로 보이고 일회성 제외 값을 함께 보인다', () => {
+    const projection = inProgressProjection()
+    dashboardState = query({ data: {
+      ...projection,
+      observed_one_off_net_expense: 500_000,
+      projected_month_end_net_excluding_one_off: 1_900_000,
+      completeness: {
+        status: 'known_components_only', status_label: '일부 구성 요소만 반영', full_projection_available: false,
+        amount_scope: 'known_components', basis: '합성',
+        left_out: [
+          { component: 'loan', key: '1', name: '샘플 대출', reason_code: 'component_not_estimated', reason: '월상환액 기록 없음',
+            approx_amount: 250_000, approx_amount_basis: '직전 마감월 관측 상환', net_effect: 'lowers_net', net_effect_label: '반영되면 월말 값이 내려감' },
+          { component: 'income_source', key: 'income:샘플', name: '샘플 입금처', reason_code: 'income_source_uncertain', reason: '확인 필요',
+            approx_amount: 0, approx_amount_basis: '참고값 0원', net_effect: 'no_change', net_effect_label: '변화 없음' },
+        ],
+      },
+    } })
+    renderPage()
+    expandForecast()
+    expect(screen.getByText(/반영 시 약 −₩250,000 · 월말 값 내려감/)).toBeInTheDocument()
+    expect(screen.getByText(/반영해도 남은 금액 0원 · 변화 없음/)).toBeInTheDocument()
+    expect(screen.getByText(/일회성 ₩500,000 제외 시/)).toBeInTheDocument()
+    expect(screen.getByText('+₩1,900,000')).toBeInTheDocument()
+  })
+
   it('월중 시작과 기록 없는 달은 서버의 자료 범위에 따라 문자로 표시한다', () => {
     coverageState = readDataStatusFixture({ periods: [
       { ...readDataStatusFixture().data.periods[1], period: '2026-06', data_coverage: 'partial', data_coverage_reasons: ['first_month_starts_mid_month'] },

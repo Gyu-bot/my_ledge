@@ -416,7 +416,10 @@ async def apply_loan_repayment_estimates_for_latest_snapshots(
         )
 
         values = loan_repayment_estimate_values(
-            {field: getattr(latest_loan, field) for field in LOAN_REPAYMENT_FIELDS},
+            {
+                field: getattr(latest_loan, field)
+                for field in (*LOAN_REPAYMENT_FIELDS, *LOAN_TERM_FIELDS)
+            },
             observations,
             min_observations=effective.monthly_payment_min_observations,
             loan_kind=loan_kind,
@@ -433,24 +436,105 @@ LOAN_REPAYMENT_FIELDS = (
     "monthly_payment_source",
     "repayment_method_source",
 )
+# Snapshot terms read (never written) by the annuity fallback (T085).
+LOAN_TERM_FIELDS = ("principal", "interest_rate", "start_date", "maturity_date")
+ESTIMATED_FROM_LINKED = "estimated_from_linked_transactions"
+CALCULATED_FROM_TERMS = "calculated_from_loan_terms"
+AUTOMATIC_MONTHLY_PAYMENT_SOURCES = frozenset(
+    {ESTIMATED_FROM_LINKED, CALCULATED_FROM_TERMS}
+)
+
+
+def _month_index(value: date) -> int:
+    return value.year * 12 + value.month - 1
+
+
+def _period_of_index(index: int) -> str:
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def first_installment_periods(start_date: date | None) -> set[str]:
+    """Months that can hold a loan's first instalment.
+
+    The first instalment carries interest for the short stretch between the
+    loan start and the first due date, so it is smaller (or larger) than the
+    regular payment. It falls in the start month or the month after.
+    """
+    if not isinstance(start_date, date):
+        return set()
+    index = _month_index(start_date)
+    return {_period_of_index(index), _period_of_index(index + 1)}
+
+
+def _without_first_installment(observations, start_date):
+    """Drop the first-instalment month from closed-month observations."""
+    months = observations["observation_months"]
+    if not months or months[0] not in first_installment_periods(start_date):
+        return observations
+    return {
+        "monthly_totals": observations["monthly_totals"][1:],
+        "monthly_types": observations["monthly_types"][1:],
+        "observation_months": months[1:],
+    }
+
+
+def annuity_monthly_payment(
+    principal, interest_rate, start_date, maturity_date
+) -> Decimal | None:
+    """Level payment of an equal principal-and-interest loan from its terms.
+
+    ``interest_rate`` is the annual percentage rate. The term is the whole
+    number of months nearest to start → maturity (a due date a few days
+    before the start-day anniversary still counts as that month).
+    """
+    if (
+        principal is None
+        or interest_rate is None
+        or not isinstance(start_date, date)
+        or not isinstance(maturity_date, date)
+    ):
+        return None
+    principal = Decimal(str(principal))
+    rate = Decimal(str(interest_rate))
+    months = round((maturity_date - start_date).days * 12 / 365.25)
+    if principal <= 0 or rate < 0 or months <= 0:
+        return None
+    monthly_rate = rate / Decimal(1200)
+    if monthly_rate == 0:
+        payment = principal / months
+    else:
+        payment = principal * monthly_rate / (1 - (1 + monthly_rate) ** -months)
+    return payment.quantize(Decimal("0.01"))
 
 
 def loan_repayment_estimate_values(
     current, observations, *, min_observations, loan_kind
 ):
-    """Pure estimate/ownership rules shared by apply and read-only review."""
+    """Pure estimate/ownership rules shared by apply and read-only review.
+
+    Order: a person's value > closed-month linked repayments (median, first
+    instalment left out) > annuity from the snapshot terms for an equal
+    principal-and-interest loan (T085).
+    """
     values = {field: current.get(field) for field in LOAN_REPAYMENT_FIELDS}
+    observations = _without_first_installment(observations, current.get("start_date"))
     monthly_payment = _estimate_monthly_payment(
         observations["monthly_totals"],
         min_observations=min_observations,
         loan_kind=loan_kind,
     )
+    source = ESTIMATED_FROM_LINKED
+    if monthly_payment is None and loan_kind == "equal_principal_interest":
+        monthly_payment = annuity_monthly_payment(
+            *(current.get(field) for field in LOAN_TERM_FIELDS)
+        )
+        source = CALCULATED_FROM_TERMS
     if monthly_payment is not None and _is_estimate_overwritable(
         values["monthly_payment_source"]
     ):
         values["monthly_payment"] = monthly_payment
-        values["monthly_payment_source"] = "estimated_from_linked_transactions"
-    elif values["monthly_payment_source"] == "estimated_from_linked_transactions":
+        values["monthly_payment_source"] = source
+    elif values["monthly_payment_source"] in AUTOMATIC_MONTHLY_PAYMENT_SOURCES:
         values["monthly_payment"] = None
         values["monthly_payment_source"] = None
 
@@ -535,6 +619,8 @@ async def get_loan_repayment_estimate_metadata(
         reference_date=loan.snapshot_date,
         lookback_months=settings.monthly_payment_estimate_lookback_months,
     )
+    raw_months = observations["observation_months"]
+    observations = _without_first_installment(observations, loan.start_date)
     kind = await _load_loan_kind_for_key(
         db_session, lender=loan.lender, product_name=loan.product_name
     )
@@ -575,11 +661,18 @@ async def get_loan_repayment_estimate_metadata(
     return {
         "monthly_payment_missing_reason": missing_reason,
         "monthly_payment_estimate_basis": (
-            "mean_recent_three_closed_month_linked_repayments"
+            "annuity_from_loan_terms"
+            if loan.monthly_payment_source == CALCULATED_FROM_TERMS
+            else "mean_recent_three_closed_month_linked_repayments"
             if kind == "overdraft"
             else "median_closed_month_linked_repayments"
         ),
         "monthly_payment_observation_months": observations["observation_months"],
+        "monthly_payment_first_installment_period": (
+            raw_months[0]
+            if raw_months and raw_months != observations["observation_months"]
+            else None
+        ),
         "monthly_payment_estimate_window_start": window_start,
         "monthly_payment_estimate_window_end": window_end,
         "monthly_payment_min_observations": settings.monthly_payment_min_observations,
@@ -1241,7 +1334,7 @@ def _infer_repayment_method(monthly_type_sets: list[set[str]]) -> str | None:
 
 
 def _is_estimate_overwritable(source: str | None) -> bool:
-    return source in {None, "", "estimated_from_linked_transactions"}
+    return source in {None, "", *AUTOMATIC_MONTHLY_PAYMENT_SOURCES}
 
 
 def _build_account_candidate(

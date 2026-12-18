@@ -324,6 +324,8 @@ def _loan_burden_origin(monthly: int | None, source: str | None) -> str:
         return "entered_by_person"
     if source == "estimated_from_linked_transactions":
         return "estimated_from_linked_transactions"
+    if source == "calculated_from_loan_terms":
+        return "calculated_from_loan_terms"
     return "source_not_recorded"
 
 
@@ -895,7 +897,8 @@ async def read_commitments(
                     "monthly_burden_origin은 월 부담 값의 출처다. 대출의 "
                     "recorded_monthly_payment는 '스냅샷에 저장된 값'이며, 그 값을 사람이 "
                     "넣었으면 entered_by_person, 연결 거래로 추정해 저장했으면 "
-                    "estimated_from_linked_transactions다."
+                    "estimated_from_linked_transactions, 원리금균등 대출의 원금·금리·"
+                    "시작일·만기일로 계산해 저장했으면 calculated_from_loan_terms다."
                 ),
                 "filters": (
                     "status=active|ended|all(기본 all)은 lifecycle로 items를 고른다(unknown은 "

@@ -73,6 +73,7 @@ function burdenBasis(item: CommitmentItem): string {
     case 'recorded_monthly_payment':
       if (item.monthly_burden_source === 'manual') return '대출 월 상환액 (직접 입력한 값)'
       if (item.monthly_burden_source === 'estimated_from_linked_transactions') return '저장된 자동 추정값 · 재계산 시 월 흐름표의 원화 대출 지급 순액 기준'
+      if (item.monthly_burden_source === 'calculated_from_loan_terms') return '원리금균등 약정 조건(원금·금리·만기)으로 계산한 값'
       return '대출 스냅샷의 월 상환액'
     case 'plan_monthly_amount':
       return '할부 계획의 월 금액'

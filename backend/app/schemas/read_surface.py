@@ -604,6 +604,7 @@ MONTHLY_BURDEN_BASIS_LABELS: dict[str, str] = {
 MonthlyBurdenOrigin = Literal[
     "entered_by_person",
     "estimated_from_linked_transactions",
+    "calculated_from_loan_terms",
     "source_not_recorded",
     "installment_plan_record",
     "observed_closed_month",
@@ -612,6 +613,9 @@ MonthlyBurdenOrigin = Literal[
 MONTHLY_BURDEN_ORIGIN_LABELS: dict[str, str] = {
     "entered_by_person": "사람이 입력한 월 상환액",
     "estimated_from_linked_transactions": "연결된 상환 거래로 추정해 저장된 월 상환액",
+    "calculated_from_loan_terms": (
+        "원리금균등 대출의 원금·금리·시작일·만기일로 계산해 저장된 월 상환액"
+    ),
     "source_not_recorded": "월 상환액은 있으나 누가 넣었는지 기록되지 않음",
     "installment_plan_record": "할부 계획에 기록된 월 금액",
     "observed_closed_month": "최근 마감월에 관측된 묶음 합계",
@@ -681,7 +685,8 @@ class CommitmentItem(BaseModel):
         description=(
             "월 부담 값이 어디서 왔나. 대출은 저장된 월 상환액을 사람이 넣었는지"
             "(entered_by_person) 연결 거래로 추정해 저장했는지"
-            "(estimated_from_linked_transactions) 구분한다. monthly_burden_basis="
+            "(estimated_from_linked_transactions) 원리금균등 약정 조건으로 계산해 "
+            "저장했는지(calculated_from_loan_terms) 구분한다. monthly_burden_basis="
             "recorded_monthly_payment는 '스냅샷에 저장된 값'이라는 뜻일 뿐이다."
         ),
     )

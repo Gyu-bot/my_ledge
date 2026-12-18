@@ -45,6 +45,7 @@ from app.schemas.income_projection import (
     IncomeExpectation,
     IncomeProjectionSource,
     PROJECTION_COMPLETENESS_LABELS,
+    PROJECTION_LEFT_OUT_EFFECT_LABELS,
     MonthlyProjection,
     ProjectionAdjustabilityShare,
     ProjectionCommitmentNotInExpense,
@@ -59,6 +60,11 @@ from app.services.income_expectations_service import get_income_expectations
 from app.services.installment_plan_match import (
     match_installment_plan,
     nearest_installment_number,
+)
+from app.services.loan_mapping_service import (
+    CALCULATED_FROM_TERMS,
+    annuity_monthly_payment,
+    first_installment_periods,
 )
 from app.services.loan_rule_match import index_loan_rules, matching_loan_rule
 from app.services.recurring_commitment_counts import exhausted_recurring_commitments
@@ -93,6 +99,19 @@ ONEOFF_WORDS = (
     "refund",
 )
 SALARY_WORDS = ("급여", "월급", "근로", "salary", "payroll")
+# T085: deposits under this amount (account-verification 1원 deposits and the
+# like) never become a salary candidate on their own. A payer the person set
+# up in the income expectation settings keeps every deposit.
+INCOME_CANDIDATE_MIN_AMOUNT = 10_000
+LOAN_SETTLED_WITHOUT_MONTHLY = (
+    "월상환액이 기록되지 않았지만 이번 달 상환이 관측되어 남은 상환을 0원으로 둠; "
+    "월상환액 확인 필요"
+)
+LOAN_SETTLED_FIRST_INSTALLMENT = (
+    "대출 시작 직후 첫 회차 상환이 관측됨; 첫 회차는 짧은 기간 이자만 붙어 월상환액과 "
+    "달라 차액을 남은 상환으로 보지 않음"
+)
+LOAN_SETTLED_TERMS_ESTIMATE = "월상환액이 약정 조건으로 계산한 참고값이라 이번 달 관측 상환으로 그달 상환을 마친 것으로 봄"
 RENAMED_PAYER_SOURCE_REASON = (
     "이번 달 이 입금처 급여는 아직 없는데 처음 보는 입금처의 급여 분류 입금이 관측됨; "
     "입금처 이름이 바뀐 같은 급여일 수 있어 예상액을 더하지 않음. "
@@ -383,6 +402,8 @@ def _income_sources(
         key = _payer(row)
         if not (_salary(row) or key in settings):
             continue
+        if key not in settings and row["amount"] < INCOME_CANDIDATE_MIN_AMOUNT:
+            continue
         candidates[key].append(dict(row))
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     current: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -602,9 +623,19 @@ def _income_sources(
                 reason=reason,
                 cycle_anchor=anchor,  # type: ignore[arg-type]
                 cycle_reassigned_transaction_ids=reassigned.get(key, []),
+                reference_amount=expected_amount
+                or _history_monthly_median(history or current[key]),
             )
         )
     return sources
+
+
+def _history_monthly_median(rows: list[dict[str, Any]]) -> int | None:
+    """Median per-cycle deposit total, a size hint only (T085)."""
+    totals: dict[str, int] = defaultdict(int)
+    for row in rows:
+        totals[row["cycle"]] += row["amount"]
+    return round(median(totals.values())) if totals else None
 
 
 def _plan_matches(row: dict[str, Any], plan: InstallmentPlan) -> bool:
@@ -826,6 +857,8 @@ def _loan_source(
     current_rows: list[dict[str, Any]],
     warnings: list[str],
     month_covered: bool,
+    settled_reason: str | None = None,
+    reference: tuple[int | None, str | None] = (None, None),
 ) -> RecurringExpenseProjectionSource:
     """One loan row of the loan component: what was used and how it matched."""
     payments = sum(-row["amount"] for row in current_rows if row["amount"] < 0)
@@ -843,11 +876,17 @@ def _loan_source(
         else "no_repayment_this_month"
     )
     remaining = (
-        0 if month_covered else max(monthly - paid, 0) if monthly is not None else None
+        0
+        if month_covered or settled_reason is not None
+        else max(monthly - paid, 0)
+        if monthly is not None
+        else None
     )
     remaining_basis = (
         "; 월말까지 관측해 남은 상환 가정은 없음"
         if month_covered
+        else f" = 남은 상환 0원({settled_reason}); 상환일 정보는 없음"
+        if settled_reason is not None
         else (
             " = 남은 상환"
             + (f" {remaining}원" if remaining is not None else " 추정 안 함")
@@ -864,22 +903,67 @@ def _loan_source(
         expected_remaining=remaining,
         additional_observed_amount=max(paid - monthly, 0) if monthly is not None else 0,
         confidence="unavailable"
-        if monthly is None
+        if remaining is None
+        else "low"
+        if monthly is None or settled_reason is not None
         else "low"
         if warnings
         else "medium",
         status="review" if warnings else "expected" if remaining else "observed",
         basis=(
             f"대출 스냅샷 {loan.snapshot_date.isoformat()}의 월상환액"
-            + (f" {monthly}원" if monthly is not None else "(기록 없음)")
+            + (
+                f" {monthly}원"
+                + (
+                    "(원리금균등 약정 조건으로 계산)"
+                    if loan.monthly_payment_source == CALCULATED_FROM_TERMS
+                    else ""
+                )
+                if monthly is not None
+                else "(기록 없음)"
+            )
             + f" − 이번 달 관측 상환 {paid}원(연결 또는 대출 거래처 규칙)"
             + remaining_basis
         ),
         warnings=warnings,
+        end_date=loan.maturity_date,
         loan_account_id=account.id if account is not None else None,
         match_method=match_method,  # type: ignore[arg-type]
         recorded_monthly_payment_source=loan.monthly_payment_source,
+        reference_monthly_amount=reference[0] if remaining is None else None,
+        reference_monthly_amount_basis=reference[1] if remaining is None else None,
     )
+
+
+def _is_first_installment_month(
+    loan: Loan, rows: list[dict[str, Any]], period: str
+) -> bool:
+    """This month holds the loan's first instalment (T085)."""
+    if period not in first_installment_periods(loan.start_date):
+        return False
+    return not any(row["amount"] < 0 and _period(row["date"]) < period for row in rows)
+
+
+def _loan_reference_amount(
+    loan: Loan, rows: list[dict[str, Any]], period: str
+) -> tuple[int | None, str | None]:
+    """Rough size of a loan the projection could not estimate (T085)."""
+    closed: dict[str, int] = defaultdict(int)
+    for row in rows:
+        if _period(row["date"]) < period:
+            closed[_period(row["date"])] -= row["amount"]
+    if closed:
+        last = max(closed)
+        if closed[last] > 0:
+            return closed[last], f"{last} 관측 상환(연결 또는 대출 거래처 규칙)"
+    annuity = annuity_monthly_payment(
+        loan.principal, loan.interest_rate, loan.start_date, loan.maturity_date
+    )
+    if annuity is not None:
+        return round(
+            annuity
+        ), "원금·금리·시작일·만기일로 계산한 원리금균등 월상환액(참고)"
+    return None, None
 
 
 def _loan_name(loan: Loan, account: LoanAccount | None) -> str:
@@ -1277,6 +1361,22 @@ def _expense_components(
         included_loans += 1
         current_rows = [row for row in rows if _period(row["date"]) == period]
         paid = sum(-row["amount"] for row in current_rows)
+        # T085: a loan has one scheduled payment a month. Once this month's
+        # repayment is seen, nothing more is assumed when the monthly amount
+        # is unknown, is only the annuity from the loan terms, or this is the
+        # first instalment (short-period interest, so it differs from the
+        # regular payment).
+        settled_reason = (
+            None
+            if paid <= 0 or month_covered
+            else LOAN_SETTLED_WITHOUT_MONTHLY
+            if monthly is None
+            else LOAN_SETTLED_FIRST_INSTALLMENT
+            if _is_first_installment_month(loan, rows, period)
+            else LOAN_SETTLED_TERMS_ESTIMATE
+            if loan.monthly_payment_source == CALCULATED_FROM_TERMS
+            else None
+        )
         unconfirmed = [row for row in current_rows if row["_rule"]]
         source_warnings: list[str] = []
         if unconfirmed:
@@ -1289,7 +1389,10 @@ def _expense_components(
                 "대출 거래처 규칙에 맞지만 연결되지 않은 이번 달 상환을 관측 상환으로 봄; "
                 "연결 확인 필요"
             )
-        if monthly is None:
+        if settled_reason is not None:
+            if monthly is None:
+                source_warnings.append(settled_reason)
+        elif monthly is None:
             reasons["loan"].append("월상환액을 확인할 수 없는 대출이 있음")
             source_warnings.append("월상환액이 기록되지 않아 남은 상환을 추정하지 않음")
         elif not month_covered:
@@ -1308,6 +1411,8 @@ def _expense_components(
                 current_rows=current_rows,
                 warnings=source_warnings,
                 month_covered=month_covered,
+                settled_reason=settled_reason,
+                reference=_loan_reference_amount(loan, rows, period),
             )
         )
     if included_loans:
@@ -1812,6 +1917,19 @@ async def get_monthly_projection(
                     func.sum(case((lines.c.type == EXPENSE, -lines.c.amount), else_=0)),
                     0,
                 ).label("expense"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                (lines.c.type == EXPENSE)
+                                & lines.c.one_off_event_id.is_not(None),
+                                -lines.c.amount,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("one_off_expense"),
             ).where(lines.c.date >= month_start, lines.c.date <= reference_date)
         )
     ).one()
@@ -1819,6 +1937,7 @@ async def get_monthly_projection(
     # /metrics/monthly-flow income_total and total_outflow).
     observed_income = int(observed.income or 0)
     observed_expense = int(observed.expense or 0)
+    observed_one_off = int(observed.one_off_expense or 0)
     remaining_income = sum(source.remaining_amount for source in sources)
     reasons = [
         reason for component in components for reason in component.missing_reasons
@@ -1890,6 +2009,14 @@ async def get_monthly_projection(
         projected_month_expense=projected_expense,
         observed_net_cashflow=observed_income - observed_expense,
         projected_month_end_net=projected_net,
+        observed_one_off_net_expense=observed_one_off,
+        projected_month_end_net_excluding_one_off=projected_net + observed_one_off
+        if projected_net is not None
+        else None,
+        net_after_known_remaining_expense_excluding_one_off=projected_income
+        - observed_expense
+        - known_remaining_expense
+        + observed_one_off,
         confidence="unavailable"
         if projected_expense is None
         else "low"
@@ -1915,6 +2042,31 @@ async def get_monthly_projection(
     )
 
 
+def _left_out(
+    *,
+    component: str,
+    key: str | None,
+    reason_code: str,
+    reason: str,
+    amount: int | None,
+    amount_basis: str | None,
+    raises: bool,
+    name: str | None = None,
+) -> ProjectionLeftOutComponent:
+    effect = "no_change" if amount == 0 else "raises_net" if raises else "lowers_net"
+    return ProjectionLeftOutComponent(
+        component=component,  # type: ignore[arg-type]
+        key=key,
+        name=name,
+        reason_code=reason_code,
+        reason=reason,
+        approx_amount=amount,
+        approx_amount_basis=amount_basis,
+        net_effect=effect,  # type: ignore[arg-type]
+        net_effect_label=PROJECTION_LEFT_OUT_EFFECT_LABELS[effect],
+    )
+
+
 def _projection_completeness(
     sources: list[IncomeProjectionSource],
     components: list[ExpenseProjectionComponent],
@@ -1930,19 +2082,32 @@ def _projection_completeness(
             code = "income_source_stopped_by_rule"
         else:
             continue
+        amount = (
+            max(source.reference_amount - source.observed_amount, 0)
+            if source.reference_amount is not None
+            else None
+        )
         left_out.append(
-            ProjectionLeftOutComponent(
+            _left_out(
                 component="income_source",
                 key=source.source_key,
                 name=source.merchant,
                 reason_code=code,
                 reason=source.reason,
+                amount=amount,
+                amount_basis=None
+                if amount is None
+                else (
+                    f"월 크기 참고값 {source.reference_amount}원"
+                    f" − 이번 달 관측 {source.observed_amount}원"
+                ),
+                raises=True,
             )
         )
     for component in components:
         for item in component.not_in_expense_commitments:
             left_out.append(
-                ProjectionLeftOutComponent(
+                _left_out(
                     component="loan",
                     key=str(item.loan_account_id)
                     if item.loan_account_id is not None
@@ -1950,16 +2115,44 @@ def _projection_completeness(
                     name=item.name,
                     reason_code=item.reason_code,
                     reason=item.reason,
+                    amount=item.monthly_amount,
+                    amount_basis=None
+                    if item.monthly_amount is None
+                    else "대출 스냅샷의 월상환액(이번 달 흐름표에 상환 줄 없음)",
+                    raises=False,
                 )
             )
-        if component.expected_remaining is None:
+        if component.expected_remaining is None and component.kind == "loan":
+            for source in component.sources:
+                if source.expected_remaining is not None:
+                    continue
+                left_out.append(
+                    _left_out(
+                        component="loan",
+                        key=str(source.loan_account_id)
+                        if source.loan_account_id is not None
+                        else source.source_key,
+                        name=source.merchant,
+                        reason_code="component_not_estimated",
+                        reason="; ".join(source.warnings)
+                        or "; ".join(component.missing_reasons)
+                        or "남은 상환을 추정하지 못함",
+                        amount=source.reference_monthly_amount,
+                        amount_basis=source.reference_monthly_amount_basis,
+                        raises=False,
+                    )
+                )
+        elif component.expected_remaining is None:
             left_out.append(
-                ProjectionLeftOutComponent(
+                _left_out(
                     component=component.kind,
                     key=component.kind,
                     reason_code="component_not_estimated",
                     reason="; ".join(component.missing_reasons)
                     or "남은 금액을 추정하지 못함",
+                    amount=None,
+                    amount_basis=None,
+                    raises=False,
                 )
             )
     status = (
