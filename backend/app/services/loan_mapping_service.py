@@ -51,10 +51,14 @@ class LoanSnapshotRecord(TypedDict):
     loan_maturity_date: date | None
 
 
-class LinkedRepaymentObservations(TypedDict):
+class LinkedRepaymentObservations(TypedDict, total=False):
     monthly_totals: list[Decimal]
     monthly_types: list[set[str]]
     observation_months: list[str]
+    # T085: closed month holding the loan's first instalment (the earliest
+    # month with a positive net repayment in the start month or the next),
+    # found over the whole history, not only the estimate window.
+    first_installment_period: str | None
 
 
 async def list_loan_accounts(
@@ -408,6 +412,7 @@ async def apply_loan_repayment_estimates_for_latest_snapshots(
             product_name=product_name,
             reference_date=latest_loan.snapshot_date,
             lookback_months=effective.monthly_payment_estimate_lookback_months,
+            start_date=latest_loan.start_date,
         )
         loan_kind = await _load_loan_kind_for_key(
             db_session,
@@ -436,8 +441,15 @@ LOAN_REPAYMENT_FIELDS = (
     "monthly_payment_source",
     "repayment_method_source",
 )
-# Snapshot terms read (never written) by the annuity fallback (T085).
-LOAN_TERM_FIELDS = ("principal", "interest_rate", "start_date", "maturity_date")
+# Snapshot fields read (never written) by the annuity fallback (T085).
+LOAN_TERM_FIELDS = (
+    "principal",
+    "interest_rate",
+    "start_date",
+    "maturity_date",
+    "balance",
+    "snapshot_date",
+)
 ESTIMATED_FROM_LINKED = "estimated_from_linked_transactions"
 CALCULATED_FROM_TERMS = "calculated_from_loan_terms"
 AUTOMATIC_MONTHLY_PAYMENT_SOURCES = frozenset(
@@ -466,16 +478,48 @@ def first_installment_periods(start_date: date | None) -> set[str]:
     return {_period_of_index(index), _period_of_index(index + 1)}
 
 
-def _without_first_installment(observations, start_date):
-    """Drop the first-instalment month from closed-month observations."""
+def _without_first_installment(observations):
+    """Drop the first-instalment month from the amount observations.
+
+    The month comes from the whole history (``first_installment_period``), so
+    a later regular payment is never taken for the first one when the window
+    moves. Repayment types are left whole: only the amount is irregular.
+    """
+    first = observations.get("first_installment_period")
     months = observations["observation_months"]
-    if not months or months[0] not in first_installment_periods(start_date):
+    if first is None or first not in months:
         return observations
+    keep = [index for index, month in enumerate(months) if month != first]
     return {
-        "monthly_totals": observations["monthly_totals"][1:],
-        "monthly_types": observations["monthly_types"][1:],
-        "observation_months": months[1:],
+        **observations,
+        "monthly_totals": [observations["monthly_totals"][i] for i in keep],
+        "observation_months": [months[i] for i in keep],
     }
+
+
+def terms_monthly_payment(current) -> Decimal | None:
+    """Annuity for a loan still being repaid on its terms (T085).
+
+    A paid-off loan (balance 0 or unknown) or one past maturity at the
+    snapshot date gets no terms value.
+    """
+    balance = current.get("balance")
+    maturity = current.get("maturity_date")
+    snapshot = current.get("snapshot_date")
+    if balance is None or Decimal(str(balance)) <= 0:
+        return None
+    if (
+        isinstance(snapshot, date)
+        and isinstance(maturity, date)
+        and maturity <= snapshot
+    ):
+        return None
+    return annuity_monthly_payment(
+        current.get("principal"),
+        current.get("interest_rate"),
+        current.get("start_date"),
+        maturity,
+    )
 
 
 def annuity_monthly_payment(
@@ -517,17 +561,15 @@ def loan_repayment_estimate_values(
     principal-and-interest loan (T085).
     """
     values = {field: current.get(field) for field in LOAN_REPAYMENT_FIELDS}
-    observations = _without_first_installment(observations, current.get("start_date"))
+    amounts = _without_first_installment(observations)
     monthly_payment = _estimate_monthly_payment(
-        observations["monthly_totals"],
+        amounts["monthly_totals"],
         min_observations=min_observations,
         loan_kind=loan_kind,
     )
     source = ESTIMATED_FROM_LINKED
     if monthly_payment is None and loan_kind == "equal_principal_interest":
-        monthly_payment = annuity_monthly_payment(
-            *(current.get(field) for field in LOAN_TERM_FIELDS)
-        )
+        monthly_payment = terms_monthly_payment(current)
         source = CALCULATED_FROM_TERMS
     if monthly_payment is not None and _is_estimate_overwritable(
         values["monthly_payment_source"]
@@ -579,6 +621,7 @@ async def project_loan_repayment_estimates(
             transaction_overrides=transaction_overrides,
             transaction_additions=transaction_additions,
             apply_loan_rules=apply_loan_rules,
+            start_date=row.get("start_date"),
         )
         values = loan_repayment_estimate_values(
             row,
@@ -618,9 +661,10 @@ async def get_loan_repayment_estimate_metadata(
         product_name=loan.product_name,
         reference_date=loan.snapshot_date,
         lookback_months=settings.monthly_payment_estimate_lookback_months,
+        start_date=loan.start_date,
     )
     raw_months = observations["observation_months"]
-    observations = _without_first_installment(observations, loan.start_date)
+    observations = _without_first_installment(observations)
     kind = await _load_loan_kind_for_key(
         db_session, lender=loan.lender, product_name=loan.product_name
     )
@@ -669,8 +713,8 @@ async def get_loan_repayment_estimate_metadata(
         ),
         "monthly_payment_observation_months": observations["observation_months"],
         "monthly_payment_first_installment_period": (
-            raw_months[0]
-            if raw_months and raw_months != observations["observation_months"]
+            observations.get("first_installment_period")
+            if raw_months != observations["observation_months"]
             else None
         ),
         "monthly_payment_estimate_window_start": window_start,
@@ -1231,15 +1275,19 @@ async def _load_linked_repayment_observations(
     transaction_overrides: dict[int, dict] | None = None,
     transaction_additions=(),
     apply_loan_rules=False,
+    start_date: date | None = None,
 ) -> LinkedRepaymentObservations:
     window_start = _month_window_start(reference_date, lookback_months)
     window_end = _complete_month_window_end(reference_date)
     if window_end < window_start:
-        return {
+        empty: LinkedRepaymentObservations = {
             "monthly_totals": [],
             "monthly_types": [],
             "observation_months": [],
         }
+        if start_date is not None:
+            empty["first_installment_period"] = None
+        return empty
 
     lines, loan_links = repayment_flow_lines(
         transaction_overrides,
@@ -1276,13 +1324,40 @@ async def _load_linked_repayment_observations(
     monthly_types: dict[str, set[str]] = {}
     for period, repayment_type in type_rows:
         monthly_types.setdefault(period, set()).add(repayment_type or "unknown")
-    return {
+
+    first_installment_period = None
+    candidates = sorted(first_installment_periods(start_date))
+    if candidates and candidates[0] <= _period_of_index(_month_index(window_end)):
+        first_scope = (
+            select(lines)
+            .join(LoanAccount, LoanAccount.id == lines.c.loan_account_id)
+            .where(LoanAccount.lender == lender)
+            .where(LoanAccount.product_name == product_name)
+            .where(lines.c.flow_row == "committed_loan")
+            .where(lines.c.period.in_(candidates))
+            .where(lines.c.date <= window_end)
+            .subquery("loan_first_installment")
+        )
+        for period, total in (
+            await db_session.execute(
+                select(first_scope.c.period, loan_repayment_total(first_scope))
+                .group_by(first_scope.c.period)
+                .order_by(first_scope.c.period)
+            )
+        ).all():
+            if total is not None and Decimal(str(total)) > 0:
+                first_installment_period = period
+                break
+    observed: LinkedRepaymentObservations = {
         "monthly_totals": [
             Decimal(str(total)).quantize(Decimal("0.01")) for _, total in totals
         ],
         "monthly_types": [monthly_types[period] for period, _ in totals],
         "observation_months": [period for period, _ in totals],
     }
+    if start_date is not None:
+        observed["first_installment_period"] = first_installment_period
+    return observed
 
 
 def _month_window_start(reference_date: date, lookback_months: int) -> date:

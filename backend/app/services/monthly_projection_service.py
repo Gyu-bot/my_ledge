@@ -63,8 +63,8 @@ from app.services.installment_plan_match import (
 )
 from app.services.loan_mapping_service import (
     CALCULATED_FROM_TERMS,
-    annuity_monthly_payment,
     first_installment_periods,
+    terms_monthly_payment,
 )
 from app.services.loan_rule_match import index_loan_rules, matching_loan_rule
 from app.services.recurring_commitment_counts import exhausted_recurring_commitments
@@ -938,10 +938,19 @@ def _loan_source(
 def _is_first_installment_month(
     loan: Loan, rows: list[dict[str, Any]], period: str
 ) -> bool:
-    """This month holds the loan's first instalment (T085)."""
+    """This month holds the loan's first instalment (T085).
+
+    It is the start month or the next, with no earlier month whose net
+    repayment is positive (a repayment cancelled in full does not count),
+    the same rule the stored estimate uses.
+    """
     if period not in first_installment_periods(loan.start_date):
         return False
-    return not any(row["amount"] < 0 and _period(row["date"]) < period for row in rows)
+    earlier: dict[str, int] = defaultdict(int)
+    for row in rows:
+        if _period(row["date"]) < period:
+            earlier[_period(row["date"])] -= row["amount"]
+    return not any(net > 0 for net in earlier.values())
 
 
 def _loan_reference_amount(
@@ -956,8 +965,18 @@ def _loan_reference_amount(
         last = max(closed)
         if closed[last] > 0:
             return closed[last], f"{last} 관측 상환(연결 또는 대출 거래처 규칙)"
-    annuity = annuity_monthly_payment(
-        loan.principal, loan.interest_rate, loan.start_date, loan.maturity_date
+    annuity = terms_monthly_payment(
+        {
+            field: getattr(loan, field)
+            for field in (
+                "principal",
+                "interest_rate",
+                "start_date",
+                "maturity_date",
+                "balance",
+                "snapshot_date",
+            )
+        }
     )
     if annuity is not None:
         return round(
@@ -2123,9 +2142,11 @@ def _projection_completeness(
                 )
             )
         if component.expected_remaining is None and component.kind == "loan":
+            explained = False
             for source in component.sources:
                 if source.expected_remaining is not None:
                     continue
+                explained = True
                 left_out.append(
                     _left_out(
                         component="loan",
@@ -2139,6 +2160,21 @@ def _projection_completeness(
                         or "남은 상환을 추정하지 못함",
                         amount=source.reference_monthly_amount,
                         amount_basis=source.reference_monthly_amount_basis,
+                        raises=False,
+                    )
+                )
+            if not explained:
+                # Every loan has a value, but the component is still withheld
+                # (e.g. an unlinked loan-looking payment may duplicate one).
+                left_out.append(
+                    _left_out(
+                        component="loan",
+                        key="loan",
+                        reason_code="component_not_estimated",
+                        reason="; ".join(component.missing_reasons)
+                        or "남은 상환을 추정하지 못함",
+                        amount=None,
+                        amount_basis=None,
                         raises=False,
                     )
                 )

@@ -18,11 +18,13 @@ from app.models import Loan, LoanAccount, LoanTransactionLink
 from app.models.one_off_event import OneOffEvent, OneOffEventMember
 from app.schemas.loan_mapping import LoanAccountCandidateResponse
 from app.services.loan_mapping_service import (
+    _load_linked_repayment_observations,
     annuity_monthly_payment,
     loan_repayment_estimate_values,
 )
 from tests.services.test_monthly_projection_service import (
     REFERENCE,
+    classify,
     project,
     seed_history,
     tx,
@@ -49,7 +51,8 @@ async def _loan(
 ):
     account = LoanAccount(lender=LENDER, product_name=PRODUCT, loan_kind=kind)
     rows = [
-        tx(on, amount, merchant=LENDER, category="금융") for on, amount in repayments
+        tx(on, amount, merchant=LENDER, category="금융", type="지출")
+        for on, amount in repayments
     ]
     db.add_all(
         [
@@ -237,11 +240,12 @@ def test_annuity_matches_the_closed_form():
     )
 
 
-def _observations(pairs):
+def _observations(pairs, first=None):
     return {
         "monthly_totals": [Decimal(amount) for _, amount in pairs],
         "monthly_types": [{"mixed"} for _ in pairs],
         "observation_months": [period for period, _ in pairs],
+        "first_installment_period": first,
     }
 
 
@@ -250,6 +254,8 @@ TERMS = {
     "interest_rate": Decimal("6.00"),
     "start_date": date(2030, 1, 25),
     "maturity_date": date(2035, 1, 15),
+    "balance": Decimal(10_000_000),
+    "snapshot_date": date(2030, 6, 30),
 }
 EMPTY = {
     "monthly_payment": None,
@@ -278,7 +284,7 @@ def test_first_instalment_is_left_out_of_the_observed_estimate():
     # enough, so the terms value stays.
     values = loan_repayment_estimate_values(
         {**EMPTY, **TERMS},
-        _observations([("2030-02", 180_000), ("2030-03", 232_000)]),
+        _observations([("2030-02", 180_000), ("2030-03", 232_000)], first="2030-02"),
         min_observations=2,
         loan_kind="equal_principal_interest",
     )
@@ -286,7 +292,8 @@ def test_first_instalment_is_left_out_of_the_observed_estimate():
     values = loan_repayment_estimate_values(
         {**EMPTY, **TERMS},
         _observations(
-            [("2030-02", 180_000), ("2030-03", 232_000), ("2030-04", 232_100)]
+            [("2030-02", 180_000), ("2030-03", 232_000), ("2030-04", 232_100)],
+            first="2030-02",
         ),
         min_observations=2,
         loan_kind="equal_principal_interest",
@@ -340,3 +347,144 @@ def test_loan_accounts_serve_the_same_date_names_as_loan_summary():
     ).model_dump(mode="json")
     assert item["maturity_date"] == "2035-01-15"
     assert item["start_date"] == "2030-01-25"
+
+
+def test_a_moved_window_keeps_the_second_payment():
+    """The first instalment fell before the window: nothing in it is dropped."""
+    values = loan_repayment_estimate_values(
+        {**EMPTY, **TERMS},
+        _observations([("2030-02", 232_000), ("2030-03", 232_100)], first="2030-01"),
+        min_observations=2,
+        loan_kind="equal_principal_interest",
+    )
+    assert values["monthly_payment_source"] == "estimated_from_linked_transactions"
+    assert values["monthly_payment"] == Decimal("232050.00")
+
+
+def test_first_instalment_does_not_change_the_repayment_method():
+    values = loan_repayment_estimate_values(
+        {**EMPTY, **TERMS},
+        _observations([("2030-02", 180_000)], first="2030-02"),
+        min_observations=2,
+        loan_kind="equal_principal_interest",
+    )
+    assert values["repayment_method"] == "principal_interest"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"balance": Decimal(0)},
+        {"balance": None},
+        {"maturity_date": date(2030, 6, 30)},
+    ],
+)
+def test_paid_off_or_matured_loans_get_no_terms_value(change):
+    values = loan_repayment_estimate_values(
+        {
+            **EMPTY,
+            **TERMS,
+            **change,
+            "monthly_payment": Decimal(1),
+            "monthly_payment_source": "calculated_from_loan_terms",
+        },
+        _observations([]),
+        min_observations=2,
+        loan_kind="equal_principal_interest",
+    )
+    assert values["monthly_payment"] is None
+    assert values["monthly_payment_source"] is None
+
+
+async def _observed(db, *, lookback):
+    await classify(db)
+    return await _load_linked_repayment_observations(
+        db,
+        lender=LENDER,
+        product_name=PRODUCT,
+        reference_date=REFERENCE,
+        lookback_months=lookback,
+        start_date=date(2031, 4, 25),
+    )
+
+
+async def test_first_instalment_is_found_over_the_whole_history(db_session):
+    """Start-month first payment; a May–June window keeps May (second payment)."""
+    await _loan(
+        db_session,
+        repayments=[
+            (date(2031, 4, 28), -800),
+            (date(2031, 5, 10), -1_000),
+            (date(2031, 6, 10), -1_000),
+        ],
+    )
+    observed = await _observed(db_session, lookback=3)
+    assert observed["observation_months"] == ["2031-05", "2031-06"]
+    assert observed["first_installment_period"] == "2031-04"
+    values = loan_repayment_estimate_values(
+        {**EMPTY, **TERMS},
+        observed,
+        min_observations=2,
+        loan_kind="equal_principal_interest",
+    )
+    assert values["monthly_payment"] == Decimal("1000.00")
+    assert values["monthly_payment_source"] == "estimated_from_linked_transactions"
+
+
+async def test_a_cancelled_repayment_is_not_the_first_instalment(db_session):
+    await _loan(
+        db_session,
+        repayments=[
+            (date(2031, 4, 28), -800),
+            (date(2031, 4, 29), 800),
+            (date(2031, 5, 10), -900),
+            (date(2031, 6, 10), -1_000),
+        ],
+    )
+    observed = await _observed(db_session, lookback=4)
+    assert observed["first_installment_period"] == "2031-05"
+
+
+async def test_projection_first_instalment_skips_a_cancelled_month(db_session):
+    """June repayment cancelled in full; July is still the first instalment."""
+    await seed_history(db_session)
+    await _loan(
+        db_session,
+        repayments=[
+            (date(2031, 6, 26), -800),
+            (date(2031, 6, 27), 800),
+            (date(2031, 7, 10), -300),
+        ],
+        monthly=Decimal(1_000),
+        source="manual",
+        start=date(2031, 6, 25),
+        maturity=date(2036, 6, 25),
+    )
+    result = await project(db_session, reference_date=REFERENCE)
+    assert _loan_component(result).sources[0].expected_remaining == 0
+
+
+async def test_withheld_loan_component_stays_in_left_out(db_session):
+    """Every loan has a value, but an unlinked loan payment may duplicate one."""
+    await seed_history(db_session)
+    await _loan(
+        db_session,
+        repayments=[(date(2031, 7, 10), -1_000)],
+        monthly=Decimal(1_000),
+        source="manual",
+        start=date(2029, 1, 5),
+        maturity=date(2034, 1, 5),
+    )
+    db_session.add(
+        tx(date(2031, 7, 12), -500, merchant="Example Other Lender", category="대출")
+    )
+    await db_session.commit()
+    result = await project(db_session, reference_date=REFERENCE)
+    loan = _loan_component(result)
+    assert loan.expected_remaining is None
+    assert result.completeness is not None
+    rows = [x for x in result.completeness.left_out if x.component == "loan"]
+    assert [(x.key, x.reason_code, x.approx_amount) for x in rows] == [
+        ("loan", "component_not_estimated", None)
+    ]
+    assert "중복 여부" in rows[0].reason
