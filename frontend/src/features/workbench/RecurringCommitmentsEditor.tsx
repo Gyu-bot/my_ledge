@@ -15,7 +15,7 @@ import { categoryIcon } from '../../ds/categoryIcon'
 import { formatNetWon } from '../../ds/format'
 import { CellStrip, Chips, IconCircle, PageBody, Panel, Section, type ChipOption, type StripCell } from '../../ds/layout'
 import { rowClick } from '../../ds/rowClick'
-import { RowsSkeleton } from '../../ds/Skeleton'
+import { RowsSkeleton, Skeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import {
@@ -256,11 +256,12 @@ function isEnded(item: RecurringCommitment, today: string): boolean {
 
 const ROW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 md:grid-cols-[minmax(170px,1.2fr)_minmax(150px,1.3fr)_104px_auto] md:px-[18px]'
 
-function CommitmentRow({ item, months, amounts, today, startEditing, editing, onDone, selected, onSelect }: {
+function CommitmentRow({ item, months, amounts, amountsLoading, today, startEditing, editing, onDone, selected, onSelect }: {
   item: RecurringCommitment
   months: string[]
-  /** 달 → 그 달에 묶음에 속한 순지출. 거래가 없던 달은 없다. 아직 못 읽었으면 null */
+  /** 달 → 그 달에 묶음에 속한 순지출. 거래가 없던 달은 없다. 읽는 중이거나 읽지 못했으면 null */
   amounts: Map<string, { amount: number; count: number }> | null
+  amountsLoading: boolean
   today: string
   startEditing: () => void
   editing: boolean
@@ -290,7 +291,8 @@ function CommitmentRow({ item, months, amounts, today, startEditing, editing, on
   })
   const strip = amounts && months.length
     ? <CellStrip cells={cells} label={`${bundleName(item)} 최근 12개월 중 ${cells.filter((cell) => cell.tone === 'on').length}개월 거래 있음`} />
-    : <span className="text-caption text-muted-foreground">{months.length ? '달별 기록을 읽지 못했습니다' : '가져온 거래 없음'}</span>
+    : amountsLoading ? <Skeleton className="h-4" />
+      : <span className="text-caption text-muted-foreground">{months.length || !amounts ? '달별 기록을 읽지 못했습니다' : '가져온 거래 없음'}</span>
   const facts: Array<[string, string]> = [
     ['묶는 기준', item.match_scope === 'merchant' ? `${SCOPE_TEXT.merchant}, ${MERCHANT_MATCH_TEXT[item.merchant_match]}` : SCOPE_TEXT.category],
     ['주기', item.cycle ? `${CYCLE_TEXT[item.cycle]}${item.cycle === 'n_times' && item.total_count != null ? ` (${item.total_count}회)` : ''}` : item.attributes_confirmed_at ? '기록하지 않음 (확인함)' : '미정'],
@@ -366,7 +368,7 @@ function CommitmentRow({ item, months, amounts, today, startEditing, editing, on
         </div>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">{strip}</div>
         <div className="col-start-2 row-start-1 text-right md:col-start-auto md:row-start-auto">
-          <p className="tnum text-label font-semibold">{lastAmount == null ? '12개월간 없음' : formatNetWon(lastAmount)}</p>
+          {!amounts ? (amountsLoading ? <Skeleton className="ml-auto h-4 w-16" /> : null) : <p className="tnum text-label font-semibold">{lastAmount == null ? '12개월간 없음' : formatNetWon(lastAmount)}</p>}
           <p className="text-caption text-muted-foreground">{item.cycle ? `${CYCLE_TEXT[item.cycle]}${item.cycle === 'n_times' && item.total_count != null ? ` ${item.total_count}회` : ''}` : item.attributes_confirmed_at ? '주기 없음 (확인함)' : '주기 미정'}</p>
         </div>
         <Button className="col-span-2 justify-self-end md:col-span-1" size="sm" variant="outline" disabled={!hasWrite} onClick={startEditing}>고치기</Button>
@@ -546,7 +548,8 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
                   key={item.id}
                   item={item}
                   months={months}
-                  amounts={history.data ? amountsById.get(item.id) ?? new Map() : null}
+                  amounts={history.data || (status.data && !months.length) ? amountsById.get(item.id) ?? new Map() : null}
+                  amountsLoading={status.isLoading || history.isLoading}
                   today={today}
                   selected={selected.includes(item.id)}
                   onSelect={selecting ? () => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]) : undefined}

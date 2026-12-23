@@ -93,6 +93,23 @@ function setup(overrides: Partial<TransactionNature> = {}) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+describe('RecurringCommitmentsEditor monthly record', () => {
+  it.each([['pending', false], ['failed', true]] as const)('does not report absence while the monthly record is %s', async (_, failed) => {
+    const app = setup()
+    const base = fetch
+    vi.stubGlobal('fetch', vi.fn((url: string, init: RequestInit) => {
+      if (url.includes('/metrics/data-status')) return Promise.resolve(json({ in_progress_period: '2026-03', closed_periods: ['2026-02'], as_of: { last_closed_period: '2026-02', transaction_as_of: '2026-03-01' } }))
+      if (url.includes('/spend-cube')) return failed ? Promise.resolve(json({ detail: 'x' }, 500)) : new Promise<Response>(() => undefined)
+      return base(url, init)
+    }))
+    app.render(<RecurringCommitmentsEditor today="2026-03-01" />)
+    expect(await screen.findByRole('list', { name: '정기 지급 묶음' })).toBeInTheDocument()
+    if (failed) expect(await screen.findByText('달별 기록을 읽지 못했습니다')).toBeInTheDocument()
+    else expect(screen.queryByText('달별 기록을 읽지 못했습니다')).not.toBeInTheDocument()
+    expect(screen.queryByText(/12개월간 없음|가져온 거래 없음/)).not.toBeInTheDocument()
+  })
+})
+
 describe('RecurringCommitmentsEditor membership', () => {
   it('shows the canonical members, overlap winners and excluded list, and reloads after remove and restore', async () => {
     const app = setup()

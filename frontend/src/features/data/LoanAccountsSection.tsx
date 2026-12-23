@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/button'
 import { Field, Select, TextInput, Toggle } from '../../ds/Field'
 import { formatNetWon, formatWon } from '../../ds/format'
 import { Gap, CellStrip, IconCircle, Panel, Section, type StripCell } from '../../ds/layout'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { ListSkeleton, Skeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { useLoanSummary, usePatchLoanRepaymentMetadata } from '../../hooks/useAssets'
@@ -22,15 +22,20 @@ import { LOAN_KIND_LABEL, REPAYMENT_METHOD_LABEL, accountValue, changedLoanDraft
 
 const ROW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 md:grid-cols-[minmax(170px,1.2fr)_minmax(150px,1.3fr)_128px_auto] md:px-[18px]'
 
+/** 값이 없는 이유를 가른다. 읽는 중이거나 실패한 것을 '없음'이라고 말하지 않는다. */
+type ReadState = 'loading' | 'failed' | 'ready'
+
 type MonthRecord = Map<string, { amount: number; count: number }>
 
-function AccountRow({ account, loan, ruleCount, months, record }: {
+function AccountRow({ account, loan, loanState, ruleCount, months, record, recordState }: {
   account: LoanAccountCandidate
   loan: LoanItem | undefined
+  loanState: ReadState
   ruleCount: number
   months: string[]
-  /** 달마다 연결된 상환 거래. 읽지 못했거나 약정에 없는 계좌면 null */
+  /** 달마다 연결된 상환 거래. 아직 읽는 중이거나, 읽지 못했거나, 약정에 없는 계좌면 null */
   record: MonthRecord | null
+  recordState: ReadState
 }) {
   const hasWrite = useWriteAccess()
   const updateMeta = useUpdateLoanAccountMetadata()
@@ -116,13 +121,16 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
         </div>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
           {record && months.length ? <CellStrip cells={cells} label={`${account.display_name} 최근 12개월 중 ${cells.filter((cell) => cell.tone === 'on').length}개월 상환 거래 연결됨`} />
-            : <span className="text-caption text-muted-foreground">약정에 없어 달별 기록을 보이지 않습니다</span>}
+            : recordState === 'loading' ? <Skeleton className="h-4" />
+              : <span className="text-caption text-muted-foreground">{recordState === 'failed' ? '달별 기록을 읽지 못했습니다' : '약정에 없어 달별 기록을 보이지 않습니다'}</span>}
         </div>
         <div className="text-right">
           {loan?.monthly_payment != null ? <>
             <p className="tnum text-label font-semibold">{formatWon(Number(loan.monthly_payment))}</p>
             <p className={cn('text-caption', missing ? 'text-warn' : 'text-muted-foreground')}>{missing ? '! 근거 부족' : monthlyPaymentSourceLabel(loan)}</p>
-          </> : <p className={cn('text-caption', loan ? 'text-warn' : 'text-muted-foreground')}>{loan ? '! 월 상환액 없음' : '상환 정보 없음'}</p>}
+          </> : loanState === 'loading' ? <Skeleton className="ml-auto h-4 w-20" />
+            : loanState === 'failed' ? <p className="text-caption text-muted-foreground">상환 정보를 읽지 못했습니다</p>
+              : <p className={cn('text-caption', loan ? 'text-warn' : 'text-muted-foreground')}>{loan ? '! 월 상환액 없음' : '상환 정보 없음'}</p>}
         </div>
         <Button size="sm" variant="outline" className="col-start-2 row-start-2 justify-self-end md:col-start-auto md:row-start-auto" aria-expanded={open} aria-label={`${account.display_name} 고치기`} onClick={() => setOpen((on) => !on)}>고치기</Button>
       </div>
@@ -155,6 +163,10 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
   )
 }
 
+function readState(query: { data?: unknown; isLoading: boolean; error: unknown }): ReadState {
+  return query.data ? 'ready' : query.isLoading ? 'loading' : query.error ? 'failed' : 'ready'
+}
+
 export function LoanAccountsSection() {
   const [includeHidden, setIncludeHidden] = useState(false)
   const accounts = useLoanAccounts({ include_hidden: includeHidden })
@@ -170,6 +182,8 @@ export function LoanAccountsSection() {
     records.set(item.source_id, new Map(item.history.months.filter((month) => month.transaction_count > 0).map((month) => [month.period, { amount: month.amount, count: month.transaction_count }])))
   }
   const items = accounts.data?.items ?? []
+  const loanState = readState(loans)
+  const recordState = status.isLoading ? 'loading' : status.error ? 'failed' : readState(commitments)
 
   return (
     <Section level={3} title="대출 계좌" help="칸은 그 달에 연결된 상환 거래가 있었는지 보여 줍니다."
@@ -185,7 +199,7 @@ export function LoanAccountsSection() {
           </div>
           <ul aria-label="대출 계좌">
             {items.map((account) => (
-              <AccountRow key={accountValue(account)} account={account} months={months}
+              <AccountRow key={accountValue(account)} account={account} months={months} loanState={loanState} recordState={recordState}
                 loan={loans.data?.items.find((loan) => loan.lender === account.lender && loan.product_name === account.product_name)}
                 ruleCount={rules.data?.items.filter((rule) => rule.loan_account_id === account.loan_account_id).length ?? 0}
                 record={account.loan_account_id == null ? null : records.get(account.loan_account_id) ?? null} />
