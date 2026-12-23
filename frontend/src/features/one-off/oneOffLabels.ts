@@ -1,4 +1,6 @@
 import type { OneOffEventRejection, OneOffInactiveReason, OneOffMemberStatus, OneOffRejectionReason } from '../../types/oneOffEvents'
+import { monthRange } from '../../lib/utils'
+import { lastMonths } from '../analysis/periods'
 
 export const MEMBER_STATUS: Record<OneOffMemberStatus, string> = {
   counted: '집계 반영',
@@ -42,4 +44,15 @@ export function memberRejections(error: unknown): OneOffEventRejection[] {
 
 export function oneOffEventLink(id: number): string {
   return `/cleanup/one-off?event=${id}`
+}
+
+/** 묶음 그래프에 그릴 달. 최근 12개월 안이면 최근 12개월, 벗어나면 마지막 달까지 적어도 12개월. */
+export function eventMonths(periods: string[], endPeriod: string | null): string[] {
+  const sorted = [...periods].sort()
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  const recent = endPeriod ? lastMonths(endPeriod, 12) : []
+  if (recent.length && recent[0] <= first && last <= recent[11]) return recent
+  const covered = monthRange(first, last)
+  return covered.length >= 12 ? covered : lastMonths(last, 12)
 }

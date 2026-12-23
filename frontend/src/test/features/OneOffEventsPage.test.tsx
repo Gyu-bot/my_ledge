@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   list: vi.fn(), detail: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), editMembers: vi.fn(),
 }))
 vi.mock('../../api/oneOffEvents', () => ({ oneOffEventsApi: api }))
+vi.mock('../../api/metrics', () => ({ metricsApi: { dataStatus: vi.fn(async () => ({ in_progress_period: '2030-03', as_of: { last_closed_period: '2030-02' } })) } }))
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 const captureTrend = vi.hoisted(() => vi.fn())
 vi.mock('../../components/ui/chart', () => ({
@@ -56,8 +57,9 @@ describe('일회성 지출 작업대', () => {
     client.setQueryData(spendCubeKey, { stale: true })
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/cleanup/one-off?event=7']}><OneOffEventsPage /></MemoryRouter></QueryClientProvider>)
-    expect(await screen.findByText('-80원')).toBeInTheDocument()
-    expect(screen.getByText('집계 반영')).toBeInTheDocument()
+    expect(await screen.findByText('돌려받은 돈이 더 많은 달 · 2030년 2월 -80원')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /합성 구매 묶음 달별 금액.*2030년 1월 200원, 2030년 2월 -80원/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: '합성 구매 묶음 거래' })).getByText('-200원')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '귀속 거래 보기' })).toHaveAttribute('href', '/ledger?one_off_event_id=7')
     fireEvent.click(screen.getByRole('button', { name: '합성 구매 묶음에서 빼기' }))
     expect(await screen.findByText('귀속된 금액이 없습니다.')).toBeInTheDocument()
@@ -66,6 +68,25 @@ describe('일회성 지출 작업대', () => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey })
     }
     expect(client.getQueryState(spendCubeKey)?.isInvalidated).toBe(true)
+  })
+
+  it('거래가 집계에서 빠진 까닭을 보이고, 묶음 삭제는 확인 문구를 입력해야 실행된다', async () => {
+    const event = group()
+    event.members[0].member_status = 'inactive'
+    event.members[0].inactive_reason = 'deleted'
+    api.list.mockResolvedValue([event])
+    api.detail.mockResolvedValue(event)
+    api.delete.mockResolvedValue(undefined)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/cleanup/one-off']}><OneOffEventsPage /></MemoryRouter></QueryClientProvider>)
+    expect(await screen.findByText(/비활성 \(삭제됨\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '묶음 삭제' }))
+    const dialog = within(screen.getByRole('alertdialog', { name: '일회성 묶음 삭제' }))
+    fireEvent.click(dialog.getByRole('button', { name: '묶음 삭제' }))
+    expect(api.delete).not.toHaveBeenCalled()
+    fireEvent.change(dialog.getByPlaceholderText('확인 문구 입력'), { target: { value: '삭제' } })
+    fireEvent.click(dialog.getByRole('button', { name: '묶음 삭제' }))
+    await vi.waitFor(() => expect(api.delete.mock.calls[0]?.[0]).toBe(7))
   })
 
   it('진행월과 마감월에서 참고 행을 보이고 경상과 일회성 거래로 연결한다', () => {
@@ -84,50 +105,39 @@ describe('일회성 지출 작업대', () => {
     expect(compact.getByRole('link', { name: /경상 지급/ })).toHaveAttribute('href', expect.stringContaining('one_off=false'))
   })
 
-  it.each([
-    { cashflow: false, includeOneOff: false },
-    { cashflow: false, includeOneOff: true },
-    { cashflow: true, includeOneOff: false },
-    { cashflow: true, includeOneOff: true },
-  ])('12개월 차트·툴팁·표의 기준이 일치한다 (수입·지급 $cashflow, 일회성 포함 $includeOneOff)', ({ cashflow, includeOneOff }) => {
+  it.each([false, true])('12개월 그래프와 표가 같은 기준을 쓰고, 자료 없는 달은 0원이 아니다 (일회성 포함 %s)', (includeOneOff) => {
     const closed = { ...monthFixture('2030-02', 'closed'), one_off_total: 150_000, ongoing_outflow: 400_000 }
     render(<TrendCard items={[closed]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
-    if (cashflow) fireEvent.click(screen.getByRole('switch', { name: '수입·지급 보기' }))
-    if (includeOneOff) fireEvent.click(screen.getByRole('switch', { name: '일회성 포함' }))
-    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
+    if (!includeOneOff) fireEvent.click(screen.getByRole('tab', { name: '제외' }))
 
-    const outflowLabel = includeOneOff ? '총지급' : '경상 지급'
-    const residualLabel = includeOneOff ? '실제 잔여' : '경상 잔여'
-    const caption = cashflow ? `수입(왼쪽) · ${outflowLabel}(오른쪽)` : `${residualLabel} (수입 − ${outflowLabel})`
-    expect(screen.getByText(`${caption} · 빈 달은 자료 없음`)).toBeInTheDocument()
     expect(captureTrend).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        outflow: expect.objectContaining({ label: outflowLabel }),
-        residual: expect.objectContaining({ label: residualLabel }),
-      }),
+      expect.anything(),
       expect.arrayContaining([
         expect.objectContaining({ period: '2030-01', income: null, outflow: null, residual: null }),
         expect.objectContaining({ period: '2030-02', income: 1_000_000, outflow: includeOneOff ? 550_000 : 400_000, residual: includeOneOff ? 450_000 : 600_000 }),
       ]),
     )
-    for (const name of [outflowLabel, residualLabel, `${residualLabel}율`]) {
+    fireEvent.click(screen.getByRole('tab', { name: '표' }))
+    for (const name of [includeOneOff ? '나간 돈' : '나간 돈 (일회성 제외)', '남은 돈', '남은 비율']) {
       expect(screen.getByRole('columnheader', { name })).toBeInTheDocument()
     }
-    const month = within(screen.getByRole('row', { name: /2030-02/ }))
+    expect(screen.getByRole('row', { name: /2030년 1월/ })).toHaveTextContent('자료 없음 · 가져오기 전')
+    const month = within(screen.getByRole('row', { name: /2030년 2월/ }))
     expect(month.getByRole('cell', { name: includeOneOff ? '550,000원' : '400,000원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: includeOneOff ? '+450,000원' : '+600,000원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: includeOneOff ? '45.0%' : '60.0%' })).toBeInTheDocument()
   })
 
-  it('일회성 환불을 제외하면 잔여가 줄고 수입이 0인 달은 잔여율이 없다', () => {
+  it('일회성 환불을 제외하면 남은 돈이 줄고 수입이 0인 달은 남은 비율이 없다', () => {
     const refund = { ...monthFixture('2030-02', 'closed'), income_total: 0, total_outflow: -80, residual: 80, residual_rate: null, one_off_total: -50, ongoing_outflow: -30 }
     render(<TrendCard items={[refund]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
-    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
-    const month = within(screen.getByRole('row', { name: /2030-02/ }))
+    fireEvent.click(screen.getByRole('tab', { name: '표' }))
+    fireEvent.click(screen.getByRole('tab', { name: '제외' }))
+    const month = within(screen.getByRole('row', { name: /2030년 2월/ }))
     expect(month.getByRole('cell', { name: '-30원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: '+30원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: '—' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('switch', { name: '일회성 포함' }))
+    fireEvent.click(screen.getByRole('tab', { name: '일회성 포함' }))
     expect(month.getByRole('cell', { name: '-80원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: '+80원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: '—' })).toBeInTheDocument()
