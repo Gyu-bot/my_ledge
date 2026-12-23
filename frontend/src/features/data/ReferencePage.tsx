@@ -1,181 +1,149 @@
-import { MonthCoverageLabel } from '../analysis/MonthCoverageLabel'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Database, Table2 } from 'lucide-react'
-import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
+import { Button } from '../../components/ui/button'
 import { Badge } from '../../ds/Badge'
-import { Stat } from '../../ds/Stat'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
-import { EM_DASH, formatPct, formatWonCompact } from '../../ds/format'
-import { PageHeader } from '../../shell/PageHeader'
-import { leftOutName, leftOutSizeText } from '../monthclose/leftOut'
+import { ItemTitle, PageBody, Panel, Section } from '../../ds/layout'
+import { EM_DASH, formatNetWon, formatPct, formatSignedWon } from '../../ds/format'
 import { useMonthlyFlow, useMonthProjection, useReadDataStatus } from '../../hooks/useMetrics'
 import { useSchemaDocument } from '../../hooks/useSchema'
+import { PageHeader } from '../../shell/PageHeader'
+import type { MonthlyFlowMonth } from '../../types/metrics'
+import type { ReadPeriodState } from '../../types/readSurface'
+import type { SchemaRelation } from '../../types/schema'
+import { MonthCoverageLabel } from '../analysis/MonthCoverageLabel'
+import { formatPeriodKo } from '../analysis/periods'
+import { loadErrorMessage } from '../analysis/text'
+import { DataTable } from '../spending-analysis/AnalysisPrimitives'
+import { ReferenceProjection } from './ReferenceProjection'
+import { orderViews, transactionColumns, viewText } from './referenceText'
 
-const ADVISOR_VIEWS = [
-  'vw_monthly_cashflow',
-  'vw_loan_repayment_monthly',
-  'vw_true_spendable_monthly',
-  'vw_merchant_monthly_baseline',
-  'vw_recurring_merchant_monthly',
-  'vw_unclassified_work_queue',
-  'vw_loan_account_canonical',
-  'vw_income_monthly_by_category',
-]
+const FIRST_VIEWS = 10
+const FIRST_MONTHS = 6
+const won = (value: number | null | undefined) => (value == null ? EM_DASH : formatNetWon(value))
 
-const VIEW_LABELS: Record<string, string> = {
-  vw_monthly_cashflow: '월별 현금흐름',
-  vw_loan_repayment_monthly: '대출 상환 월별',
-  vw_true_spendable_monthly: '실질 가용액',
-  vw_merchant_monthly_baseline: '거래처 기준선',
-  vw_recurring_merchant_monthly: '반복 거래처 월별',
-  vw_unclassified_work_queue: '분류 품질 큐',
-  vw_loan_account_canonical: '대출 계좌 구조',
-  vw_income_monthly_by_category: '월별 수입 카테고리',
+function Values({ month }: { month: MonthlyFlowMonth | undefined }) {
+  const running = month?.month_status === 'in_progress'
+  const items = month ? [
+    { label: '수입', value: won(month.income_total), note: '수입 거래 합계' },
+    { label: '순지출', value: won(month.total_outflow), note: `환불을 뺀 지출 · 대출 상환 ${won(month.committed_loan_total)} 포함` },
+    { label: '순현금흐름', value: month.residual == null ? EM_DASH : formatSignedWon(month.residual), note: '수입 − 순지출' },
+    { label: '잔여율', value: formatPct(month.residual_rate == null ? null : month.residual_rate * 100), note: running ? '진행 중인 달에는 내지 않음' : '잔여 ÷ 수입' },
+  ] : []
+  return (
+    <Section level={3} title="외부에서 읽는 값" description={month
+      ? `외부 에이전트가 이 화면과 같은 값을 읽습니다. ${formatPeriodKo(month.period)} ${running ? '진행 중 기록' : '마감'} 기준입니다.`
+      : '외부 에이전트가 이 화면과 같은 값을 읽습니다.'}>
+      <Panel>
+        {month ? <dl className="grid grid-cols-2 gap-4 px-4 py-[18px] md:px-[18px] xl:grid-cols-4">
+          {items.map((item) => <div key={item.label} className="min-w-0"><dt className="text-caption text-muted-foreground">{item.label}</dt><dd className="tnum text-title font-medium">{item.value}</dd><dd className="tnum text-caption text-muted-foreground">{item.note}</dd></div>)}
+        </dl> : <EmptyState message="아직 읽을 값이 없습니다" />}
+      </Panel>
+    </Section>
+  )
 }
 
-function money(value: number | null | undefined) {
-  if (value == null) return EM_DASH
-  return value < 0 ? `-${formatWonCompact(value)}` : formatWonCompact(value)
+function Months({ flow, periods }: { flow: MonthlyFlowMonth[]; periods: ReadPeriodState[] }) {
+  const [all, setAll] = useState(false)
+  const items = [...flow].reverse()
+  const shown = all ? items : items.slice(0, FIRST_MONTHS)
+  const empty = periods.filter((month) => month.data_coverage === 'no_transactions_observed')
+  return (
+    <Section level={3} title="월별 현금흐름" help="달이 끝났는지와 자료가 다 있는지는 다릅니다. 달 전체를 덮는 자료도 빠진 거래가 없다는 뜻은 아닙니다.">
+      <Panel className="px-1 py-2 md:px-2">
+        {shown.length ? <DataTable label="월별 현금흐름" headers={['달', '수입', '총지급', '대출 원리금', '조정 가능 지출', '잔여']} rows={shown.map((item) => ({
+          key: item.period,
+          cells: [
+            <span key="month">{formatPeriodKo(item.period)}{item.month_status === 'in_progress' ? <Badge className="ml-1.5">진행 중</Badge> : <MonthCoverageLabel month={periods.find((month) => month.period === item.period)} />}</span>,
+            won(item.income_total), won(item.total_outflow), won(item.committed_loan_total), won(item.adjustable_spend), won(item.residual),
+          ],
+        }))} /> : <EmptyState message="기록이 없습니다" />}
+        {empty.map((month) => <p key={month.period} className="px-3 py-1 text-caption text-muted-foreground">{formatPeriodKo(month.period)}<MonthCoverageLabel month={month} /></p>)}
+        {items.length > FIRST_MONTHS ? <div className="px-3 pt-2"><Button size="sm" variant="outline" aria-expanded={all} onClick={() => setAll((open) => !open)}>{all ? '최근 6개월만 보기' : `${items.length}개월 모두 보기`}</Button></div> : null}
+      </Panel>
+    </Section>
+  )
 }
 
+function Views({ views }: { views: SchemaRelation[] }) {
+  const [all, setAll] = useState(false)
+  const items = orderViews(views)
+  const shown = all ? items : items.slice(0, FIRST_VIEWS)
+  return (
+    <Section level={3} title="읽기 전용 뷰" description={`모두 ${items.length}개입니다. 외부에서는 표보다 뷰를 먼저 읽습니다.`}
+      action={items.length > FIRST_VIEWS ? <Button size="sm" variant="outline" aria-expanded={all} onClick={() => setAll((open) => !open)}>{all ? '접기' : '모두 보기'}</Button> : null}>
+      <Panel>
+        {shown.length ? <ul className="grid gap-px bg-ui-border md:grid-cols-2">
+          {shown.map((view) => {
+            const text = viewText(view)
+            return (
+              <li key={view.name} className="grid min-w-0 content-start gap-2 bg-card px-4 py-3 md:px-[18px]">
+                <div className="flex items-center justify-between gap-3"><ItemTitle icon={text.icon} title={text.label} sub={text.note} /><Badge variant={view.recommended_for_ai ? 'accent' : 'neutral'}>{view.recommended_for_ai ? '권장' : '일반'}</Badge></div>
+                <details className="min-w-0 pl-12 text-caption text-muted-foreground">
+                  <summary className="cursor-pointer break-all">{text.label === view.name ? null : <code>{view.name}</code>} 열 {view.columns.length}개</summary>
+                  <p className="mt-1 break-words font-mono text-micro">{view.columns.map((column) => column.name).join(', ')}</p>
+                </details>
+              </li>
+            )
+          })}
+          {shown.length % 2 ? <li aria-hidden="true" className="hidden bg-card md:block" /> : null}
+        </ul> : <EmptyState message="뷰 정보가 없습니다" />}
+      </Panel>
+    </Section>
+  )
+}
+
+function Columns({ tables }: { tables: SchemaRelation[] | undefined }) {
+  const columns = transactionColumns(tables)
+  if (columns.length === 0) return null
+  return (
+    <Section level={3} title="거래 표의 주요 열">
+      <Panel><dl>
+        {columns.map((column) => (
+          <div key={column.name} className="grid grid-cols-[minmax(0,1fr)_62px] gap-x-3 border-t border-ui-border px-4 py-2.5 text-label first:border-t-0 md:grid-cols-[190px_62px_minmax(0,1fr)] md:px-[18px]">
+            <dt className="break-all font-mono text-caption">{column.name}</dt>
+            <dd className="text-caption text-muted-foreground">{column.type}</dd>
+            <dd className="col-span-2 md:col-span-1">{column.note}</dd>
+          </div>
+        ))}
+      </dl></Panel>
+    </Section>
+  )
+}
+
+/** 데이터 사전 (자료) — 외부에서 읽는 값, 뷰, 열의 뜻. */
 export function ReferencePage() {
   const flow = useMonthlyFlow()
   const forecast = useMonthProjection()
   const status = useReadDataStatus()
   const schema = useSchemaDocument()
-
-  const cashflow = flow.data?.items ?? []
-  const latestCashflow = cashflow[cashflow.length - 1]
-  const projection = forecast.data?.data
-  const coverage = status.data?.data.transaction_coverage
-  const views = (schema.data?.views ?? [])
-  const orderedViews = [
-    ...ADVISOR_VIEWS.map((name) => views.find((view) => view.name === name)).filter((view): view is NonNullable<typeof view> => view != null),
-    ...views.filter((view) => !ADVISOR_VIEWS.includes(view.name)),
-  ]
-
-  if (flow.isLoading || status.isLoading || forecast.isLoading || schema.isLoading) {
-    return (<><PageHeader title="데이터 사전" /><ListSkeleton rows={6} /></>)
-  }
-  if (flow.isError || status.isError || forecast.isError || schema.isError) {
-    return (<><PageHeader title="데이터 사전" /><ErrorState onRetry={() => { void flow.refetch(); void status.refetch(); void forecast.refetch(); void schema.refetch() }} /></>)
-  }
+  const queries = [flow, forecast, status, schema]
+  const failed = queries.find((query) => query.isError)
+  const months = flow.data?.items ?? []
+  const month = [...months].reverse().find((item) => item.month_status === 'closed') ?? months[months.length - 1]
+  const undecided = status.data?.data.classification.adjustability_undecided_transaction_count ?? 0
 
   return (
     <>
-      <PageHeader
-        title="데이터 사전"
-        meta={coverage ? <span className="tnum">관측 {coverage.first_transaction_date ?? '—'} ~ {coverage.transaction_as_of ?? '—'}</span> : undefined}
-      />
-
-      <div className="flex flex-col gap-4">
-        <Card title="관측 실적 · 외부 에이전트와 같은 canonical 수치" summary={`${latestCashflow?.period ?? '관측 없음'} · ${latestCashflow?.month_status === 'closed' ? '마감월' : '진행월 · 부분 기록'}`}>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat label="관측 수입" value={money(latestCashflow?.income_total)} sub="실제 수입 거래 합계" />
-            <Stat label="관측 순지출" value={money(latestCashflow?.total_outflow)} sub={`대출상환 포함 ${money(latestCashflow?.committed_loan_total)}`} />
-            <Stat label="관측 순현금흐름" value={money(latestCashflow?.residual)} sub="관측 수입 − 관측 순지출" subTone={(latestCashflow?.residual ?? 0) >= 0 ? 'good' : 'bad'} />
-            <Stat label="현금 잔여율" value={formatPct(latestCashflow?.residual_rate == null ? null : latestCashflow.residual_rate * 100)} sub={latestCashflow?.month_status === 'in_progress' ? '진행월에는 내지 않음' : '잔여 ÷ 수입'} />
-          </div>
-        </Card>
-
-        <Card title="월간 전망 · 관측 실적과 별도" summary={projection ? `${projection.period} · 기준일 ${projection.as_of_date}` : '전망 없음'}>
-          {projection ? <>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label="월 예상 수입" value={money(projection.projected_month_income)} badge={<Badge variant="estimate">예상</Badge>} sub={`관측 ${money(projection.observed_income)} + 남은 예상 ${money(projection.expected_remaining_income)}`} />
-              <Stat label="월 예상 순지출" value={projection.projected_month_expense == null ? '산출 불가' : money(projection.projected_month_expense)} sub={`관측 ${money(projection.observed_net_expense)} + 남은 예상 ${projection.expected_remaining_expense == null ? '미확정' : money(projection.expected_remaining_expense)}`} />
-              <Stat label={projection.completeness?.full_projection_available ? "월말 예상 순현금흐름" : "반영 가능한 항목의 부분 합계"} value={projection.projected_month_end_net == null ? '산출 불가' : money(projection.projected_month_end_net)} badge={<Badge variant={projection.projected_month_end_net == null || projection.confidence === 'low' ? 'warn' : 'estimate'}>{projection.projected_month_end_net == null ? '입력 부족' : projection.confidence === 'low' ? '예상 · 신뢰도 낮음' : '예상'}</Badge>} sub="현재 계좌 잔액과 별개" />
-              <Stat label="전망 신뢰도" value={({ high: '높음', medium: '보통', low: '낮음', unavailable: '산출 불가' })[projection.confidence]} sub={`거래 관측 ${projection.observed_through ?? '없음'}`} />
-            </div>
-            {projection.projected_month_end_net == null ? <p className="tnum mt-3 text-caption text-warn">추정 가능한 항목의 잔여 지출 {money(projection.known_expected_remaining_expense)} · 일부 항목의 추정만 반영한 차액 {money(projection.net_after_known_remaining_expense)} · 월말 전망 아님 (추정하지 못한 지출 미반영)</p> : null}
-            <p className="mt-3 text-caption text-text-muted">{projection.completeness?.full_projection_available ? '알려진 구성 요소 전체 반영' : '전체 전망 아님'} · 금액 범위: {projection.completeness?.amount_scope === 'all_known_components' ? '알려진 모든 구성 요소' : projection.completeness?.amount_scope === 'known_components' ? '반영 가능한 구성 요소만' : '전망 금액 없음'}</p>
-            <ul className="mt-1 list-inside list-disc text-caption text-warn">{projection.completeness?.left_out.map((item, index) => { const size = leftOutSizeText(item); return <li key={`${item.component}-${index}`}>{leftOutName(item)}: {item.reason}{size ? ` (${size})` : ''}</li> })}</ul>
-            {(projection.observed_one_off_net_expense ?? 0) !== 0 ? <p className="tnum mt-1 text-caption text-text-muted">일회성 {money(projection.observed_one_off_net_expense)} 제외 시 {projection.projected_month_end_net == null ? `${money(projection.net_after_known_remaining_expense_excluding_one_off)} (추정한 항목만)` : money(projection.projected_month_end_net_excluding_one_off)}</p> : null}
-            <p className="mt-3 text-caption text-text-muted">최신 업로드 {projection.coverage.latest_upload_date ?? '없음'} · 포함 월 {projection.included_periods.join(', ') || '없음'} · 제외 월 {projection.excluded_periods.join(', ') || '없음'} · 누락 월 {projection.coverage.missing_periods.join(', ') || '없음'}</p>
-            {projection.missing_reasons.length > 0 ? <p className="mt-2 text-caption text-warn">산출 제한: {projection.missing_reasons.join(' · ')}</p> : null}
-            {projection.warnings.length > 0 ? <details className="mt-2 rounded-md border border-border bg-bg-inset p-3 text-caption text-warn">
-              <summary className="cursor-pointer font-medium">전망 확인 사항 {projection.warnings.length}건</summary>
-              <ul className="mt-2 list-inside list-disc">{projection.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
-            </details> : null}
-            {projection.limitations.length > 0 ? <p className="mt-2 text-caption text-text-muted">{projection.limitations.join(' · ')}</p> : null}
-            <Link to="/" className="mt-2 inline-block text-caption text-transfer hover:underline">월 결산에서 입금 일정과 정기 지급별 전망 근거 보기</Link>
-          </> : <EmptyState message="월간 전망 데이터가 없습니다" />}
-        </Card>
-
-        <Card title="월별 현금흐름" summary={`${cashflow.length}개월 · 수집 범위 미확인 월 표시`}
-          meta="달력상 마감 여부와 자료 범위는 별개입니다. 부분 자료와 월중 시작은 서버 표시를 따릅니다. 달 전체 범위도 수집 완전성을 뜻하지 않습니다." bodyClassName="p-0">
-          {(status.data?.data.periods ?? []).filter((month) => month.data_coverage === 'no_transactions_observed').map((month) => (
-            <p key={month.period} className="px-4 py-1 text-caption text-text-muted">{month.period} <MonthCoverageLabel month={month} /></p>
-          ))}
-          {cashflow.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="min-w-full border-collapse text-label">
-                <thead className="bg-bg-inset">
-                  <tr>{['달', '수입', '총지급', '대출 원리금', '조정 가능 지출', '잔여'].map((h) => <th key={h} className="px-4 py-2 text-left text-micro font-medium text-text-muted">{h}</th>)}</tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle">
-                  {cashflow.map((item) => (
-                    <tr key={item.period}>
-                      <td className="tnum px-4 py-2 font-semibold text-text-primary">
-                        {item.period}
-                        <MonthCoverageLabel month={status.data?.data.periods.find((month) => month.period === item.period)} />
-                        {item.month_status === 'in_progress' ? <Badge variant="warn" className="ml-1.5">부분 기록</Badge> : null}
-                      </td>
-                      <td className="tnum px-4 py-2 text-text-secondary">{money(item.income_total)}</td>
-                      <td className="tnum px-4 py-2 text-text-secondary">{money(item.total_outflow)}</td>
-                      <td className="tnum px-4 py-2 text-text-muted">{money(item.committed_loan_total)}</td>
-                      <td className="tnum px-4 py-2 text-text-muted">{money(item.adjustable_spend)}</td>
-                      <td className="tnum px-4 py-2 text-text-secondary">{money(item.residual)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <EmptyState className="py-8" message="canonical 데이터가 없습니다" />}
-        </Card>
-
-        <Card title="분류와 비교 자료" meta="거래 분류와 카테고리를 유지한 거래처 비교는 각 화면에서 확인합니다.">
-          <p className="text-caption text-text-muted">조정 가능성 미정 {status.data?.data.classification.adjustability_undecided_transaction_count ?? 0}건</p>
-          <div className="mt-2 flex flex-wrap gap-3 text-caption text-transfer">
-            <Link to="/cleanup/inbox" className="hover:underline">분류 작업대</Link>
-            <Link to="/analysis" className="hover:underline">지출 변화와 거래처 비교</Link>
-            <Link to="/commitments" className="hover:underline">정기 지급과 약정</Link>
-          </div>
-        </Card>
-
-        <Card title="Canonical view reference" summary={`${views.length}개 view`} bodyClassName="p-0">
-          <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse text-label">
-              <thead className="bg-bg-inset">
-                <tr>{['View', 'Label', 'Columns', 'AI'].map((h) => <th key={h} className="px-4 py-2 text-left text-micro font-medium text-text-muted">{h}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle">
-                {orderedViews.map((view) => (
-                  <tr key={view.name}>
-                    <td className="whitespace-nowrap px-4 py-2 font-mono text-micro text-text-primary">
-                      <span className="inline-flex items-center gap-1.5">
-                        {ADVISOR_VIEWS.includes(view.name) ? <Database className="h-3.5 w-3.5 text-accent" /> : <Table2 className="h-3.5 w-3.5 text-text-faint" />}
-                        {view.name}
-                      </span>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2 text-text-secondary">{VIEW_LABELS[view.name] ?? EM_DASH}</td>
-                    <td className="px-4 py-2 text-caption text-text-muted"><span className="line-clamp-2">{view.columns.map((c) => c.name).join(', ')}</span></td>
-                    <td className="whitespace-nowrap px-4 py-2 text-text-muted">{view.recommended_for_ai ? '권장' : '일반'}</td>
-                  </tr>
-                ))}
-                {orderedViews.length === 0 ? (
-                  <tr><td colSpan={4}><EmptyState className="py-6" message="스키마 view 정보가 없습니다" /></td></tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-
-        <Card title="Import parity 검증" summary="검증 증거 전용" meta={<>
-          업로드 시 <code className="font-mono">2.현금흐름현황</code> 벤치마크는 검증 증거로만 읽고 저장하지 않습니다.
-          불일치는 경고로 기록되며 업로드 성공을 막지 않습니다. 검증 결과는 가져오기 화면의 업로드 결과와 원본 파일을 대조해 확인하세요.
-        </>}><Link to="/records/import" className="text-caption text-transfer hover:underline">업로드 결과 보기</Link></Card>
-      </div>
+      <PageHeader title="데이터 사전" lead="이 장부를 밖에서 읽을 때 쓰는 값과 이름의 뜻입니다." />
+      {queries.some((query) => query.isLoading) ? <Panel className="p-5"><ListSkeleton rows={6} /></Panel>
+        : failed ? <Panel className="p-5"><ErrorState message={loadErrorMessage(failed.error)} onRetry={() => queries.forEach((query) => void query.refetch())} /></Panel>
+          : (
+            <PageBody>
+              <Values month={month} />
+              <ReferenceProjection projection={forecast.data?.data} />
+              <Months flow={months} periods={status.data?.data.periods ?? []} />
+              <Views views={schema.data?.views ?? []} />
+              <Columns tables={schema.data?.tables} />
+              <Section level={3} title="함께 보는 화면" description={`조정 가능성을 정하지 않은 거래가 ${undecided.toLocaleString('ko-KR')}건 있습니다. 정하지 않은 만큼 분류별 값도 불완전합니다.`}
+                help="엑셀의 현금흐름현황 표는 가져온 거래의 합계와 맞는지 비교할 때만 읽고 저장하지 않습니다. 맞지 않아도 가져오기는 계속됩니다. 가져온 결과와 원본 파일을 견주어 확인하세요.">
+                <div className="flex flex-wrap gap-2">
+                  {[['/cleanup/inbox', '지출 분류'], ['/analysis', '지출 분석'], ['/commitments', '약정'], ['/records/import', '가져온 결과']].map(([to, label]) => <Button key={to} asChild size="sm" variant="outline"><Link to={to}>{label}</Link></Button>)}
+                </div>
+              </Section>
+            </PageBody>
+          )}
     </>
   )
 }

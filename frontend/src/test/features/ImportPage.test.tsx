@@ -155,7 +155,7 @@ function chooseFileAndDate(container: HTMLElement) {
   if (!input) return
 
   fireEvent.change(input, { target: { files: [new File(['xlsx'], 'finance.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })] } })
-  fireEvent.change(screen.getByLabelText('스냅샷 기준일 (필수)'), { target: { value: '2026-06-10' } })
+  fireEvent.change(screen.getByLabelText('스냅샷 날짜 (필수)'), { target: { value: '2026-06-10' } })
 }
 
 describe('ImportPage', () => {
@@ -191,13 +191,14 @@ describe('ImportPage', () => {
     mocks.resetMutateAsync.mockResolvedValue({ scope: 'transactions_only', deleted: { transactions: 0, asset_snapshots: 0, investments: 0, loans: 0 }, upload_logs_retained: true })
   })
 
-  it('업로드 카드, 관측 범위, 이력을 렌더하고 위험한 작업은 닫힌 채 따로 둔다', () => {
+  it('가져오기 단계, 거래 범위, 가져온 기록을 렌더하고 위험한 작업은 닫힌 채 따로 둔다', () => {
     mocks.rollbackPoints.mockReturnValue([{ upload_id: 1, can_rollback: true, changed_tables: [] }])
     renderPage()
-    expect(screen.getByText('업로드')).toBeInTheDocument()
-    expect(screen.getByText(/관측 범위 2025-03-12 ~ 2026-06-10/)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: '가져오기 단계' })).toBeInTheDocument()
+    expect(screen.getByText('파일 고르기').closest('li')).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByText(/2025년 3월 12일부터 2026년 6월 10일까지/)).toBeInTheDocument()
     expect(screen.getByText('finance.xlsx')).toBeInTheDocument()
-    expect(screen.getByText('반영됨')).toBeInTheDocument()
+    expect(screen.getByText(/반영됨/)).toBeInTheDocument()
     // 평소 흐름(업로드·이력)에서는 되돌리기·초기화를 누를 수 없다
     expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '초기화 실행' })).not.toBeInTheDocument()
@@ -211,24 +212,26 @@ describe('ImportPage', () => {
     expect(within(danger).getByRole('button', { name: '위험한 작업 닫기' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('이력 표에는 되돌리기 버튼이 없다 (위험한 작업 칸에만 있다)', () => {
+  it('가져온 기록에는 되돌리기 버튼이 없다 (위험한 작업 칸에만 있다)', () => {
     mocks.rollbackPoints.mockReturnValue([{ upload_id: 1, can_rollback: true, changed_tables: [] }])
     renderPage()
-    const table = screen.getByRole('table')
-    expect(within(table).queryByRole('button')).not.toBeInTheDocument()
+    const list = screen.getByRole('list', { name: '가져온 기록' })
+    expect(within(list).queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('파일과 기준일로 미리보기를 만든 뒤 기본 선택된 안전 변경을 적용한다', async () => {
     const { container } = renderPage()
     chooseFileAndDate(container)
 
-    fireEvent.click(screen.getByRole('button', { name: '미리보기 생성' }))
+    fireEvent.click(screen.getByRole('button', { name: '바뀌는 내용 보기' }))
 
-    expect(await screen.findByText('미리보기 결과')).toBeInTheDocument()
-    expect(screen.getByText('안전 변경')).toBeInTheDocument()
-    expect(screen.getAllByText('검토 필요').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('heading', { name: '바뀌는 내용' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '바로 넣어도 되는 변경' })).toBeInTheDocument()
+    const review = screen.getByRole('region', { name: '보고 정할 변경' })
+    expect(within(review).getByRole('checkbox', { name: /바꿔 넣기/ })).not.toBeChecked()
+    expect(within(review).getByText('직접 고친 값은 그대로 둠: 메모')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '선택 1건 적용' }))
+    fireEvent.click(screen.getByRole('button', { name: '고른 1건 반영' }))
 
     await waitFor(() => {
       expect(mocks.applyMutateAsync).toHaveBeenCalledWith({
@@ -238,8 +241,9 @@ describe('ImportPage', () => {
       })
     })
     expect(
-      await screen.findByText('선택 1건 · 적용 1건 · 스냅샷 자산 2건 · 보험 1건 · 투자 3건 · 대출 4건'),
+      await screen.findByText('장부에 적은 변경 1건 · 스냅샷 자산 2건 · 보험 1건 · 투자 3건 · 대출 4건'),
     ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '분류하러 가기' })).toHaveAttribute('href', '/cleanup/inbox')
   })
 
   it('뱅샐 기간 파일명은 끝 날짜를 스냅샷 기준일로 자동 입력한다', async () => {
@@ -248,28 +252,30 @@ describe('ImportPage', () => {
     if (!input) throw new Error('file input missing')
 
     fireEvent.change(input, { target: { files: [new File(['xlsx'], '강민규님_2025-10-17~2026-10-17.xlsx')] } })
-    expect(screen.getByLabelText('스냅샷 기준일 (필수)')).toHaveValue('2026-10-17')
-    expect(screen.getByText('파일 이름의 마지막 날짜로 자동 입력됨')).toBeInTheDocument()
+    expect(screen.getByLabelText('스냅샷 날짜 (필수)')).toHaveValue('2026-10-17')
+    expect(screen.getByText('파일 이름의 마지막 날짜를 넣었습니다')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: '미리보기 생성' }))
+    fireEvent.click(screen.getByRole('button', { name: '바뀌는 내용 보기' }))
     await waitFor(() => {
       expect(mocks.previewMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ snapshotDate: '2026-10-17' }))
     })
 
-    fireEvent.change(screen.getByLabelText('스냅샷 기준일 (필수)'), { target: { value: '2026-10-16' } })
-    expect(screen.queryByText('파일 이름의 마지막 날짜로 자동 입력됨')).not.toBeInTheDocument()
+    // 미리보기에서 취소하면 같은 파일로 날짜 단계에 돌아온다
+    fireEvent.click(await screen.findByRole('button', { name: '취소' }))
+    fireEvent.change(screen.getByLabelText('스냅샷 날짜 (필수)'), { target: { value: '2026-10-16' } })
+    expect(screen.queryByText('파일 이름의 마지막 날짜를 넣었습니다')).not.toBeInTheDocument()
   })
 
   it('중복 후보와 모호한 항목은 수동 확인 상태로 잠근다', async () => {
     const { container } = renderPage()
     chooseFileAndDate(container)
 
-    fireEvent.click(screen.getByRole('button', { name: '미리보기 생성' }))
+    fireEvent.click(screen.getByRole('button', { name: '바뀌는 내용 보기' }))
 
-    const duplicateBadge = await screen.findByText('중복 후보')
-    const duplicateRow = duplicateBadge.closest('button')
-    expect(duplicateRow).toBeDisabled()
-    expect(within(duplicateRow as HTMLButtonElement).getByText('수동 확인')).toBeInTheDocument()
+    const duplicate = await screen.findByRole('checkbox', { name: /중복 의심/ })
+    expect(duplicate).toBeDisabled()
+    expect(duplicate).not.toBeChecked()
+    expect(screen.getByText('같은 거래가 여럿이라 여기서 넣을 수 없습니다.')).toBeInTheDocument()
   })
 
   it('되돌린 업로드의 상태를 표시한다', () => {
@@ -283,7 +289,7 @@ describe('ImportPage', () => {
     const { rerender } = renderPage()
     openDanger()
     expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument()
-    expect(screen.getByText('지금 되돌릴 수 있는 업로드가 없습니다.')).toBeInTheDocument()
+    expect(screen.getByText('지금 되돌릴 수 있는 가져오기가 없습니다.')).toBeInTheDocument()
     mocks.rollbackPoints.mockReturnValue([{ upload_id: 1, can_rollback: true, changed_tables: [] }])
     mocks.writeAccess.mockReturnValue(false)
     rerender(<MemoryRouter><ImportPage /><Toaster /></MemoryRouter>)
@@ -296,9 +302,9 @@ describe('ImportPage', () => {
     renderPage()
     openDanger()
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
-    const dialog = screen.getByRole('alertdialog', { name: '업로드 되돌리기' })
-    expect(within(dialog).getByText(/이 업로드 직전 상태로 장부를 되돌려요/)).toBeInTheDocument()
-    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구 입력'), { target: { value: '업로드 되돌리기' } })
+    const dialog = screen.getByRole('alertdialog', { name: '가져오기 되돌리기' })
+    expect(within(dialog).getByText(/이 파일을 반영하기 직전으로 장부를 되돌립니다/)).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구 입력'), { target: { value: '가져오기 되돌리기' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기 실행' }))
     await waitFor(() => expect(mocks.rollbackMutateAsync).toHaveBeenCalledWith({ uploadId: 1, acceptChanges: false }))
   })
@@ -308,12 +314,12 @@ describe('ImportPage', () => {
     renderPage()
     openDanger()
     fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
-    const first = screen.getByRole('alertdialog', { name: '업로드 되돌리기' })
-    fireEvent.change(within(first).getByPlaceholderText('확인 문구 입력'), { target: { value: '업로드 되돌리기' } })
+    const first = screen.getByRole('alertdialog', { name: '가져오기 되돌리기' })
+    fireEvent.change(within(first).getByPlaceholderText('확인 문구 입력'), { target: { value: '가져오기 되돌리기' } })
     fireEvent.click(within(first).getByRole('button', { name: '다음' }))
     expect(mocks.rollbackMutateAsync).not.toHaveBeenCalled()
     const second = screen.getByRole('alertdialog', { name: '이후 변경도 되돌리기' })
-    expect(within(second).getByText('반영 뒤에 바뀐 내용(거래, 대출)도 함께 사라져요')).toBeInTheDocument()
+    expect(within(second).getByText('반영한 뒤에 바뀐 내용(거래, 대출)도 함께 사라집니다')).toBeInTheDocument()
     expect(within(second).getByRole('button', { name: '되돌리기 실행' })).toBeDisabled()
     fireEvent.change(within(second).getByPlaceholderText('확인 문구 입력'), { target: { value: '이후 변경도 되돌리기' } })
     fireEvent.click(within(second).getByRole('button', { name: '되돌리기 실행' }))
@@ -326,8 +332,8 @@ describe('ImportPage', () => {
     fireEvent.click(screen.getByText('거래 + 스냅샷 초기화').closest('button')!)
     fireEvent.click(screen.getByRole('button', { name: '초기화 실행' }))
     const dialog = screen.getByRole('alertdialog')
-    expect(within(dialog).getByText(/자산·보험·투자·대출 스냅샷이 모두 삭제/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/소스 원본 관측, 계좌 연결 매핑, 소스 선택 설정도 함께 초기화/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/자산·보험·투자·대출 스냅샷을 모두 지웁니다/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/자산 수집 기록, 계좌 연결, 투자 자료 설정도 함께 지웁니다/)).toBeInTheDocument()
     // 확인 문구를 입력하기 전에는 실행되지 않는다
     expect(within(dialog).getByRole('button', { name: '초기화 실행' })).toBeDisabled()
     fireEvent.change(within(dialog).getByPlaceholderText('확인 문구 입력'), { target: { value: '거래 + 스냅샷 초기화' } })
