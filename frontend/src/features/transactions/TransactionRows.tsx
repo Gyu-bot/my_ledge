@@ -20,9 +20,9 @@ export function TransactionRows({ rows, caption }: { rows: TxRow[]; caption: str
   if (rows.length === 0) return <p className="text-text-muted">해당하는 거래가 없습니다.</p>
   return (
     <>
-      <ul aria-label={caption} className="divide-y divide-border-subtle rounded-md border border-border bg-bg-inset">
+      <ul aria-label={caption} className="divide-y divide-ui-border overflow-hidden rounded-lg border border-ui-border bg-card">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center gap-2 px-2.5 py-2">
+          <li key={row.id} className="flex items-center gap-2 px-3.5 py-2.5">
             <span className="tnum w-[4.5rem] shrink-0 text-micro text-text-muted">{row.date}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-label text-text-primary">{row.title}</span>

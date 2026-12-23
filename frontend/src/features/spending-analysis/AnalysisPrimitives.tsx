@@ -18,22 +18,10 @@ export function DataTable({ label, headers, rows, collapsed = false }: { label: 
     <TableHeader><TableRow>{headers.map((header) => <TableHead key={header}>{header}</TableHead>)}</TableRow></TableHeader>
     <TableBody>{rows.map(({ key, cells }) => <TableRow key={key}>{cells.map((cell, index) => <TableCell key={index}>{cell}</TableCell>)}</TableRow>)}</TableBody>
   </Table>
-  return collapsed ? <details className="mt-3 rounded-md border border-ui-border p-2">
-    <summary className="cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label} · 표로 보기</summary>
+  return collapsed ? <details>
+    <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label} · 표로 보기</summary>
     {table}
   </details> : table
-}
-
-export function TogglePair<T extends string>({ label, options, value, onChange, disabled }: {
-  label: string
-  options: readonly (readonly [T, string])[]
-  value: T
-  onChange: (value: T) => void
-  disabled?: boolean
-}) {
-  return <div role="group" aria-label={label} className="mb-3 flex flex-wrap gap-1.5">{options.map(([key, text]) =>
-    <Button key={key} size="sm" variant={key === value ? 'default' : 'outline'} aria-pressed={key === value} disabled={disabled && key !== value} onClick={() => onChange(key)}>{text}</Button>
-  )}</div>
 }
 
 export function SignedBars({ items, className, polarity = 'spend' }: { items: { id: string; name: string; amount: number; color?: string; signed?: boolean }[]; className?: string; polarity?: 'spend' | 'cashflow' }) {

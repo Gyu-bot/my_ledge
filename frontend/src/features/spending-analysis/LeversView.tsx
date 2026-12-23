@@ -1,68 +1,117 @@
-import { TitledCard } from '../../components/ui/card'
-import { useReadSpendCube } from '../../hooks/useMetrics'
+import { Badge } from '../../ds/Badge'
+import { CELL_CLASS, type CellTone } from '../../ds/cells'
+import { categoryIcon } from '../../ds/categoryIcon'
+import { CellTips, ItemTitle, Panel, Section } from '../../ds/layout'
+import { useMonthlyFlow, useReadSpendCube } from '../../hooks/useMetrics'
 import { useRecurringCommitments } from '../../hooks/useNature'
+import { cn } from '../../lib/utils'
 import { SpendingReferenceCard } from '../analysis/SpendingReferenceCard'
-import { lastMonths } from '../analysis/periods'
+import { formatPeriodKo, lastMonths } from '../analysis/periods'
 import { recurringCommitmentName } from '../classification/membership'
-import { DataTable, QueryMessage, SignedBars } from './AnalysisPrimitives'
+import { QueryMessage, SignedBars } from './AnalysisPrimitives'
+import { NewPurchaseCard } from './NewPurchaseCard'
 import { cubeParams, percent, won, type AnalysisBasis } from './analysisModel'
 
-const buckets = [
-  { id: 'protected', name: '보호', color: 'var(--ds-flow-protected)' },
-  { id: 'recurring', name: '조정 가능 정기', color: 'var(--ds-flow-adjustable-recurring)' },
-  { id: 'ad-hoc', name: '조정 가능 수시', color: 'var(--ds-flow-adjustable)' },
-  { id: 'undecided', name: '미정', color: 'var(--ds-flow-undecided)' },
+const BUCKETS = [
+  { id: 'protected', name: '보호', color: 'var(--ds-chart-1)', note: '대출·할부와 줄이지 않기로 정한 지출' },
+  { id: 'recurring', name: '조정 가능 · 정기', color: 'var(--ds-flow-adjustable)', note: '줄일 수 있다고 정한 구독과 정기 지급' },
+  { id: 'ad-hoc', name: '조정 가능 · 그때그때', color: 'var(--ds-flow-adjustable-recurring)', note: '줄일 수 있다고 정한 그 밖의 지출' },
+  { id: 'undecided', name: '미정', color: 'var(--ds-flow-undecided)', note: '아직 정하지 않은 지출' },
 ] as const
+const CYCLE: Record<string, string> = { monthly: '매월', yearly: '매년', n_times: '횟수 약정' }
+const RECURRING_GRID = 'md:grid-cols-[minmax(0,1.2fr)_minmax(180px,1fr)_112px]'
 
-export function LeversView({ basis, observed }: { basis: AnalysisBasis; observed: boolean }) {
-  const windowStart = lastMonths(basis.period, 12)[0]
+function Split({ basis, observed }: { basis: AnalysisBasis; observed: boolean }) {
   const split = useReadSpendCube({ ...cubeParams(basis), group_by: ['adjustability', 'commitment_kind'], limit: 100 })
-  const annual = useReadSpendCube({
-    ...cubeParams(basis), start_period: windowStart, group_by: ['recurring_commitment_id'], commitment_kind: 'recurring', limit: 2000,
-  })
-  const commitments = useRecurringCommitments()
-  const registered = commitments.data?.items.filter((item) => item.adjustability === 'adjustable') ?? []
-  const annualItems = new Map(annual.data?.data.rows.map((row) => [row.recurring_commitment_id, row]))
-  const totals = new Map<typeof buckets[number]['id'], number>()
+  const totals = new Map<typeof BUCKETS[number]['id'], number>()
   for (const row of split.data?.data.rows ?? []) {
     const id = row.adjustability === 'protected' ? 'protected' : row.adjustability === 'adjustable' ? (row.commitment_kind === 'recurring' ? 'recurring' : 'ad-hoc') : 'undecided'
     totals.set(id, (totals.get(id) ?? 0) + row.amount)
   }
-  const parts = buckets.map((bucket) => ({ ...bucket, amount: totals.get(bucket.id) ?? 0 }))
+  const parts = BUCKETS.map((bucket) => ({ ...bucket, amount: totals.get(bucket.id) ?? 0 }))
   const total = split.data?.data.total_amount ?? 0
   const hasRefund = parts.some((part) => part.amount < 0)
   const reconciled = !split.data?.data.truncated && parts.reduce((sum, part) => sum + part.amount, 0) === total
-  return <div className="grid min-w-0 gap-4">
-    <TitledCard title="지출을 줄일 수 있는 범위" description="선택한 범위의 결제에서 환불을 뺀 뒤, 지급 형태와 조정 가능성으로 나눕니다.">
+  const adjustable = (totals.get('recurring') ?? 0) + (totals.get('ad-hoc') ?? 0)
+  const ready = split.data != null && observed && reconciled
+  const share = !hasRefund && total > 0 ? percent(adjustable / total) : null
+  return <Section title={ready ? `${formatPeriodKo(basis.period)}, 줄일 수 있는 돈은 ${won(adjustable)}` : `${formatPeriodKo(basis.period)}, 줄일 수 있는 돈`}
+    description={ready ? `나간 돈 ${won(total)}${share ? `의 ${share}입니다` : ' 가운데입니다'}. 직접 정한 값으로만 나눴습니다.` : '직접 정한 값으로만 나눕니다.'}
+    help="결제에서 환불을 뺀 뒤, 직접 정한 조정 가능성과 정기 지급 여부로 나눕니다.">
+    <Panel className="grid gap-5 p-4 md:p-5">
       <QueryMessage loading={split.isLoading} error={split.error} retry={() => void split.refetch()} />
-      {split.data && (!observed ? <p className="text-sm text-muted-foreground">자료 없음</p> : !reconciled ? (
-        <p role="status" className="text-sm text-warn">내역이 일부만 반환되어 분할을 표시하지 않습니다.</p>
+      {split.data && (!observed ? <p className="text-label text-muted-foreground">자료 없음</p> : !reconciled ? (
+        <p role="status" className="text-label text-warn">내역이 일부만 와서 나눈 값을 표시하지 않습니다.</p>
       ) : hasRefund ? <>
-        <p className="mb-2 text-sm text-warn">순환급이 있는 구간은 비중 대신 부호 있는 금액으로 표시합니다.</p>
+        <p className="text-label text-warn">돌려받은 돈이 더 많은 구간이 있어 비중 대신 부호 있는 금액으로 표시합니다.</p>
         <SignedBars items={parts.map((part) => ({ ...part, signed: true }))} />
       </> : <>
-        <div className="mb-3 flex h-4 overflow-hidden rounded-sm bg-muted" aria-hidden="true">
-          {parts.map((part) => <div key={part.id} className="h-full" style={{ width: total > 0 ? `${part.amount / total * 100}%` : 0, background: part.color }} />)}
+        <div aria-hidden="true" className="flex h-8 gap-0.5 overflow-hidden rounded-md bg-muted">
+          {total > 0 && parts.map((part) => part.amount > 0 && <i key={part.id} className="h-full rounded-[3px]" style={{ width: `${part.amount / total * 100}%`, background: part.color }} />)}
         </div>
-        <DataTable label="조정 가능성 합계" headers={['구간', '순액', '비중']} rows={parts.map((part) => ({ key: part.id, cells: [
-          <span className="inline-flex items-center gap-1.5"><span className="size-2 shrink-0 rounded-sm" style={{ backgroundColor: part.color }} aria-hidden="true" />{part.name}</span>,
-          won(part.amount), percent(total > 0 ? part.amount / total : null),
-        ] }))} />
+        <dl aria-label="조정 가능성 합계" className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+          {parts.map((part) => <div key={part.id} className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-label"><i aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: part.color }} />{part.name}</dt>
+            <dd className="tnum text-title font-medium">{won(part.amount)}</dd>
+            <dd className="tnum text-caption text-muted-foreground">{percent(total > 0 ? part.amount / total : null)} · {part.note}</dd>
+          </div>)}
+        </dl>
       </>)}
-    </TitledCard>
-    <TitledCard title="조정 가능으로 등록한 정기 지급 · 구독" summary={`${windowStart} ~ ${basis.period}`} description="등록 약정에 실제로 귀속된 12개월 관측 순액입니다. 월 예상액을 곱한 값이 아닙니다.">
-      <QueryMessage loading={annual.isLoading || commitments.isLoading} error={annual.error ?? commitments.error} retry={() => { void annual.refetch(); void commitments.refetch() }} />
-      {annual.data?.data.truncated && <p role="note" className="text-sm text-warn">서버가 반환하지 않은 묶음은 금액을 표시하지 않습니다.</p>}
-      {annual.data && commitments.data && (registered.length > 0 ? <DataTable label="정기 지급 12개월 관측 합계" headers={['등록 묶음', '주기', '12개월 관측 합계']} rows={registered
-        .slice().sort((a, b) => (annualItems.get(b.id)?.amount ?? -Infinity) - (annualItems.get(a.id)?.amount ?? -Infinity))
-        .map((item) => ({
-          key: String(item.id), cells: [
-            recurringCommitmentName(item),
-            item.cycle === 'monthly' ? '매월' : item.cycle === 'yearly' ? '매년' : item.cycle === 'n_times' ? '횟수 약정' : '미정',
-            annualItems.has(item.id) ? won(annualItems.get(item.id)?.amount) : annual.data?.data.truncated ? '표시 범위 밖' : '관측 없음',
-          ],
-        }))} /> : <p className="text-sm text-muted-foreground">조정 가능으로 등록한 정기 지급이 없습니다.</p>)}
-    </TitledCard>
+    </Panel>
+  </Section>
+}
+
+function AdjustableRecurring({ basis, observed }: { basis: AnalysisBasis; observed: Set<string> }) {
+  const months = lastMonths(basis.period, 12)
+  const annual = useReadSpendCube({
+    ...cubeParams(basis), start_period: months[0], group_by: ['period', 'recurring_commitment_id'], commitment_kind: 'recurring', limit: 2000,
+  })
+  const commitments = useRecurringCommitments()
+  const registered = commitments.data?.items.filter((item) => item.adjustability === 'adjustable') ?? []
+  const byItem = new Map<number, Map<string, number>>()
+  for (const row of annual.data?.data.rows ?? []) {
+    if (row.recurring_commitment_id == null || row.period == null) continue
+    const cells = byItem.get(row.recurring_commitment_id) ?? new Map<string, number>()
+    cells.set(row.period, row.amount)
+    byItem.set(row.recurring_commitment_id, cells)
+  }
+  const truncated = annual.data?.data.truncated === true
+  const totalOf = (id: number) => truncated || !byItem.has(id) ? null : [...(byItem.get(id)?.values() ?? [])].reduce((sum, value) => sum + value, 0)
+  const items = registered.map((item) => ({ item, cells: byItem.get(item.id), total: totalOf(item.id) })).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity))
+  return <Section title="조정 가능한 정기 지급" className="content-start" description={`${formatPeriodKo(months[0])}부터 12개월에 실제로 나간 합계입니다.`} help="등록한 정기 지급에 실제로 연결된 거래의 순액입니다. 월 예상액에 12를 곱한 값이 아닙니다.">
+    <QueryMessage loading={annual.isLoading || commitments.isLoading} error={annual.error ?? commitments.error} retry={() => { void annual.refetch(); void commitments.refetch() }} />
+    {truncated && <p role="note" className="text-label text-warn">서버가 일부만 돌려주어 12개월 합계를 표시하지 않습니다.</p>}
+    {annual.data && commitments.data && (items.length > 0 ? <Panel><ul aria-label="정기 지급 12개월 관측 합계">
+      {items.map(({ item, cells, total }) => {
+        const name = recurringCommitmentName(item)
+        const seen = months.filter((month) => (cells?.get(month) ?? 0) !== 0)
+        return <li key={item.id} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 border-t border-ui-border px-4 py-3 first:border-t-0', RECURRING_GRID)}>
+          <ItemTitle icon={categoryIcon(`${item.category_major ?? ''} ${name}`)} title={name} sub={<Badge variant="neutral">{(item.cycle && CYCLE[item.cycle]) ?? '주기 미정'}</Badge>} />
+          <CellTips className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
+            <div role="img" aria-label={truncated ? `${name} 12개월 기록 일부만 표시` : `${name} 12개월 중 ${seen.length}개월에 나감`} className="grid grid-cols-12 gap-[3px]">
+              {months.map((month) => {
+                const amount = cells?.get(month) ?? 0
+                const tone: CellTone = amount !== 0 ? 'on' : observed.has(month) && !truncated ? 'empty' : 'missing'
+                return <i key={month} data-tip={`${formatPeriodKo(month)} · ${amount !== 0 ? won(amount) : tone === 'missing' ? '자료 없음' : '지출 없음'}`} className={cn('h-4 rounded-[3px]', CELL_CLASS[tone])} />
+              })}
+            </div>
+          </CellTips>
+          <p className="tnum col-start-2 row-start-1 text-right text-label font-semibold md:col-start-auto md:row-start-auto">{total != null ? won(total) : truncated ? '표시 안 함' : '기록 없음'}</p>
+        </li>
+      })}
+    </ul></Panel> : <Panel className="p-5 text-label text-muted-foreground">조정 가능으로 등록한 정기 지급이 없습니다.</Panel>)}
+  </Section>
+}
+
+export function LeversView({ basis, observed }: { basis: AnalysisBasis; observed: Set<string> }) {
+  const flow = useMonthlyFlow({ start_period: basis.period, end_period: basis.period })
+  const month = flow.data?.items.find((item) => item.period === basis.period) ?? null
+  return <>
+    <Split basis={basis} observed={observed.has(basis.period)} />
+    <div className="grid min-w-0 gap-7 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4 [&>*]:min-w-0">
+      <AdjustableRecurring basis={basis} observed={observed} />
+      {flow.isLoading || flow.error ? <Section title="할부를 빼고 보면"><QueryMessage loading={flow.isLoading} error={flow.error} retry={() => void flow.refetch()} /></Section> : <NewPurchaseCard key={basis.period} month={month} />}
+    </div>
     <SpendingReferenceCard period={basis.period} />
-  </div>
+  </>
 }
