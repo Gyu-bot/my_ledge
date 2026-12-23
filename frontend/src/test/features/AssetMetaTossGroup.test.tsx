@@ -66,26 +66,26 @@ describe('자산 메타의 토스증권 묶음', () => {
     }
     await setup()
     expect(screen.getByText(/오래된 평가값/)).toBeVisible()
-    expect(screen.getByText('2종목 · ₩1,400')).not.toBeVisible()
-    fireEvent.click(screen.getByText('현재 보유 1종목 · ₩120,000'))
+    expect(screen.getByText('2종목 · 1,400원')).not.toBeVisible()
+    fireEvent.click(screen.getByText('현재 보유 1종목 · 120,000원'))
     expect(screen.getByText('테스트 주식')).toBeVisible()
     expect(screen.getByText('다른 자산')).toBeVisible()
     fireEvent.click(screen.getByText(/토스증권 · 뱅샐 기록 설정/))
     expect(button('일괄 편집')).toBeEnabled()
-    expect(screen.getByText('2종목 · ₩1,400')).toBeVisible()
+    expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
   })
 
   it('토스 계좌 연결을 확인할 수 없으면 대체 사유와 뱅샐 묶음을 유지한다', async () => {
     state.selected = selectedInvestments
     await setup()
     expect(screen.getByText(/선택한 소스의 정상 수집 결과가 없어/)).toBeVisible()
-    expect(screen.getByText('2종목 · ₩1,400')).toBeVisible()
+    expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
     expect(screen.queryByText(/현재 보유/)).toBeNull()
   })
 
   it('서버가 지정한 종목만 접어 합계와 혼합 상태를 표시하고 종목별 편집을 유지한다', async () => {
     const { fetchMock } = await setup()
-    expect(screen.getByText('2종목 · ₩1,400')).toBeVisible()
+    expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
     expect(screen.getByText('유동성 혼합 · 현금성 혼합')).toBeVisible()
     expect(screen.getByText('유동성 미지정 1종목')).toBeVisible()
     expect(screen.getByText('3개 자산 · 유동성 미지정 2개 · 현금성 판단 보류 2개')).toBeVisible()

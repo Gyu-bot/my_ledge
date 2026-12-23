@@ -115,9 +115,9 @@ function adjustabilityText(item: CommitmentItem): string {
 }
 
 function editLink(item: CommitmentItem): { to: string; label: string } {
-  if (item.kind === 'loan') return { to: '/data/loans', label: '대출 화면에서 열기' }
-  if (item.kind === 'installment') return { to: '/data/installments', label: '할부 화면에서 열기' }
-  return { to: `/data/nature?tab=recurring${item.source_id != null ? `&edit=${item.source_id}` : ''}`, label: item.needs_attribute_confirmation ? '주기·금액 확인하기' : '정기 지급 고치기' }
+  if (item.kind === 'loan') return { to: '/cleanup/loans', label: '대출 화면에서 열기' }
+  if (item.kind === 'installment') return { to: '/cleanup/installments', label: '할부 화면에서 열기' }
+  return { to: `/cleanup/recurring${item.source_id != null ? `?edit=${item.source_id}` : ''}`, label: item.needs_attribute_confirmation ? '주기·금액 확인하기' : '정기 지급 고치기' }
 }
 
 function ObservationBlock({ item }: { item: CommitmentItem }) {
@@ -159,7 +159,7 @@ function ObservationBlock({ item }: { item: CommitmentItem }) {
             <div className="mt-1.5 space-y-1.5">
               <TransactionIdRows ids={ids} caption={`${item.name} ${unlinked ? '연결 미확인' : '연결된'} 거래`} />
               {unlinked ? (
-                <Link to="/data/installments?linked=unlinked" className="text-caption text-transfer hover:underline">할부 화면에서 연결</Link>
+                <Link to="/cleanup/installments?linked=unlinked" className="text-caption text-transfer hover:underline">할부 화면에서 연결</Link>
               ) : null}
             </div>
           ) : null}
@@ -378,7 +378,7 @@ export function CommitmentsPage() {
           <EmptyState
             message="기록된 약정이 없습니다. 대출과 할부는 가져온 자료와 할부 화면에서, 정기 지급은 작업대에서 직접 등록합니다."
             actionLabel="정기 지급 등록하러 가기"
-            actionTo="/data/nature?tab=recurring"
+            actionTo="/cleanup/recurring"
           />
         </TitledCard>
       ) : (
@@ -408,7 +408,7 @@ export function CommitmentsPage() {
                 ))}
               </ul>
               {commitments.data.status_reasons.some((reason) => reason.code === 'commitment_attributes_missing') ? (
-                <Link to="/data/nature?tab=recurring" className="mt-1 inline-flex items-center gap-0.5 font-medium hover:underline">
+                <Link to="/cleanup/recurring" className="mt-1 inline-flex items-center gap-0.5 font-medium hover:underline">
                   정기 지급의 주기·조정 가능성 정하러 가기
                   <ArrowRight className="h-3 w-3" />
                 </Link>
@@ -419,7 +419,7 @@ export function CommitmentsPage() {
           {data.pending_confirmation_count > 0 ? (
             <p className="rounded-md border border-ui-border bg-muted px-3 py-2 text-caption text-text-secondary">
               예전 분류에서 옮긴 정기 지급 {data.pending_confirmation_count}개의 주기·금액 확인이 필요합니다. 끝난 약정도 포함합니다.
-              {' '}<Link to="/data/nature?tab=recurring&confirmation=pending" className="text-transfer hover:underline">확인할 정기 지급 열기</Link>
+              {' '}<Link to="/cleanup/recurring?confirmation=pending" className="text-transfer hover:underline">확인할 정기 지급 열기</Link>
             </p>
           ) : null}
           <TitledCard

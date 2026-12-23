@@ -145,7 +145,7 @@ export function ImportPage() {
 
   return (
     <>
-      <PageHeader title="작업대 · 가져오기" meta={<span>업로드 · 이력</span>} />
+      <PageHeader title="가져오기" meta={<span>업로드 · 이력</span>} />
 
       <div className="flex flex-col gap-4">
         <Card title="업로드" meta="BankSalad 엑셀 (.xlsx, 최대 20MB)">

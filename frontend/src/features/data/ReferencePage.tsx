@@ -56,16 +56,16 @@ export function ReferencePage() {
   ]
 
   if (flow.isLoading || status.isLoading || forecast.isLoading || schema.isLoading) {
-    return (<><PageHeader title="작업대 · 데이터 사전" /><ListSkeleton rows={6} /></>)
+    return (<><PageHeader title="데이터 사전" /><ListSkeleton rows={6} /></>)
   }
   if (flow.isError || status.isError || forecast.isError || schema.isError) {
-    return (<><PageHeader title="작업대 · 데이터 사전" /><ErrorState onRetry={() => { void flow.refetch(); void status.refetch(); void forecast.refetch(); void schema.refetch() }} /></>)
+    return (<><PageHeader title="데이터 사전" /><ErrorState onRetry={() => { void flow.refetch(); void status.refetch(); void forecast.refetch(); void schema.refetch() }} /></>)
   }
 
   return (
     <>
       <PageHeader
-        title="작업대 · 데이터 사전"
+        title="데이터 사전"
         meta={coverage ? <span className="tnum">관측 {coverage.first_transaction_date ?? '—'} ~ {coverage.transaction_as_of ?? '—'}</span> : undefined}
       />
 
@@ -137,7 +137,7 @@ export function ReferencePage() {
         <Card title="분류와 비교 자료" meta="거래 분류와 카테고리를 유지한 거래처 비교는 각 화면에서 확인합니다.">
           <p className="text-caption text-text-muted">조정 가능성 미정 {status.data?.data.classification.adjustability_undecided_transaction_count ?? 0}건</p>
           <div className="mt-2 flex flex-wrap gap-3 text-caption text-transfer">
-            <Link to="/data/inbox" className="hover:underline">분류 작업대</Link>
+            <Link to="/cleanup/inbox" className="hover:underline">분류 작업대</Link>
             <Link to="/analysis" className="hover:underline">지출 변화와 거래처 비교</Link>
             <Link to="/commitments" className="hover:underline">정기 지급과 약정</Link>
           </div>
@@ -174,7 +174,7 @@ export function ReferencePage() {
         <Card title="Import parity 검증" summary="검증 증거 전용" meta={<>
           업로드 시 <code className="font-mono">2.현금흐름현황</code> 벤치마크는 검증 증거로만 읽고 저장하지 않습니다.
           불일치는 경고로 기록되며 업로드 성공을 막지 않습니다. 검증 결과는 가져오기 화면의 업로드 결과와 원본 파일을 대조해 확인하세요.
-        </>}><Link to="/data/import" className="text-caption text-transfer hover:underline">업로드 결과 보기</Link></Card>
+        </>}><Link to="/records/import" className="text-caption text-transfer hover:underline">업로드 결과 보기</Link></Card>
       </div>
     </>
   )

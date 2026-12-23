@@ -5,8 +5,8 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md'
 
 const VARIANT_CLS: Record<Variant, string> = {
-  primary: 'border-accent-border bg-accent-bg text-accent hover:border-accent',
-  secondary: 'border-border text-text-secondary hover:border-border-strong',
+  primary: 'border-foreground bg-foreground text-background hover:opacity-90',
+  secondary: 'border-border bg-bg-surface text-text-primary hover:bg-bg-hover',
   ghost: 'border-transparent text-text-muted hover:text-text-secondary',
   danger: 'border-expense-border bg-expense-bg text-expense hover:border-expense',
 }

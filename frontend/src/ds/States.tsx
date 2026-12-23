@@ -19,7 +19,7 @@ export function EmptyState({ message, actionLabel, actionTo, className, children
       {actionLabel && actionTo ? (
         <Link
           to={actionTo}
-          className="rounded-md border border-accent-border bg-accent-bg px-3 py-1.5 text-caption font-medium text-accent transition-colors duration-fast hover:border-accent"
+          className="rounded-md border border-border bg-bg-surface px-3 py-1.5 text-label font-medium text-text-primary transition-colors duration-fast hover:bg-bg-hover"
         >
           {actionLabel}
         </Link>

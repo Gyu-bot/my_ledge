@@ -201,8 +201,8 @@ describe('NetWorthPage (재무상태)', () => {
   it('KPI: 순자산/총자산(음수 자산 제외 ⓘ)/총부채/현금성 — 현금성은 비상금 응답에서', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: '자산·부채' })).toBeInTheDocument()
-    expect(screen.getAllByText('₩4.21억').length).toBeGreaterThan(0)
-    expect(screen.getByText('₩6.84억')).toBeInTheDocument()
+    expect(screen.getAllByText('4억 2,100만원').length).toBeGreaterThan(0)
+    expect(screen.getByText('6억 8,400만원')).toBeInTheDocument()
     expect(screen.getByLabelText('총자산 계산 기준 근거 보기')).toBeInTheDocument()
     expect(screen.getByText('월 보호 지급의 2.50개월분')).toBeInTheDocument()
   })
@@ -214,7 +214,7 @@ describe('NetWorthPage (재무상태)', () => {
     const trend = screen.getByRole('heading', { name: '스냅샷 순자산 추이' }).closest('section')!
     expect(trend.querySelector('.recharts-surface')).not.toBeNull()
     fireEvent.click(within(trend).getByText('스냅샷별 순자산 금액 보기'))
-    expect(within(trend).getByRole('table', { name: '스냅샷 순자산 추이' })).toHaveTextContent('2026-05-01₩394,000,000')
+    expect(within(trend).getByRole('table', { name: '스냅샷 순자산 추이' })).toHaveTextContent('2026-05-01394,000,000원')
     expect(trend.compareDocumentPosition(screen.getByRole('heading', { name: '순자산 대조' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -278,9 +278,9 @@ describe('NetWorthPage (재무상태)', () => {
     try {
       renderPage()
       const kpis = screen.getByLabelText('자산·부채 핵심 지표')
-      const value = within(kpis).getByText('-₩30만')
+      const value = within(kpis).getByText('-30만원')
       expect(value.closest('section')).toHaveClass('border-t-expense')
-      expect(within(kpis).getByText('대비 +₩650만')).toBeVisible()
+      expect(within(kpis).getByText('대비 +650만원')).toBeVisible()
       expect(within(kpis).queryByText(/95.6%/)).not.toBeInTheDocument()
     } finally {
       state.negativeCompare = false
@@ -314,7 +314,7 @@ describe('NetWorthPage (재무상태)', () => {
   it('음수 제외 합계를 부호와 계산 기준으로 설명한다', () => {
     renderPage()
     fireEvent.click(screen.getByLabelText('총자산 계산 기준 근거 보기'))
-    expect(screen.getByText('-₩1,200,000')).toBeInTheDocument()
+    expect(screen.getByText('-1,200,000원')).toBeInTheDocument()
     expect(screen.getByText('0원 이상 자산 − 부채')).toBeInTheDocument()
   })
 
@@ -332,14 +332,14 @@ describe('NetWorthPage (재무상태)', () => {
     expect(state.pairs[state.pairs.length - 1]).toBeNull() // 기본값: 최근 두 스냅샷
     expect(within(screen.getByRole('group', { name: '대조 상태' })).getByText(/대조 완료/)).toBeInTheDocument()
     const eq = equation()
-    expect(within(eq).getByText('+₩3,500,000')).toBeInTheDocument()
-    expect(within(eq).getByText('+₩2,000,000')).toBeInTheDocument()
-    expect(within(eq).getByText('+₩600,000')).toBeInTheDocument()
-    expect(within(eq).getByText('+₩700,000')).toBeInTheDocument()
-    expect(within(eq).getByText('+₩200,000')).toBeInTheDocument()
+    expect(within(eq).getByText('+3,500,000원')).toBeInTheDocument()
+    expect(within(eq).getByText('+2,000,000원')).toBeInTheDocument()
+    expect(within(eq).getByText('+600,000원')).toBeInTheDocument()
+    expect(within(eq).getByText('+700,000원')).toBeInTheDocument()
+    expect(within(eq).getByText('+200,000원')).toBeInTheDocument()
     expectInfoTooltip(within(eq).getByRole('button', { name: '순자산 변동 대조식 설명' }), '네 항목을 더하면 순자산 변동과 같습니다.')
     expectInfoTooltip(within(eq).getByRole('button', { name: '투자 평가 변동 설명' }), '시세를 따로 조회하지 않고 스냅샷 값만 씁니다.')
-    expect(within(eq).getByText(/평가액 변화 \+₩1,700,000 − 투자 이체 \+₩1,000,000/)).toBeInTheDocument()
+    expect(within(eq).getByText(/평가액 변화 \+1,700,000원 − 투자 이체 \+1,000,000원/)).toBeInTheDocument()
     // 구간 규칙: 시작 스냅샷 다음 날부터 끝 스냅샷일까지
     expect(screen.getByText('2026년 6월 1일 ~ 2026년 6월 30일')).toBeInTheDocument()
     expectInfoTooltip(screen.getByRole('button', { name: '구간의 거래 설명' }), /시작 스냅샷일\(2026-05-31\)의 거래는 시작 잔액에 이미 들어 있어 빼고/)
@@ -352,8 +352,8 @@ describe('NetWorthPage (재무상태)', () => {
     expect(screen.getByText(/목적이 정해지지 않은 이체가 이체 금액의 9.1%입니다/)).toBeInTheDocument()
     expandReconciliation()
     const link = screen.getByRole('link', { name: '이체 목적 정하기' })
-    expect(link).toHaveAttribute('href', '/data/transfers?start=2026-06-01&end=2026-06-30&undecided=1&from=2026-05-31%7E2026-06-30')
-    expect(within(equation()).getByText('-₩100,000')).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', '/cleanup/transfers?start=2026-06-01&end=2026-06-30&undecided=1&from=2026-05-31%7E2026-06-30')
+    expect(within(equation()).getByText('-100,000원')).toBeInTheDocument()
   })
 
   it('거래가 구간을 덮지 않는 구간: 설명되지 않는 차이는 계산 보류이고 이유를 보인다', () => {
@@ -364,7 +364,7 @@ describe('NetWorthPage (재무상태)', () => {
     const eq = equation()
     expect(within(eq).getByText('계산 보류')).toBeInTheDocument()
     expect(within(eq).getByText(/거래 기록이 구간을 덮지 않아 계산하지 않았습니다/)).toBeInTheDocument()
-    expect(within(eq).getByText('+₩2,000,000')).toBeInTheDocument() // 잔여는 부분 근거로 보인다
+    expect(within(eq).getByText('+2,000,000원')).toBeInTheDocument() // 잔여는 부분 근거로 보인다
     expect(within(eq).queryByText(/네 항목을 더하면/)).not.toBeInTheDocument()
   })
 
@@ -391,10 +391,10 @@ describe('NetWorthPage (재무상태)', () => {
     expect(within(eq).getAllByText('계산 보류')).toHaveLength(2)
     expect(within(eq).getByText(/투자 스냅샷에 값이 비어 있는 항목/)).toBeInTheDocument()
     expect(within(eq).getByText(/대출 잔액 또는 투자 평가액이 누락되어/)).toBeInTheDocument()
-    expect(within(eq).getByText('+₩600,000')).toBeInTheDocument()
+    expect(within(eq).getByText('+600,000원')).toBeInTheDocument()
     const table = screen.getByRole('table', { name: '스냅샷 종류별 날짜와 값' })
-    expect(within(table).getByText(/확인된 값 합계 ₩0/)).toBeInTheDocument()
-    expect(within(table).getByText('₩20,000,000')).toBeInTheDocument()
+    expect(within(table).getByText(/확인된 값 합계 0원/)).toBeInTheDocument()
+    expect(within(table).getByText('20,000,000원')).toBeInTheDocument()
   })
 
   it('스냅샷 쌍이 없으면 그 상태와 이유만 보인다', () => {
@@ -445,7 +445,7 @@ describe('NetWorthPage (재무상태)', () => {
     expandReconciliation()
     fireEvent.click(screen.getByRole('button', { name: '잔여 (수입 − 총지급) 근거와 거래 열기' }))
     const panel = screen.getByRole('region', { name: '잔여 근거' })
-    expect(within(panel).getByText('₩5,000,000 − ₩3,000,000 = +₩2,000,000')).toBeInTheDocument()
+    expect(within(panel).getByText('5,000,000원 − 3,000,000원 = +2,000,000원')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: /수입 내역 열기/ }))
     const income = screen.getByRole('region', { name: '수입 근거' })
     expect(within(income).getByText('가상회사')).toBeInTheDocument()
@@ -481,7 +481,7 @@ describe('NetWorthPage (재무상태)', () => {
     renderPage()
     expect(screen.getByText(/조정 가능성이 미정인 지출 거래가 2건 있습니다/)).toBeInTheDocument()
     const card = screen.getByRole('heading', { name: '비상금 개월 수' }).closest('section')!
-    expect(within(card).getByRole('link', { name: '분류하러 가기' })).toHaveAttribute('href', '/data/inbox')
+    expect(within(card).getByRole('link', { name: '분류하러 가기' })).toHaveAttribute('href', '/cleanup/inbox')
   })
 
   it('비상금 기준 기간이 없으면 계산 보류와 이유', () => {

@@ -1,23 +1,26 @@
 /** @type {import('tailwindcss').Config} */
-// Ledger DS theme — docs/frontend-remake/04-design-system.md
+// Ledger DS theme — docs/frontend-design-tokens.md
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
+    // md = 아이콘만 있는 사이드바, xl = 이름이 있는 사이드바. 그 아래는 상단 메뉴.
+    screens: { sm: '560px', md: '711px', lg: '960px', xl: '1161px', '2xl': '1536px' },
     fontFamily: {
       sans: ['Pretendard Variable', 'Pretendard', '-apple-system', 'Segoe UI', 'system-ui', 'sans-serif'],
       mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
     },
     extend: {
       fontSize: {
-        // px 기준 타입 스케일 (html 16px). micro(11px) 미만 금지.
-        display: ['2rem', { lineHeight: '2.375rem', fontWeight: '700' }], // 32/38
-        kpi: ['1.5rem', { lineHeight: '1.875rem', fontWeight: '700' }], // 24/30
-        title: ['1.125rem', { lineHeight: '1.625rem', fontWeight: '600' }], // 18/26
+        // px 기준 타입 스케일 (html 16px). micro(12px) 미만 금지.
+        display: ['2rem', { lineHeight: '2.375rem', fontWeight: '500', letterSpacing: '-0.03em' }], // 32/38
+        page: ['1.75rem', { lineHeight: '2.25rem', fontWeight: '500', letterSpacing: '-0.025em' }], // 28/36
+        kpi: ['1.4375rem', { lineHeight: '1.9375rem', fontWeight: '500', letterSpacing: '-0.02em' }], // 23/31
+        title: ['1.0625rem', { lineHeight: '1.5rem', fontWeight: '600', letterSpacing: '-0.01em' }], // 17/24
         section: ['0.9375rem', { lineHeight: '1.375rem', fontWeight: '600' }], // 15/22
         body: ['0.875rem', { lineHeight: '1.375rem' }], // 14/22
-        label: ['0.8125rem', { lineHeight: '1.125rem' }], // 13/18
-        caption: ['0.75rem', { lineHeight: '1rem' }], // 12/16
-        micro: ['0.6875rem', { lineHeight: '0.875rem' }], // 11/14
+        label: ['0.84375rem', { lineHeight: '1.1875rem' }], // 13.5/19
+        caption: ['0.78125rem', { lineHeight: '1.125rem' }], // 12.5/18
+        micro: ['0.75rem', { lineHeight: '1rem' }], // 12/16
       },
       colors: {
         'background': 'var(--background)',
@@ -45,6 +48,8 @@ export default {
           raised: 'var(--ds-bg-raised)',
           inset: 'var(--ds-bg-inset)',
           selected: 'var(--ds-bg-selected)',
+          side: 'var(--ds-bg-side)',
+          hover: 'var(--ds-bg-hover)',
         },
         border: {
           subtle: 'var(--ds-border-subtle)',
@@ -56,6 +61,10 @@ export default {
           secondary: 'var(--ds-text-secondary)',
           muted: 'var(--ds-text-muted)',
           faint: 'var(--ds-text-faint)',
+        },
+        cell: {
+          past: 'var(--ds-cell-past)',
+          rest: 'var(--ds-cell-rest)',
         },
         accent: {
           DEFAULT: 'var(--ds-accent-fg)',
@@ -91,14 +100,14 @@ export default {
       borderRadius: {
         ui: 'var(--radius)',
         sm: '6px',
-        md: '10px',
-        lg: '16px',
+        md: '8px',
+        lg: '12px',
       },
       boxShadow: {
-        raised: '0 4px 16px rgba(0, 0, 0, 0.24)',
+        raised: '0 12px 32px rgba(0, 0, 0, 0.14)',
       },
       maxWidth: {
-        content: '1280px',
+        content: '1180px',
       },
       ringColor: {
         DEFAULT: 'var(--ds-focus-ring)',

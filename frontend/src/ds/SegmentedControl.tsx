@@ -13,7 +13,7 @@ interface SegmentedControlProps<T extends string> {
   className?: string
 }
 
-/** 렌즈 탭·모드 전환용 세그먼트 — 04-design-system.md §4.3 */
+/** 렌즈 탭·모드 전환용 세그먼트 — docs/frontend-design-tokens.md */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -25,7 +25,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('inline-flex max-w-full gap-0.5 overflow-x-auto rounded-md border border-border bg-bg-inset p-0.5', className)}
+      className={cn('inline-flex max-w-full gap-0.5 overflow-x-auto no-scrollbar rounded-md bg-bg-inset p-0.5', className)}
     >
       {options.map((option) => {
         const active = option.value === value
@@ -37,8 +37,8 @@ export function SegmentedControl<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'shrink-0 rounded-sm px-3 py-1.5 text-caption font-medium transition-colors duration-fast',
-              active ? 'bg-bg-surface text-text-primary shadow-raised' : 'text-text-muted hover:text-text-secondary',
+              'shrink-0 whitespace-nowrap rounded-sm px-2.5 py-1 text-label transition-colors duration-fast',
+              active ? 'bg-bg-surface font-semibold text-text-primary' : 'text-text-muted hover:text-text-secondary',
             )}
           >
             {option.label}

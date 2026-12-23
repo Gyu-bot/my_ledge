@@ -27,10 +27,10 @@ beforeEach(() => {
   statusState = query(readDataStatusFixture())
 })
 
-describe('DataStatusPage — 작업대 · 자료 현황', () => {
+describe('DataStatusPage — 정리 · 자료 현황', () => {
   it('가져온 범위, 기준일, 종류별 스냅샷, 가져오기 기록을 보인다', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '작업대 · 자료 현황' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '자료 현황' })).toBeInTheDocument()
     expect(screen.getByText('2026년 8월 14일')).toBeInTheDocument()
     expect(screen.getByText('8개월')).toBeInTheDocument()
     expect(screen.getByText(/2026년 8월은 진행월\(부분 기록\)/)).toBeInTheDocument()
@@ -46,10 +46,10 @@ describe('DataStatusPage — 작업대 · 자료 현황', () => {
     renderPage()
     expect(screen.getByText(/거래가 0건인 달: 2026년 5월/)).toBeInTheDocument()
     expect(screen.getByText('거래 0건')).toBeInTheDocument()
-    expect(screen.getByText(/₩300,000 · 42건 · 총지급의 10.0%/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /분류 큐로/ })).toHaveAttribute('href', '/data/inbox')
-    expect(screen.getByRole('link', { name: /할부 화면으로/ })).toHaveAttribute('href', '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
-    expect(screen.getByRole('link', { name: /정기 지급으로/ })).toHaveAttribute('href', '/data/nature?tab=recurring')
+    expect(screen.getByText(/300,000원 · 42건 · 총지급의 10.0%/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /분류 큐로/ })).toHaveAttribute('href', '/cleanup/inbox')
+    expect(screen.getByRole('link', { name: /할부 화면으로/ })).toHaveAttribute('href', '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    expect(screen.getByRole('link', { name: /정기 지급으로/ })).toHaveAttribute('href', '/cleanup/recurring')
     // 남은 것이 없는 항목은 이동 링크가 없다
     expect(screen.queryByRole('link', { name: /거래 화면으로/ })).not.toBeInTheDocument()
     const table = screen.getByRole('table', { name: '달별 자료 상태' })

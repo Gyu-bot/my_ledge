@@ -503,7 +503,7 @@ function RulesCard({ merchants }: { merchants: string[] }) {
 // 화면
 // ---------------------------------------------------------------------------
 
-/** 작업대 · 이체 목적 정하기 (T061) — 이체를 금액 큰 순으로 보고, 사람이 목적을 정한다. 추정·추천하지 않는다. */
+/** 이체 목적 정하기 (T061) — 이체를 금액 큰 순으로 보고, 사람이 목적을 정한다. 추정·추천하지 않는다. */
 export function TransferPurposePage() {
   const hasWrite = useWriteAccess()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -541,7 +541,7 @@ export function TransferPurposePage() {
   return (
     <>
       <PageHeader
-        title="작업대 · 이체 목적"
+        title="이체 목적"
         meta={data ? <span className="tnum">목적 미정 {data.undecided_count}건 · 금액 기준 {sharePct(share)}</span> : null}
       />
       <div className="flex flex-col gap-4">

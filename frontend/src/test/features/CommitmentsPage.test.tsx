@@ -75,10 +75,10 @@ describe('CommitmentsPage — 약정 현황', () => {
     const table = commitmentTable()
     const composition = screen.getByLabelText('기록된 월 부담 구성')
     expect(composition.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(composition).toHaveTextContent('대출₩450,000')
-    expect(composition).toHaveTextContent('할부₩200,000')
+    expect(composition).toHaveTextContent('대출450,000원')
+    expect(composition).toHaveTextContent('할부200,000원')
     expect(composition).toHaveTextContent('정기 결제기록 없음월 금액 미기록 2개')
-    expect(screen.getByText('₩650,000')).toBeInTheDocument()
+    expect(screen.getByText('650,000원')).toBeInTheDocument()
 
     const roadmap = screen.getByRole('list', { name: '할부 진행 로드맵' })
     expect(roadmap.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -87,7 +87,7 @@ describe('CommitmentsPage — 약정 현황', () => {
     expect(roadmap).not.toHaveTextContent(/전망|앞으로 생길 여유자금|예상 지급/)
     expect(rowButtons()).toHaveLength(5)
     expect(rowButtons()[0].closest('tr')).toHaveClass('h-10')
-    expect(within(table).getByText('₩450,000')).toBeInTheDocument()
+    expect(within(table).getByText('450,000원')).toBeInTheDocument()
   })
 
   it('월 부담 근거, 주기, 남은 회차·종료, 조정 가능성은 행을 펼쳐 확인한다', () => {
@@ -97,17 +97,17 @@ describe('CommitmentsPage — 약정 현황', () => {
     expect(loan.getByText('매월')).toBeInTheDocument()
     expect(loan.getByText(/만기 2030년 1월 10일/)).toBeInTheDocument()
     expect(loan.getByText(/보호 \(대출·할부는 끝날 때까지 고정\)/)).toBeInTheDocument()
-    expect(loan.getByRole('link', { name: /대출 화면에서 열기/ })).toHaveAttribute('href', '/data/loans')
+    expect(loan.getByRole('link', { name: /대출 화면에서 열기/ })).toHaveAttribute('href', '/cleanup/loans')
 
     const installment = within(details('샘플 할부'))
     expect(installment.getByText(/남은 회차 1회 \/ 전체 6회/)).toBeInTheDocument()
     expect(installment.getByText(/마지막 회차 예정일 2026년 8월 15일/)).toBeInTheDocument()
     expect(installment.getByText('할부 계획의 월 금액')).toBeInTheDocument()
-    expect(installment.getByRole('link', { name: /할부 화면에서 열기/ })).toHaveAttribute('href', '/data/installments')
+    expect(installment.getByRole('link', { name: /할부 화면에서 열기/ })).toHaveAttribute('href', '/cleanup/installments')
 
     const yearly = within(details('샘플 연간 구독'))
     expect(yearly.getByText(/매달 나가는 약정이 아니라 월 부담을 내지 않습니다/)).toBeInTheDocument()
-    expect(yearly.getByRole('link', { name: /정기 지급 고치기/ })).toHaveAttribute('href', '/data/nature?tab=recurring&edit=7')
+    expect(yearly.getByRole('link', { name: /정기 지급 고치기/ })).toHaveAttribute('href', '/cleanup/recurring?edit=7')
   })
 
   it('저장된 대출 추정값과 월 관측액을 구별하고 재계산 근거를 보인다', () => {
@@ -117,7 +117,7 @@ describe('CommitmentsPage — 약정 현황', () => {
       last_observed_amount: -60,
     })]))
     renderPage()
-    expect(within(commitmentTable()).getByText('₩80')).toBeInTheDocument()
+    expect(within(commitmentTable()).getByText('80원')).toBeInTheDocument()
     expect(within(details('샘플 대출')).getByText(/저장된 자동 추정값 · 재계산 시 월 흐름표의 원화 대출 지급 순액 기준/)).toBeInTheDocument()
   })
 
@@ -158,7 +158,7 @@ describe('CommitmentsPage — 약정 현황', () => {
     const trigger = within(rows).getByRole('button', { name: /샘플 할부처 601.*거래 고치기/ })
     fireEvent.click(trigger)
     expect(openTransaction).toHaveBeenCalledWith({ id: 601, trigger })
-    expect(within(installment).getByRole('link', { name: '할부 화면에서 연결' })).toHaveAttribute('href', '/data/installments?linked=unlinked')
+    expect(within(installment).getByRole('link', { name: '할부 화면에서 연결' })).toHaveAttribute('href', '/cleanup/installments?linked=unlinked')
   })
 
   it('관측 상태와 종류로 거르고, 끝난 약정을 따로 켤 수 있다', () => {
@@ -183,14 +183,14 @@ describe('CommitmentsPage — 약정 현황', () => {
   it('기록이 덜 된 약정이 있으면 이유와 고치러 갈 곳을 보인다', () => {
     renderPage()
     expect(screen.getByText(/주기나 조정 가능성이 기록되지 않은 약정이 있음 — 주기 미기록 1건/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /정기 지급의 주기·조정 가능성 정하러 가기/ })).toHaveAttribute('href', '/data/nature?tab=recurring')
+    expect(screen.getByRole('link', { name: /정기 지급의 주기·조정 가능성 정하러 가기/ })).toHaveAttribute('href', '/cleanup/recurring')
   })
 
   it('약정이 없으면 등록 안내를 보인다', () => {
     commitmentsState = query(commitmentsFixture([]))
     renderPage()
     expect(screen.getByText(/기록된 약정이 없습니다/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '정기 지급 등록하러 가기' })).toHaveAttribute('href', '/data/nature?tab=recurring')
+    expect(screen.getByRole('link', { name: '정기 지급 등록하러 가기' })).toHaveAttribute('href', '/cleanup/recurring')
   })
 
   it('읽기 실패는 쉬운 말과 다시 시도로 보인다', () => {
@@ -219,7 +219,7 @@ it('확인 대기 필터는 끝난 약정도 포함하고 기존 편집 화면�
   expect(rowButtons()).toHaveLength(1)
   const list = details('샘플 끝난 구독')
   expect(within(list).getByText('확인 필요')).toBeInTheDocument()
-  expect(within(list).getByRole('link', { name: '주기·금액 확인하기' })).toHaveAttribute('href', '/data/nature?tab=recurring&edit=9')
+  expect(within(list).getByRole('link', { name: '주기·금액 확인하기' })).toHaveAttribute('href', '/cleanup/recurring?edit=9')
 })
 
 it('부담이 음수로 기록되면 막대 설명과 표에 부호를 유지하고, 날짜·회차 누락은 추정하지 않는다', () => {
@@ -230,8 +230,8 @@ it('부담이 음수로 기록되면 막대 설명과 표에 부호를 유지하
   data.data.totals.monthly_burden_recorded = -20_000
   commitmentsState = query(data)
   renderPage()
-  expect(screen.getByLabelText('기록된 월 부담 구성')).toHaveTextContent('정기 결제-₩20,000')
-  expect(within(commitmentTable()).getByText('-₩20,000')).toBeInTheDocument()
+  expect(screen.getByLabelText('기록된 월 부담 구성')).toHaveTextContent('정기 결제-20,000원')
+  expect(within(commitmentTable()).getByText('-20,000원')).toBeInTheDocument()
   const roadmap = within(screen.getByRole('list', { name: '할부 진행 로드맵' }))
   expect(roadmap.getByText('마지막 회차 예정일 기록 없음')).toBeInTheDocument()
   expect(roadmap.getByText('진행률 계산 보류')).toBeInTheDocument()

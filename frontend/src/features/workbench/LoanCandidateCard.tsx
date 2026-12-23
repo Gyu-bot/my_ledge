@@ -96,7 +96,7 @@ export function LoanCandidateCard({
         <Button variant="secondary" disabled={controlsDisabled} onClick={() => void dismissCandidate()}>
           {review.isPending ? '처리 중...' : '대출 후보 아님'}
         </Button>
-        {!compact && <Link to="/data/loans" className="pb-1.5 text-caption text-transfer hover:underline">대출에서 열기</Link>}
+        {!compact && <Link to="/cleanup/loans" className="pb-1.5 text-caption text-transfer hover:underline">대출에서 열기</Link>}
       </div>
       {ruleTargets.length > 0 && <LoanRulePrompt targets={ruleTargets} onClose={() => setRuleTargets([])} />}
     </div>

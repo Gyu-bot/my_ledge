@@ -13,7 +13,7 @@ export function Skeleton({ className, style }: SkeletonProps) {
 
 export function StatSkeleton({ hero = false }: { hero?: boolean }) {
   return (
-    <div className="rounded-md border border-border bg-bg-surface p-4" role="status" aria-label="불러오는 중">
+    <div className="rounded-lg border border-border bg-bg-surface p-4" role="status" aria-label="불러오는 중">
       <Skeleton className="h-3 w-20" />
       <Skeleton className={cn('mt-2', hero ? 'h-9 w-44' : 'h-7 w-28')} />
       <Skeleton className="mt-2 h-3 w-24" />

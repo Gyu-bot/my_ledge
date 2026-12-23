@@ -425,7 +425,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
 
   return (
     <Card
-      title="정기 지급 묶음"
+      title="묶음 목록"
       meta="사람이 등록한 거래처나 카테고리 단위의 정기 지급입니다. 묶음에 속한 지출은 약정 지급으로 집계됩니다. 주기·금액·끝은 묶음의 속성이며 거래마다 묻지 않습니다."
       action={creating ? undefined : <Button disabled={!hasWrite} onClick={() => setParams({ new: '1' })}>새 정기 지급 등록</Button>}
     >

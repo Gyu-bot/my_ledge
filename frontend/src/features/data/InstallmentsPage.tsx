@@ -214,7 +214,7 @@ export function InstallmentsPage() {
 
   return (
     <>
-      <PageHeader title="작업대 · 할부" />
+      <PageHeader title="할부 연결" />
       <Tabs value={tab} onValueChange={(next) => {
         if (next === 'plans' || next === 'links' || next === 'observations' || next === 'completed') setTab(next)
       }} activationMode="manual" className="space-y-4">

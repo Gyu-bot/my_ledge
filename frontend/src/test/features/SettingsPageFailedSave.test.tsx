@@ -27,7 +27,7 @@ vi.mock('../../hooks/useSettings', () => ({
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 
 function settingsPage() {
-  return <MemoryRouter><SettingsPage /></MemoryRouter>
+  return <MemoryRouter><SettingsPage view="basis" /></MemoryRouter>
 }
 
 function getByLabelPrefix(label: string): HTMLElement {

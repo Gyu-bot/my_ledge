@@ -268,7 +268,6 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
   }
 
   const registerQuery = new URLSearchParams({
-    tab: 'recurring',
     new: '1',
     category_major: category,
     ...(group.minor ? { category_minor: group.minor } : {}),
@@ -340,7 +339,7 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
                 </Button>
               )
             })}
-            <Link to={`/data/nature?${registerQuery.toString()}`} className="text-transfer hover:underline">정기 지급으로 등록</Link>
+            <Link to={`/cleanup/recurring?${registerQuery.toString()}`} className="text-transfer hover:underline">정기 지급으로 등록</Link>
           </div>
         ) : null}
         {locating || bulk.isPending ? <p role="status" className="text-text-muted">{bulk.isPending ? '저장 중…' : '미정 거래를 찾는 중…'}</p> : null}

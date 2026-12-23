@@ -414,7 +414,7 @@ export function LoansPage() {
   return (
     <>
       <PageHeader
-        title="작업대 · 대출"
+        title="대출 연결"
         controls={
           <SegmentedControl
             ariaLabel="대출 탭"

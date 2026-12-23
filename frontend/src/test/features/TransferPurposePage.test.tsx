@@ -54,11 +54,11 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname}{location.search}</div>
 }
 
-function renderPage(path = '/data/transfers') {
+function renderPage(path = '/cleanup/transfers') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/data/transfers" element={<><TransferPurposePage /><LocationProbe /></>} />
+        <Route path="/cleanup/transfers" element={<><TransferPurposePage /><LocationProbe /></>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -68,7 +68,7 @@ function rows() {
   return within(screen.getByRole('list', { name: '이체 목록' })).getAllByRole('listitem')
 }
 
-describe('TransferPurposePage (작업대 · 이체 목적)', () => {
+describe('TransferPurposePage (정리 · 이체 목적)', () => {
   beforeEach(() => {
     state.list = transferListFixture([
       transferItem({ transaction_id: 1, merchant: '가상증권', amount: -1_000_000 }),
@@ -89,7 +89,7 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
 
   it('이체를 응답 순서(금액 큰 순)로, 지금 목적과 그 출처와 함께 보인다', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '작업대 · 이체 목적' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '이체 목적' })).toBeInTheDocument()
     const items = rows()
     expect(items).toHaveLength(4)
     expect(within(items[0]).getByText('가상증권')).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
         { transaction_id: 2, reason_code: 'not_krw', detail: 'Only KRW transactions can be edited.' },
       ] },
     })))
-    renderPage('/data/transfers?undecided=1')
+    renderPage('/cleanup/transfers?undecided=1')
     expect(state.listParams[state.listParams.length - 1]).toMatchObject({ purpose: 'undecided' })
     const items = rows()
     const boxes = items.slice(0, 2).map((item) => within(item).getByRole('checkbox'))
@@ -154,13 +154,13 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
     expect(state.listParams[state.listParams.length - 1]).toEqual(expect.objectContaining({ purpose: 'undecided' }))
     fireEvent.change(screen.getByLabelText('기간 시작일'), { target: { value: '2026-06-01' } })
     expect(state.listParams[state.listParams.length - 1]).toEqual(expect.objectContaining({ start_date: '2026-06-01', purpose: 'undecided' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/data/transfers?undecided=1&start=2026-06-01')
+    expect(screen.getByTestId('location')).toHaveTextContent('/cleanup/transfers?undecided=1&start=2026-06-01')
     fireEvent.click(screen.getByRole('button', { name: '기간 지우기' }))
-    expect(screen.getByTestId('location')).toHaveTextContent('/data/transfers?undecided=1')
+    expect(screen.getByTestId('location')).toHaveTextContent('/cleanup/transfers?undecided=1')
   })
 
   it('재무상태 대조에서 오면 구간을 기간으로 받고, 그 구간으로 돌아가는 링크를 둔다', () => {
-    renderPage('/data/transfers?start=2026-06-01&end=2026-06-30&undecided=1&from=2026-05-31~2026-06-30')
+    renderPage('/cleanup/transfers?start=2026-06-01&end=2026-06-30&undecided=1&from=2026-05-31~2026-06-30')
     expect(state.listParams[0]).toEqual({ start_date: '2026-06-01', end_date: '2026-06-30', purpose: 'undecided', limit: 2000 })
     expect(screen.getByRole('link', { name: /2026-05-31 → 2026-06-30 대조로 돌아가기/ })).toHaveAttribute('href', '/net-worth?start=2026-05-31&end=2026-06-30')
     expect(screen.getByText(/2026년 6월 1일 ~ 2026년 6월 30일의 이체/)).toBeInTheDocument()
@@ -237,7 +237,7 @@ describe('TransferPurposePage (작업대 · 이체 목적)', () => {
 
   it('이체가 없으면 빈 상태, 조회 실패는 오류 상태', () => {
     state.list = transferListFixture([])
-    const { unmount } = renderPage('/data/transfers?undecided=1')
+    const { unmount } = renderPage('/cleanup/transfers?undecided=1')
     expect(screen.getByText('이 기간에 목적이 정해지지 않은 이체가 없습니다.')).toBeInTheDocument()
     unmount()
     state.listError = new Error('401: no key')

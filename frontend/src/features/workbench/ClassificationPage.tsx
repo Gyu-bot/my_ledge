@@ -39,7 +39,7 @@ function LoanCandidates() {
             />
           ))}
           {total > items.length ? (
-            <Link to="/data/loans" className="flex items-center gap-1 px-1 text-caption text-transfer hover:underline">
+            <Link to="/cleanup/loans" className="flex items-center gap-1 px-1 text-caption text-transfer hover:underline">
               대출 연결 후보 전체 보기 ({total}건)
               <ArrowRight className="h-3 w-3" />
             </Link>
@@ -50,7 +50,7 @@ function LoanCandidates() {
   )
 }
 
-/** 작업대 · 분류 — 분류 큐(조정 가능성)와 대출 연결 후보. */
+/** 지출 분류 — 분류 큐(조정 가능성)와 대출 연결 후보. */
 export function ClassificationPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: Tab = searchParams.get('tab') === 'loan' ? 'loan' : 'classify'
@@ -61,7 +61,7 @@ export function ClassificationPage() {
   return (
     <>
       <PageHeader
-        title="작업대 · 분류"
+        title="지출 분류"
         help="카테고리 기본값과 정기 지급 묶음은 기본값·정기 지급에서 확인하고 수정할 수 있습니다."
         meta={status.data ? <span className="tnum">조정 가능성 미정 비중 {sharePct(share)} (금액 기준)</span> : null}
       />
@@ -82,7 +82,7 @@ export function ClassificationPage() {
           }
         />
         {tab === 'classify' ? <ClassificationQueue /> : <LoanCandidates />}
-        <Link to="/data/nature" className="text-caption text-transfer hover:underline">기본값·정기 지급</Link>
+        <Link to="/cleanup/defaults" className="text-caption text-transfer hover:underline">기본값·정기 지급</Link>
       </div>
     </>
   )

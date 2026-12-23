@@ -83,7 +83,7 @@ function EventDetail({ event, hasWrite, onDeleted }: {
     }
   }
 
-  const attributedLink = `/data/transactions?one_off_event_id=${event.id}`
+  const attributedLink = `/ledger?one_off_event_id=${event.id}`
   return (
     <div className="min-w-0 space-y-4">
       <Card title={event.name} action={<Badge variant="accent">일회성</Badge>}>
@@ -121,7 +121,7 @@ function EventDetail({ event, hasWrite, onDeleted }: {
                   <tr key={member.transaction_id}>
                     <td className="whitespace-nowrap px-2 py-2">{member.date}</td>
                     <td className="max-w-52 break-words px-2 py-2">
-                      <Link to={`/data/transactions?transaction_id=${member.transaction_id}`} className="text-transfer hover:underline">{member.merchant}</Link>
+                      <Link to={`/ledger?transaction_id=${member.transaction_id}`} className="text-transfer hover:underline">{member.merchant}</Link>
                       <p className="text-micro text-text-muted">{member.description}</p>
                     </td>
                     <td className="px-2 py-2">{[member.category_major, member.category_minor].filter(Boolean).join(' / ')}</td>
@@ -138,7 +138,7 @@ function EventDetail({ event, hasWrite, onDeleted }: {
               </tbody>
             </table>
           </div>
-        ) : <p className="text-caption text-text-muted">직접 소속 거래가 없습니다. <Link className="text-transfer hover:underline" to="/data/transactions">거래 선택</Link></p>}
+        ) : <p className="text-caption text-text-muted">직접 소속 거래가 없습니다. <Link className="text-transfer hover:underline" to="/ledger">거래 선택</Link></p>}
       </Card>
     </div>
   )

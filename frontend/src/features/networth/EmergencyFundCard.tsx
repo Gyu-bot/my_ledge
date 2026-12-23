@@ -28,7 +28,7 @@ export function EmergencyFundCard() {
       title="비상금 개월 수"
       meta="현금성 자산 ÷ 월 보호 지급. 기록된 값으로 계산한 비율이며, 얼마가 적당한지에 대한 조언이 아닙니다."
       action={
-        <Link to="/data/assets" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
+        <Link to="/cleanup/assets" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
           자산 메타 편집
           <ArrowRight className="h-3 w-3" />
         </Link>
@@ -75,7 +75,7 @@ export function EmergencyFundCard() {
                 {hasUndecidedExpenses(data) ? (
                   <>
                     {' · '}
-                    <Link to="/data/inbox" className="text-transfer hover:underline">분류하러 가기</Link>
+                    <Link to="/cleanup/inbox" className="text-transfer hover:underline">분류하러 가기</Link>
                   </>
                 ) : null}
               </dd>

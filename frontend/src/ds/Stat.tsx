@@ -25,7 +25,7 @@ interface StatProps {
 
 export function Stat({ label, value, badge, sub, subTone = 'neutral', hero = false, className, children }: StatProps) {
   return (
-    <div className={cn('rounded-md border border-border bg-bg-surface p-4', className)}>
+    <div className={cn('rounded-lg border border-border bg-bg-surface p-4', className)}>
       <div className="text-caption font-medium text-text-muted">{label}</div>
       <div className="mt-1 flex items-baseline gap-2">
         <span className={cn('tnum text-text-primary', hero ? 'text-display' : 'text-kpi')}>{value}</span>

@@ -139,7 +139,7 @@ describe('다른 화면에 다녀오면 보던 위치를 되살린다', () => {
     const router = createMemoryRouter(
       [{ path: '/', element: <AppShell />, children: [
         { index: true, element: <p>분석 화면</p> },
-        { path: 'data/transactions', element: <p>거래 화면</p> },
+        { path: 'ledger', element: <p>거래 화면</p> },
       ] }],
       { initialEntries: ['/?month=2026-06'] },
     )
@@ -148,7 +148,7 @@ describe('다른 화면에 다녀오면 보던 위치를 되살린다', () => {
       window.scrollTo(0, 640)
       window.dispatchEvent(new Event('scroll'))
     })
-    await act(async () => { await router.navigate('/data/transactions?transaction_id=21') })
+    await act(async () => { await router.navigate('/ledger?transaction_id=21') })
     expect(screen.getByText('거래 화면')).toBeInTheDocument()
     expect(window.scrollY).toBe(0)
     await act(async () => { await router.navigate(-1) })

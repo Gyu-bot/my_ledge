@@ -45,7 +45,7 @@ export function SpendingAnalysisPage() {
   return <>
     <PageHeader title="지출 분석" />
     {status.isLoading || status.error ? <QueryMessage loading={status.isLoading} error={status.error} retry={() => void status.refetch()} /> : !basis ? (
-      <TitledCard title="시작하기"><p className="mb-3 text-sm text-muted-foreground">아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 지출 분석이 채워집니다.</p><Button asChild><Link to="/data/import">가져오기로 가기</Link></Button></TitledCard>
+      <TitledCard title="시작하기"><p className="mb-3 text-sm text-muted-foreground">아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 지출 분석이 채워집니다.</p><Button asChild><Link to="/records/import">가져오기로 가기</Link></Button></TitledCard>
     ) : <Tabs value={view} onValueChange={(next) => set('view', next)} className="grid min-w-0 gap-4">
       <TabsList aria-label="지출 분석 보기">
         <TabsTrigger value="flow">월 흐름</TabsTrigger>

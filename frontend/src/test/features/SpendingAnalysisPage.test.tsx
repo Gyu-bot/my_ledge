@@ -129,8 +129,8 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('T074 spending analysis', () => {
   it.each([
-    ['total', 'exclude', '₩85,000'], ['total', 'include', '₩99,000'],
-    ['living', 'exclude', '₩45,000'], ['living', 'include', '₩59,000'],
+    ['total', 'exclude', '85,000원'], ['total', 'include', '99,000원'],
+    ['living', 'exclude', '45,000원'], ['living', 'include', '59,000원'],
   ] as const)('keeps the %s/%s basis across the cube, waterfall, sorted table and drilldown', (spend_scope, one_off, amount) => {
     renderPage(`/analysis?period=2026-07&spend_scope=${spend_scope}&one_off=${one_off}&category=`)
     const scope = { spend_scope, one_off }
@@ -146,7 +146,7 @@ describe('T074 spending analysis', () => {
     expect(waterfall).toHaveTextContent('기타')
     const amountNumber = Number(amount.replace(/[^0-9]/g, ''))
     const target = amountNumber + 40_000
-    expect(waterfall).toHaveTextContent(`선택월 ₩${target.toLocaleString('ko-KR')}`)
+    expect(waterfall).toHaveTextContent(`선택월 ${target.toLocaleString('ko-KR')}원`)
     const share = screen.getByRole('heading', { name: '선택월 카테고리 비중' }).closest('section')!
     const shareRows = within(share).getAllByRole('listitem')
     expect(shareRows.slice(-1)[0]).toHaveTextContent('기타')
@@ -169,7 +169,7 @@ describe('T074 spending analysis', () => {
     const url = new URLSearchParams(screen.getByTestId('analysis-url').textContent ?? '')
     expect(Object.fromEntries(url)).toMatchObject({ view: 'levers', one_off: 'only', spend_scope: 'living', baseline: 'previous_month', category: '식비' })
     expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('합성 구독')
-    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('₩123,456')
+    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('123,456원')
     expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).not.toHaveTextContent('789,000')
     expect(cubeCalls).toContainEqual(expect.objectContaining({ start_period: '2025-08', end_period: '2026-07', group_by: ['recurring_commitment_id'], commitment_kind: 'recurring', one_off: 'only', spend_scope: 'living' }))
     expect(screen.getByTestId('spending-reference')).toHaveTextContent('2026-07')
@@ -196,7 +196,7 @@ describe('T074 spending analysis', () => {
     renderPage()
     expect(screen.getByRole('button', { name: '비중 100%' })).toBeDisabled()
     expect(screen.getByRole('note')).toHaveTextContent('순환급(음수)')
-    expect(screen.getByRole('table', { name: '선택월 순액 순위' })).toHaveTextContent('-₩3,000')
+    expect(screen.getByRole('table', { name: '선택월 순액 순위' })).toHaveTextContent('-3,000원')
     expect(screen.queryByRole('heading', { name: '선택월 카테고리 비중' })).not.toBeInTheDocument()
   })
 
@@ -204,9 +204,9 @@ describe('T074 spending analysis', () => {
     const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
     const { container } = render(<WaterfallCard data={{ ...data, baseline_total: 3_615_000, target_total: 3_640_000 }} retry={vi.fn()} />)
     const chart = screen.getByRole('heading', { name: '전달 → 선택월 지출 변화' }).closest('section')
-    expect(chart).toHaveTextContent('전달 ₩3,615,000+₩25,000→ 선택월 ₩3,640,000')
+    expect(chart).toHaveTextContent('전달 3,615,000원+25,000원→ 선택월 3,640,000원')
     expect(chart).toHaveTextContent('← 감소')
-    expect(chart).toHaveTextContent('₩0')
+    expect(chart).toHaveTextContent('0원')
     expect(chart).toHaveTextContent('증가 →')
     expect(chart).not.toHaveTextContent('워터폴')
     expect(container.querySelectorAll('[data-zero-axis="true"]').length).toBeGreaterThan(0)
@@ -215,7 +215,7 @@ describe('T074 spending analysis', () => {
     expect(incBar?.style.left).toBe('50%')
     expect(decBar?.style.right).toBe('50%')
     fireEvent.click(screen.getByText('증감 내역 · 표로 보기'))
-    expect(screen.getByRole('table', { name: '증감 내역' })).toHaveTextContent('선택월₩3,640,000₩3,640,000')
+    expect(screen.getByRole('table', { name: '증감 내역' })).toHaveTextContent('선택월3,640,000원3,640,000원')
   })
 
   it('compares elapsed days and uses the server range for in-progress drilldown', () => {

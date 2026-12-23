@@ -38,7 +38,7 @@ function DivergingChangeChart({ items }: { items: WaterfallStep[] }) {
       <span className="hidden text-xs text-muted-foreground sm:block">카테고리</span>
       <div className="relative flex items-center justify-between text-xs">
         <span className="font-medium text-income">← 감소</span>
-        <span className="absolute left-1/2 -translate-x-1/2 font-medium tabular-nums text-muted-foreground">₩0</span>
+        <span className="absolute left-1/2 -translate-x-1/2 font-medium tabular-nums text-muted-foreground">0원</span>
         <span className="font-medium text-expense">증가 →</span>
       </div>
       <span className="hidden text-right text-xs text-muted-foreground sm:block">증감</span>

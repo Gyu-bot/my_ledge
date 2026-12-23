@@ -131,7 +131,7 @@ describe('LoansPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(mutationMocks.updateLoanAccount).toHaveBeenCalledWith({ loan_account_id: 1, lender: null, product_name: null, display_name_user: '새 이름' }))
     expect(mutationMocks.patchRepayment).not.toHaveBeenCalled()
-    expect(document.body.textContent).not.toContain('₩₩')
+    expect(document.body.textContent).not.toContain('원원')
   })
 
   it('대출 성격만 저장해도 빈 수동 금액을 전송하지 않는다', async () => {

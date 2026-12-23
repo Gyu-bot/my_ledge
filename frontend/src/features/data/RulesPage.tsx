@@ -44,11 +44,11 @@ export function RulesPage() {
   }
 
   return <>
-    <PageHeader title="작업대 · 규칙" meta={<span>{aliasRules.data?.items.length ?? 0}개 정규화 규칙</span>} />
+    <PageHeader title="규칙" meta={<span>{aliasRules.data?.items.length ?? 0}개 정규화 규칙</span>} />
     <div className="flex flex-col gap-4">
       <Card title="지출의 조정 가능성과 정기 지급" meta="조정 가능성은 사람이 정합니다. 카테고리 기본값과 거래별 지정은 작업대에서, 정기 지급의 주기는 약정 현황에서 관리하세요.">
         <div className="mt-3 flex gap-4 text-caption text-transfer">
-          <Link to="/data/nature" className="hover:underline">작업대로 이동</Link>
+          <Link to="/cleanup/defaults" className="hover:underline">작업대로 이동</Link>
           <Link to="/commitments" className="hover:underline">약정 현황으로 이동</Link>
         </div>
       </Card>
@@ -66,7 +66,7 @@ export function RulesPage() {
       </Card>
       <Card title="대출 매칭 규칙" meta="거래처/원본 설명 → 대출 계좌 연결">
         <Toggle label="업로드 후 대출 거래처 규칙 적용" disabled={!hasWrite || patchSettings.isPending || settings.isLoading} checked={settings.data?.apply_loan_rules_on_upload ?? false} onChange={(v) => void toggleLoanRule(v)} />
-        <Link to="/data/loans" className="mt-3 block text-caption text-transfer hover:underline">대출 화면의 규칙 탭에서 관리</Link>
+        <Link to="/cleanup/loans" className="mt-3 block text-caption text-transfer hover:underline">대출 화면의 규칙 탭에서 관리</Link>
       </Card>
     </div>
   </>

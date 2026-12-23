@@ -24,7 +24,7 @@ export function SegmentedBar({ segments }: SegmentedBarProps) {
   return (
     <div>
       {canShowShares ? (
-        <div className="flex h-2.5 overflow-hidden rounded-sm">
+        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-md">
           {segments.map((segment, index) => (
             <div
               key={segment.label}
@@ -43,7 +43,7 @@ export function SegmentedBar({ segments }: SegmentedBarProps) {
       <div className="mt-1.5 flex flex-wrap gap-3 text-micro text-text-muted">
         {segments.map((segment, index) => (
           <span key={segment.label} className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-[2px]" style={{ background: segment.color }} aria-hidden />
+            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: segment.color }} aria-hidden />
             {segment.label} <span className="tnum font-semibold text-text-secondary">
               {canShowShares ? formatPct(shares[index], 0) : formatNetWon(segment.value)}
             </span>

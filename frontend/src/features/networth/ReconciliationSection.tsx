@@ -482,7 +482,7 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
             ) : intervalsError ? (
               <ErrorState message={loadErrorMessage(intervalsError)} onRetry={onRetryIntervals} />
             ) : list.length === 0 ? (
-              <EmptyState message="자산 스냅샷이 두 날짜 이상 있어야 구간이 생깁니다." actionLabel="가져오기" actionTo="/data/import" />
+              <EmptyState message="자산 스냅샷이 두 날짜 이상 있어야 구간이 생깁니다." actionLabel="가져오기" actionTo="/records/import" />
             ) : (
               <IntervalList intervals={list} selectedKey={currentKey} onSelect={onSelect} />
             )}

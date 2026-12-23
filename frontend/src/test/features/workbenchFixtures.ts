@@ -178,13 +178,13 @@ export function readDataStatusFixture(overrides: Partial<ReadDataStatusResponse[
 
 export function hygieneFixture(): ReadHygieneSummaryResponse {
   const entries = [
-    ['adjustability_undecided', '조정 가능성 미정', 'transaction', 42, 300_000, '/data/inbox'],
-    ['uncategorized_major', '미분류 대분류', 'transaction', 15, 200_000, '/data/transactions?uncategorized_major=1'],
-    ['installment_link_unconfirmed', '할부 연결 미확인', 'transaction', 2, 50_000, '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1'],
-    ['recurring_confirmation_pending', '정기 지급 확인 대기', 'commitment', 0, null, '/data/nature?tab=recurring&confirmation=pending'],
-    ['transfer_purpose_undecided', '이체 목적 미정', 'transaction', 0, null, '/data/transfers?undecided=1'],
-    ['loan_repayment_metadata_missing', '대출 상환 정보 보완', 'loan', 0, null, '/data/loans'],
-    ['asset_liquidity_metadata_missing', '자산 유동성 정보 보완', 'asset', 0, null, '/data/assets'],
+    ['adjustability_undecided', '조정 가능성 미정', 'transaction', 42, 300_000, '/cleanup/inbox'],
+    ['uncategorized_major', '미분류 대분류', 'transaction', 15, 200_000, '/ledger?uncategorized_major=1'],
+    ['installment_link_unconfirmed', '할부 연결 미확인', 'transaction', 2, 50_000, '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1'],
+    ['recurring_confirmation_pending', '정기 지급 확인 대기', 'commitment', 0, null, '/cleanup/recurring?confirmation=pending'],
+    ['transfer_purpose_undecided', '이체 목적 미정', 'transaction', 0, null, '/cleanup/transfers?undecided=1'],
+    ['loan_repayment_metadata_missing', '대출 상환 정보 보완', 'loan', 0, null, '/cleanup/loans'],
+    ['asset_liquidity_metadata_missing', '자산 유동성 정보 보완', 'asset', 0, null, '/cleanup/assets'],
   ] as const
   return {
     surface: 'hygiene_summary', surface_label: '정리할 항목', status: 'ok',

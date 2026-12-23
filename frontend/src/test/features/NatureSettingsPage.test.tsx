@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Toaster } from '../../ds/toast'
-import { NatureSettingsPage } from '../../features/workbench/NatureSettingsPage'
+import { CategoryDefaultsPage, RecurringCommitmentsPage } from '../../features/workbench/NatureSettingsPages'
 import type { CategoryAdjustabilityDefault, RecurringCommitment, RecurringMergeSuggestion } from '../../types/nature'
 import { cubeFixture, dataStatusFixture, failed, query } from './metricsFixtures'
 import { recurringFixture } from './workbenchFixtures'
@@ -58,10 +58,10 @@ vi.mock('../../hooks/useNature', () => ({
 
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 
-function renderPage(path = '/data/nature') {
+function renderPage(path = '/cleanup/defaults') {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <NatureSettingsPage />
+      {path.startsWith('/cleanup/recurring') ? <RecurringCommitmentsPage /> : <CategoryDefaultsPage />}
       <Toaster />
     </MemoryRouter>,
   )
@@ -82,11 +82,11 @@ beforeEach(() => {
 describe('NatureSettingsPage — 카테고리 기본값', () => {
   it('미정 금액이 큰 카테고리부터 보이고, 기본값을 고르면 저장한다', async () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '작업대 · 기본값·정기 지급' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '카테고리 기본값' })).toBeInTheDocument()
     const list = screen.getByRole('list', { name: '카테고리 기본값' })
     const firstRow = within(list).getAllByRole('listitem')[0]
     expect(within(firstRow).getByText('샘플 식비')).toBeInTheDocument()
-    expect(within(firstRow).getByText('미정 ₩60,000')).toBeInTheDocument()
+    expect(within(firstRow).getByText('미정 60,000원')).toBeInTheDocument()
     expect(screen.getByLabelText('샘플 교통 조정 가능성 기본값')).toHaveValue('protected')
     fireEvent.change(screen.getByLabelText('샘플 식비 조정 가능성 기본값'), { target: { value: 'adjustable' } })
     await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith({ category_major: '샘플 식비', category_minor: null, adjustability: 'adjustable' }))
@@ -106,7 +106,7 @@ describe('NatureSettingsPage — 카테고리 기본값', () => {
 
 describe('NatureSettingsPage — 정기 지급 묶음', () => {
   it('진행 중 묶음을 속성과 함께 보이고 끝난 것은 따로 본다', () => {
-    renderPage('/data/nature?tab=recurring')
+    renderPage('/cleanup/recurring')
     const list = screen.getByRole('list', { name: '정기 지급 묶음' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     expect(within(list).getByText(/주기 매월 · 매번 같은 금액 · 조정 가능성 조정 가능/)).toBeInTheDocument()
@@ -117,7 +117,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
   })
 
   it('분류 큐에서 넘어온 거래처·카테고리를 채워 등록하고, 나머지 값은 비워 둔다', async () => {
-    renderPage('/data/nature?tab=recurring&new=1&merchant=%EC%83%98%ED%94%8C%20%EC%B9%B4%ED%8E%98&category_major=%EC%83%98%ED%94%8C%20%EC%8B%9D%EB%B9%84&category_minor=%EC%B9%B4%ED%8E%98')
+    renderPage('/cleanup/recurring?new=1&merchant=%EC%83%98%ED%94%8C%20%EC%B9%B4%ED%8E%98&category_major=%EC%83%98%ED%94%8C%20%EC%8B%9D%EB%B9%84&category_minor=%EC%B9%B4%ED%8E%98')
     const form = screen.getByRole('form', { name: '정기 지급 등록' })
     expect(within(form).getByLabelText('거래처 (분석용 거래처 이름 그대로)')).toHaveValue('샘플 카페')
     expect(within(form).getByLabelText('대분류')).toHaveValue('샘플 식비')
@@ -134,7 +134,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
 
   it('거래처 이름에 포함할 글자를 검증해 등록하고 편집한다', async () => {
     commitments = [recurringFixture({ label: '합성 포함 묶음', merchant_match: 'contains' })]
-    renderPage('/data/nature?tab=recurring&new=1&merchant=샘플&category_major=샘플')
+    renderPage('/cleanup/recurring?new=1&merchant=샘플&category_major=샘플')
     const form = within(screen.getByRole('form', { name: '정기 지급 등록' }))
     fireEvent.change(form.getByLabelText('일치 방식'), { target: { value: 'contains' } })
     const pattern = form.getByLabelText('거래처 이름에 포함할 글자')
@@ -156,7 +156,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
   })
 
   it('입력이 맞지 않으면 쉬운 말로 알리고 보내지 않는다', () => {
-    renderPage('/data/nature?tab=recurring&new=1')
+    renderPage('/cleanup/recurring?new=1')
     const form = screen.getByRole('form', { name: '정기 지급 등록' })
     fireEvent.change(within(form).getByLabelText('대분류'), { target: { value: '샘플 식비' } })
     fireEvent.click(within(form).getByRole('button', { name: '정기 지급 등록' }))
@@ -169,7 +169,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
   })
 
   it('고치기, 끝내기(날짜), 지우기(확인 문구)를 한다', async () => {
-    renderPage('/data/nature?tab=recurring')
+    renderPage('/cleanup/recurring')
     const row = screen.getByText('샘플 구독 · 샘플 구독료').closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: '고치기' }))
     const form = within(row).getByRole('form', { name: '고친 내용 저장' })
@@ -194,18 +194,18 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
 
   it('등록된 묶음이 없으면 안내를, 읽기 실패면 오류를 보인다', () => {
     commitments = []
-    const view = renderPage('/data/nature?tab=recurring')
+    const view = renderPage('/cleanup/recurring')
     expect(screen.getByText(/등록된 정기 지급이 없습니다/)).toBeInTheDocument()
     view.unmount()
     commitmentsFail = true
-    renderPage('/data/nature?tab=recurring')
+    renderPage('/cleanup/recurring')
     expect(screen.getByText('데이터베이스 조회가 실패했습니다. 잠시 뒤 다시 시도해 주세요.')).toBeInTheDocument()
   })
 })
 
 it('확인 대기는 끝난 묶음도 보여 주고 빈 속성을 그대로 확인할 수 있다', async () => {
   commitments = [recurringFixture({ id: 8, label: '샘플 확인 대기', origin: 'migration', cycle: null, amount_kind: null, needs_attribute_confirmation: true, end_date: '2026-01-01' })]
-  renderPage('/data/nature?tab=recurring&confirmation=pending')
+  renderPage('/cleanup/recurring?confirmation=pending')
   const list = screen.getByRole('list', { name: '정기 지급 묶음' })
   expect(within(list).getByText('확인 필요')).toBeInTheDocument()
   fireEvent.click(within(list).getByRole('button', { name: '지금 주기·금액 그대로 확인' }))
@@ -214,7 +214,7 @@ it('확인 대기는 끝난 묶음도 보여 주고 빈 속성을 그대로 확�
 
 it('빈 주기를 저장해도 다른 주기를 미리 고르지 않는다', async () => {
   commitments = [recurringFixture({ id: 8, origin: 'migration', cycle: null, amount_kind: null, needs_attribute_confirmation: true })]
-  renderPage('/data/nature?tab=recurring&edit=8')
+  renderPage('/cleanup/recurring?edit=8')
   const form = screen.getByRole('form', { name: '고친 내용 저장' })
   expect(within(form).getByLabelText('주기')).toHaveValue('')
   expect(within(form).getByLabelText('금액')).toHaveValue('')
@@ -226,7 +226,7 @@ it('빈 주기를 저장해도 다른 주기를 미리 고르지 않는다', asy
 describe('T066 정기 지급 정리', () => {
   it('낮은 관측 필터와 관측 기간을 표시하고 확인 뒤 일괄 삭제한다', async () => {
     commitments = [recurringFixture({ origin: 'migration', low_observation: true, observed_transaction_count: 1 }), recurringFixture({ id: 8, merchant: '샘플 다른 구독' })]
-    renderPage('/data/nature?tab=recurring&observation=low')
+    renderPage('/cleanup/recurring?observation=low')
     expect(within(screen.getByRole('list', { name: '정기 지급 묶음' })).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.getByText(/관측 1회/)).toHaveTextContent('2026-01-05 ~ 2026-07-05')
     fireEvent.click(screen.getByRole('button', { name: '보이는 항목 모두 선택' }))
@@ -242,7 +242,7 @@ describe('T066 정기 지급 정리', () => {
   it.each(['prefix', 'contains'])('제안 접두어를 미리 채우고 %s 규칙으로 합친다', async (mode) => {
     commitments = [recurringFixture({ merchant: '샘플 구독01' }), recurringFixture({ id: 8, merchant: '샘플 구독02' })]
     suggestions = [{ ids: [7, 8], target_id: 7, suggested_prefix: '샘플구독' }]
-    renderPage('/data/nature?tab=recurring')
+    renderPage('/cleanup/recurring')
     expect(mocks.merge).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '2개를 하나로 합치기' }))
     const dialog = screen.getByRole('alertdialog', { name: '정기 지급 합치기' })
@@ -260,7 +260,7 @@ describe('T066 정기 지급 정리', () => {
 
   it('서로 다른 카테고리 선택은 합칠 수 없다', () => {
     commitments = [recurringFixture(), recurringFixture({ id: 8, category_minor: '다른 소분류' })]
-    renderPage('/data/nature?tab=recurring')
+    renderPage('/cleanup/recurring')
     fireEvent.click(screen.getByRole('button', { name: '보이는 항목 모두 선택' }))
     expect(screen.getByRole('button', { name: '선택 합치기' })).toBeDisabled()
     expect(screen.getByText('대분류와 소분류가 같은 항목만 합칠 수 있습니다.')).toBeInTheDocument()

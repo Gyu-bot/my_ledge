@@ -12,7 +12,7 @@ import { loadErrorMessage } from './text'
 function LimitComparisons({ comparisons }: { comparisons: LimitComparison[] }) {
   const configured = comparisons.filter((item) => item.limit_amount != null)
   const unset = comparisons.filter((item) => item.limit_amount == null)
-  const settingsLink = '/data/settings#spending-limits'
+  const settingsLink = '/settings/limits#spending-limits'
   const label = (item: LimitComparison) => item.target_kind === 'category' && item.target_value === ''
     ? categoryLabel(item.target_value) : item.target_label
   const key = (item: LimitComparison) => `${item.target_kind}:${item.target_value}`

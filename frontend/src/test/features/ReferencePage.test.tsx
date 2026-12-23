@@ -37,7 +37,7 @@ describe('ReferencePage current read values', () => {
 
   it('옛 큐·거래처 평균 대신 현재 분류·비교·약정 화면으로 연결한다', () => {
     renderPage()
-    expect(screen.getByRole('link', { name: '분류 작업대' })).toHaveAttribute('href', '/data/inbox')
+    expect(screen.getByRole('link', { name: '분류 작업대' })).toHaveAttribute('href', '/cleanup/inbox')
     expect(screen.getByRole('link', { name: '지출 변화와 거래처 비교' })).toHaveAttribute('href', '/analysis')
     expect(screen.getByRole('link', { name: '정기 지급과 약정' })).toHaveAttribute('href', '/commitments')
     expect(screen.queryByText('거래처 기준선')).not.toBeInTheDocument()

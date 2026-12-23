@@ -75,7 +75,7 @@ export function OneOffBulkPanel({ transactionIds, rows, onClose, onSaved }: Prop
           </div>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link className="text-caption text-transfer hover:underline" to={choice === 'new' ? '/data/one-off' : oneOffEventLink(Number(choice))}>묶음 작업대</Link>
+          <Link className="text-caption text-transfer hover:underline" to={choice === 'new' ? '/cleanup/one-off' : oneOffEventLink(Number(choice))}>묶음 작업대</Link>
           <Button type="submit" variant="primary" disabled={pending || (choice === 'new' && !name.trim())}>
             {pending ? '추가 중…' : choice === 'new' ? '묶음 만들고 추가' : '선택 거래 추가'}
           </Button>

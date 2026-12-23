@@ -46,7 +46,7 @@ describe('AssetMetaPage', () => {
     fireEvent.change(screen.getByLabelText('테스트 통장 유동성 등급'), { target: { value: 'immediate' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { liquidity_tier: 'immediate' } }))
-    expect(document.body.textContent).not.toContain('₩₩')
+    expect(document.body.textContent).not.toContain('원원')
   })
 
   it.each([['include', true], ['exclude', false]] as const)('명시적 %s 변경만 전송한다', async (mode, value) => {

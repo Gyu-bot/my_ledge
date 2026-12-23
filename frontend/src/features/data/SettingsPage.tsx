@@ -22,7 +22,24 @@ type TargetsDraft = {
   readonly debt_strategy_preference: '' | DebtStrategyPreference
 }
 
-export function SettingsPage() {
+export type SettingsView = 'limits' | 'income' | 'basis' | 'investments'
+
+const HEADERS: Record<SettingsView, { title: string; lead: string }> = {
+  limits: { title: '한도와 목표', lead: '직접 정한 한도와 목표입니다. 화면은 기록과 비교만 합니다.' },
+  income: { title: '들어올 돈', lead: '월말 추정에 넣을 수입 예상을 직접 정합니다.' },
+  basis: { title: '분석 기준', lead: '이상 지출과 비교에 쓰는 기준값입니다.' },
+  investments: { title: '투자 출처', lead: '같은 투자가 여러 자료에 있을 때 어느 쪽을 쓸지 정합니다.' },
+}
+
+/** 설정의 네 화면. 규칙 화면은 RulesPage가 맡는다. */
+export function SettingsPage({ view }: { view: SettingsView }) {
+  const header = <PageHeader title={HEADERS[view].title} lead={HEADERS[view].lead} />
+  if (view === 'investments') return <>{header}<div className="flex flex-col gap-4"><SourcePolicyEditor /><SelectedInvestmentsPanel /></div></>
+  if (view === 'income') return <>{header}<IncomeExpectationsEditor /></>
+  return <>{header}<AnalyticsSettingsView view={view} /></>
+}
+
+function AnalyticsSettingsView({ view }: { view: 'limits' | 'basis' }) {
   const hasWrite = useWriteAccess()
   const settings = useAnalyticsSettings()
   const patch = usePatchAnalyticsSettings()
@@ -68,18 +85,13 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="작업대 · 설정" meta={<span>분석 파라미터 · 재무 목표</span>} />
-
-      <SpendingLimitsEditor />
-      <SourcePolicyEditor />
-      <SelectedInvestmentsPanel />
-
+      {view === 'limits' && <SpendingLimitsEditor />}
       {settings.isLoading ? <ListSkeleton rows={5} /> :
        settings.error ? <ErrorState onRetry={() => void settings.refetch()} /> :
        draft && settings.data ? (
-        <div className="flex flex-col gap-4">
-          <Card
+        view === 'limits' ? <Card
             title="재무 목표"
+            className="mt-4"
             meta="재무상태 화면은 부채 상환 전략(대출 정렬)만 읽습니다. 비상금·저축률 목표는 저장만 되며 지금 화면에서는 쓰지 않습니다."
             action={<Button disabled={!hasWrite || patch.isPending} onClick={() => void saveTargets()}>목표 저장</Button>}
           >
@@ -117,11 +129,7 @@ export function SettingsPage() {
                 </Select>
               </Field>
             </div>
-          </Card>
-
-          <IncomeExpectationsEditor />
-
-          <AnalyticsSettingsEditor
+          </Card> : <AnalyticsSettingsEditor
             analytics={settings.data}
             hasWrite={hasWrite}
             isPending={patch.isPending}
@@ -135,7 +143,6 @@ export function SettingsPage() {
               }
             }}
           />
-        </div>
       ) : null}
     </>
   )

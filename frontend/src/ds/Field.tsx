@@ -2,7 +2,7 @@ import { Children, cloneElement, useId, type InputHTMLAttributes, type ReactElem
 import { cn } from '../lib/utils'
 
 const CONTROL_CLS =
-  'rounded-md border border-border bg-bg-inset px-2.5 py-1.5 text-caption text-text-secondary transition-colors duration-fast focus-visible:border-accent disabled:opacity-40'
+  'rounded-md border border-input bg-bg-surface px-2.5 py-1.5 text-caption text-text-secondary transition-colors duration-fast focus-visible:border-accent disabled:opacity-40'
 
 interface FieldProps {
   label?: ReactNode

@@ -124,7 +124,7 @@ function TransactionReviewForms({ transaction }: { transaction: TransactionRespo
   return <div className="space-y-2">
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" aria-expanded={mode === 'one-off'} disabled={!hasWrite} onClick={() => setMode(mode === 'one-off' ? null : 'one-off')}>일회성 묶기</Button>
-      <Button size="sm" variant="outline" asChild><Link to={`/data/installments?${installmentQuery}`}>할부 연결</Link></Button>
+      <Button size="sm" variant="outline" asChild><Link to={`/cleanup/installments?${installmentQuery}`}>할부 연결</Link></Button>
       <Button size="sm" variant="outline" aria-expanded={mode === 'recurring'} disabled={!hasWrite || !tx.effective_category_major || !tx.merchant} onClick={() => setMode(mode === 'recurring' ? null : 'recurring')}>정기 등록</Button>
     </div>
     {!hasWrite && <p className="text-xs text-muted-foreground">읽기 전용 · API 키가 필요합니다.</p>}

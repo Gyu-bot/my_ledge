@@ -88,35 +88,35 @@ function Classification({ data }: { data: ReadDataStatusResponse['data'] }) {
     {
       label: '조정 가능성이 미정인 지출',
       value: `${formatNetWon(c.adjustability_undecided_total)} · ${c.adjustability_undecided_transaction_count}건 · 총지급의 ${sharePct(c.adjustability_undecided_share)}`,
-      to: '/data/inbox',
+      to: '/cleanup/inbox',
       action: '분류 큐로',
       warn: c.adjustability_undecided_total !== 0,
     },
     {
       label: '대분류가 비었거나 "미분류"인 지출',
       value: `${formatNetWon(c.uncategorized_expense_total)} · ${c.uncategorized_expense_transaction_count}건`,
-      to: '/data/transactions',
+      to: '/ledger',
       action: '거래 화면으로',
       warn: c.uncategorized_expense_transaction_count > 0,
     },
     {
       label: '할부로 표시됐지만 할부 계획에 연결되지 않은 지출',
       value: `${c.installment_link_unconfirmed_transaction_count}건`,
-      to: '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1',
+      to: '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1',
       action: '할부 화면으로',
       warn: c.installment_link_unconfirmed_transaction_count > 0,
     },
     {
       label: '주기가 기록되지 않은 정기 지급',
       value: `${c.commitments_without_cycle}개`,
-      to: '/data/nature?tab=recurring',
+      to: '/cleanup/recurring',
       action: '정기 지급으로',
       warn: c.commitments_without_cycle > 0,
     },
     {
       label: '조정 가능성이 정해지지 않은 정기 지급',
       value: `${c.commitments_without_adjustability}개`,
-      to: '/data/nature?tab=recurring',
+      to: '/cleanup/recurring',
       action: '정기 지급으로',
       warn: c.commitments_without_adjustability > 0,
     },
@@ -194,12 +194,12 @@ function Uploads() {
     <Card
       title="최근 가져오기"
       meta="어떤 파일을 언제 가져왔는지입니다."
-      action={<Link to="/data/import" className="text-caption font-medium text-transfer hover:underline">가져오기 화면</Link>}
+      action={<Link to="/records/import" className="text-caption font-medium text-transfer hover:underline">가져오기 화면</Link>}
     >
       {logs.isLoading ? <ListSkeleton rows={3} /> : logs.error ? (
         <ErrorState message={loadErrorMessage(logs.error)} onRetry={() => void logs.refetch()} />
       ) : (logs.data?.items.length ?? 0) === 0 ? (
-        <EmptyState message="가져온 기록이 없습니다." actionLabel="가져오기로 가기" actionTo="/data/import" />
+        <EmptyState message="가져온 기록이 없습니다." actionLabel="가져오기로 가기" actionTo="/records/import" />
       ) : (
         <ul className="divide-y divide-border-subtle">
           {logs.data?.items.map((log) => {
@@ -218,22 +218,22 @@ function Uploads() {
   )
 }
 
-/** 작업대 · 자료 현황 (Q6) — 무엇을 가져왔고, 언제까지의 자료이며, 어디가 비었고, 분류는 얼마나 되었나. */
+/** 자료 현황 (Q6) — 무엇을 가져왔고, 언제까지의 자료이며, 어디가 비었고, 분류는 얼마나 되었나. */
 export function DataStatusPage() {
   const status = useReadDataStatus()
   const data = status.data?.data
 
   return (
     <>
-      <PageHeader title="작업대 · 자료 현황" />
+      <PageHeader title="자료 현황" />
       {status.isLoading ? (
-        <Card title="자료 현황"><ListSkeleton rows={6} /></Card>
+        <Card title="자료 범위"><ListSkeleton rows={6} /></Card>
       ) : status.error || !data || !status.data ? (
-        <Card title="자료 현황"><ErrorState message={loadErrorMessage(status.error)} onRetry={() => void status.refetch()} /></Card>
+        <Card title="자료 범위"><ErrorState message={loadErrorMessage(status.error)} onRetry={() => void status.refetch()} /></Card>
       ) : !data.transaction_coverage.transaction_as_of ? (
         <div className="flex flex-col gap-4">
-          <Card title="자료 현황">
-            <EmptyState message="아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 채워집니다." actionLabel="가져오기로 가기" actionTo="/data/import" />
+          <Card title="자료 범위">
+            <EmptyState message="아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 채워집니다." actionLabel="가져오기로 가기" actionTo="/records/import" />
           </Card>
           <Uploads />
         </div>

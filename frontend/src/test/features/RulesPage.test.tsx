@@ -19,7 +19,7 @@ describe('RulesPage retired classification inputs', () => {
   it('이전 분류 입력 없이 사람이 관리하는 새 축으로 안내한다', () => {
     render(<MemoryRouter><RulesPage /></MemoryRouter>)
     for (const label of ['비용 성격', '필수/재량', '반복결제 규칙', '고정비 규칙']) expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '작업대로 이동' })).toHaveAttribute('href', '/data/nature')
+    expect(screen.getByRole('link', { name: '작업대로 이동' })).toHaveAttribute('href', '/cleanup/defaults')
     expect(screen.getByRole('link', { name: '약정 현황으로 이동' })).toHaveAttribute('href', '/commitments')
     expect(mutations.alias).not.toHaveBeenCalled()
     expect(mutations.apply).not.toHaveBeenCalled()

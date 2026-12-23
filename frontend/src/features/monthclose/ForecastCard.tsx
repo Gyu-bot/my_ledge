@@ -155,7 +155,7 @@ export function ForecastCard({ projection, isLoading, error, onRetry, inProgress
       meta="지금까지의 관측 + 남은 기간의 가정. 오늘 계좌 잔액이 아닙니다."
       className="border-t-2 border-t-estimate"
       action={
-        <Link to="/data/settings" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
+        <Link to="/settings/income" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
           수입 예상 설정
           <ArrowRight className="h-3 w-3" />
         </Link>

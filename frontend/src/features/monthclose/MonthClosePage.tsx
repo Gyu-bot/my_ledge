@@ -130,7 +130,7 @@ export function MonthClosePage() {
               <EmptyState
                 message="아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 월 결산이 채워집니다."
                 actionLabel="가져오기로 가기"
-                actionTo="/data/import"
+                actionTo="/records/import"
               />
             </Card>
           ) : (

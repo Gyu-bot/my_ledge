@@ -14,8 +14,8 @@ describe('SelectedInvestmentsPanel', () => {
   it('스냅샷 순자산과 현재 추정을 구분하고 시점 차이와 이체 위험을 표시한다', () => {
     render(<MemoryRouter><SelectedInvestmentsPanel /></MemoryRouter>)
     expect(screen.getByText('뱅샐 스냅샷 순자산')).toBeInTheDocument()
-    expect(screen.getByText('₩1,000,000')).toBeInTheDocument()
-    expect(screen.getByText('₩1,020,000')).toBeInTheDocument()
+    expect(screen.getByText('1,000,000원')).toBeInTheDocument()
+    expect(screen.getByText('1,020,000원')).toBeInTheDocument()
     expect(screen.getByText('서로 다른 기준일 · 추정')).toBeInTheDocument()
     expect(screen.getByText(/투자 성과나 수익률로 해석하지 않습니다/)).toBeInTheDocument()
     expect(screen.getByText(/매핑·예수금 범위를 확인할 수 없으면/)).toBeInTheDocument()
@@ -34,7 +34,7 @@ describe('SelectedInvestmentsPanel', () => {
     state.unsafe = true
     render(<MemoryRouter><SelectedInvestmentsPanel /></MemoryRouter>)
     expect(screen.getByText('산출 불가')).toBeInTheDocument()
-    expect(screen.queryByText('₩1,020,000')).not.toBeInTheDocument()
-    expect(screen.getByText('₩1,000,000')).toBeInTheDocument()
+    expect(screen.queryByText('1,020,000원')).not.toBeInTheDocument()
+    expect(screen.getByText('1,000,000원')).toBeInTheDocument()
   })
 })

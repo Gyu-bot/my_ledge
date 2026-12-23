@@ -112,13 +112,13 @@ function bulkRejection(transactionId: number, reasonCode: string) {
   })}`)
 }
 
-function renderPage(path = '/data/transactions') {
+function renderPage(path = '/ledger') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/data/transactions" element={<TransactionSheetProvider><TransactionsPage /><CurrentSearch /></TransactionSheetProvider>} />
-        <Route path="/data/inbox" element={<div><p>분류 화면</p><Link to="/data/transactions?adjustability=undecided&type=%EC%A7%80%EC%B6%9C">돌아가기</Link></div>} />
-        <Route path="/data/nature" element={<p>정기 지급 화면</p>} />
+        <Route path="/ledger" element={<TransactionSheetProvider><TransactionsPage /><CurrentSearch /></TransactionSheetProvider>} />
+        <Route path="/cleanup/inbox" element={<div><p>분류 화면</p><Link to="/ledger?adjustability=undecided&type=%EC%A7%80%EC%B6%9C">돌아가기</Link></div>} />
+        <Route path="/cleanup/recurring" element={<p>정기 지급 화면</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -145,14 +145,14 @@ describe('TransactionsPage', () => {
 
   it('미분류 마지막 페이지가 비면 같은 조건의 마지막 유효 페이지로 이동한다', async () => {
     mocks.rows = []
-    renderPage('/data/transactions?uncategorized_major=1&page=2')
+    renderPage('/ledger?uncategorized_major=1&page=2')
     await waitFor(() => expect(renderPath().has('page')).toBe(false))
     expect(renderPath().get('uncategorized_major')).toBe('1')
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ page: 1, uncategorized_major: true })
   })
 
   it('미분류 체크리스트에서 전체 기간으로 시작하고 검색과 필터 해제 시 다른 조건을 유지한다', () => {
-    renderPage('/data/transactions?uncategorized_major=1')
+    renderPage('/ledger?uncategorized_major=1')
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ uncategorized_major: true, start_date: undefined, end_date: undefined })
     expect(screen.getByText('미분류 대분류 · 원화 지출')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('거래처·설명·메모 찾기'), { target: { value: '배달' } })
@@ -169,7 +169,7 @@ describe('TransactionsPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: '거래 원장' })).toBeInTheDocument()
     expect(screen.getByText('샘플배달')).toBeInTheDocument()
-    expect(screen.getByText('-₩23,000')).toBeInTheDocument()
+    expect(screen.getByText('-23,000원')).toBeInTheDocument()
     expect(screen.getByLabelText('지급 형태')).toBeInTheDocument()
     expect(screen.getByLabelText('조정 가능성')).toBeInTheDocument()
     expect(screen.getByLabelText('월 흐름표 줄')).toBeInTheDocument()
@@ -242,7 +242,7 @@ describe('TransactionsPage', () => {
 
   it('이미 삭제된 행은 복원에만 보내며, 미리보기를 취소하거나 확인할 수 있다', async () => {
     mocks.rows = [tx(), tx({ id: 2, merchant: '합성 삭제 거래', is_deleted: true })]
-    renderPage('/data/transactions?include_deleted=1')
+    renderPage('/ledger?include_deleted=1')
     fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
     fireEvent.click(screen.getByRole('button', { name: '복원' }))
     let confirmation = within(await screen.findByRole('alertdialog'))
@@ -258,7 +258,7 @@ describe('TransactionsPage', () => {
 
   it('삭제 미리보기와 저장에 아직 삭제되지 않은 행만 보낸다', async () => {
     mocks.rows = [tx(), tx({ id: 2, merchant: '합성 삭제 거래', is_deleted: true })]
-    renderPage('/data/transactions?include_deleted=1')
+    renderPage('/ledger?include_deleted=1')
     fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
     fireEvent.click(screen.getByRole('button', { name: '삭제' }))
     const confirmation = within(await screen.findByRole('alertdialog'))
@@ -269,7 +269,7 @@ describe('TransactionsPage', () => {
   })
 
   it('거래 번호 주소는 목록 밖의 거래도 열고, 메모만 고쳐 저장한다', async () => {
-    renderPage('/data/transactions?transaction_id=99')
+    renderPage('/ledger?transaction_id=99')
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/05:52:21/)).toBeInTheDocument()
     expect(within(dialog).getByText('카드 B')).toBeInTheDocument()
@@ -305,7 +305,7 @@ describe('TransactionsPage', () => {
   })
 
   it('접힌 필터는 적용된 조건 수를 표시하고 검색이 기존 주소 조건을 유지한다', () => {
-    renderPage('/data/transactions?type=지출&merchant=&sort=date_desc&include_deleted=0')
+    renderPage('/ledger?type=지출&merchant=&sort=date_desc&include_deleted=0')
     const toggle = screen.getByRole('button', { name: '필터 (적용 2개)' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(toggle)
@@ -320,7 +320,7 @@ describe('TransactionsPage', () => {
   })
 
   it.each(['date_desc', 'date_asc', 'abs_amount_desc', 'abs_amount_asc'])('서버 정렬 %s를 주소와 API에 적용한다', (sort) => {
-    renderPage('/data/transactions?page=2')
+    renderPage('/ledger?page=2')
     fireEvent.change(screen.getByLabelText('정렬'), { target: { value: sort } })
     fireEvent.click(screen.getByRole('button', { name: '적용' }))
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ sort, page: 1 })
@@ -329,7 +329,7 @@ describe('TransactionsPage', () => {
   })
 
   it('딥링크의 빈 정확 일치 값과 흐름 조건을 누락하지 않고 적용한다', () => {
-    renderPage('/data/transactions?sort=abs_amount_desc&merchant=&category_major=%EB%AF%B8%EB%B6%84%EB%A5%98&category_minor=&commitment_kind=&adjustability_source=category_commitment&one_off=exclude&spend_scope=living')
+    renderPage('/ledger?sort=abs_amount_desc&merchant=&category_major=%EB%AF%B8%EB%B6%84%EB%A5%98&category_minor=&commitment_kind=&adjustability_source=category_commitment&one_off=exclude&spend_scope=living')
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({
       sort: 'abs_amount_desc', merchant: '', category_major: '미분류', category_minor: '', commitment_kind: '',
       adjustability_source: 'category_commitment', one_off: 'exclude', spend_scope: 'living',
@@ -369,7 +369,7 @@ describe('TransactionsPage', () => {
   })
 
   it('예전 그룹 보기 주소는 정기 지급 묶음으로 보낸다', () => {
-    renderPage('/data/transactions?view=groups')
+    renderPage('/ledger?view=groups')
     expect(screen.getByText('정기 지급 화면')).toBeInTheDocument()
   })
 })
@@ -410,8 +410,8 @@ describe('일회성 지출 거래 일괄 동작', () => {
   })
 
   it('일회성 묶음과 경상 줄 필터를 URL에서 읽는다', () => {
-    renderPage('/data/transactions?one_off_event_id=7&one_off=false')
+    renderPage('/ledger?one_off_event_id=7&one_off=false')
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ one_off_event_id: 7, one_off: false })
-    expect(screen.getByRole('link', { name: '귀속 묶음 보기' })).toHaveAttribute('href', '/data/one-off?event=7')
+    expect(screen.getByRole('link', { name: '귀속 묶음 보기' })).toHaveAttribute('href', '/cleanup/one-off?event=7')
   })
 })

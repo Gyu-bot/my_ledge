@@ -37,7 +37,7 @@ function setup() {
 function openPage(query = 'tab=links&linked=unlinked&unconfirmed_only=1') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(<QueryClientProvider client={client}>
-    <MemoryRouter initialEntries={[`/data/installments?${query}`]}><InstallmentsPage /></MemoryRouter>
+    <MemoryRouter initialEntries={[`/cleanup/installments?${query}`]}><InstallmentsPage /></MemoryRouter>
   </QueryClientProvider>)
   return client
 }

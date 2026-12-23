@@ -5,7 +5,8 @@ import { useWriteAccess } from '../hooks/useWriteAccess'
 import { cn } from '../lib/utils'
 import { Toaster } from '../components/ui/sonner'
 import { TransactionSheetProvider } from '../features/transactions/TransactionSheetHost'
-import { LedgerStatusBar } from './LedgerStatusBar'
+import { HeaderStatus } from './HeaderStatus'
+import { HeaderStatusContext } from './headerContext'
 import { MAIN_NAV, isNavActive, type NavItem } from './navigation'
 
 type Theme = 'dark' | 'light'
@@ -22,29 +23,27 @@ function readSidebarCollapsed(): boolean {
   return window.localStorage.getItem(SIDEBAR_KEY) === '1'
 }
 
-function SideNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+/** 메뉴는 한 벌만 그린다. 좁은 화면은 위쪽 한 줄, 중간은 아이콘만, 넓은 화면은 이름까지. */
+function MainNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const { pathname } = useLocation()
   const active = isNavActive(item, pathname)
   return (
     <NavLink
       to={item.path}
-      title={collapsed ? item.label : undefined}
-      aria-label={collapsed ? item.label : undefined}
+      title={item.label}
       className={cn(
-        'flex items-center rounded-md py-2 text-label transition-colors duration-fast',
-        collapsed ? 'justify-center px-2' : 'gap-2.5 px-3',
-        active
-          ? 'bg-bg-selected font-semibold text-accent'
-          : 'text-text-secondary hover:bg-bg-inset hover:text-text-primary',
+        'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body transition-colors duration-fast md:justify-center',
+        !collapsed && 'xl:justify-start',
+        active ? 'bg-secondary font-semibold text-foreground' : 'text-muted-foreground hover:bg-bg-hover hover:text-foreground',
       )}
     >
-      <item.Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className={collapsed ? 'sr-only' : 'truncate'}>{item.label}</span>
+      <item.Icon className="size-[18px] shrink-0" aria-hidden="true" />
+      <span className={cn(active ? 'md:sr-only' : 'sr-only', !collapsed && 'xl:not-sr-only')}>{item.label}</span>
     </NavLink>
   )
 }
 
-// 뒤로 가기로 돌아오면 보던 위치를 되살린다 (데스크톱은 창, 모바일은 본문이 스크롤된다).
+// 뒤로 가기로 돌아오면 보던 위치를 되살린다.
 // 위치는 스크롤할 때마다 그 기록 항목의 키로 적어 둔다.
 const scrollPositions = new Map<string, { window: number; main: number }>()
 
@@ -103,6 +102,7 @@ export function AppShell() {
   const { pathname } = useLocation()
   const hasWrite = useWriteAccess()
   const mainRef = useRef<HTMLElement>(null)
+  const navRef = useRef<HTMLElement>(null)
   useScrollMemory(mainRef)
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(readSidebarCollapsed)
@@ -116,65 +116,53 @@ export function AppShell() {
     window.localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed ? '1' : '0')
   }, [sidebarCollapsed])
 
-  const themeButton = (className: string) => (
-    <button
-      type="button"
-      aria-label={theme === 'dark' ? '라이트 테마로 전환' : '다크 테마로 전환'}
-      onClick={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
-      className={cn('rounded-md border border-border p-1.5 text-text-muted hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring', className)}
-    >
-      {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-    </button>
+  useEffect(() => {
+    const nav = navRef.current
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (nav && current) nav.scrollLeft = current.offsetLeft - nav.offsetLeft - 48
+  }, [pathname])
+
+  const footerButton = cn(
+    'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body text-muted-foreground hover:bg-bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:justify-center',
+    !sidebarCollapsed && 'xl:justify-start',
   )
+  const wideOnly = cn('sr-only', !sidebarCollapsed && 'xl:not-sr-only')
+  const nextTheme = theme === 'dark' ? '밝은 화면' : '어두운 화면'
+  const collapseLabel = sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-bg-base md:h-auto md:min-h-screen md:overflow-visible">
+    <div className="min-h-dvh bg-background md:flex">
       <aside
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         className={cn(
-          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border-subtle bg-bg-surface py-4 transition-[width] duration-base md:flex',
-          sidebarCollapsed ? 'w-14 px-2' : 'w-52 px-3',
+          'sticky top-0 z-30 flex shrink-0 items-center gap-1 border-b border-ui-border bg-bg-side px-2.5 py-2 md:h-dvh md:w-14 md:flex-col md:items-stretch md:border-b-0 md:border-r md:px-2 md:py-4',
+          !sidebarCollapsed && 'xl:w-[216px] xl:px-2.5',
         )}
       >
-        <div className={cn('flex items-center pb-4', sidebarCollapsed ? 'justify-center' : 'justify-between px-3')}>
-          {!sidebarCollapsed && <span className="truncate text-section text-text-primary">MyLedge</span>}
-          <button
-            type="button"
-            aria-label={sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
-            title={sidebarCollapsed ? '사이드바 펼치기' : '사이드바 접기'}
-            aria-expanded={!sidebarCollapsed}
-            onClick={() => setSidebarCollapsed((current) => !current)}
-            className="rounded-md border border-transparent p-1.5 text-text-muted hover:border-border hover:bg-bg-inset hover:text-text-primary focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
-          </button>
+        <div className={cn('flex shrink-0 items-center gap-2.5 pr-1 md:justify-center md:pb-3.5 md:pr-0', !sidebarCollapsed && 'xl:justify-start xl:px-2')}>
+          <span className="grid size-[26px] shrink-0 place-items-center rounded-md bg-foreground text-label font-bold text-background" aria-hidden="true">L</span>
+          <span className={cn('font-semibold', wideOnly)}>My Ledge</span>
         </div>
-        <nav aria-label="주 메뉴" className="flex flex-1 flex-col gap-0.5">
-          {MAIN_NAV.map((item) => <SideNavLink key={item.path} item={item} collapsed={sidebarCollapsed} />)}
+        <nav ref={navRef} aria-label="주 메뉴" className="no-scrollbar flex min-w-0 flex-1 gap-0.5 overflow-x-auto md:flex-col md:overflow-x-visible md:overflow-y-auto">
+          {MAIN_NAV.map((item) => <MainNavLink key={item.path} item={item} collapsed={sidebarCollapsed} />)}
         </nav>
-        {themeButton(sidebarCollapsed ? 'self-center' : 'ml-3 self-start')}
+        <button type="button" title={`${nextTheme}으로 바꾸기`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={footerButton}>
+          {theme === 'dark' ? <Sun className="size-[18px]" aria-hidden="true" /> : <Moon className="size-[18px]" aria-hidden="true" />}
+          <span className={wideOnly}>{nextTheme}</span>
+        </button>
+        <button type="button" title={collapseLabel} aria-expanded={!sidebarCollapsed}
+          onClick={() => setSidebarCollapsed((current) => !current)} className={cn(footerButton, 'hidden xl:flex')}>
+          {sidebarCollapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden="true" /> : <PanelLeftClose className="size-[18px]" aria-hidden="true" />}
+          <span className={wideOnly}>{collapseLabel}</span>
+        </button>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:overflow-visible md:pb-0 md:[--page-header-top:2.75rem]">
-        <LedgerStatusBar hasWrite={hasWrite} mobileTheme={themeButton('block !p-1')} />
-        <main tabIndex={-1} data-transaction-focus-fallback="" ref={mainRef} className="mx-auto w-full max-w-content flex-1 overflow-y-auto px-4 pb-6 md:overflow-visible md:px-6 md:pb-8">
+      <main tabIndex={-1} data-transaction-focus-fallback="" ref={mainRef}
+        className="mx-auto w-full min-w-0 max-w-content flex-1 px-4 pb-10 pt-5 outline-none md:px-6 md:pb-12 md:pt-7 xl:px-9 xl:pt-8">
+        <HeaderStatusContext.Provider value={<HeaderStatus hasWrite={hasWrite} />}>
           <TransactionSheetProvider><Outlet /></TransactionSheetProvider>
-        </main>
-      </div>
-
-      <nav
-        aria-label="하단 메뉴"
-        className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(3.5rem+env(safe-area-inset-bottom))] border-t border-border-subtle bg-bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
-      >
-        {MAIN_NAV.map((item) => (
-          <NavLink key={item.path} to={item.path}
-            className={cn('flex flex-1 flex-col items-center justify-center gap-0.5 text-micro font-medium',
-              isNavActive(item, pathname) ? 'border-t-2 border-accent font-semibold text-accent' : 'border-t-2 border-transparent text-text-muted')}>
-            <item.Icon className="h-5 w-5" aria-hidden="true" />
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
+        </HeaderStatusContext.Provider>
+      </main>
 
       <Toaster />
     </div>

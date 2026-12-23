@@ -21,7 +21,7 @@ describe('현재 투자 내역', () => {
     state.incomplete = false
     render(<CurrentInvestments />)
     expect(screen.getAllByText('테스트 주식')).toHaveLength(1)
-    expect(screen.getByText('₩1,020,000')).toBeVisible()
+    expect(screen.getByText('1,020,000원')).toBeVisible()
     expect(screen.getByText(/평가일이 다릅니다/)).toBeVisible()
     expect(screen.queryByText(/뱅크샐러드 스냅샷/)).toBeNull()
   })
@@ -33,6 +33,6 @@ describe('현재 투자 내역', () => {
     expect(screen.getByText(/최근 수집이 실패/)).toBeVisible()
     expect(screen.getByText('미평가 · 평가액 없음')).toBeVisible()
     expect(screen.getByText(/순자산 추정을 보류/)).toBeVisible()
-    expect(screen.queryByText('₩0')).toBeNull()
+    expect(screen.queryByText('0원')).toBeNull()
   })
 })

@@ -145,7 +145,7 @@ function CellTransactions({
           {truncated ? (
             <p className="text-text-muted">
               거래가 많아 최근 {TX_LIMIT}건까지만 보여 줍니다.{' '}
-              <Link to={`/data/transactions?${query.toString()}`} className="text-transfer hover:underline">거래 화면에서 전체 보기</Link>
+              <Link to={`/ledger?${query.toString()}`} className="text-transfer hover:underline">거래 화면에서 전체 보기</Link>
             </p>
           ) : null}
         </>
@@ -299,7 +299,7 @@ function TransferTransactions({ range, purposes }: { range: DateRange; purposes:
       <p className="text-text-muted">
         이체의 목적은 사람이 정합니다. 거래 옆 "고치기"에서 그 거래의 목적을 정하거나,{' '}
         <Link
-          to={`/data/transfers?${new URLSearchParams({ start: range.start_date, end: range.end_date }).toString()}`}
+          to={`/cleanup/transfers?${new URLSearchParams({ start: range.start_date, end: range.end_date }).toString()}`}
           className="text-transfer hover:underline"
         >
           이체 목적 정하기 화면
@@ -333,7 +333,7 @@ function RangeRowTransactions({ range, flowRow }: { range: DateRange; flowRow: F
       {list.data.total > TX_LIMIT ? (
         <p className="text-text-muted">
           거래가 많아 {TX_LIMIT}건까지만 보여 줍니다.{' '}
-          <Link to={`/data/transactions?${query.toString()}`} className="text-transfer hover:underline">거래 화면에서 전체 보기</Link>
+          <Link to={`/ledger?${query.toString()}`} className="text-transfer hover:underline">거래 화면에서 전체 보기</Link>
         </p>
       ) : null}
     </div>

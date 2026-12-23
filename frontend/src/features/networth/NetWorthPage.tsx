@@ -251,7 +251,7 @@ export function NetWorthPage() {
              history.error ? <ErrorState message={loadErrorMessage(history.error)} onRetry={() => void history.refetch()} /> :
              history.data && history.data.items.length > 0 ? (
                <NetWorthTrend points={history.data.items.map((point) => ({ date: point.snapshot_date, value: decimal(point.net_worth) }))} />
-             ) : <EmptyState message="스냅샷 데이터가 없습니다" actionLabel="가져오기" actionTo="/data/import" />}
+             ) : <EmptyState message="스냅샷 데이터가 없습니다" actionLabel="가져오기" actionTo="/records/import" />}
           </NetWorthCard>
 
           <div className="flex flex-col gap-4">
@@ -336,7 +336,7 @@ export function NetWorthPage() {
                   : undefined
               }
               action={
-                <Link to="/data/loans" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
+                <Link to="/cleanup/loans" className="flex items-center gap-1 text-caption font-medium text-transfer hover:underline">
                   대출 관리
                   <ArrowRight className="h-3 w-3" />
                 </Link>

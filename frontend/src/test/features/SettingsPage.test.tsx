@@ -6,7 +6,7 @@ vi.mock('../../features/settings/IncomeExpectationsEditor', () => ({ IncomeExpec
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { SettingsPage } from '../../features/data/SettingsPage'
+import { SettingsPage, type SettingsView } from '../../features/data/SettingsPage'
 import type { AnalyticsSettingsResponse } from '../../types/settings'
 import { analyticsSettingsResponse, withEffectiveRatios } from './settingsPageFixtures'
 
@@ -27,12 +27,12 @@ vi.mock('../../hooks/useSettings', () => ({
 
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 
-function renderPage() {
-  return render(<MemoryRouter><SettingsPage /></MemoryRouter>)
+function renderPage(view: SettingsView = 'basis') {
+  return render(<MemoryRouter><SettingsPage view={view} /></MemoryRouter>)
 }
 
 function settingsPage() {
-  return <MemoryRouter><SettingsPage /></MemoryRouter>
+  return <MemoryRouter><SettingsPage view="basis" /></MemoryRouter>
 }
 
 function getByLabelPrefix(label: string): HTMLElement {
@@ -82,7 +82,7 @@ describe('SettingsPage', () => {
   })
 
   it('effective 값으로 폼을 초기화한다 (4개월 / 50% / avalanche)', () => {
-    renderPage()
+    renderPage('limits')
     expect(getByLabelPrefix('비상금 목표 (개월)')).toHaveValue(4)
     expect(getByLabelPrefix('저축률 목표 (%)')).toHaveValue(50)
     expect(getByLabelPrefix('부채 상환 전략')).toHaveValue('avalanche')
@@ -167,7 +167,7 @@ describe('SettingsPage', () => {
   })
 
   it('저장 시 % → 비율 변환하여 PATCH한다', async () => {
-    renderPage()
+    renderPage('limits')
     fireEvent.click(screen.getByRole('button', { name: '목표 저장' }))
     await waitFor(() => {
       expect(patchMutate).toHaveBeenCalledWith({

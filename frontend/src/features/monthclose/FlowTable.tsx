@@ -89,7 +89,7 @@ export function FlowTable({ month, variant = 'full', openMeasure, onToggle, dril
             })
             return (
               <li key={line.key}>
-                <Link to={`/data/transactions?${params}`} className="flex items-center justify-between gap-2 py-2 pl-6 pr-1 text-caption text-text-secondary hover:bg-bg-inset">
+                <Link to={`/ledger?${params}`} className="flex items-center justify-between gap-2 py-2 pl-6 pr-1 text-caption text-text-secondary hover:bg-bg-inset">
                   <span>{line.label}</span><span className="tnum">{formatNetWon(month[line.key])}</span>
                 </Link>
               </li>

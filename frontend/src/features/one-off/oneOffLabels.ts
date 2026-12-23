@@ -41,5 +41,5 @@ export function memberRejections(error: unknown): OneOffEventRejection[] {
 }
 
 export function oneOffEventLink(id: number): string {
-  return `/data/one-off?event=${id}`
+  return `/cleanup/one-off?event=${id}`
 }

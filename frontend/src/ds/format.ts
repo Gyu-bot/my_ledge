@@ -1,26 +1,30 @@
-// Ledger DS 금액·수치 표기 계약 — docs/frontend-remake/04-design-system.md §2.3
+// Ledger DS 금액·수치 표기 계약 — docs/frontend-design-tokens.md
 
-/** 전체 자릿수: ₩1,420,000 (부호 없음 — 부호는 호출부 의미에 따라 결합) */
+/** 전체 자릿수: 1,420,000원 (부호 없음 — 부호는 호출부 의미에 따라 결합) */
 export function formatWon(amount: number): string {
-  return `₩${new Intl.NumberFormat('ko-KR').format(Math.abs(Math.round(amount)))}`
+  return `${new Intl.NumberFormat('ko-KR').format(Math.abs(Math.round(amount)))}원`
 }
 
 function trimZeros(value: string): string {
   return value.replace(/\.?0+$/, '')
 }
 
-/** 압축 표기 (KPI/카드 전용): ≥1억 "4.21억", ≥1만 "142만", 미만 전체 자릿수 */
+/** 압축 표기 (요약·축 전용): ≥1억 "4억 2,100만원", ≥1만 "142만원", 미만 전체 자릿수 */
 export function formatWonCompact(amount: number): string {
   const abs = Math.abs(amount)
-  if (abs >= 100_000_000) return `₩${trimZeros((abs / 100_000_000).toFixed(2))}억`
+  if (abs >= 100_000_000) {
+    const totalMan = Math.round(abs / 10_000)
+    const rest = totalMan % 10_000
+    return `${Math.floor(totalMan / 10_000).toLocaleString('ko-KR')}억${rest ? ` ${rest.toLocaleString('ko-KR')}만` : ''}원`
+  }
   if (abs >= 10_000) {
     const man = abs / 10_000
-    return `₩${man >= 100 ? Math.round(man).toLocaleString('ko-KR') : trimZeros(man.toFixed(1))}만`
+    return `${man >= 100 ? Math.round(man).toLocaleString('ko-KR') : trimZeros(man.toFixed(1))}만원`
   }
   return formatWon(abs)
 }
 
-/** 부호 병기 (색에만 의존 금지 원칙): +₩…/-₩… */
+/** 부호 병기 (색에만 의존 금지 원칙): +…원/-…원 */
 export function formatSignedWon(amount: number, options: { compact?: boolean } = {}): string {
   const body = options.compact ? formatWonCompact(amount) : formatWon(amount)
   if (amount === 0) return body

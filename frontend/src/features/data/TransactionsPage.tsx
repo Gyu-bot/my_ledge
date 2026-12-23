@@ -130,7 +130,7 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
 export function TransactionsPage() {
   const [searchParams] = useSearchParams()
   // 예전 "그룹 보기" 주소는 정기 지급 묶음으로 이어진다.
-  if (searchParams.get('view') === 'groups') return <Navigate to="/data/nature?tab=recurring" replace />
+  if (searchParams.get('view') === 'groups') return <Navigate to="/cleanup/recurring" replace />
   const applied = readLedgerFilters(searchParams)
   const page = positiveLedgerInteger(searchParams.get('page')) ?? 1
 
@@ -138,7 +138,7 @@ export function TransactionsPage() {
     <>
       <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2 px-0 pt-2">
         <h1 className="text-title text-foreground">거래 원장</h1>
-        <Link to="/data/inbox" className="text-sm text-transfer hover:underline">분류 큐로</Link>
+        <Link to="/cleanup/inbox" className="text-sm text-transfer hover:underline">분류 큐로</Link>
       </header>
       <RowsView key={JSON.stringify([applied, page])} applied={applied} page={page} />
     </>

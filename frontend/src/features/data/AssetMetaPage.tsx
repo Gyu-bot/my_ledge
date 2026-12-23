@@ -260,7 +260,7 @@ export function AssetMetaPage() {
   return (
     <>
       <PageHeader
-        title="작업대 · 자산 메타"
+        title="자산 정보"
         meta={snapshotDate ? <span className="tnum rounded-sm border border-border bg-bg-inset px-2 py-0.5">기준일 {snapshotDate}</span> : undefined}
       />
 
@@ -286,7 +286,7 @@ export function AssetMetaPage() {
               </details>
             )}
           </div>
-        ) : <EmptyState message="최신 자산 설정 대상이 없습니다" actionLabel="가져오기" actionTo="/data/import" />}
+        ) : <EmptyState message="최신 자산 설정 대상이 없습니다" actionLabel="가져오기" actionTo="/records/import" />}
       </Card>
     </>
   )

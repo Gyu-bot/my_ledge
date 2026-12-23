@@ -189,7 +189,7 @@ function installApiMocks(options?: {
   return {  linkSpy, mappingsSpy, plansSpy, suggestionsSpy }
 }
 
-function renderPage(queryClient: QueryClient, path = '/data/installments') {
+function renderPage(queryClient: QueryClient, path = '/cleanup/installments') {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -231,7 +231,7 @@ describe('InstallmentsPage', () => {
       per_page: 40,
       items: [{ ...buildSuggestion('합성 미확인 지출', 1, { transactionId: 31 }).transaction, link: null }],
     })
-    renderPage(createQueryClient(), '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    renderPage(createQueryClient(), '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
     expect(await screen.findByText('합성 미확인 지출')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '거래 연결' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('1 / 41건')).toBeInTheDocument()
@@ -248,7 +248,7 @@ describe('InstallmentsPage', () => {
   it('미확인 링크 조회가 401이면 빈 목록과 구분한다', async () => {
     const { mappingsSpy } = installApiMocks()
     mappingsSpy.mockRejectedValue(new Error('401: Unauthorized'))
-    renderPage(createQueryClient(), '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    renderPage(createQueryClient(), '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
     expect(await screen.findByText('API 키가 없거나 맞지 않아 자료를 읽지 못했습니다.')).toBeInTheDocument()
     expect(screen.queryByText('미확인 표시가 남은 미연결 할부 거래가 없습니다')).not.toBeInTheDocument()
   })
@@ -371,7 +371,7 @@ describe('InstallmentsPage', () => {
     fireEvent.change(select, { target: { value: 'completed' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(patchSpy).toHaveBeenCalledWith(3, { display_name: '맥북 3개월', memo: null, status: 'completed' }))
-    expect(document.body.textContent).not.toContain('₩₩')
+    expect(document.body.textContent).not.toContain('원원')
   })
 
   it('서로 경쟁하는 추천을 한국어로 설명하고 자동 연결하지 않는다', async () => {
@@ -411,7 +411,7 @@ describe('InstallmentsPage', () => {
     ]))
     vi.spyOn(metricsApi, 'readDataStatus').mockResolvedValue(readDataStatusFixture())
 
-    renderPage(createQueryClient(), '/data/installments?tab=observations&month=2026-07')
+    renderPage(createQueryClient(), '/cleanup/installments?tab=observations&month=2026-07')
     const rows = await screen.findAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('종료 · 예정 없음')
     expect(rows[1]).toHaveTextContent('중단 · 예정 없음')
@@ -421,7 +421,7 @@ describe('InstallmentsPage', () => {
     for (const row of rows.slice(0, 4)) expect(row).not.toHaveTextContent(/월 부담|남은 회차|연결된 결제|관측 안 됨/)
     expect(rows[4]).toHaveTextContent('주기상 있어야 하는데 관측 안 됨')
     expect(rows[5]).toHaveTextContent('종료 · 관측됨')
-    expect(rows[5]).toHaveTextContent('이 달 연결된 결제 ₩450,000')
+    expect(rows[5]).toHaveTextContent('이 달 연결된 결제 450,000원')
   })
 })
 

@@ -88,10 +88,10 @@ export function CategoryDefaultsEditor() {
   const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
-  if (options.isLoading || defaults.isLoading) return <Card title="카테고리 기본값"><ListSkeleton rows={6} /></Card>
+  if (options.isLoading || defaults.isLoading) return <Card title="카테고리마다 정한 값"><ListSkeleton rows={6} /></Card>
   if (options.error || defaults.error) {
     return (
-      <Card title="카테고리 기본값">
+      <Card title="카테고리마다 정한 값">
         <ErrorState message={loadErrorMessage(options.error ?? defaults.error)} onRetry={() => { void options.refetch(); void defaults.refetch() }} />
       </Card>
     )
@@ -125,7 +125,7 @@ export function CategoryDefaultsEditor() {
 
   return (
     <Card
-      title="카테고리 기본값"
+      title="카테고리마다 정한 값"
       meta="카테고리마다 조정 가능성의 기본값을 둡니다. 거래에서 직접 정한 값과 정기 지급 묶음의 값이 있으면 그 값이 먼저입니다. 카테고리 이름은 바꾸지 않습니다."
     >
       <div className="mb-3 flex flex-wrap items-end gap-3 text-caption text-text-muted">

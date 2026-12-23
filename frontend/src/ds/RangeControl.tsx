@@ -28,7 +28,7 @@ function presetRange(months: string[], count: number): MonthRange {
 /** 페이지 헤더 전역 기간 컨트롤 — 프리셋 + 커스텀 월 범위 (04-design-system.md §4.2) */
 export function RangeControl({ months, value, onChange, className }: RangeControlProps) {
   if (months.length === 0) return null
-  const selectCls = 'tnum rounded-md border border-border bg-bg-inset px-2 py-1 text-caption text-text-secondary'
+  const selectCls = 'tnum rounded-md border border-border bg-bg-surface px-2 py-1 text-caption text-text-secondary'
 
   return (
     <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
