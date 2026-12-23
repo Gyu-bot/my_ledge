@@ -10,6 +10,8 @@ import { BaselineControl, BasisNote } from './ComparisonBasis'
 import type { BaselineMethod } from '../../types/metrics'
 import { useMonthlyFlowComparison, useSpendCube, useTransferTransactions } from '../../hooks/useMetrics'
 import { useTransactionList } from '../../hooks/useTransactions'
+import { categoryIcon } from '../../ds/categoryIcon'
+import { IconCircle } from '../../ds/layout'
 import { cn } from '../../lib/utils'
 import type { FlowRowKey, MonthStatus, MonthlyFlowMonth, SpendCubeFilters, SpendCubeRow, TransferPurpose } from '../../types/metrics'
 import type { TransactionListParams } from '../../types/transaction'
@@ -171,6 +173,7 @@ function CubeBreakdown({ period, filters }: { period: string; filters: SpendCube
   const rows = cube.data.rows
   if (rows.length === 0) return <p className="text-text-muted">이 금액에 들어간 지출이 없습니다.</p>
   const keyOf = (row: SpendCubeRow) => `${row.effective_category_major ?? ''}\u0000${row.merchant ?? ''}`
+  const largest = Math.max(...rows.map((row) => row.amount), 0)
   const activeKey = selected ?? (rows.length === 1 ? keyOf(rows[0]) : null)
   return (
     <div className="space-y-1.5">
@@ -178,7 +181,7 @@ function CubeBreakdown({ period, filters }: { period: string; filters: SpendCube
         카테고리를 유지한 채 거래처별로 나눈 금액입니다(같은 거래처라도 카테고리가 다르면 따로). 합계 {formatNetWon(cube.data.total_amount)}
         {rows.length >= 100 ? ' · 금액이 큰 100칸까지 표시' : ''}. 칸을 누르면 거래가 열립니다.
       </p>
-      <ul aria-label="카테고리·거래처 구성" className="space-y-1">
+      <ul aria-label="카테고리·거래처 구성" className="divide-y divide-ui-border border-y border-ui-border">
         {(showAll ? rows : rows.slice(0, INITIAL_CELLS)).map((row) => {
           const key = keyOf(row)
           const open = key === activeKey
@@ -189,16 +192,19 @@ function CubeBreakdown({ period, filters }: { period: string; filters: SpendCube
                 aria-expanded={open}
                 onClick={() => setSelected(open ? '' : key)}
                 className={cn(
-                  'flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left transition-colors duration-fast',
-                  open ? 'border-accent-border bg-bg-selected' : 'border-border hover:border-border-strong',
+                  'grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-1.5 py-2.5 text-left transition-colors duration-fast md:grid-cols-[minmax(0,1fr)_minmax(60px,1fr)_auto]',
+                  open ? 'bg-bg-selected' : 'hover:bg-bg-hover',
                 )}
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-label text-text-primary">{row.merchant ?? '거래처 없음'}</span>
-                  <span className="block truncate text-micro text-text-muted">{row.effective_category_major ?? '미분류'}</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  <IconCircle icon={categoryIcon(row.effective_category_major)} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-label font-semibold text-text-primary">{row.merchant ?? '거래처 없음'}</span>
+                    <span className="block truncate text-caption text-text-muted">{row.effective_category_major ?? '미분류'}</span>
+                  </span>
                 </span>
-                <span className="tnum shrink-0 text-micro text-text-muted">{row.transaction_count}건</span>
-                <span className="tnum shrink-0 text-label font-semibold text-text-primary">{formatNetWon(row.amount)}</span>
+                <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted md:block"><i className="block h-full rounded-full bg-accent" style={{ width: `${largest > 0 ? Math.max(row.amount, 0) / largest * 100 : 0}%` }} /></span>
+                <span className="tnum min-w-28 text-right"><span className="block text-label font-semibold text-text-primary">{formatNetWon(row.amount)}</span><span className="block text-caption text-text-muted">{row.transaction_count}건</span></span>
               </button>
               {open ? <CellTransactions period={period} cell={row} filters={filters} /> : null}
             </li>
@@ -230,12 +236,12 @@ function FlowRowsBreakdown({
   const spendRows = month.rows.filter((row) => row.section !== 'income' && row.section !== 'transfer' && row.section !== 'other')
   if (spendRows.length === 0) return <p className="text-text-muted">이 달에 지출 줄이 없습니다.</p>
   return (
-    <ul aria-label="흐름표 줄별 구성" className="space-y-1">
+    <ul aria-label="흐름표 줄별 구성" className="divide-y divide-ui-border border-y border-ui-border">
       {spendRows.map((row) => {
         const excluded = excludedRows.includes(row.row)
         const measure = FLOW_ROW_MEASURE[row.row]
         return (
-          <li key={row.row} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5">
+          <li key={row.row} className="flex items-center gap-3 px-1.5 py-2.5">
             <span className="min-w-0 flex-1 text-label text-text-primary">
               {FLOW_ROW_LABELS[row.row]}
               {excluded ? <Badge variant="neutral" className="ml-1.5">빠짐</Badge> : <Badge variant="accent" className="ml-1.5">포함</Badge>}
@@ -387,6 +393,61 @@ function ComparisonLine({ period, comparisonKey }: { period: string; comparisonK
   )
 }
 
+/** 근거 창의 틀. 금액·산식·구성을 먼저 보이고 포함·제외 규칙은 접어 둔다. */
+function DrillFrame({ label, amount, meta, formula, withValues, includes, excludes, nonKrwCount, comparison, bodyTitle, body, onClose }: {
+  label: string
+  amount: string
+  meta: ReactNode
+  formula: string
+  withValues: string | null
+  includes: string[]
+  excludes: string[]
+  nonKrwCount: number
+  comparison?: ReactNode
+  bodyTitle: string
+  body: ReactNode
+  onClose: () => void
+}) {
+  return (
+    <div role="region" aria-label={`${label} 근거`} className="min-w-0 rounded-lg border border-ui-border bg-card p-4 md:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-section">{label} <span className="tnum">{amount}</span></h3>
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-text-muted">{meta}</p>
+        </div>
+        <button type="button" aria-label="근거 닫기" onClick={onClose} className="inline-flex shrink-0 items-center gap-1 rounded-md border border-ui-border px-2.5 py-1 text-label hover:bg-bg-hover">
+          <X className="size-3.5" aria-hidden="true" />닫기
+        </button>
+      </div>
+      <div className="mt-3.5 space-y-3.5">
+        <Section title="산식">
+          <p>{formula}</p>
+          {withValues ? <p className="tnum mt-1 text-text-primary">{withValues}</p> : null}
+        </Section>
+        {comparison ? <Section title="기준 기간과 비교">{comparison}</Section> : null}
+        <Section title={bodyTitle}>{body}</Section>
+        <details className="border-t border-border-subtle pt-3 text-caption text-text-secondary">
+          <summary className="cursor-pointer text-label font-medium text-text-primary">이 금액에 넣은 것과 뺀 것</summary>
+          <div className="mt-2 grid gap-3 md:grid-cols-2">
+            <div>
+              <h4 className="font-semibold text-text-primary">포함하는 것</h4>
+              <ul className="mt-1 list-inside list-disc space-y-0.5">
+                {includes.map((item) => <li key={item}>{item}</li>)}
+                {nonKrwCount > 0 ? <li>원화가 아닌 거래 {nonKrwCount}건은 따로 세고 더하지 않았습니다.</li> : null}
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold text-text-primary">빼는 것</h4>
+              <ul className="mt-1 list-inside list-disc space-y-0.5">{excludes.map((item) => <li key={item}>{item}</li>)}</ul>
+            </div>
+          </div>
+        </details>
+        <p className="text-caption text-text-muted">거래 옆 "고치기"를 누르면 이 화면 위에서 그 거래의 분류를 고칠 수 있습니다. 닫으면 보던 자리로 돌아옵니다.</p>
+      </div>
+    </div>
+  )
+}
+
 function IntervalDrilldown({ target, onClose, onNavigate, nonKrwCount }: AmountDrilldownProps & { target: Extract<DrillTarget, { kind: 'interval' }>; nonKrwCount: number }) {
   const def = INTERVAL_MEASURES[target.measure]
   const amount = def.amount(target.values)
@@ -418,41 +479,12 @@ function IntervalDrilldown({ target, onClose, onNavigate, nonKrwCount }: AmountD
     body = <TransferTransactions range={range} purposes={source.purposes} />
   }
   return (
-    <div role="region" aria-label={`${def.label} 근거`} className="rounded-md border border-accent-border bg-bg-raised p-3 shadow-raised">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-label font-semibold text-text-primary">
-            {def.label} <span className="tnum">{def.signed ? formatSignedWon(amount) : formatNetWon(amount)}</span>
-          </h3>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-text-muted">
-            <span className="tnum">{formatDateKo(range.start_date)} ~ {formatDateKo(range.end_date)}</span>
-            <Badge variant="neutral">스냅샷 구간</Badge>
-          </p>
-        </div>
-        <button type="button" aria-label="근거 닫기" onClick={onClose} className="shrink-0 text-text-muted hover:text-text-primary">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="mt-3 space-y-3">
-        <Section title="산식">
-          <p>{def.formula}</p>
-          {withValues ? <p className="tnum mt-1 text-text-primary">{withValues}</p> : null}
-        </Section>
-        <Section title="포함하는 것">
-          <ul className="list-inside list-disc space-y-0.5">
-            {def.includes.map((item) => <li key={item}>{item}</li>)}
-            {nonKrwCount > 0 ? <li>원화가 아닌 거래 {nonKrwCount}건은 따로 세고 더하지 않았습니다.</li> : null}
-          </ul>
-        </Section>
-        <Section title="빼는 것">
-          <ul className="list-inside list-disc space-y-0.5">
-            {def.excludes.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </Section>
-        <Section title={source.kind === 'parts' ? '이루는 금액' : '거래'}>{body}</Section>
-        <p className="text-micro text-text-muted">거래 옆 "고치기"를 누르면 이 화면 위에서 그 거래의 분류를 고칠 수 있습니다. 닫으면 보던 자리로 돌아옵니다.</p>
-      </div>
-    </div>
+    <DrillFrame
+      label={def.label} amount={def.signed ? formatSignedWon(amount) : formatNetWon(amount)}
+      meta={<><span className="tnum">{formatDateKo(range.start_date)} ~ {formatDateKo(range.end_date)}</span><Badge variant="neutral">스냅샷 구간</Badge></>}
+      formula={def.formula} withValues={withValues} includes={def.includes} excludes={def.excludes} nonKrwCount={nonKrwCount}
+      bodyTitle={source.kind === 'parts' ? '이루는 금액' : '거래'} body={body} onClose={onClose}
+    />
   )
 }
 
@@ -501,46 +533,16 @@ export function AmountDrilldown({ target, onClose, onNavigate, nonKrwCount = 0 }
   }
 
   return (
-    <div role="region" aria-label={`${label} 근거`} className="rounded-md border border-accent-border bg-bg-raised p-3 shadow-raised">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-label font-semibold text-text-primary">
-            {label} <span className="tnum">{amountText}</span>
-          </h3>
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-micro text-text-muted">
-            {formatPeriodKo(period)}
-            {monthStatus === 'in_progress' ? <Badge variant="warn">진행월 · 부분 기록</Badge> : monthStatus === 'closed' ? <Badge variant="neutral">마감월</Badge> : null}
-            {txCount != null ? <span>{txCount}건</span> : null}
-          </p>
-        </div>
-        <button type="button" aria-label="근거 닫기" onClick={onClose} className="shrink-0 text-text-muted hover:text-text-primary">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="mt-3 space-y-3">
-        <Section title="산식">
-          <p>{formula}</p>
-          {withValues ? <p className="tnum mt-1 text-text-primary">{withValues}</p> : null}
-        </Section>
-        <Section title="포함하는 것">
-          <ul className="list-inside list-disc space-y-0.5">
-            {includes.map((item) => <li key={item}>{item}</li>)}
-            {nonKrwCount > 0 ? <li>원화가 아닌 거래 {nonKrwCount}건은 따로 세고 더하지 않았습니다.</li> : null}
-          </ul>
-        </Section>
-        <Section title="빼는 것">
-          <ul className="list-inside list-disc space-y-0.5">
-            {excludes.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </Section>
-        {def?.comparisonKey ? (
-          <Section title="기준 기간과 비교">
-            <ComparisonLine period={period} comparisonKey={def.comparisonKey} />
-          </Section>
-        ) : null}
-        <Section title={def?.source.kind === 'parts' ? '이루는 금액' : '구성과 거래'}>{body}</Section>
-        <p className="text-micro text-text-muted">거래 옆 "고치기"를 누르면 이 화면 위에서 그 거래의 분류를 고칠 수 있습니다. 닫으면 보던 자리로 돌아옵니다.</p>
-      </div>
-    </div>
+    <DrillFrame
+      label={label} amount={amountText}
+      meta={<>
+        {formatPeriodKo(period)}
+        {monthStatus === 'in_progress' ? <Badge variant="warn">진행월 · 부분 기록</Badge> : monthStatus === 'closed' ? <Badge variant="neutral">마감월</Badge> : null}
+        {txCount != null ? <span>{txCount}건</span> : null}
+      </>}
+      formula={formula} withValues={withValues} includes={includes} excludes={excludes} nonKrwCount={nonKrwCount}
+      comparison={def?.comparisonKey ? <ComparisonLine period={period} comparisonKey={def.comparisonKey} /> : null}
+      bodyTitle={def?.source.kind === 'parts' ? '이루는 금액' : '구성과 거래'} body={body} onClose={onClose}
+    />
   )
 }

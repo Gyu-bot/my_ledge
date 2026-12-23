@@ -51,6 +51,7 @@ vi.mock('../../hooks/useMetrics', () => ({
   useMonthlyFlowComparison: () => query({ contract: contractFixture(), comparison: basisFixture(), measures: [], residual_rate: null }),
   useTransferTransactions: () => query({ total_count: 0, undecided_count: 0, undecided_activity_total: 0, activity_total: 0, items: [] }),
   useProjectionAccuracy: () => query(null),
+  useDailyFlow: () => query(undefined),
 }))
 
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
@@ -70,6 +71,7 @@ function renderMonthClose(path = '/?month=2026-06') {
 }
 
 function openCellTransactions() {
+  fireEvent.click(screen.getByRole('tab', { name: '모든 줄' }))
   const table = screen.getByRole('list', { name: '2026-06 월 흐름표' })
   fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
   const panel = screen.getByRole('region', { name: '미정 근거' })
