@@ -60,7 +60,7 @@ function CumulativeChart({ rows, through, month, error }: { rows: DayRow[]; thro
       <ComposedChart data={rows} accessibilityLayer={false} margin={{ top: 12, right, bottom: 0, left: wide ? 0 : 14 }}>
         <CartesianGrid vertical={false} stroke="var(--ds-chart-grid)" />
         <XAxis dataKey="day" type="number" domain={[1, lastDay]} ticks={[1, 5, 10, 15, 20, 25, lastDay]} interval={0} axisLine={false} tickLine={false} tickFormatter={(day: number) => (day === 1 ? '1일' : String(day))} />
-        <YAxis width={wide ? 52 : 0} hide={!wide} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} axisLine={false} tickLine={false} tickFormatter={axisWon} />
+        <YAxis width={wide ? 52 : 0} hide={!wide} padding={current < 0 ? { bottom: 26 } : { top: 20 }} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} axisLine={false} tickLine={false} tickFormatter={axisWon} />
         <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.5} />
         <ChartTooltip cursor={{ stroke: 'var(--ds-chart-axis)', strokeOpacity: 0.35 }} content={<DayTip month={month} />} />
         <Area dataKey="observed" type="linear" stroke="var(--ds-chart-net)" strokeWidth={2} fill="var(--ds-chart-net)" fillOpacity={0.1} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />

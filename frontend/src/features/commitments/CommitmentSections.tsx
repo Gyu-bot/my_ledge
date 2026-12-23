@@ -246,7 +246,7 @@ export function OpenList({ items, period, firstPeriod }: { items: CommitmentItem
     <Panel>
       <div aria-hidden="true" className={cn(HEAD, 'items-center gap-x-4 xl:gap-x-6', OPEN_GRID)}>
         <span>항목</span>
-        <span className="tnum grid grid-cols-12 gap-[3px] text-center text-micro">{months.map((month) => <span key={month}>{Number(month.slice(5))}</span>)}</span>
+        <span className="tnum grid grid-cols-12 gap-[3px] text-center text-micro">{months.map((month) => <span key={month} className="flex justify-center whitespace-nowrap">{Number(month.slice(5))}</span>)}</span>
         <span>{Number(period.slice(5))}월</span><span className="hidden xl:block">조정</span><span className="text-right">금액</span>
       </div>
       <ul aria-label="계속되는 약정">{items.map((item) => <OpenRow key={item.commitment_key} item={item} months={months} firstPeriod={firstPeriod} />)}</ul>

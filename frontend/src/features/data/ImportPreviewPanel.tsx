@@ -103,7 +103,7 @@ function ChangeRow({ change, checked, onToggle }: { change: UploadPreviewChange;
           <span className="tnum block text-caption text-muted-foreground">{row ? [formatDateKo(row.date), row.payment_method].filter(Boolean).join(' · ') : null}</span>
           {details.map((detail) => <span key={detail} className="tnum block text-caption text-muted-foreground">{detail}</span>)}
         </span>
-        <span className="tnum col-start-3 row-start-1 text-right text-label font-semibold md:col-start-auto">{row ? formatSignedWon(row.amount) : null}</span>
+        <span className="tnum col-start-3 row-start-1 text-right text-label font-semibold md:col-start-auto md:row-start-auto">{row ? formatSignedWon(row.amount) : null}</span>
       </label>
     </li>
   )
