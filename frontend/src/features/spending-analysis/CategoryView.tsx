@@ -1,6 +1,6 @@
 import { useReadContributions, useReadSpendCube } from '../../hooks/useMetrics'
 import type { BaselineMethod } from '../../types/metrics'
-import { Figures, FiguresSkeleton, Panel, Section } from '../../ds/layout'
+import { Figures, FiguresSkeleton, Panel, Section, PAIRED_SECTIONS } from '../../ds/layout'
 import { ChartSkeleton, RowsSkeleton } from '../../ds/Skeleton'
 import { formatDateKo, lastMonths, periodDateRange } from '../analysis/periods'
 import { QueryMessage } from './AnalysisPrimitives'
@@ -8,7 +8,8 @@ import { CategoryTrend } from './CategoryCharts'
 import { CategoryDetail } from './CategoryDetail'
 import { CategoryRows, type CategoryRow } from './CategoryRows'
 import { WaterfallCard } from './WaterfallCard'
-import { baselineName, categoryColors, categoryLabel, cubeParams, percent, rankCategories, signedWon, won, type AnalysisBasis } from './analysisModel'
+import { baselineName, categoryColors, cubeParams, rankCategories, signedWon, won, type AnalysisBasis } from './analysisModel'
+import { cn } from '../../lib/utils'
 
 const ONE_OFF_NOTE = { exclude: '일회성 제외', include: '일회성 포함', only: '일회성만' } as const
 
@@ -51,9 +52,6 @@ export function CategoryView({ basis, baseline, selected, observed, asOf, onSele
     : { ...fallbackDates, end_date: asOf?.startsWith(`${period}-`) ? asOf : fallbackDates.end_date }
   const month = `${Number(period.slice(5))}월`
   const observedNow = observed.has(period)
-  const top = current.filter((row) => row.amount > 0).sort((a, b) => b.amount - a.amount).slice(0, 3)
-  const topNote = !hasRefund && total > 0 && top.length === 3
-    ? `상위 3개(${top.map((row) => categoryLabel(row.category)).join(', ')})가 ${percent(top.reduce((sum, row) => sum + row.amount, 0) / total)}입니다.` : null
 
   function openFromChart(category: string) {
     onSelect(category)
@@ -68,10 +66,10 @@ export function CategoryView({ basis, baseline, selected, observed, asOf, onSele
   return <>
     {changes.isLoading ? <FiguresSkeleton labels={[`${month}에 나간 돈`, base, '차이']} /> : changes.error ? <QueryMessage error={changes.error} retry={() => void changes.refetch()} /> : <Figures label={`${month} 지출 비교`} items={[
       { label: elapsed ? `${month} ${Number(dates.end_date.slice(8))}일까지 나간 돈` : `${month}에 나간 돈`, value: observedNow ? won(change?.target_total) : '자료 없음', note: `${ONE_OFF_NOTE[basis.one_off]}${basis.spend_scope === 'living' ? ', 대출 빼고' : ''}` },
-      { label: base, value: won(change?.baseline_total), note: comparison?.baseline_method === 'median_of_recent_closed_months' ? `기록이 있는 ${comparison.baseline_month_count}개월` : '비교 기준' },
-      { label: '차이', value: change?.change_total == null ? '—' : signedWon(change.change_total), note: change?.change_total == null ? '견줄 자료 없음' : change.change_total > 0 ? '기준보다 많이 나감' : change.change_total < 0 ? '기준보다 적게 나감' : '기준과 같음' },
+      { label: base, value: won(change?.baseline_total), help: comparison?.baseline_method === 'median_of_recent_closed_months' ? `기록이 있는 ${comparison.baseline_month_count}개월로 냅니다.` : undefined },
+      { label: '차이', value: change?.change_total == null ? '—' : signedWon(change.change_total) },
     ]} />}
-    <div className="grid gap-7 md:gap-8 xl:grid-cols-2 xl:gap-4 [&>*]:min-w-0 [&>section]:content-start">
+    <div className={cn('grid gap-7 md:gap-8 xl:grid-cols-2 xl:gap-4 [&>section]:grid-rows-[auto_1fr]', PAIRED_SECTIONS)}>
       {cube.isLoading ? <Section title="6개월 구성"><Panel className="p-4 md:p-5"><ChartSkeleton height={340} /></Panel></Section> : cube.error ? <QueryMessage error={cube.error} retry={() => void cube.refetch()} /> : incomplete ? (
         <Section title="6개월 구성"><Panel className="p-5"><p role="status" className="text-label text-warn">서버가 일부 카테고리를 돌려주지 않아 구성과 비중을 표시하지 않습니다.</p></Panel></Section>
       ) : <CategoryTrend periods={periods} rows={rows} observed={observed} hasRefund={hasRefund} colors={colors} onSelect={openFromChart} />}
@@ -79,7 +77,7 @@ export function CategoryView({ basis, baseline, selected, observed, asOf, onSele
     </div>
     {hasRefund && <p role="note" className="-mb-3 text-caption text-muted-foreground">돌려받은 돈이 쓴 돈보다 많은(음수) 카테고리가 있어 비중을 비워 두고 금액만 보입니다.</p>}
     {incomplete ? <Section title="카테고리와 거래처"><Panel className="p-5 text-label text-warn">집계가 일부만 와서 목록을 표시하지 않습니다.</Panel></Section>
-      : rows.length > 0 ? <CategoryRows rows={rows} periods={periods} colors={colors} baseName={base} selected={selected} topNote={topNote} onToggle={(category) => onSelect(selected === category ? null : category)}
+      : rows.length > 0 ? <CategoryRows rows={rows} periods={periods} colors={colors} baseName={base} selected={selected} onToggle={(category) => onSelect(selected === category ? null : category)}
         detail={selected !== null && <CategoryDetail key={JSON.stringify([period, selected])} basis={basis} baseline={baseline} category={selected} dates={dates} color={color} />} />
         : cube.isLoading ? <Section title="카테고리와 거래처"><RowsSkeleton rows={8} height={65} /></Section> : !cube.error && <Section title="카테고리와 거래처"><Panel className="p-5 text-label text-muted-foreground">{formatDateKo(dates.start_date)}부터 나간 돈이 없습니다.</Panel></Section>}
   </>

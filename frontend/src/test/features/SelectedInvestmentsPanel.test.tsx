@@ -17,7 +17,7 @@ describe('SelectedInvestmentsPanel', () => {
     expect(screen.getByText('스냅샷 순자산')).toBeInTheDocument()
     expect(screen.getByText('1,000,000원')).toBeInTheDocument()
     expect(screen.getByText('1,020,000원')).toBeInTheDocument()
-    expect(screen.getByText('서로 다름')).toBeInTheDocument()
+    expect(screen.getByText(/투자와 기준일이 다름/)).toBeInTheDocument()
     expectInfoTooltip(screen.getByRole('button', { name: '고른 출처로 본 투자 설명' }), /이체로 중복·누락이 생길 수 있어 투자 성과나 수익률로 해석하지 않습니다.*예수금 범위를 확인할 수 없으면/)
     expect(screen.getByText('보유 항목 1개')).toBeInTheDocument()
     expect(screen.getByText('테스트 주식')).toBeInTheDocument()

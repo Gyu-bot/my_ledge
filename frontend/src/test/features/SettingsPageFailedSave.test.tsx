@@ -31,7 +31,7 @@ function settingsPage() {
 }
 
 function getByLabelPrefix(label: string): HTMLElement {
-  return screen.getByLabelText((content) => content.startsWith(label))
+  return screen.getByLabelText((content) => content.startsWith(label), { selector: 'input' })
 }
 
 describe('SettingsPage failed analytics save', () => {

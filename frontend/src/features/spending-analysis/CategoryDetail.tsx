@@ -136,7 +136,7 @@ function TransactionReviewForms({ transaction }: { transaction: TransactionRespo
       <Button size="sm" variant="outline" asChild><Link to={`/cleanup/installments?${installmentQuery}`}>할부 연결</Link></Button>
       <Button size="sm" variant="outline" aria-expanded={mode === 'recurring'} disabled={!hasWrite || !tx.effective_category_major || !tx.merchant} onClick={() => setMode(mode === 'recurring' ? null : 'recurring')}>정기 등록</Button>
     </div>
-    {!hasWrite && <p className="text-caption text-muted-foreground">읽기 전용<Gap />API 키가 필요합니다.</p>}
+    {!hasWrite && <p className="text-caption text-muted-foreground">읽기만 할 수 있습니다. 바꾸려면 쓰기 권한이 필요합니다.</p>}
     {hasWrite && !tx.effective_category_major && <p className="text-caption text-muted-foreground">정기 지급을 등록하려면 먼저 거래의 대분류를 지정하세요.</p>}
     {mode === 'one-off' && <OneOffForm id={tx.id} onDone={() => setMode(null)} />}
     {mode === 'recurring' && <RecurringForm tx={tx} onDone={() => setMode(null)} />}

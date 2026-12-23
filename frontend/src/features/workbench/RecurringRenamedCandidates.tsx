@@ -3,12 +3,13 @@ import { ArrowRight } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
-import { formatSignedWon } from '../../ds/format'
-import { Gap, Section } from '../../ds/layout'
+import { formatNetWon, formatSignedWon } from '../../ds/format'
+import { Meta, Section } from '../../ds/layout'
 import { ErrorState } from '../../ds/States'
 import { useEditCommitmentMembers, useRecurringRenamedCandidates, useReviewRecurringRenamedCandidate } from '../../hooks/useNature'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { RecurringCandidateReviewStatus, RecurringRenamedCandidate } from '../../types/nature'
+import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { membershipRejections } from '../classification/membership'
 
@@ -45,12 +46,11 @@ export function RecurringRenamedCandidates() {
   if (query.isLoading || (!query.error && !showDismissed && pendingCount === 0 && dismissedCount === 0)) return null
 
   return (
-    <Section level={3} title="이름이 바뀐 정기 결제 후보" description="이전 묶음과 결제수단·금액·결제일이 비슷한 거래입니다. 직접 넣기 전에는 소속이나 규칙이 바뀌지 않습니다."
+    <Section level={3} title="이름이 바뀐 정기 결제 후보" help="이전 묶음과 결제수단, 금액, 결제일이 비슷한 거래입니다. 직접 넣기 전에는 소속이나 규칙이 바뀌지 않습니다."
       action={<>
-        {query.isError ? <Badge variant="warn">불러오기 실패</Badge> : <Badge variant={pendingCount ? 'accent' : 'neutral'}>검토 대기 {pendingCount}건</Badge>}
-        {query.data ? <label className="flex w-fit items-center gap-2 text-caption text-muted-foreground">
+        {query.data && (dismissedCount > 0 || showDismissed) ? <label className="flex w-fit items-center gap-2 text-caption text-muted-foreground">
           <Checkbox checked={showDismissed} onCheckedChange={(checked) => setShowDismissed(checked === true)} />
-          기각한 후보 보기 ({dismissedCount}건)
+          기각한 후보도 보기
         </label> : null}
       </>}>
       {query.error ? (
@@ -69,8 +69,8 @@ export function RecurringRenamedCandidates() {
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-label font-semibold">{item.merchant}</span>
                     <ArrowRight aria-hidden="true" className="size-3.5" />
-                    <span className="text-text-secondary">대상 묶음<Gap />{item.commitment_name}</span>
-                    <Badge>{item.payment_method}</Badge>
+                    <span className="sr-only">대상 묶음</span><span>{item.commitment_name}</span>
+                    <span className="text-text-secondary">{item.payment_method}</span>
                     {dismissed && <Badge>기각됨</Badge>}
                   </div>
                   <div className="ml-auto flex flex-wrap gap-1.5">
@@ -84,13 +84,16 @@ export function RecurringRenamedCandidates() {
                     )}
                   </div>
                 </div>
-                <p className="tnum text-text-secondary">{item.evidence.summary}</p>
+                <p className="tnum text-text-secondary"><Meta parts={[
+                  `결제 금액 ${formatNetWon(item.evidence.reference_amount_median)} → ${formatNetWon(item.evidence.candidate_amount_median)}`,
+                  `결제일 차이 최대 ${item.evidence.max_day_diff}일`,
+                ]} /></p>
                 <details className="text-text-secondary">
-                  <summary className="cursor-pointer">후보 거래 {item.evidence.observed_count}건 자세히</summary>
+                  <summary className="cursor-pointer">후보 거래 {item.evidence.observed_count}건 보기</summary>
                   <ul className="tnum mt-1 space-y-1 pl-3">
                     {item.transactions.map((tx) => (
                       <li key={tx.transaction_id} className="flex flex-wrap gap-x-2">
-                        <span>{tx.date}</span><span>{tx.merchant}</span><span>{formatSignedWon(tx.amount)}</span>
+                        <span>{formatDateKo(tx.date)}</span><span>{tx.merchant}</span><span>{formatSignedWon(tx.amount)}</span>
                       </li>
                     ))}
                   </ul>
@@ -103,7 +106,7 @@ export function RecurringRenamedCandidates() {
                         <ul className="pl-3">
                           {rejected.map(({ id, message }) => {
                             const tx = item.transactions.find((row) => row.transaction_id === id)
-                            return <li key={id}>{tx ? `${tx.date} ${tx.merchant}` : `거래 #${id}`} — {message}</li>
+                            return <li key={id}>{tx ? `${formatDateKo(tx.date)} ${tx.merchant}` : `거래 ${id}`}: {message}</li>
                           })}
                         </ul>
                       </>

@@ -13,7 +13,7 @@ import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { Field, Select } from '../../ds/Field'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { formatNetWon } from '../../ds/format'
-import { Gap, CellStrip, Chips, IconCircle, PageBody, Panel, Section, type StripCell } from '../../ds/layout'
+import { CellStrip, Chips, IconCircle, PageBody, Panel, Section, type ChipOption, type StripCell } from '../../ds/layout'
 import { rowClick } from '../../ds/rowClick'
 import { RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -176,8 +176,8 @@ function CommitmentForm({
         </Field>
         <Field label="묶는 기준">
           <Select value={form.match_scope} disabled={!hasWrite} onChange={(event) => set('match_scope', event.target.value as CommitmentScope)}>
-            <option value="merchant">{SCOPE_TEXT.merchant} — 이 거래처의 이 카테고리 지출</option>
-            <option value="category">{SCOPE_TEXT.category} — 이 카테고리의 모든 지출</option>
+            <option value="merchant">{SCOPE_TEXT.merchant} (이 거래처의 이 카테고리 지출)</option>
+            <option value="category">{SCOPE_TEXT.category} (이 카테고리의 모든 지출)</option>
           </Select>
         </Field>
         {form.match_scope === 'merchant' ? (
@@ -185,7 +185,7 @@ function CommitmentForm({
             <TextInput value={form.merchant} disabled={!hasWrite} onChange={(event) => set('merchant', event.target.value)} />
           </Field>
         ) : null}
-        {form.match_scope === 'merchant' ? <Field label="일치 방식" hint="시작·포함은 공백과 대소문자를 무시하고 2글자부터 비교합니다. 카테고리와 기간도 맞아야 합니다.">
+        {form.match_scope === 'merchant' ? <Field label="일치 방식" help={<InfoTooltip label="일치 방식" content="시작과 포함은 공백과 대소문자를 무시하고 2글자부터 비교합니다. 카테고리와 기간도 맞아야 합니다." />}>
           <Select value={form.merchant_match} onChange={(event) => set('merchant_match', event.target.value as MerchantMatch)} disabled={!hasWrite}>
             {Object.entries(MERCHANT_MATCH_TEXT).map(([mode, text]) => <option key={mode} value={mode}>{text}</option>)}
           </Select>
@@ -197,14 +197,14 @@ function CommitmentForm({
             {majors.map((major) => <option key={major} value={major}>{major}</option>)}
           </Select>
         </Field>
-        <Field label="소분류" hint="소분류까지 같은 거래만 묶입니다. '없음'은 소분류가 없는 거래입니다.">
+        <Field label="소분류" help={<InfoTooltip label="소분류" content="소분류까지 같은 거래만 묶입니다. ‘없음’은 소분류가 없는 거래입니다." />}>
           <Select value={form.category_minor} disabled={!hasWrite} onChange={(event) => set('category_minor', event.target.value)}>
             <option value="">없음</option>
             {!minors.includes(form.category_minor) && form.category_minor ? <option value={form.category_minor}>{form.category_minor}</option> : null}
             {minors.map((minor) => <option key={minor} value={minor}>{minor}</option>)}
           </Select>
         </Field>
-        <Field label="주기" hint="빈 값으로 저장하면 주기를 기록하지 않은 상태로 확인합니다.">
+        <Field label="주기" help={<InfoTooltip label="주기" content="‘기록하지 않음’으로 저장하면 주기가 없는 것으로 확인합니다." />}>
           <Select value={form.cycle} disabled={!hasWrite} onChange={(event) => set('cycle', event.target.value as FormState['cycle'])}>
             <option value="">기록하지 않음</option>
             <option value="monthly">{CYCLE_TEXT.monthly}</option>
@@ -226,9 +226,9 @@ function CommitmentForm({
         </Field>
         <Field label="조정 가능성">
           <Select value={form.adjustability} disabled={!hasWrite} onChange={(event) => set('adjustability', event.target.value as FormState['adjustability'])}>
-            <option value="">{form.match_scope === 'merchant' ? '아직 정하지 않음 (해당 카테고리 묶음에서 상속, 없으면 기본값)' : '아직 정하지 않음 (카테고리 기본값 적용)'}</option>
-            <option value="protected">보호 — {ADJUSTABILITY_HELP.protected}</option>
-            <option value="adjustable">조정 가능 — {ADJUSTABILITY_HELP.adjustable}</option>
+            <option value="">{form.match_scope === 'merchant' ? '정하지 않음 (카테고리 묶음이나 기본값을 따름)' : '정하지 않음 (카테고리 기본값을 따름)'}</option>
+            <option value="protected">보호 ({ADJUSTABILITY_HELP.protected})</option>
+            <option value="adjustable">조정 가능 ({ADJUSTABILITY_HELP.adjustable})</option>
           </Select>
         </Field>
         <Field label="시작일 (선택)">
@@ -356,7 +356,7 @@ function CommitmentRow({ item, months, amounts, today, startEditing, editing, on
                 <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
               </button>
             </h4>
-            <p className="text-caption text-muted-foreground">{categoryText(item.category_major, item.category_minor)}<Gap />{item.match_scope === 'merchant' ? MERCHANT_MATCH_TEXT[item.merchant_match] : SCOPE_TEXT.category}</p>
+            <p className="text-caption text-muted-foreground">{categoryText(item.category_major, item.category_minor)}</p>
             {item.low_observation || item.needs_attribute_confirmation || ended ? <div className="mt-1 flex flex-wrap gap-1">
               {item.needs_attribute_confirmation ? <Badge variant="warn">! 확인 필요</Badge> : null}
               {item.low_observation ? <Badge variant="warn">! 기록 1회뿐</Badge> : null}
@@ -375,7 +375,6 @@ function CommitmentRow({ item, months, amounts, today, startEditing, editing, on
         <dl className="tnum grid gap-x-8 gap-y-1 text-caption sm:grid-cols-2">
           {facts.map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="text-right">{value}</dd></div>)}
         </dl>
-        {item.match_scope === 'merchant' && !item.adjustability ? <p className="text-caption text-muted-foreground">소속 거래는 해당 카테고리 묶음에서 조정 가능성을 상속할 수 있습니다.</p> : null}
         <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant="outline" aria-expanded={showMembers} onClick={() => setShowMembers(!showMembers)}>소속 거래 {item.member_transaction_count}건</Button>
           <Button size="sm" variant="outline" disabled={!hasWrite} aria-expanded={ending} onClick={() => setEnding((value) => !value)}>끝내기</Button>
@@ -391,11 +390,10 @@ function CommitmentRow({ item, months, amounts, today, startEditing, editing, on
       ) : null}
       {ending ? (
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="마지막 날">
+          <Field label="마지막 날" help={<InfoTooltip label="마지막 날" content="이 날 뒤의 거래는 묶음에 들어오지 않습니다. 직접 넣은 거래는 남습니다." />}>
             <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           </Field>
           <Button variant="outline" disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
-          <p className="basis-full text-caption text-muted-foreground">이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다.</p>
         </div>
       ) : null}
       </div> : null}
@@ -492,8 +490,7 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
       <Section
         level={3}
         title="묶음 목록"
-        description="칸은 그 달에 거래가 있었는지 보여 줍니다."
-        help="사람이 등록한 거래처나 카테고리 단위의 정기 지급입니다. 묶음에 속한 지출은 약정 지급으로 집계됩니다. 주기·금액·끝은 묶음의 속성이며 거래마다 묻지 않습니다."
+        help="칸은 그 달에 거래가 있었는지 보여 줍니다. 사람이 등록한 거래처나 카테고리 단위의 정기 지급입니다. 묶음에 속한 지출은 약정 지급으로 집계됩니다. 주기·금액·끝은 묶음의 속성이며 거래마다 묻지 않습니다."
         action={<>
           <Button variant="outline" aria-pressed={selecting} disabled={!hasWrite || !items.length} onClick={() => { setSelecting(!selecting); setSelected([]) }}><ListChecks aria-hidden="true" className="size-4" />{selecting ? '고르기 끝내기' : '골라서 정리'}</Button>
           {creating ? null : <Button disabled={!hasWrite} onClick={() => setParams({ new: '1' })}><Plus aria-hidden="true" className="size-4" />새 정기 지급 등록</Button>}
@@ -515,13 +512,13 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Chips
             label="정기 지급 보기"
-            options={[
+            options={([
               { value: 'active', label: '진행 중', count: items.filter((item) => !isEnded(item, today)).length },
               { value: 'pending', label: '확인 필요', count: commitments.data?.pending_confirmation_count ?? 0 },
               { value: 'low', label: '기록 1회뿐', count: items.filter((item) => item.low_observation).length },
               { value: 'ended', label: '끝난 것', count: items.filter((item) => isEnded(item, today)).length },
-              { value: 'all', label: '모두', count: items.length },
-            ]}
+              { value: 'all', label: '모두' },
+            ] satisfies Array<ChipOption<ListFilter>>).filter((option) => option.count !== 0 || option.value === filter || option.value === 'active')}
             value={filter}
             onChange={(next) => setParams({
               observation: next === 'low' ? 'low' : null,

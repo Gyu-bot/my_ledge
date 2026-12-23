@@ -44,7 +44,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
   const [open, setOpen] = useState<string | null>(null)
   const cube = useSpendCube(month ? { start_period: month.period, end_period: month.period, group_by: ['commitment_kind'], limit: 10 } : null)
 
-  const intro = { title: '할부를 빼고 보면', className: 'content-start', description: '이미 정해진 할부 회차를 뺀 이 달 지출입니다.' }
+  const intro = { title: '할부를 빼고 보면', className: 'content-start' }
   if (!month) return <Section {...intro}><Panel className="p-5 text-label text-muted-foreground">이 달은 자료가 없습니다.</Panel></Section>
 
   const withoutInstallment = month.total_outflow - month.committed_installment_total
@@ -53,7 +53,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
   const barTotal = rows.reduce((sum, row) => sum + Math.max(row.amount, 0), 0)
 
   return (
-    <Section {...intro} help="예전에 산 물건의 이번 달 할부 회차를 빼고, 이 달에 새로 나간 돈을 봅니다. 일회성과 대출을 모두 넣은 값입니다. 할부에 연결되지 않은 할부 결제는 ‘약정이 아닌 지출’에 남습니다. 연결은 정리의 할부 화면에서 직접 합니다.">
+    <Section {...intro} help="예전에 산 물건의 할부 회차를 뺀 이 달 지출입니다. 일회성과 대출을 모두 넣은 값입니다. 할부에 연결되지 않은 할부 결제는 ‘약정이 아닌 지출’에 남습니다.">
       <Panel className="grid gap-4 p-4 md:p-5">
         <div>
           <p className="tnum text-page font-medium">{formatNetWon(withoutInstallment)}</p>
@@ -78,7 +78,6 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
                     className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-label hover:bg-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', isOpen && 'bg-accent-bg hover:bg-accent-bg')}>
                     <i aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(kind) }} />
                     <span className="min-w-0 flex-1">{label}{kind === 'installment' ? ' (뺀 금액)' : ''}</span>
-                    <span className="tnum shrink-0 text-caption text-muted-foreground">{row.transaction_count}건</span>
                     <span className="tnum shrink-0 font-medium">{formatNetWon(row.amount)}</span>
                   </button>
                   {isOpen ? <div className="py-2"><AmountDrilldown target={target} onClose={() => setOpen(null)} /></div> : null}

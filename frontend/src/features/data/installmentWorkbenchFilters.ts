@@ -7,10 +7,6 @@ export interface InstallmentWorkbenchFilters {
   unconfirmedOnly: boolean
 }
 
-export const EMPTY_INSTALLMENT_FILTERS: InstallmentWorkbenchFilters = {
-  search: '', linked: 'all', plan: '', unconfirmedOnly: false,
-}
-
 export function readInstallmentWorkbenchFilters(params: URLSearchParams): InstallmentWorkbenchFilters {
   const linked = params.get('linked')
   const plan = params.get('plan') ?? ''

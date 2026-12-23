@@ -91,7 +91,6 @@ function LimitRow({ item }: { item: LimitComparison }) {
 
 function LimitBars({ comparisons }: { comparisons: LimitComparison[] }) {
   const configured = comparisons.filter((item) => item.limit_amount != null)
-  const unset = comparisons.filter((item) => item.limit_amount == null)
   return (
     <Panel className="grid gap-5 p-4 md:p-5">
       {configured.length > 0 ? <ul aria-label="월 한도 대비" className="grid gap-5">{configured.map((item) => <LimitRow key={limitKey(item)} item={item} />)}</ul> : (
@@ -100,20 +99,6 @@ function LimitBars({ comparisons }: { comparisons: LimitComparison[] }) {
           <Link to={SETTINGS_LINK} className="mt-1 inline-block font-medium text-accent hover:underline">설정에서 한도 추가</Link>
         </div>
       )}
-      {unset.length > 0 ? (
-        <details className="border-t border-ui-border pt-3">
-          <summary className="cursor-pointer text-label font-medium">한도를 정하지 않은 항목 {unset.length}개</summary>
-          <ul aria-label="한도 미설정 실적" className="mt-2 divide-y divide-ui-border text-caption">
-            {unset.map((item) => (
-              <li key={limitKey(item)} className="tnum py-2">
-                <p className="text-label font-medium">{limitName(item)}</p>
-                <p className="text-muted-foreground">{actualText(item)}</p>
-                {item.missing_reason_label ? <p className="text-muted-foreground">{item.missing_reason_label}</p> : null}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
     </Panel>
   )
 }
@@ -128,9 +113,9 @@ export function SpendingReferenceCard({ period }: { period: string }) {
   return (
     <div className="grid min-w-0 gap-7 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4 [&>*]:min-w-0">
       <Section title="드물게 나가는 지출" className="content-start"
-        help="1년에 한두 달만 나간 돈이며 위 지출에 이미 들어 있습니다. 완전한 12개월 중 순지출이 양수인 달이 1~2개인 분류 쌍과 사람이 등록한 연간 약정입니다. 중복 약정 지출을 뺀 순액을 12로 나눠 원 단위로 반올림합니다. 지출 합계에 포함하지 않는 참고값이며, 나간 돈이나 한도 대비 실적에 다시 더하지 않습니다.">
+        help="1년에 한두 달만 나간 돈이며 위 지출에 이미 들어 있습니다.">
         <RareSpending data={data} />
-        <details className="text-caption text-muted-foreground"><summary className="cursor-pointer">계산 근거와 이력 규칙</summary>
+        <details className="text-caption text-muted-foreground"><summary className="cursor-pointer">계산 근거</summary>
           {data.window_start_period ? <p className="tnum mt-1">본 기간 {data.window_start_period} ~ {data.window_end_period}</p> : null}
           <p className="mt-1">{query.data?.basis.scope}</p><p>{rules?.annual_like}</p><p>{rules?.annual_deduplication}</p><p>{rules?.limit_history}</p>
         </details>

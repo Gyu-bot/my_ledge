@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { LinkCard } from './LinkCard'
+import { LinkRow } from './LinkRow'
 import { LoanSuggestionInfo, type LoanSuggestionFields } from './LoanSuggestionInfo'
 import { LoanRulePrompt, type LoanRuleTarget } from './LoanRulePrompt'
 import { Button } from '../../components/ui/button'
-import { Field, Select } from '../../ds/Field'
+import { Select } from '../../ds/Field'
 import { Meta } from '../../ds/layout'
 import { toast } from '../../ds/toastStore'
 import { formatSignedWon } from '../../ds/format'
@@ -12,11 +12,10 @@ import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { LoanAccountCandidate, LoanRepaymentType } from '../../types/transaction'
 import { formatDateKo } from '../analysis/periods'
 import { writeErrorMessage } from '../analysis/text'
-import { loanIcon } from '../commitments/commitmentText'
 import { REPAYMENT_TYPES, accountValue } from '../data/loanDrafts'
 
 /** 대출 연결 후보 한 건 — 사람이 계좌를 골라 연결하거나 "상환 아님"으로 넘긴다. */
-export function LoanCandidateCard({
+export function LoanCandidateRow({
   item,
   accounts,
   onLinked,
@@ -69,29 +68,23 @@ export function LoanCandidateCard({
     }
   }
 
-  const account = accounts.find((candidate) => accountValue(candidate) === effectiveAccountKey)
   return (
-    <LinkCard name={item.merchant} detail={<Meta parts={[formatDateKo(item.date), formatSignedWon(item.amount), item.effective_category_major]} />}
-      icon={loanIcon(account ? `${account.display_name} ${account.product_name}` : '', account?.loan_kind)}
+    <LinkRow name={item.merchant} detail={<Meta parts={[formatDateKo(item.date), formatSignedWon(item.amount)]} />}
       actions={<>
         <Button variant="outline" disabled={controlsDisabled || !effectiveAccountKey} onClick={() => void connect()}>연결</Button>
         <Button variant="ghost" disabled={controlsDisabled} onClick={() => void dismissCandidate()}>{review.isPending ? '처리 중…' : '상환 아님'}</Button>
       </>}
       footer={ruleTargets.length > 0 ? <LoanRulePrompt targets={ruleTargets} onClose={() => setRuleTargets([])} /> : null}>
       <div className="flex min-w-0 flex-wrap gap-2 [&_select]:min-w-0 [&_select]:max-w-full">
-        <Field label="대출 계좌" className="min-w-0 flex-1 basis-32">
-          <Select disabled={controlsDisabled} value={effectiveAccountKey} onChange={(event) => setAccountKey(event.target.value)}>
-            <option value="">고르세요</option>
-            {accounts.map((candidate) => <option key={accountValue(candidate)} value={accountValue(candidate)}>{candidate.display_name}{candidate.is_hidden ? ' (숨김)' : ''}</option>)}
-          </Select>
-        </Field>
-        <Field label="상환 구분">
-          <Select disabled={controlsDisabled} value={repayment} onChange={(event) => setRepayment(event.target.value as LoanRepaymentType)}>
-            {REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </Select>
-        </Field>
+        <Select aria-label={`${item.merchant} ${item.date} 대출 계좌`} className="flex-1 basis-32" disabled={controlsDisabled} value={effectiveAccountKey} onChange={(event) => setAccountKey(event.target.value)}>
+          <option value="">대출 계좌 고르기</option>
+          {accounts.map((candidate) => <option key={accountValue(candidate)} value={accountValue(candidate)}>{candidate.display_name}{candidate.is_hidden ? ' (숨김)' : ''}</option>)}
+        </Select>
+        <Select aria-label={`${item.merchant} ${item.date} 상환 구분`} disabled={controlsDisabled} value={repayment} onChange={(event) => setRepayment(event.target.value as LoanRepaymentType)}>
+          {REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
       </div>
       <LoanSuggestionInfo item={item} />
-    </LinkCard>
+    </LinkRow>
   )
 }

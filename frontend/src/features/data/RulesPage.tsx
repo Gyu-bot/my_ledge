@@ -51,7 +51,7 @@ export function RulesPage() {
 
   return (
     <PageBody>
-      <Section title="거래처 이름 정리" description="가져온 원문을 분석용 거래처로 바꿉니다. 직접 고친 이름은 바꾸지 않습니다."
+      <Section title="거래처 이름 정리" help="가져온 원문을 분석용 거래처로 바꿉니다. 직접 고친 이름은 바꾸지 않습니다."
         action={<Button variant="outline" disabled={!hasWrite || rules.length === 0 || applyAlias.isPending} onClick={() => void applyAliases()}>지난 거래에 적용</Button>}>
         {aliasRules.isLoading ? <Panel className="p-5"><ListSkeleton rows={3} /></Panel>
           : aliasRules.error ? <Panel className="p-5"><ErrorState message="규칙을 불러오지 못했습니다" onRetry={() => void aliasRules.refetch()} /></Panel> : (
@@ -78,15 +78,15 @@ export function RulesPage() {
       </Section>
       <Section title="대출 상환 자동 연결">
         <Panel>
-          <SettingRow title="가져온 뒤 대출 규칙 적용" description="거래처나 원문이 규칙과 같으면 대출 계좌에 연결합니다.">
+          <SettingRow title="가져온 뒤 대출 규칙 적용" help="거래처나 원문이 규칙과 같으면 대출 계좌에 연결합니다.">
             <SettingCheck label="적용함" name="가져온 뒤 대출 규칙 적용" disabled={!hasWrite || patchSettings.isPending || settings.isLoading} checked={settings.data?.apply_loan_rules_on_upload ?? false} onChange={(value) => void toggleLoanRule(value)} />
           </SettingRow>
-          <SettingRow title="대출 규칙" description="어떤 거래를 어느 대출에 이을지 정합니다."><Button asChild size="sm" variant="outline"><Link to="/cleanup/loans">대출 연결로 가기</Link></Button></SettingRow>
+          <SettingRow title="대출 규칙"><Button asChild size="sm" variant="outline"><Link to="/cleanup/loans">대출 연결로 가기</Link></Button></SettingRow>
         </Panel>
       </Section>
-      <Section title="다른 화면에서 정하는 기준" description="지출의 조정 가능성과 정기 지급은 사람이 정합니다.">
+      <Section title="다른 화면에서 정하는 기준">
         <Panel>
-          <SettingRow title="카테고리마다 조정 가능 여부" description="거래마다 따로 정한 값이 먼저입니다."><Button asChild size="sm" variant="outline"><Link to="/cleanup/defaults">기본값으로 가기</Link></Button></SettingRow>
+          <SettingRow title="카테고리마다 조정 가능 여부"><Button asChild size="sm" variant="outline"><Link to="/cleanup/defaults">기본값으로 가기</Link></Button></SettingRow>
           <SettingRow title="정기 지급의 주기와 금액"><Button asChild size="sm" variant="outline"><Link to="/commitments">약정으로 가기</Link></Button></SettingRow>
         </Panel>
       </Section>

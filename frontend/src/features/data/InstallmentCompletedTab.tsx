@@ -29,7 +29,7 @@ export function InstallmentCompletedTab() {
   const allSelected = ids.every((id) => selected.includes(id))
 
   return (
-    <Section level={3} title="등록하지 않은 할부" description="이미 끝난 것으로 확인해 계획을 만들지 않은 거래입니다. 다시 보려면 골라서 되돌리세요.">
+    <Section level={3} title="등록하지 않은 할부" help="이미 끝난 것으로 확인해 계획을 만들지 않은 거래입니다. 다시 보려면 골라서 되돌리세요.">
       {query.isLoading ? <ListSkeleton rows={4} /> : query.error ? (
         <ErrorState message={loadErrorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : items.length === 0 ? <Panel className="p-5"><EmptyState message="등록하지 않은 할부 거래가 없습니다." /></Panel> : (

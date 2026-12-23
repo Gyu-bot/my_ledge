@@ -6,7 +6,7 @@ import { Notice, PageBody, Panel } from '../../ds/layout'
 import { useDataStatus } from '../../hooks/useMetrics'
 import { PageHeader } from '../../shell/PageHeader'
 import type { BaselineMethod, OneOffMode, SpendScope } from '../../types/metrics'
-import { MonthStepper } from '../analysis/MonthStepper'
+import { MonthStepper, MonthStepperSkeleton } from '../analysis/MonthStepper'
 import { QueryMessage } from './AnalysisPrimitives'
 import { CategoryView } from './CategoryView'
 import { LeversView } from './LeversView'
@@ -48,7 +48,7 @@ export function SpendingAnalysisPage() {
 
   return <>
     <PageHeader title="지출 분석"
-      controls={basis && <MonthStepper label="분석할 달" periods={periods} inProgress={inProgress} value={basis.period} onChange={(next) => set('period', next)} />} />
+      controls={basis ? <MonthStepper label="분석할 달" periods={periods} inProgress={inProgress} value={basis.period} onChange={(next) => set('period', next)} /> : status.isLoading ? <MonthStepperSkeleton /> : null} />
     {status.isLoading || status.error ? <QueryMessage loading={status.isLoading} error={status.error} retry={() => void status.refetch()} /> : !basis ? (
       <Panel className="grid justify-items-start gap-3 p-5"><p className="text-label text-muted-foreground">아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 지출 분석이 채워집니다.</p><Button asChild><Link to="/records/import">가져오기로 가기</Link></Button></Panel>
     ) : <Tabs value={view} onValueChange={(next) => set('view', next)} className="min-w-0">
@@ -66,7 +66,7 @@ export function SpendingAnalysisPage() {
             </div>
             {view === 'category' && <SegmentedControl ariaLabel="비교 기준" options={BASELINES} value={baseline} onChange={(next) => set('baseline', next)} />}
           </div>}
-          {basis.period === inProgress && <Notice role="note">{view === 'flow' ? '아직 끝나지 않은 달은 넣지 않고, 마감된 달까지만 보입니다.' : '진행월(부분 기록)입니다. 차이는 지난 달들도 같은 날짜까지만 세어 비교합니다. 6개월 막대의 지난 달은 한 달 전체입니다.'}</Notice>}
+          {basis.period === inProgress && <Notice role="note">{view === 'flow' ? '마감된 달까지만 보입니다.' : '아직 끝나지 않은 달입니다. 비교할 때는 지난 달들도 같은 날짜까지만 셉니다.'}</Notice>}
         </div>
         <TabsContent value="category" className={CONTENT}>{view === 'category' && <PageBody><CategoryView basis={basis} baseline={baseline} selected={selected} observed={new Set(periods)} asOf={status.data?.as_of.transaction_as_of ?? null} onSelect={(category) => set('category', category)} /><ReviewItemsCard period={basis.period} /></PageBody>}</TabsContent>
         <TabsContent value="flow" className={CONTENT}>{view === 'flow' && (lastClosed ? <PageBody><MonthlyFlowView closedPeriod={basis.period === inProgress ? lastClosed : basis.period} basis={basis} /></PageBody> : <Panel className="p-5 text-label text-muted-foreground">마감된 달의 자료가 없습니다.</Panel>)}</TabsContent>

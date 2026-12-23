@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/badge'
@@ -63,7 +64,7 @@ function RecurringMembershipFields({ nature, value, onChange, disabled }: {
         현재 소속<Gap />{nature.commitment ? recurringCommitmentName(nature.commitment) : '없음'}
         {nature.outside_period ? <Badge variant="warn">기간 밖</Badge> : null}
       </p>
-      <Field label="소속 방식" hint={ruleWinner ? `현재 거래의 우선 규칙, ${recurringCommitmentName(ruleWinner)}${nature.matching_rule_commitments.length > 1 ? ` 외 ${nature.matching_rule_commitments.length - 1}개 겹침` : ''}` : '현재 거래에 맞는 규칙이 없습니다.'}>
+      <Field label="소속 방식" help={<InfoTooltip label="소속 방식" content={ruleWinner ? `지금 맞는 규칙은 ${recurringCommitmentName(ruleWinner)}${nature.matching_rule_commitments.length > 1 ? ` 외 ${nature.matching_rule_commitments.length - 1}개 겹침` : ''}입니다.` : '이 거래에 맞는 규칙이 없습니다.'} />}>
         <Select value={value.mode} onChange={(event) => onChange({ mode: event.target.value as MembershipMode, commitmentId: null })}>
           <option value="rule">규칙대로</option>
           <option value="explicit">이 묶음에 직접</option>
@@ -72,7 +73,7 @@ function RecurringMembershipFields({ nature, value, onChange, disabled }: {
       </Field>
       {value.mode === 'explicit' ? (
         <>
-          <Field label="직접 넣을 정기 지급 묶음" hint="기간 밖 거래도 직접 넣을 수 있습니다.">
+          <Field label="직접 넣을 정기 지급 묶음" help={<InfoTooltip label="직접 넣을 정기 지급 묶음" content="기간 밖 거래도 직접 넣을 수 있습니다." />}>
             <Select value={value.commitmentId ?? ''} disabled={commitments.isLoading || !!commitments.error} onChange={(event) => onChange({ mode: 'explicit', commitmentId: Number(event.target.value) || null })}>
               <option value="">{commitments.isLoading ? '묶음 불러오는 중…' : options.length ? '묶음 선택' : '등록된 묶음 없음'}</option>
               {value.commitmentId != null && !options.some((item) => item.id === value.commitmentId) ? (
@@ -212,7 +213,7 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
       {isTransfer ? (
         <Field
           label="이체 목적"
-          hint={purpose && !purposeIsOwn ? `지금 값: ${TRANSFER_PURPOSE_TEXT[purpose]} (규칙에서 정함)` : '수입·지출에는 들어가지 않고 남은 돈의 행방에서 따로 봅니다.'}
+          help={<InfoTooltip label="이체 목적" content={purpose && !purposeIsOwn ? `지금 값은 규칙에서 정한 ${TRANSFER_PURPOSE_TEXT[purpose]}입니다.` : '수입·지출에는 들어가지 않습니다.'} />}
         >
           <Select value={draft.purpose} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, purpose: event.target.value as PurposeChoice }))}>
             <option value="inherit">이 거래에서 따로 정하지 않음</option>

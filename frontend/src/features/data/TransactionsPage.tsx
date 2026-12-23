@@ -31,7 +31,7 @@ function periodText(applied: LedgerFilters) {
 }
 
 /** 고른 조건 전체의 합계(서버 계산)와 고른 거래의 합. */
-function LedgerFigures({ summary, total, selected }: { summary?: TransactionListSummary | null; total: number; selected: TransactionResponse[] }) {
+function LedgerFigures({ summary, selected }: { summary?: TransactionListSummary | null; selected: TransactionResponse[] }) {
   const items: Figure[] = []
   if (summary) {
     const { totals } = summary
@@ -43,7 +43,7 @@ function LedgerFigures({ summary, total, selected }: { summary?: TransactionList
     }
   }
   const excluded = summary?.totals.excluded_transaction_count ?? 0
-  items.push({ label: '거래', value: `${total.toLocaleString('ko-KR')}건`, note: excluded > 0 ? `합계에서 뺀 거래 ${excluded}건` : undefined, help: excluded > 0 ? '원화가 아니거나 삭제·병합된 거래는 목록에 보여도 합계에는 넣지 않습니다.' : undefined })
+  if (excluded > 0) items.push({ label: '합계에서 뺀 거래', value: `${excluded.toLocaleString('ko-KR')}건`, help: '원화가 아니거나 삭제·병합된 거래는 목록에 보여도 합계에는 넣지 않습니다.' })
   if (selected.length > 0) {
     const counted = selected.filter((row) => row.currency.toUpperCase() === 'KRW' && !row.is_deleted)
     items.push({
@@ -154,7 +154,7 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
           : list.data?.summary ? <CategoryChips counts={list.data.summary.category_counts} applied={applied} onApply={applyFilters} /> : null}
         <TransactionLedgerFilters applied={applied} options={filterOptions.data} onApply={applyFilters} disabled={bulkBusy} />
       </div>
-      {list.isLoading ? <FiguresSkeleton labels={['지출 합계', '수입 합계', '이체', '거래']} /> : list.data ? <LedgerFigures summary={list.data.summary} total={total} selected={selectedRows} /> : null}
+      {list.isLoading ? <FiguresSkeleton labels={['지출 합계', '수입 합계', '이체']} /> : list.data ? <LedgerFigures summary={list.data.summary} selected={selectedRows} /> : null}
       <section aria-label="거래 목록" aria-busy={list.isLoading || stale} className={cn('grid min-w-0 gap-3', stale && 'opacity-60')}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -209,7 +209,7 @@ export function TransactionsPage() {
 
   return (
     <>
-      <PageHeader title="거래 원장" lead={periodText(applied)} meta={<Link to="/cleanup/inbox" className="text-label text-accent hover:underline">분류하러 가기</Link>} />
+      <PageHeader title="거래 원장" lead={periodText(applied)} meta={<Link to="/cleanup/inbox" className="text-label text-accent hover:underline">지출 분류하기</Link>} />
       <RowsView applied={applied} page={page} />
     </>
   )

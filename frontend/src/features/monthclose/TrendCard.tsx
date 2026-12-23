@@ -77,7 +77,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
     ? <ReferenceArea x1={selectedPeriod} x2={selectedPeriod} fill="var(--ds-accent-bg)" fillOpacity={1} /> : null
 
   return (
-    <Section title="지난 12개월" description="달을 누르면 위 흐름이 그 달로 바뀝니다.">
+    <Section title="지난 12개월" help="달을 누르면 위 흐름이 그 달로 바뀝니다.">
       <Panel className="grid gap-3.5 p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
           <ul aria-label="막대 색 설명" className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
@@ -157,7 +157,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-caption text-muted-foreground">달 전체 범위도 수집 완전성을 뜻하지 않습니다. 거래 기록 없는 달은 추정이며 확인되지 않았습니다.</p>
+            <p className="mt-2 text-caption text-muted-foreground">가져온 파일에 없던 거래는 빠져 있을 수 있습니다. 거래 기록 없는 달에 정말 거래가 없었는지는 확인되지 않았습니다.</p>
           </div>
         )}
       </Panel>

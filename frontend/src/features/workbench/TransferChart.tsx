@@ -16,7 +16,7 @@ const LIMIT = 2000
 const SERIES: Array<{ purpose: TransferPurpose; name: string; color: string }> = [
   { purpose: 'investment', name: '투자', color: 'var(--ds-chart-1)' },
   { purpose: 'savings', name: '저축', color: 'var(--ds-chart-3)' },
-  { purpose: 'internal_move', name: '다른 계좌로', color: 'var(--ds-cell-past)' },
+  { purpose: 'internal_move', name: '계좌 간 이동', color: 'var(--ds-cell-past)' },
   { purpose: 'undecided', name: '목적 미정', color: 'var(--ds-flow-undecided)' },
 ]
 

@@ -212,10 +212,10 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('순자산 그래프를 변화 설명보다 위에 렌더하고 날짜별 값을 표로 제공한다', () => {
     renderPage()
-    const trend = screen.getByRole('region', { name: '순자산' })
+    const trend = screen.getByRole('region', { name: '순자산 기록' })
     expect(trend.querySelector('.recharts-surface')).not.toBeNull()
     fireEvent.click(within(trend).getByText(/^스냅샷별 금액/, { selector: 'summary' }))
-    expect(within(trend).getByRole('table', { name: '스냅샷별 금액' })).toHaveTextContent('2026-05-01394,000,000원')
+    expect(within(trend).getByRole('table', { name: '스냅샷별 금액' })).toHaveTextContent('2026년 5월 1일394,000,000원')
     expect(trend.compareDocumentPosition(screen.getByRole('heading', { name: '왜 달라졌나' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
@@ -260,10 +260,11 @@ describe('NetWorthPage (재무상태)', () => {
     renderPage()
     expect(screen.getByRole('button', { name: '대조 상세 보기' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('region', { name: '순자산 변동 대조식' })).not.toBeInTheDocument()
-    expect(screen.getByText('기준일 불일치')).toBeVisible()
+    expect(screen.getByText('! 스냅샷 날짜가 맞지 않음')).toBeVisible()
     const summary = screen.getByRole('group', { name: '순자산 대조 요약' })
     expect(summary).toHaveTextContent(/설명되지 않는 차이 계산 보류/)
-    expect(summary).toHaveTextContent(/잠정.*합성 잠정 사유 350,000원/)
+    expect(summary).toHaveTextContent('투자 평가 변동은 잠정값입니다')
+    expectInfoTooltip(within(summary).getByRole('button', { name: '투자 평가 변동 잠정 설명' }), '합성 잠정 사유 350,000원')
     expandReconciliation()
     expect(equation()).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '대조 상세 접기' }))
@@ -273,7 +274,7 @@ describe('NetWorthPage (재무상태)', () => {
   it('비교 모드 선택과 비교 메타를 보여준다', () => {
     renderPage()
     expect(screen.getByRole('tablist', { name: '순자산 비교 기준' })).toBeInTheDocument()
-    expect(screen.getByText(/2026-05-01 대비/)).toBeInTheDocument()
+    expect(screen.getByText(/2026년 5월 1일보다/)).toBeInTheDocument()
   })
 
   it('음수 기준 순자산의 개선은 양의 원화 증감만 보여준다', () => {
@@ -282,7 +283,7 @@ describe('NetWorthPage (재무상태)', () => {
       renderPage()
       const kpis = screen.getByLabelText('자산·부채 핵심 지표')
       expect(within(kpis).getByText('-30만원')).toBeVisible()
-      expect(within(kpis).getByText('2026-05-01 대비 +650만원')).toBeVisible()
+      expect(within(kpis).getByText('2026년 5월 1일보다 +650만원')).toBeVisible()
       expect(within(kpis).queryByText(/95.6%/)).not.toBeInTheDocument()
     } finally {
       state.negativeCompare = false
@@ -306,11 +307,10 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('이자 추정·할부 추정·현재 추정 순자산 같은 기록 밖 값은 두지 않는다', () => {
     renderPage()
-    expect(screen.getByText(/정렬 고금리순/)).toBeInTheDocument()
     expect(screen.queryByText(/월 이자 추정/)).not.toBeInTheDocument()
     expect(screen.queryByText('할부 남은 돈')).not.toBeInTheDocument()
     expect(screen.queryByText(/현재 추정 순자산/)).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '달마다 갚은 기록은 약정에서' })).toHaveAttribute('href', '/commitments')
+    expect(screen.getByRole('link', { name: '달마다 갚은 기록 보기' })).toHaveAttribute('href', '/commitments?kind=loan')
   })
 
   it('음수 제외 합계를 부호와 계산 기준으로 설명한다', () => {
@@ -326,7 +326,7 @@ describe('NetWorthPage (재무상태)', () => {
     const list = screen.getByRole('list', { name: '종류별 스냅샷 날짜' })
     expect(within(list).getByText('자산(순자산)')).toBeInTheDocument()
     expect(within(list).getByText('4개')).toBeInTheDocument() // 대출 날짜 4개
-    expect(within(list).getAllByText('최근 2026-06-30').length).toBe(4)
+    expect(within(list).getAllByText('최근 2026년 6월 30일').length).toBe(4)
     expect(within(list).getByText('최근 없음')).toBeInTheDocument() // 프로필
   })
 
@@ -345,7 +345,7 @@ describe('NetWorthPage (재무상태)', () => {
     expect(within(eq).getByText(/평가액 변화 \+1,700,000원 − 투자 이체 \+1,000,000원/)).toBeInTheDocument()
     // 구간 규칙: 시작 스냅샷 다음 날부터 끝 스냅샷일까지
     expect(screen.getByText('2026년 6월 1일 ~ 2026년 6월 30일')).toBeInTheDocument()
-    expectInfoTooltip(screen.getByRole('button', { name: '구간의 거래 설명' }), /시작 스냅샷일\(2026-05-31\)의 거래는 시작 잔액에 이미 들어 있어 빼고/)
+    expectInfoTooltip(screen.getByRole('button', { name: '구간의 거래 설명' }), /시작 스냅샷일\(2026년 5월 31일\)의 거래는 시작 잔액에 이미 들어 있어 빼고/)
   })
 
   it('분류가 덜 된 구간: 이유와 이체 미정 비중, 이체 목적 화면으로 가는 링크(구간을 기간으로)', () => {
@@ -375,13 +375,13 @@ describe('NetWorthPage (재무상태)', () => {
     state.reconciliation = reconciliationFixture('snapshot_dates_mismatched')
     renderPage()
     expect(within(screen.getByRole('group', { name: '대조 상태' })).getByText(/스냅샷 날짜가 맞지 않음/)).toBeInTheDocument()
-    expect(screen.getByText(/대출 스냅샷 날짜가 구간과 다릅니다. 시작일\(2026-05-31\)에는 2026-05-15/)).toBeInTheDocument()
+    expect(screen.getByText(/대출 스냅샷 날짜가 구간과 다릅니다. 시작일\(2026년 5월 31일\)에는 2026년 5월 15일/)).toBeInTheDocument()
     const eq = equation()
     expect(within(eq).getAllByText('계산 보류')).toHaveLength(2)
     expect(within(eq).getByText('보류 이유: 대출 스냅샷 날짜가 구간과 맞지 않아 계산하지 않았습니다.')).toBeInTheDocument()
     const table = screen.getByRole('table', { name: '스냅샷 종류별 날짜와 값' })
     expect(within(table).getByText('날짜가 맞지 않음')).toBeInTheDocument()
-    expect(within(table).getByText('2026-05-15')).toBeInTheDocument()
+    expect(within(table).getByText('2026년 5월 15일')).toBeInTheDocument()
   })
 
   it('날짜가 일치해도 투자 값이 빠지면 차이를 보류하고 확인된 합계와 대출 감소는 보여준다', () => {
@@ -413,7 +413,7 @@ describe('NetWorthPage (재무상태)', () => {
     expandReconciliation()
     const list = screen.getByRole('list', { name: '스냅샷 구간 목록' })
     expect(within(list).getByText(/설명되지 않는 차이 계산 보류/)).toBeInTheDocument()
-    fireEvent.click(within(list).getByText('2026-04-30 → 2026-05-31'))
+    fireEvent.click(within(list).getByText(/^2026년 4월 30일부터 2026년 5월 31일까지/))
     expect(screen.getByTestId('location')).toHaveTextContent('/net-worth?start=2026-04-30&end=2026-05-31')
     expect(state.pairs[state.pairs.length - 1]).toEqual({ start_date: '2026-04-30', end_date: '2026-05-31' })
   })
@@ -469,8 +469,10 @@ describe('NetWorthPage (재무상태)', () => {
   it('비상금 개월 수: 식, 기준 기간, 미정 비중, 조언이 아니라는 문장', () => {
     renderPage()
     expect(screen.getByRole('region', { name: '현금으로 버틸 수 있는 달' })).toHaveTextContent('2.5개월치')
-    expectInfoTooltip(screen.getByRole('button', { name: '현금으로 버틸 수 있는 달 설명' }), /현금성 자산 ÷ 월 보호 지급.*조언이 아닙니다/)
-    expect(screen.getByText(/2026년 2월 ~ 2026년 6월 마감월 5개의 중앙값/)).toBeInTheDocument()
+    // 조언이 아니라는 말은 도움말에 숨기지 않고 늘 보인다
+    expect(screen.getByText(/조언이 아닙니다/)).toBeVisible()
+    expectInfoTooltip(screen.getByRole('button', { name: '현금으로 버틸 수 있는 달 설명' }), '현금성 자산을 한 달 보호 지급으로 나눈 값입니다')
+    expectInfoTooltip(screen.getByRole('button', { name: '한 달 보호 지급 설명' }), /2026년 2월 ~ 2026년 6월 마감월 5개의 중앙값/)
     expect(screen.getByText('8.0%')).toBeInTheDocument()
     expect(screen.getByText(/분류 결과에 따라 월 보호 지급과 비상금 개월 수가 달라질 수 있습니다/)).toBeInTheDocument()
     expect(screen.queryByText(/비상금 확보/)).not.toBeInTheDocument() // 예전 값(liquidity-health)은 쓰지 않는다
@@ -485,7 +487,7 @@ describe('NetWorthPage (재무상태)', () => {
     renderPage()
     expect(screen.getByText(/조정 가능성이 미정인 지출 거래가 2건 있습니다/)).toBeInTheDocument()
     const card = screen.getByRole('region', { name: '현금으로 버틸 수 있는 달' })
-    expect(within(card).getByRole('link', { name: '분류하러 가기' })).toHaveAttribute('href', '/cleanup/inbox')
+    expect(within(card).getByRole('link', { name: '분류하기' })).toHaveAttribute('href', '/cleanup/inbox')
   })
 
   it('비상금 기준 기간이 없으면 계산 보류와 이유', () => {
@@ -508,8 +510,8 @@ it('투자 평가 변동의 잠정 사유·서버 비중·대조 완료의 한�
   renderPage()
   expandReconciliation()
   expect(screen.getByText('투자 평가 변동, 잠정')).toBeInTheDocument()
-  expect(screen.getByText('잠정')).toBeInTheDocument()
-  expect(screen.getByText(/목적 미정 이체의 분류 후/)).toBeInTheDocument()
+  expect(screen.getByText('투자 평가 변동은 잠정값입니다')).toBeInTheDocument()
+  expectInfoTooltip(screen.getByRole('button', { name: '투자 평가 변동 잠정 설명' }), '목적 미정 이체의 분류 후 투자 변동이 달라질 수 있습니다.')
   expect(screen.getByText(/순자산 변동 절댓값 대비.*-123.4%/)).toBeInTheDocument()
   expect(screen.queryByText('합성 안내: 계산 완료가 차이의 해소를 뜻하지 않습니다.')).not.toBeInTheDocument()
   expectInfoTooltip(screen.getByRole('button', { name: '왜 달라졌나 설명' }), '합성 안내: 계산 완료가 차이의 해소를 뜻하지 않습니다.')
@@ -558,6 +560,6 @@ describe('새 그림의 규칙', () => {
     fireEvent.click(screen.getByRole('tab', { name: '쓸 수 있는 때' }))
     const list = screen.getByRole('list', { name: '쓸 수 있는 때별 자산' })
     expect(within(list).getByText('즉시 사용').closest('li')).toHaveTextContent('8,100,000원')
-    expect(within(list).getByText(/등급 미지정/).closest('li')).toHaveTextContent('1건')
+    expect(within(list).getByText('미정').closest('li')).toHaveTextContent('1건')
   })
 })

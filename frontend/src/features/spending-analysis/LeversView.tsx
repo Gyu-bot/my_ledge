@@ -1,7 +1,8 @@
-import { Badge } from '../../ds/Badge'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { CELL_CLASS, type CellTone } from '../../ds/cells'
 import { categoryIcon } from '../../ds/categoryIcon'
-import { Gap, CellTips, ItemTitle, Panel, Section } from '../../ds/layout'
+import { CellTips, ItemTitle, Panel, Section } from '../../ds/layout'
+import { ListSkeleton, RowsSkeleton, Skeleton } from '../../ds/Skeleton'
 import { useMonthlyFlow, useReadSpendCube } from '../../hooks/useMetrics'
 import { useRecurringCommitments } from '../../hooks/useNature'
 import { cn } from '../../lib/utils'
@@ -35,11 +36,11 @@ function Split({ basis, observed }: { basis: AnalysisBasis; observed: boolean })
   const adjustable = (totals.get('recurring') ?? 0) + (totals.get('ad-hoc') ?? 0)
   const ready = split.data != null && observed && reconciled
   const share = !hasRefund && total > 0 ? percent(adjustable / total) : null
-  return <Section title={ready ? `${formatPeriodKo(basis.period)}, 줄일 수 있는 돈은 ${won(adjustable)}` : `${formatPeriodKo(basis.period)}, 줄일 수 있는 돈`}
-    description={ready ? `나간 돈 ${won(total)}${share ? `의 ${share}입니다` : ' 가운데입니다'}. 직접 정한 값으로만 나눴습니다.` : '직접 정한 값으로만 나눕니다.'}
+  return <Section title={ready ? `줄일 수 있는 돈 ${won(adjustable)}` : '줄일 수 있는 돈'}
+    description={ready ? `${formatPeriodKo(basis.period)}에 나간 돈 ${won(total)}${share ? `의 ${share}` : ' 가운데'}` : split.isLoading ? <Skeleton className="my-0.5 h-3.5 w-52" /> : undefined}
     help="결제에서 환불을 뺀 뒤, 직접 정한 조정 가능성과 정기 지급 여부로 나눕니다.">
     <Panel className="grid gap-5 p-4 md:p-5">
-      <QueryMessage loading={split.isLoading} error={split.error} retry={() => void split.refetch()} />
+      {split.isLoading ? <div role="status" aria-label="불러오는 중"><Skeleton className="h-[363px] sm:h-[196px] xl:h-[118px]" /></div> : <QueryMessage error={split.error} retry={() => void split.refetch()} />}
       {split.data && (!observed ? <p className="text-label text-muted-foreground">자료 없음</p> : !reconciled ? (
         <p role="status" className="text-label text-warn">내역이 일부만 와서 나눈 값을 표시하지 않습니다.</p>
       ) : hasRefund ? <>
@@ -51,9 +52,9 @@ function Split({ basis, observed }: { basis: AnalysisBasis; observed: boolean })
         </div>
         <dl aria-label="조정 가능성 합계" className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
           {parts.map((part) => <div key={part.id} className="min-w-0">
-            <dt className="flex items-center gap-1.5 text-label"><i aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: part.color }} />{part.name}</dt>
+            <dt className="flex items-center gap-1.5 text-label"><i aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: part.color }} />{part.name}<InfoTooltip label={part.name} content={part.note} /></dt>
             <dd className="tnum text-title font-medium">{won(part.amount)}</dd>
-            <dd className="tnum text-caption text-muted-foreground">{percent(total > 0 ? part.amount / total : null)}<Gap />{part.note}</dd>
+            <dd className="tnum text-caption text-muted-foreground">{percent(total > 0 ? part.amount / total : null)}</dd>
           </div>)}
         </dl>
       </>)}
@@ -78,15 +79,15 @@ function AdjustableRecurring({ basis, observed }: { basis: AnalysisBasis; observ
   const truncated = annual.data?.data.truncated === true
   const totalOf = (id: number) => truncated || !byItem.has(id) ? null : [...(byItem.get(id)?.values() ?? [])].reduce((sum, value) => sum + value, 0)
   const items = registered.map((item) => ({ item, cells: byItem.get(item.id), total: totalOf(item.id) })).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity))
-  return <Section title="조정 가능한 정기 지급" className="content-start" description={`${formatPeriodKo(months[0])}부터 12개월에 실제로 나간 합계입니다.`} help="등록한 정기 지급에 실제로 연결된 거래의 순액입니다. 월 예상액에 12를 곱한 값이 아닙니다.">
-    <QueryMessage loading={annual.isLoading || commitments.isLoading} error={annual.error ?? commitments.error} retry={() => { void annual.refetch(); void commitments.refetch() }} />
+  return <Section title="조정 가능한 정기 지급" className="content-start" help={`${formatPeriodKo(months[0])}부터 12개월 동안 실제로 연결된 거래의 순액입니다. 월 예상액에 12를 곱한 값이 아닙니다.`}>
+    {annual.isLoading || commitments.isLoading ? <RowsSkeleton rows={5} height={62} /> : <QueryMessage error={annual.error ?? commitments.error} retry={() => { void annual.refetch(); void commitments.refetch() }} />}
     {truncated && <p role="note" className="text-label text-warn">서버가 일부만 돌려주어 12개월 합계를 표시하지 않습니다.</p>}
     {annual.data && commitments.data && (items.length > 0 ? <Panel><ul aria-label="정기 지급 12개월 기록 합계">
       {items.map(({ item, cells, total }) => {
         const name = recurringCommitmentName(item)
         const seen = months.filter((month) => (cells?.get(month) ?? 0) !== 0)
         return <li key={item.id} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 border-t border-ui-border px-4 py-3 first:border-t-0', RECURRING_GRID)}>
-          <ItemTitle icon={categoryIcon(`${item.category_major ?? ''} ${name}`)} title={name} sub={<Badge variant="neutral">{(item.cycle && CYCLE[item.cycle]) ?? '주기 미정'}</Badge>} />
+          <ItemTitle icon={categoryIcon(`${item.category_major ?? ''} ${name}`)} title={name} sub={(item.cycle && CYCLE[item.cycle]) ?? '주기 미정'} />
           <CellTips className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
             <div role="img" aria-label={truncated ? `${name} 12개월 기록 일부만 표시` : `${name} 12개월 중 ${seen.length}개월에 나감`} className="grid grid-cols-12 gap-[3px]">
               {months.map((month) => {
@@ -110,7 +111,7 @@ export function LeversView({ basis, observed }: { basis: AnalysisBasis; observed
     <Split basis={basis} observed={observed.has(basis.period)} />
     <div className="grid min-w-0 gap-7 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4 [&>*]:min-w-0">
       <AdjustableRecurring basis={basis} observed={observed} />
-      {flow.isLoading || flow.error ? <Section title="할부를 빼고 보면"><QueryMessage loading={flow.isLoading} error={flow.error} retry={() => void flow.refetch()} /></Section> : <NewPurchaseCard key={basis.period} month={month} />}
+      {flow.isLoading || flow.error ? <Section title="할부를 빼고 보면" className="content-start">{flow.isLoading ? <Panel className="p-4 md:p-5"><ListSkeleton rows={6} /></Panel> : <QueryMessage error={flow.error} retry={() => void flow.refetch()} />}</Section> : <NewPurchaseCard key={basis.period} month={month} />}
     </div>
     <SpendingReferenceCard period={basis.period} />
   </>

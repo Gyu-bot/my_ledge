@@ -88,7 +88,7 @@ export function TransactionLedgerTable({
         const narrowOnly = [categoryText(tx.effective_category_major, tx.effective_category_minor), tx.payment_method].filter(Boolean).join(', ')
         const always = [
           groupByDay ? null : <time key="date" className="tnum whitespace-nowrap" dateTime={tx.date}>{tx.date}</time>,
-          tx.type !== '지출' ? <span key="type">{tx.type}</span> : null,
+          tx.type !== '지출' && tx.type !== tx.effective_category_major ? <span key="type">{tx.type}</span> : null,
           tx.memo ? <span key="memo">{tx.memo}</span> : null,
         ].filter((part) => part !== null)
         return (

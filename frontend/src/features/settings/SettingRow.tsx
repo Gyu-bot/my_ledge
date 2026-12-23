@@ -24,22 +24,21 @@ export function SettingRow({ title, description, help, children, className }: {
   )
 }
 
-/** 입력 칸이 하나인 설정 한 줄. 이름과 설명을 입력 칸에 이어 준다. */
-export function SettingField({ label, description, help, unit, children }: {
+/** 입력 칸이 하나인 설정 한 줄. 도움말은 화면 낭독기에도 입력 칸 설명으로 들린다. */
+export function SettingField({ label, help, unit, children }: {
   label: string
-  description?: ReactNode
   help?: ReactNode
   unit?: string
   children: ReactElement<{ id?: string; className?: string; 'aria-describedby'?: string }>
 }) {
   const id = useId()
   const child = Children.only(children)
-  const described = [description ? `${id}-text` : '', unit ? `${id}-unit` : ''].filter(Boolean).join(' ')
+  const described = [help ? `${id}-text` : '', unit ? `${id}-unit` : ''].filter(Boolean).join(' ')
   return (
     <div className={ROW}>
       <div className="min-w-0">
         <div className="flex items-center gap-1"><label htmlFor={id} className="text-label font-semibold">{label}</label><InfoTooltip label={label} content={help} /></div>
-        {description ? <div id={`${id}-text`} className="text-caption text-muted-foreground">{description}</div> : null}
+        {help ? <span id={`${id}-text`} hidden>{help}</span> : null}
       </div>
       <div className="flex min-w-0 items-center gap-2">
         {cloneElement(child, { id, 'aria-describedby': described || undefined, className: cn('min-h-9 min-w-0 flex-1 text-label sm:flex-none', child.props.className) })}

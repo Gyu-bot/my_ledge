@@ -117,7 +117,7 @@ export function monthFixture(period: string, status: 'closed' | 'in_progress', s
     transfer_undecided_share: 0.0667,
     transfer_rows: [
       { row: 'transfer_investment_savings', label: '투자·저축 이체', signed_amount: s(-80_000) },
-      { row: 'transfer_internal_move', label: '그 밖의 계좌 간 이동', signed_amount: 0 },
+      { row: 'transfer_internal_move', label: '계좌 간 이동', signed_amount: 0 },
       { row: 'transfer_undecided', label: '목적 미정 이체', signed_amount: s(-20_000) },
     ],
   }

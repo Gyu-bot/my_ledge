@@ -20,7 +20,7 @@ export function SectionLayout({ section }: { section: SectionDefinition }) {
     const current = list?.querySelector<HTMLElement>('[aria-current="page"]')
     if (!list || !current) return
     list.scrollLeft = current.offsetLeft - list.offsetLeft - 16
-  }, [pathname])
+  }, [pathname, hygiene.data])
 
   return (
     <>

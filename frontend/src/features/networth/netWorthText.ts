@@ -73,7 +73,7 @@ export function reconciliationReasons(data: NetWorthReconciliationResponse, asse
     const name = KIND_TEXT[kind.kind]
     if (kind.pair_status === 'mismatched') {
       reasons.push(
-        `${name} 스냅샷 날짜가 구간과 다릅니다. 시작일(${interval.start_snapshot_date})에는 ${kind.start_as_of ?? '없음'}, 끝 날(${interval.end_snapshot_date})에는 ${kind.end_as_of ?? '없음'} 스냅샷이 가장 가깝습니다. 맞추지 않고 이 항목을 비워 둡니다.`,
+        `${name} 스냅샷 날짜가 구간과 다릅니다. 시작일(${formatDateKo(interval.start_snapshot_date)})에는 ${kind.start_as_of ? formatDateKo(kind.start_as_of) : '없음'}, 끝 날(${formatDateKo(interval.end_snapshot_date)})에는 ${kind.end_as_of ? formatDateKo(kind.end_as_of) : '없음'} 스냅샷이 가장 가깝습니다. 맞추지 않고 이 항목을 비워 둡니다.`,
       )
     } else if (kind.pair_status === 'absent') {
       reasons.push(`${name} 스냅샷이 한 번도 없어 양 끝을 0원으로 두었습니다.`)
@@ -146,7 +146,7 @@ export function emergencyFundReasons(data: EmergencyFundResponse, transactionAsO
   }
   if ((data.cash_like_name_rule_total ?? 0) > 0) {
     reasons.push(
-      `현금성 자산 중 ${formatNetWon(data.cash_like_name_rule_total ?? 0)}은 사람이 정한 유동성 정보가 없어 계좌 종류·이름으로 판단했습니다. 자산 메타에서 직접 정할 수 있습니다.`,
+      `현금성 자산 중 ${formatNetWon(data.cash_like_name_rule_total ?? 0)}은 사람이 정한 유동성 정보가 없어 계좌 종류·이름으로 판단했습니다. 자산 정보에서 직접 정할 수 있습니다.`,
     )
   }
   if (data.asset_snapshot_date && transactionAsOf) {

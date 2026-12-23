@@ -74,12 +74,12 @@ afterEach(() => vi.unstubAllGlobals())
 describe('RecurringRenamedCandidates', () => {
   it('shows evidence and adds all transactions via the existing atomic member writer', async () => {
     const { writes, invalidation } = setup()
-    expect(await screen.findByText('검토 대기 1건')).toBeVisible()
-    expect(screen.getByText(/^대상 묶음.*합성 정기 묶음$/)).toBeVisible()
+    expect(await screen.findByRole('button', { name: '묶음에 넣기' })).toBeEnabled()
+    expect(screen.getByText('합성 정기 묶음')).toBeVisible()
     expect(screen.getByText('합성 결제수단')).toBeVisible()
-    expect(screen.getByText(candidate.evidence.summary)).toBeVisible()
-    fireEvent.click(screen.getByText('후보 거래 2건 자세히'))
-    expect(screen.getByText('2026-04-15')).toBeVisible()
+    expect(screen.getByText(/^결제 금액 .*원 → .*원/)).toHaveTextContent(`결제일 차이 최대 ${candidate.evidence.max_day_diff}일`)
+    fireEvent.click(screen.getByText('후보 거래 2건 보기'))
+    expect(screen.getByText('2026년 4월 15일')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '묶음에 넣기' }))
     await waitFor(() => expect(screen.queryByText('이름이 바뀐 정기 결제 후보')).not.toBeInTheDocument())
     expect(writes).toEqual([{ path: membersPath, method: 'POST', body: { transaction_ids: [42, 41] } }])
@@ -89,14 +89,14 @@ describe('RecurringRenamedCandidates', () => {
   it('dismisses and restores, and updates both counts from the refreshed server result', async () => {
     const { writes, invalidation } = setup()
     fireEvent.click(await screen.findByRole('button', { name: '기각' }))
-    const toggle = await screen.findByRole('checkbox', { name: '기각한 후보 보기 (1건)' })
-    expect(screen.queryByText('합성 새 이름')).not.toBeInTheDocument()
+    const toggle = await screen.findByRole('checkbox', { name: '기각한 후보도 보기' })
+    expect(screen.queryByRole('list', { name: '이름이 바뀐 정기 결제 후보 목록' })).not.toBeInTheDocument()
     fireEvent.click(toggle)
     expect(await screen.findByText('기각됨')).toBeVisible()
     expect(screen.queryByRole('button', { name: '묶음에 넣기' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '복원' }))
-    expect(await screen.findByText('검토 대기 1건')).toBeVisible()
-    expect(screen.getByRole('checkbox', { name: '기각한 후보 보기 (0건)' })).toBeChecked()
+    expect(await screen.findByRole('button', { name: '묶음에 넣기' })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: '기각한 후보도 보기' })).toBeChecked()
     expect(writes).toEqual(['dismissed', 'pending'].map((review_status) => ({
       path: reviewPath, method: 'PUT', body: { commitment_id: 7, review_status },
     })))
@@ -108,8 +108,8 @@ describe('RecurringRenamedCandidates', () => {
     fireEvent.click(await screen.findByRole('button', { name: '묶음에 넣기' }))
     const alert = await screen.findByRole('alert')
     expect(within(alert).getByText('아무 거래도 묶음에 넣지 않았습니다.')).toBeVisible()
-    expect(within(alert).getByText('2026-03-15 합성 새 이름 — 일회성 묶음에 속한 거래')).toBeVisible()
-    expect(await screen.findByText('검토 대기 1건')).toBeVisible()
+    expect(within(alert).getByText('2026년 3월 15일 합성 새 이름: 일회성 묶음에 속한 거래')).toBeVisible()
+    expect(await screen.findByRole('button', { name: '묶음에 넣기' })).toBeEnabled()
     expect(writes).toHaveLength(1)
     expect(invalidation).not.toHaveBeenCalled()
   })
@@ -117,7 +117,7 @@ describe('RecurringRenamedCandidates', () => {
   it.each([false, true])('disables review actions in read-only mode (dismissed=%s)', async (dismissed) => {
     const { writes } = setup({ hasWrite: false, dismissed })
     if (dismissed) {
-      fireEvent.click(await screen.findByRole('checkbox', { name: '기각한 후보 보기 (1건)' }))
+      fireEvent.click(await screen.findByRole('checkbox', { name: '기각한 후보도 보기' }))
       expect(await screen.findByRole('button', { name: '복원' })).toBeDisabled()
     } else {
       expect(await screen.findByRole('button', { name: '묶음에 넣기' })).toBeDisabled()

@@ -63,9 +63,10 @@ describe('CommitmentsPage — 약정', () => {
     expect(screen.getByRole('heading', { level: 1, name: '약정' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['대출', '끝이 있는 약정', '계속되는 약정'])
     const summary = screen.getByLabelText('약정 요약')
-    expect(summary).toHaveTextContent('대출 월 상환액450,000원1건')
-    expect(summary).toHaveTextContent('끝이 있는 약정의 월 금액200,000원2건')
-    expect(summary).toHaveTextContent('계속되는 약정의 월 금액기록 없음0건, 금액 없는 2건 제외')
+    expect(summary).toHaveTextContent('대출 월 상환액450,000원')
+    expect(summary).toHaveTextContent('끝이 있는 약정의 월 금액200,000원')
+    // 월 금액이 하나도 없는 구역은 0원으로 적지 않고 칸을 숨긴다
+    expect(summary).not.toHaveTextContent('계속되는 약정')
     expect(summary).toHaveTextContent('7월에 기록된 약정 지급450,000원')
     expect(within(list('대출')).getByText('샘플 대출')).toBeInTheDocument()
     expect(within(list('끝이 있는 약정')).getAllByRole('button', { name: /약정 상세$/ })).toHaveLength(2)
@@ -219,15 +220,15 @@ describe('CommitmentsPage — 약정', () => {
 
   it('기록이 덜 된 약정이 있으면 이유와 고치러 갈 곳을 보인다', () => {
     renderPage()
-    expect(screen.getByText(/주기나 조정 가능성이 기록되지 않은 약정이 있음 — 주기 미기록 1건/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /정기 지급의 주기·조정 가능성 정하러 가기/ })).toHaveAttribute('href', '/cleanup/recurring')
+    expect(screen.getByText(/주기나 조정 가능성이 기록되지 않은 약정이 있음 \(주기 미기록 1건/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '정기 지급 정하기' })).toHaveAttribute('href', '/cleanup/recurring')
   })
 
   it('약정이 없으면 등록 안내를 보인다', () => {
     commitmentsState = query(commitmentsFixture([]))
     renderPage()
     expect(screen.getByText(/기록된 약정이 없습니다/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '정기 지급 등록하러 가기' })).toHaveAttribute('href', '/cleanup/recurring')
+    expect(screen.getByRole('link', { name: '정기 지급 등록하기' })).toHaveAttribute('href', '/cleanup/recurring')
   })
 
   it('읽기 실패는 쉬운 말과 다시 시도로 보인다', () => {
@@ -255,7 +256,6 @@ it('확인 대기 필터는 끝난 약정도 포함하고 기존 편집 화면�
   fireEvent.click(screen.getByLabelText('확인 필요한 약정만 (1)'))
   expect(rowButtons()).toHaveLength(1)
   const opened = details('샘플 끝난 구독')
-  expect(within(opened).getByText('확인 필요')).toBeInTheDocument()
   expect(within(opened).getByRole('link', { name: '주기·금액 확인하기' })).toHaveAttribute('href', '/cleanup/recurring?edit=9')
 })
 

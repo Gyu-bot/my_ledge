@@ -2,17 +2,18 @@ import { Badge } from '../../ds/Badge'
 import type { SelectedInvestments } from '../../types/sourcePolicy'
 import { SOURCE_LABEL, sourceBasis, sourceMoney, sourceReason, sourceTime, syncStatus } from './sourcePresentation'
 import { Gap } from '../../ds/layout'
+import { formatDateKo } from '../analysis/periods'
 
 export function SourceSelectionDetails({ data }: { data: SelectedInvestments }) {
   return (
     <div className="flex flex-col gap-3 text-caption">
-      <div className="flex flex-wrap gap-2">
-        <Badge>뱅크샐러드 스냅샷 {data.banksalad_snapshot_date ?? '없음'}</Badge>
-        <Badge>조회 기준일 {data.as_of_date}</Badge>
-        {data.mixed_dates && <Badge variant="estimate">서로 다른 기준일<Gap />추정</Badge>}
-      </div>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+        <span>뱅크샐러드 스냅샷 {data.banksalad_snapshot_date ? formatDateKo(data.banksalad_snapshot_date) : '없음'}</span>
+        <span>조회 기준일 {formatDateKo(data.as_of_date)}</span>
+        {data.mixed_dates && <Badge variant="estimate">추정 (기준일이 서로 다름)</Badge>}
+      </p>
       {data.warnings.length > 0 && <ul className="list-disc space-y-1 pl-4 text-warn">{data.warnings.map((warning) => <li key={warning}>{sourceReason(warning)}</li>)}</ul>}
-      <p className="text-muted-foreground">투자 기록: 원본 {data.coverage.raw}건<Gap />선택 {data.coverage.selected}건<Gap />제외 {data.coverage.excluded}건<Gap />숨김 {data.coverage.hidden}건 / 계좌 연결 확인 {data.coverage.confirmed}건<Gap />확인할 점 {data.coverage.conflicted}묶음<Gap />오래됨 {data.coverage.stale}묶음</p>
+      <p className="text-muted-foreground">투자 기록: 원본 {data.coverage.raw}건<Gap />선택 {data.coverage.selected}건<Gap />제외 {data.coverage.excluded}건<Gap />숨김 {data.coverage.hidden}건<Gap />계좌 연결 확인 {data.coverage.confirmed}건<Gap />확인할 점 {data.coverage.conflicted}묶음<Gap />오래됨 {data.coverage.stale}묶음</p>
       {data.accounts.length === 0 ? <p className="text-muted-foreground">아직 선택할 투자 계좌가 없습니다.</p> : (
         <ul className="divide-y divide-ui-border">
           {data.accounts.map((account) => (

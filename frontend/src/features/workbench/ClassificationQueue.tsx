@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { MonthBars } from '../../ds/charts/MonthBars'
-import { Gap, Figures, IconCircle, PageBody, Panel, Section } from '../../ds/layout'
+import { Gap, IconCircle, PageBody, Panel, Section } from '../../ds/layout'
 import { rowClick } from '../../ds/rowClick'
 import { Pagination } from '../../ds/Pagination'
 import { Pick } from '../../ds/Pick'
@@ -29,7 +29,7 @@ import type { SpendCubeQuery, SpendCubeRow } from '../../types/metrics'
 import type { AdjustabilityValue } from '../../types/nature'
 import type { TransactionListParams } from '../../types/transaction'
 import { lastMonths, periodDateRange } from '../analysis/periods'
-import { loadErrorMessage, sharePct, writeErrorMessage } from '../analysis/text'
+import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { ADJUSTABILITY_HELP, ADJUSTABILITY_TEXT, categoryText } from '../classification/labels'
 import { TransactionEditor } from '../transactions/TransactionEditor'
 import { useTransactionSheet } from '../transactions/transactionSheetContext'
@@ -184,13 +184,10 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
 interface QueueRowProps {
   row: SpendCubeRow
   view: QueueView
-  undecidedTotal: number
-  /** 막대 길이의 기준이 되는 가장 큰 묶음 금액 */
-  largest: number
   scope: DateScope
 }
 
-function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) {
+function QueueRow({ row, view, scope }: QueueRowProps) {
   const hasWrite = useWriteAccess()
   const setDefault = useSetCategoryDefault()
   const deleteDefault = useDeleteCategoryDefault()
@@ -203,7 +200,6 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
   const { category, merchant } = group
   const busy = setDefault.isPending || bulk.isPending || locating
   const title = merchant ?? (category || '미분류')
-  const share = undecidedTotal > 0 ? row.amount / undecidedTotal : null
 
   async function applyCategory(value: AdjustabilityValue) {
     if (!hasWrite || busy || !category) return
@@ -282,7 +278,7 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
 
   return (
     <li className="border-t border-ui-border first:border-t-0">
-      <div onClick={rowClick(() => setOpen((value) => !value))} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 hover:bg-bg-hover md:grid-cols-[minmax(0,1.2fr)_minmax(80px,1fr)_auto_auto] md:px-[18px]">
+      <div onClick={rowClick(() => setOpen((value) => !value))} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 hover:bg-bg-hover md:grid-cols-[minmax(0,1fr)_auto_auto] md:px-[18px]">
         <div className="flex min-w-0 items-center gap-3">
           <IconCircle icon={categoryIcon(group.minor || category)} />
           <div className="min-w-0">
@@ -292,10 +288,9 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
                 <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
               </button>
             </h4>
-            <p className="tnum text-caption text-muted-foreground">{byCategory ? '카테고리 전체' : categoryText(category, group.minor)}<Gap />{row.transaction_count.toLocaleString('ko-KR')}건{share != null ? `, 미정의 ${sharePct(share)}` : ''}</p>
+            <p className="tnum text-caption text-muted-foreground">{byCategory ? '카테고리 전체' : categoryText(category, group.minor)}<Gap />{row.transaction_count.toLocaleString('ko-KR')}건</p>
           </div>
         </div>
-        <span aria-hidden="true" className="hidden h-2 overflow-hidden bg-muted md:block"><i className="block h-full bg-cell-past" style={{ width: `${Math.max(0, row.amount) / largest * 100}%` }} /></span>
         <p className="tnum text-right text-label font-semibold md:min-w-24">{formatNetWon(row.amount)}</p>
         <div className="col-span-2 flex items-center justify-end gap-1.5 md:col-span-1">
           <Pick label={byCategory ? `카테고리 ${category} 기본값` : `${merchant} 미정 거래`} value={null} disabled={!hasWrite || busy || (byCategory && !category)} onChange={pick}
@@ -366,12 +361,9 @@ export function ClassificationQueue() {
 
   const rows = [...(cube.data?.rows ?? [])].sort((a, b) => b.amount - a.amount || b.transaction_count - a.transaction_count)
   const undecidedTotal = cube.data?.total_amount ?? 0
-  const largest = Math.max(1, rows[0]?.amount ?? 0)
   const pageCount = Math.max(1, Math.ceil(rows.length / QUEUE_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const pageRows = rows.slice((currentPage - 1) * QUEUE_PAGE_SIZE, currentPage * QUEUE_PAGE_SIZE)
-  const rangeLabel = range === 'recent12' ? '최근 12개월' : '모든 기간'
-  const share = range === 'all' ? status.data?.adjustability_undecided_share ?? null : null
   const recorded = new Set([...(status.data?.closed_periods ?? []), ...(status.data?.in_progress_period ? [status.data.in_progress_period] : [])])
   const amountByMonth = new Map((monthly.data?.rows ?? []).map((row) => [row.period, row.amount]))
   const points = chartMonths.map((period) => ({ period, amount: amountByMonth.get(period) ?? (recorded.has(period) ? 0 : null) }))
@@ -381,22 +373,17 @@ export function ClassificationQueue() {
 
   return (
     <PageBody>
-      <Figures label="미정 지출 요약" items={[
-        { label: '아직 정하지 않은 지출', value: formatNetWon(undecidedTotal), note: share != null ? `전체 지출의 ${sharePct(share)}` : rangeLabel },
-        { label: '남은 묶음', value: `${rows.length.toLocaleString('ko-KR')}개`, note: rows.length >= CUBE_LIMIT ? `금액이 큰 ${CUBE_LIMIT.toLocaleString('ko-KR')}개까지` : rangeLabel },
-      ]} />
       {points.length > 0 && !monthly.error && points.some((point) => point.amount) ? (
-        <Section level={3} title="달별 미정 금액" description="최근 12개월에서 아직 정하지 않은 지출입니다.">
+        <Section level={3} title="달별 미정 금액" help="최근 12개월에 나간 돈 중 조정 가능성을 아직 정하지 않은 금액입니다.">
           <Panel className="p-4 md:p-5"><MonthBars name="달별 미정 금액" points={points} highlight={endPeriod ?? undefined} /></Panel>
         </Section>
       ) : null}
       <Section
         level={3}
-        title="줄이지 않을 지출인가요, 줄일 수 있는 지출인가요?"
-        description={`보호는 줄이지 않기로 한 지출, 조정 가능은 줄일 수 있는 지출입니다. ${view === 'merchant'
+        title={`아직 정하지 않은 지출 ${formatNetWon(undecidedTotal)}`}
+        help={`보호는 줄이지 않기로 한 지출, 조정 가능은 줄일 수 있는 지출입니다. ${view === 'merchant'
           ? '고르면 그 거래처의 지금 미정 거래에만 적용됩니다.'
-          : '고르면 그 카테고리의 기본값이 되어 지난 거래와 앞으로 가져올 거래에 적용됩니다.'}`}
-        help="금액이 큰 묶음부터 보여 주며, 값은 직접 고릅니다. 거래나 정기 지급에서 따로 정한 값이 있으면 카테고리 기본값보다 그 값이 먼저입니다."
+          : '고르면 그 카테고리의 기본값이 되어 지난 거래와 앞으로 가져올 거래에 적용됩니다. 거래나 정기 지급에서 따로 정한 값이 있으면 그 값이 먼저입니다.'}${rows.length >= CUBE_LIMIT ? ` 금액이 큰 ${CUBE_LIMIT.toLocaleString('ko-KR')}개 묶음까지 보입니다.` : ''}`}
         action={<>
           <SegmentedControl ariaLabel="묶는 방법" options={VIEWS} value={view} onChange={(next) => setParam({ view: next === 'merchant' ? null : next, page: null })} />
           <SegmentedControl ariaLabel="기간" options={RANGES} value={range} onChange={(next) => setParam({ range: next === 'all' ? null : next, page: null })} />
@@ -407,7 +394,7 @@ export function ClassificationQueue() {
         ) : <>
           <Panel>
             <ul aria-label="분류 큐">
-              {pageRows.map((row) => <QueueRow key={groupKey(row)} row={row} view={view} undecidedTotal={undecidedTotal} largest={largest} scope={scope} />)}
+              {pageRows.map((row) => <QueueRow key={groupKey(row)} row={row} view={view} scope={scope} />)}
             </ul>
           </Panel>
           <Pagination page={currentPage} perPage={QUEUE_PAGE_SIZE} total={rows.length} onPageChange={(next) => setParam({ page: next === 1 ? null : String(next) })} />

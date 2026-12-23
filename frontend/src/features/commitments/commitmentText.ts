@@ -35,10 +35,10 @@ export const STATE_ORDER: ObservationState[] = ['observed', 'expected_not_observ
 export const KIND_ORDER: CommitmentItemKind[] = ['loan', 'installment', 'recurring']
 export const KIND_TEXT: Record<CommitmentItemKind, string> = { loan: '대출', installment: '할부', recurring: '정기 지급' }
 
-export const SECTION_TEXT: Record<CommitmentSection, { title: string; description: string }> = {
-  loan: { title: '대출', description: '한 칸이 한 달, 한 줄이 한 해입니다.' },
-  fixed_term: { title: '끝이 있는 약정', description: '할부, 그리고 종료일이나 횟수가 정해진 정기 지급' },
-  open_ended: { title: '계속되는 약정', description: '종료일 없이 이어지는 구독과 정기 지급' },
+export const SECTION_TEXT: Record<CommitmentSection, { title: string; help: string }> = {
+  loan: { title: '대출', help: '한 칸이 한 달, 한 줄이 한 해입니다.' },
+  fixed_term: { title: '끝이 있는 약정', help: '할부, 그리고 종료일이나 횟수가 정해진 정기 지급입니다.' },
+  open_ended: { title: '계속되는 약정', help: '종료일 없이 이어지는 구독과 정기 지급입니다.' },
 }
 export const SECTION_ORDER: CommitmentSection[] = ['loan', 'fixed_term', 'open_ended']
 

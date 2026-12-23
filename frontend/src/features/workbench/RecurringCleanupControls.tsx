@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '../../components/ui/button'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { toast } from '../../ds/toastStore'
@@ -77,7 +78,7 @@ export function RecurringCleanupControls({ selecting, items, visibleIds, selecte
       <Field label="남길 대상"><Select value={targetId} disabled={merge.isPending} onChange={(event) => { const id = Number(event.target.value); setTargetId(id); const row = merging?.find((item) => item.id === id); if (row) { setMerchant(row.merchant ?? ''); setMode(row.merchant_match) } }}>{merging?.map((item) => <option key={item.id} value={item.id}>{name(item)}</option>)}</Select></Field>
       {target?.match_scope === 'merchant' ? <>
         <Field label="합친 뒤 일치 방식"><Select value={mode} disabled={merge.isPending} onChange={(event) => setMode(event.target.value as MerchantMatch)}>{Object.entries(MERCHANT_MATCH_TEXT).map(([mode, text]) => <option key={mode} value={mode}>{text}</option>)}</Select></Field>
-        <Field label="합친 뒤 거래처 규칙" hint="시작·포함은 공백과 대소문자를 무시하고 2글자부터 비교합니다."><TextInput value={merchant} disabled={merge.isPending} onChange={(event) => setMerchant(event.target.value)} /></Field>
+        <Field label="합친 뒤 거래처 규칙" help={<InfoTooltip label="합친 뒤 거래처 규칙" content="시작과 포함은 공백과 대소문자를 무시하고 2글자부터 비교합니다." />}><TextInput value={merchant} disabled={merge.isPending} onChange={(event) => setMerchant(event.target.value)} /></Field>
       </> : null}
       {problem ? <p role="alert">{problem}</p> : null}
     </div>} />

@@ -97,7 +97,7 @@ describe('NatureSettingsPage — 카테고리 기본값', () => {
 
   it('소분류는 대분류 값을 따르거나 따로 정할 수 있고, 정하지 않음으로 돌리면 지운다', async () => {
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: /소분류 2개/ }))
+    fireEvent.click(within(screen.getByRole('list', { name: '카테고리 기본값' })).getAllByRole('button', { name: /^소분류/ })[0])
     const cafe = pick('샘플 식비 / 카페')
     expect(within(cafe).getByRole('button', { name: '대분류 따름' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(cafe).getByRole('button', { name: '대분류 따름' })).toHaveAttribute('title', '대분류 값: 정하지 않음')
@@ -155,7 +155,6 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ merchant: '월 구독', merchant_match: 'contains' })))
 
     const row = within(screen.getByRole('list', { name: '정기 지급 묶음' }))
-    expect(row.getByText(/이 글자 포함/)).toBeInTheDocument()
     fireEvent.click(row.getByRole('button', { name: '고치기' }))
     expect(row.getByLabelText('일치 방식')).toHaveValue('contains')
     fireEvent.change(row.getByLabelText('거래처 이름에 포함할 글자'), { target: { value: '구독%_' } })

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { CreditCard } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { Field, TextInput, Toggle } from '../../ds/Field'
 import { formatWon } from '../../ds/format'
@@ -16,7 +15,7 @@ import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { InstallmentPlanCandidate, InstallmentSuggestionConflictReason, InstallmentTransactionSuggestionItem } from '../../types/transaction'
 import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
-import { LinkCard } from '../workbench/LinkCard'
+import { LinkRow } from '../workbench/LinkRow'
 import { InstallmentCompletionButton } from './InstallmentCompletionButton'
 
 const PAGE_SIZE = 10
@@ -36,7 +35,7 @@ const INACTIVE_TEXT = { deleted: '삭제된', merged: '합쳐진' } as const
 
 const suggestionKey = (item: InstallmentTransactionSuggestionItem) => `${item.transaction.transaction_id}:${item.installment_plan_id}`
 
-function SuggestionCard({ item, number, onNumberChange }: { item: InstallmentTransactionSuggestionItem; number: string; onNumberChange: (value: string) => void }) {
+function SuggestionRow({ item, number, onNumberChange }: { item: InstallmentTransactionSuggestionItem; number: string; onNumberChange: (value: string) => void }) {
   const hasWrite = useWriteAccess()
   const link = useLinkTransactionToInstallment()
   const unlinkInactive = useUnlinkInactiveTransactionFromInstallment()
@@ -62,7 +61,7 @@ function SuggestionCard({ item, number, onNumberChange }: { item: InstallmentTra
   }
 
   return (
-    <LinkCard name={tx.merchant} detail={<Meta parts={[formatDateKo(tx.date), formatWon(Math.abs(tx.amount)), tx.payment_method]} />} icon={CreditCard}
+    <LinkRow name={tx.merchant} detail={<Meta parts={[formatDateKo(tx.date), formatWon(Math.abs(tx.amount)), tx.payment_method]} />}
       actions={<Button variant="outline" aria-label={`${tx.merchant} 추천 연결`} disabled={busy || conflict || !valid} onClick={() => void connect()}>연결</Button>}
       footer={conflict ? (
         <Notice className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -80,11 +79,11 @@ function SuggestionCard({ item, number, onNumberChange }: { item: InstallmentTra
         item.billing_day_delta !== 0 ? `결제일 ${Math.abs(item.billing_day_delta)}일 차이` : null,
         ...item.reason_labels.map((reason) => REASON_TEXT[reason] ?? '다른 근거 일치'),
       ].filter(Boolean).join(', ')}</p>
-    </LinkCard>
+    </LinkRow>
   )
 }
 
-function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
+function CandidateRow({ item }: { item: InstallmentPlanCandidate }) {
   const hasWrite = useWriteAccess()
   const create = useCreatePlanFromCandidate()
   const review = useReviewInstallmentCandidate()
@@ -113,7 +112,7 @@ function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
   }
 
   return (
-    <LinkCard name={item.merchant} icon={CreditCard}
+    <LinkRow name={item.merchant}
       detail={<Meta parts={[`${formatDateKo(item.first_observed_date)} – ${formatDateKo(item.last_observed_date)}`, formatWon(item.monthly_amount), item.payment_method]} />}
       actions={dismissed ? <Button variant="outline" disabled={disabled} onClick={() => void setReview('pending')}>되돌리기</Button> : <>
         <Button variant="outline" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>계획 만들기</Button>
@@ -127,7 +126,7 @@ function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
           <div className="grid gap-3 sm:grid-cols-3 [&_input]:min-w-0">
             <Field label="계획 이름"><TextInput disabled={disabled} value={name} onChange={(event) => { setName(event.target.value); setConfirmed(false) }} /></Field>
             <Field label="첫 결제일"><TextInput type="date" disabled={disabled} value={first} onChange={(event) => { setFirst(event.target.value); setConfirmed(false) }} /></Field>
-            <Field label="총 횟수" hint="추정하지 않으니 직접 넣으세요"><TextInput type="number" min={item.observed_count} max={120} required disabled={disabled} placeholder="총 횟수 입력" value={total} onChange={(event) => { setTotal(event.target.value); setConfirmed(false) }} /></Field>
+            <Field label="총 횟수"><TextInput type="number" min={item.observed_count} max={120} required disabled={disabled} placeholder="총 횟수 입력" value={total} onChange={(event) => { setTotal(event.target.value); setConfirmed(false) }} /></Field>
           </div>
           <label className="flex items-start gap-2 text-caption text-text-secondary"><input type="checkbox" className="mt-0.5" disabled={disabled || !valid} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span>거래 {item.observed_count}건을 이 계획의 회차에 연결하는 것을 확인했습니다.</span></label>
           <Button className="justify-self-end" disabled={disabled || !valid || !confirmed} onClick={() => void save()}>계획 만들고 {item.observed_count}건 연결</Button>
@@ -135,7 +134,7 @@ function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
       ) : null}>
       <div><p className="text-label font-semibold">{dismissed ? '할부 아님' : '할부 계획 없음'}</p><p className="text-caption text-muted-foreground">{item.observed_count}개월 이어진 결제</p></div>
       {item.starts_at_data_window_edge ? <p className="text-caption text-warn">! 가져온 자료의 첫 달부터 이어진 결제입니다. 앞 회차가 더 있을 수 있으니 첫 결제일을 확인하세요.</p> : null}
-    </LinkCard>
+    </LinkRow>
   )
 }
 
@@ -161,7 +160,7 @@ export function InstallmentReviewSection() {
   }
 
   return (
-    <Section level={3} title="확인할 거래" description="할부 회차로 보이지만 이어지지 않은 거래입니다. 정기 구독일 수도 있으니 보고 정하세요."
+    <Section level={3} title="확인할 거래" help="할부 회차로 보이지만 이어지지 않은 거래입니다. 정기 구독일 수도 있으니 보고 정하세요."
       action={<Toggle label="할부 아님도 보기" checked={includeDismissed} onChange={setIncludeDismissed} />}>
       {clear.length > 1 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2.5 text-caption text-muted-foreground">
@@ -171,14 +170,14 @@ export function InstallmentReviewSection() {
       ) : null}
       {suggestions.error ? <ErrorState message={loadErrorMessage(suggestions.error)} onRetry={() => void suggestions.refetch()} /> : null}
       {candidates.error ? <ErrorState message={loadErrorMessage(candidates.error)} onRetry={() => void candidates.refetch()} /> : null}
-      {loading ? <RowsSkeleton rows={1} height={112} gap={12} /> : suggested.length + planless.length > 0 ? (
-        <ul aria-label="확인할 할부 거래" className="grid gap-3">
+      {loading ? <RowsSkeleton rows={1} height={63} /> : suggested.length + planless.length > 0 ? (
+        <Panel><ul aria-label="확인할 할부 거래">
           {suggested.map((item) => {
             const key = suggestionKey(item)
-            return <li key={key} className="min-w-0"><SuggestionCard item={item} number={numbers[key] ?? String(item.suggested_installment_number)} onNumberChange={(value) => setNumbers((current) => ({ ...current, [key]: value }))} /></li>
+            return <li key={key} className="border-t border-ui-border first:border-t-0"><SuggestionRow item={item} number={numbers[key] ?? String(item.suggested_installment_number)} onNumberChange={(value) => setNumbers((current) => ({ ...current, [key]: value }))} /></li>
           })}
-          {planless.map((item) => <li key={`${item.series_key}:${item.transaction_ids.join(',')}`} className="min-w-0"><CandidateCard item={item} /></li>)}
-        </ul>
+          {planless.map((item) => <li key={`${item.series_key}:${item.transaction_ids.join(',')}`} className="border-t border-ui-border first:border-t-0"><CandidateRow item={item} /></li>)}
+        </ul></Panel>
       ) : !suggestions.error && !candidates.error ? <Panel className="p-5"><EmptyState message="새로 확인할 할부 거래가 없습니다." /></Panel> : null}
       <Pagination page={page} perPage={PAGE_SIZE} total={suggestions.data?.total ?? 0} onPageChange={setPage} />
     </Section>

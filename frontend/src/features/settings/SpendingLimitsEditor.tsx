@@ -106,15 +106,14 @@ export function SpendingLimitsEditor() {
   return (
     <div id="spending-limits" className="min-w-0 scroll-mt-20">
       <Section title="지출 한도" help={history.data?.history_rule}
-        description={<>직접 정한 금액만 씁니다. 고치면 적용 시작 달부터 새 한도로 비교합니다.{lastClosed ? ` ${formatPeriodKo(lastClosed)}까지 마감되어 그 뒤의 달부터 정할 수 있습니다.` : ''}</>}>
-        {history.isLoading ? <div className="grid items-start gap-4 lg:grid-cols-2"><Panel className="p-4 md:p-5"><ChartSkeleton height={278} /></Panel><RowsSkeleton rows={3} height={65} /></div>
+        description={lastClosed ? `${formatPeriodKo(lastClosed)}까지 마감되어 그 뒤의 달부터 정할 수 있습니다.` : undefined}>
+        {history.isLoading ? <div className="grid gap-4 lg:grid-cols-2"><Panel className="p-4 md:p-5"><ChartSkeleton height={278} /></Panel><RowsSkeleton rows={3} height={65} /></div>
           : history.error ? <Panel className="p-5"><ErrorState message={loadErrorMessage(history.error)} onRetry={() => void history.refetch()} /></Panel> : (
-          <div className={cn('grid items-start gap-4 [&>*]:min-w-0', shown && lastClosed && 'lg:grid-cols-2')}>
+          <div className={cn('grid gap-4 [&>*]:min-w-0', open && 'items-start', shown && lastClosed && 'lg:grid-cols-2')}>
             {shown && lastClosed ? (
               <Panel className="grid gap-3 p-4 md:p-5">
-                <h3 className="text-label font-semibold">{shown.name}, 최근 6개월</h3>
+                <div className="flex items-center gap-1"><h3 className="text-label font-semibold">{shown.name}, 최근 6개월</h3><InfoTooltip label={`${shown.name}, 최근 6개월`} content="가로선이 그 달의 한도입니다. 진한 막대는 한도를 넘은 달입니다." /></div>
                 <LimitMonths target={shown} lastClosed={lastClosed} />
-                <p className="text-caption text-muted-foreground">가로선이 그 달의 한도입니다. 진한 막대는 한도를 넘은 달입니다.</p>
               </Panel>
             ) : null}
             <Panel>

@@ -1,3 +1,4 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import type { LoanTransactionMappingItem } from '../../types/transaction'
 
 const REASONS: Record<string, string> = {
@@ -13,5 +14,9 @@ export function LoanSuggestionInfo({ item }: { item: LoanSuggestionFields }) {
   if (!item.suggestion_basis) return null
   const reasons = item.suggestion_reasons?.filter((reason) => reason !== 'multiple_accounts').map((reason) => REASONS[reason] ?? reason) ?? []
   const why = item.suggestion_ambiguous ? '! 맞는 계좌가 여러 개입니다. 직접 고르세요' : item.suggestion_basis === 'rule' ? '등록한 규칙과 같음' : '이전 연결과 같음'
-  return <p className={item.suggestion_ambiguous ? 'text-caption text-warn' : 'text-caption text-muted-foreground'}>{why}{reasons.length > 0 ? `: ${reasons.join(', ')}` : ''}</p>
+  return (
+    <p className={item.suggestion_ambiguous ? 'flex items-center gap-0.5 text-caption text-warn' : 'flex items-center gap-0.5 text-caption text-muted-foreground'}>
+      {why}<InfoTooltip label={why} content={reasons.length > 0 ? reasons.join(', ') : undefined} />
+    </p>
+  )
 }

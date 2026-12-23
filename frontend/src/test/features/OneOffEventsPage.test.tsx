@@ -60,7 +60,7 @@ describe('일회성 지출 작업대', () => {
     expect(await screen.findByText(/^돌려받은 돈이 더 많은 달.*2030년 2월 -80원$/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /합성 구매 묶음 달별 금액.*2030년 1월 200원, 2030년 2월 -80원/ })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: '합성 구매 묶음 거래' })).getByText('-200원')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '귀속 거래 보기' })).toHaveAttribute('href', '/ledger?one_off_event_id=7')
+    expect(screen.getByRole('link', { name: '거래 원장에서 보기' })).toHaveAttribute('href', '/ledger?one_off_event_id=7')
     fireEvent.click(screen.getByRole('button', { name: '합성 구매 묶음에서 빼기' }))
     expect(await screen.findByText('귀속된 금액이 없습니다.')).toBeInTheDocument()
     expect(api.editMembers).toHaveBeenCalledWith(7, 'DELETE', [3])

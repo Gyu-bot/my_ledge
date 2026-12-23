@@ -79,8 +79,8 @@ export function NetWorthHistory({ slots, loading, error, onRetry, selected, onPi
   const noSnapshot = [...gaps].map(([key, text]) => <ReferenceLine key={key} x={key} stroke="none" label={{ value: wide ? `스냅샷 ${text}` : text, position: 'insideBottom', className: 'fill-muted-foreground text-micro' }} />)
 
   return (
-    <Section title="순자산" description="점을 누르면 직전 스냅샷과의 변화를 아래에서 풀어 봅니다."
-      help="내보내기 파일에 담긴 잔액을 찍은 날의 값입니다. 스냅샷이 없는 달은 앞뒤 값으로 잇지 않고 비워 둡니다."
+    <Section title="순자산 기록"
+      help="점을 누르면 직전 스냅샷과의 변화를 아래에서 보여 줍니다. 스냅샷이 없는 달은 앞뒤 값으로 잇지 않고 비워 둡니다."
       action={<SegmentedControl ariaLabel="그래프 종류" options={VIEW} value={view} onChange={setView} />}>
       <Panel className="grid gap-3.5 p-4 md:p-5">
         {loading ? <ChartSkeleton height={280} /> : error ? <ErrorState message={loadErrorMessage(error)} onRetry={onRetry} />
@@ -126,7 +126,7 @@ export function NetWorthHistory({ slots, loading, error, onRetry, selected, onPi
             <DataTable collapsed label="스냅샷별 금액" headers={['스냅샷 날짜', '순자산', '자산', '부채']} rows={slots.map((slot) => ({
               key: slot.key,
               cells: slot.date
-                ? [slot.date, slot.net == null ? EM_DASH : formatNetWon(slot.net), slot.assets == null ? EM_DASH : formatNetWon(slot.assets), slot.debts == null ? EM_DASH : formatNetWon(Math.abs(slot.debts))]
+                ? [formatDateKo(slot.date), slot.net == null ? EM_DASH : formatNetWon(slot.net), slot.assets == null ? EM_DASH : formatNetWon(slot.assets), slot.debts == null ? EM_DASH : formatNetWon(Math.abs(slot.debts))]
                 : [slot.key, '스냅샷 없음', EM_DASH, EM_DASH],
             }))} />
           </>}

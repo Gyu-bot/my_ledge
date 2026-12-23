@@ -1,16 +1,13 @@
 import type { ReactNode } from 'react'
 import { Layer, Sankey } from 'recharts'
 import { ChartContainer } from '../../components/ui/chart'
-import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { formatNetWon, formatSignedWon, formatWon, formatWonCompact } from '../../ds/format'
 import { Notice, Panel, Section } from '../../ds/layout'
-import { useMonthlyFlowComparison } from '../../hooks/useMetrics'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useViewParam } from '../../hooks/useViewParam'
 import type { MonthlyFlowMonth } from '../../types/metrics'
 import type { ReadPeriodState } from '../../types/readSurface'
-import { BasisNote } from '../analysis/ComparisonBasis'
 import { MonthCoverageLabel } from '../analysis/MonthCoverageLabel'
 import type { FlowMeasureKey } from '../analysis/flowMeasures'
 import { formatPeriodKo } from '../analysis/periods'
@@ -123,18 +120,6 @@ function FlowPicture({ month, open, onToggle }: { month: MonthlyFlowMonth; open:
   )
 }
 
-function ComparisonSentence({ period }: { period: string }) {
-  const comparison = useMonthlyFlowComparison(period, 'median_of_recent_closed_months')
-  const change = comparison.data?.measures.find((measure) => measure.key === 'residual')?.change_amount
-  if (!comparison.data || change == null) return null
-  return (
-    <div className="tnum flex items-center gap-1 text-caption text-muted-foreground">
-      <span>{change === 0 ? '남은 돈이 최근 6개월 중앙값과 같습니다.' : `최근 6개월 중앙값과 비교하면 남은 돈이 ${formatWon(change)} ${change > 0 ? '많습니다' : '적습니다'}.`}</span>
-      <InfoTooltip label="최근 6개월 중앙값" content={<BasisNote basis={comparison.data.comparison} />} />
-    </div>
-  )
-}
-
 const VIEWS = [{ value: 'picture', label: '그림' }, { value: 'lines', label: '모든 줄' }] as const
 
 /** 한 달의 돈이 어디로 갔는지. 그림과 모든 줄을 가진 흐름표가 같은 금액·같은 근거를 연다. */
@@ -153,9 +138,9 @@ export function MoneyFlow({ month, coverage, open, onToggle, drilldown }: {
   return (
     <Section
       title={`${Number(month.period.slice(5))}월 돈의 흐름`}
-      description={<>항목을 누르면 계산 근거와 거래가 열립니다.<MonthCoverageLabel month={coverage} /></>}
+      help="항목을 누르면 계산 근거와 거래가 열립니다."
       action={<>
-        <ComparisonSentence period={month.period} />
+        <MonthCoverageLabel month={coverage} />
         {reason ? null : <SegmentedControl ariaLabel="흐름 보기 방식" options={VIEWS} value={view} onChange={setView} />}
       </>}
     >

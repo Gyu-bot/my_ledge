@@ -98,31 +98,31 @@ function LoanCard({ item }: { item: CommitmentItem }) {
   const title = <Title item={item} sub={item.loan_kind === 'overdraft' ? '한도 대출' : <Meta parts={[repaymentText(item), maturity]} />} open={open} onToggle={toggle} controls={id} />
   const details = open ? <CommitmentDetails item={item} id={id} /> : null
   if (!drawable) {
-    const amount = item.monthly_burden != null ? { value: burdenText(item), note: '기록된 월 상환액' } : balance ?? { value: '기록 없음', note: '월 상환액' }
+    const amount = item.monthly_burden != null ? { value: burdenText(item), note: '월 상환액' } : balance
     return (
       <Panel>
         <div onClick={rowClick(toggle)} className="flex cursor-pointer flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 hover:bg-bg-hover md:px-5">
           {title}
           <p className="order-3 basis-full text-caption text-muted-foreground md:order-none md:flex-1 md:basis-auto">{UNAVAILABLE_TEXT[schedule?.unavailable_reason ?? ''] ?? '기간 기록이 없어 칸으로 나누지 않습니다.'}</p>
-          <div className="ml-auto text-right"><p className="tnum text-title font-medium md:text-kpi">{amount.value}</p><p className="text-caption text-muted-foreground">{amount.note}</p></div>
+          {amount ? <div className="ml-auto text-right"><p className="tnum text-title font-medium md:text-kpi">{amount.value}</p><p className="text-caption text-muted-foreground">{amount.note}</p></div>
+            : <p className="ml-auto text-caption text-muted-foreground">월 상환액 기록 없음</p>}
         </div>
         {details}
       </Panel>
     )
   }
-  const facts: Array<[string, string]> = [
-    ['전체', `${schedule.total_count}개월`], ['지난 기간', `${schedule.elapsed_count}개월`], ['남은 기간', `${schedule.remaining_count}개월`],
-    ['상환 거래 연결', `${schedule.counts_by_state.linked ?? 0}개월`],
-  ]
-  if (schedule.counts_by_state.before_records) facts.push(['기록 시작 전', `${schedule.counts_by_state.before_records}개월`])
+  const facts: Array<[string, string]> = [['남은 기간', `${schedule.remaining_count}개월`]]
   if (schedule.counts_by_state.not_linked) facts.push(['연결된 거래 없음', `${schedule.counts_by_state.not_linked}개월`])
-  if (balance) facts.push([balance.note, balance.value])
+  // 월 상환액 기록이 없으면 잔액을 앞세운다.
+  const lead = item.monthly_burden != null || !balance ? { value: burdenText(item), note: '월 상환액' } : balance
+  if (lead !== balance && balance) facts.push([balance.note, balance.value])
+  if (lead === balance) facts.push(['월 상환액', '기록 없음'])
   return (
     <Panel>
       <div onClick={rowClick(toggle)} className="grid cursor-pointer gap-5 p-4 md:p-5 xl:grid-cols-[230px_minmax(0,1fr)] xl:gap-x-9">
         <div className="grid content-start gap-4 md:grid-cols-[auto_1fr] md:gap-x-8 md:gap-y-3 xl:grid-cols-1 xl:gap-y-4">
           {title}
-          <div className="md:text-right xl:text-left"><p className="tnum text-kpi font-medium">{burdenText(item)}</p><p className="text-caption text-muted-foreground">기록된 월 상환액</p></div>
+          <div className="md:text-right xl:text-left"><p className="tnum text-kpi font-medium">{lead.value}</p><p className="text-caption text-muted-foreground">{lead.note}</p></div>
           <dl className="tnum grid gap-x-8 gap-y-1 text-caption md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1">
             {facts.map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}
           </dl>

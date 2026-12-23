@@ -42,6 +42,9 @@ export function Figures({ items, label, className }: { items: Figure[]; label?: 
   )
 }
 
+/** 나란히 놓인 두 구역의 제목 줄 높이를 맞춰 카드 윗선이 어긋나지 않게 한다. */
+export const PAIRED_SECTIONS = '[&>*]:min-w-0 lg:[&>section>:first-child]:min-h-9'
+
 /** 제목·한 줄 설명·오른쪽 조작을 가진 구역. */
 export function Section({ title, description, action, help, level = 2, children, className }: {
   title: string

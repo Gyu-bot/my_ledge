@@ -71,12 +71,12 @@ export function MonthlyFlowView({ closedPeriod, basis }: { closedPeriod: string;
   return <>
     <Figures label="최근 6개월 남은 돈" items={[
       { label: '최근 6개월에 남은 돈', value: lastSix.length ? signedWon(total) : '자료 없음', note: `${formatPeriodKo(periods[6])}부터 ${Number(closedPeriod.slice(5))}월까지` },
-      { label: '한 달 평균', value: lastSix.length ? signedWon(Math.round(total / lastSix.length)) : '자료 없음', note: `기록이 있는 ${lastSix.length}개월`, help: '자료가 없는 달은 0원으로 세지 않고, 기록이 있는 달 수로만 나눕니다.' },
-      { label: `${Number(closedPeriod.slice(5))}월 남은 비율`, value: latest?.residual_rate == null ? '자료 없음' : percent(latest.residual_rate), note: '들어온 돈에서 남은 비율' },
+      { label: '한 달 평균', value: lastSix.length ? signedWon(Math.round(total / lastSix.length)) : '자료 없음', help: `기록이 있는 ${lastSix.length}개월로 나눈 값입니다. 자료가 없는 달은 세지 않습니다.` },
+      { label: `${Number(closedPeriod.slice(5))}월 남은 비율`, value: latest?.residual_rate == null ? '자료 없음' : percent(latest.residual_rate) },
     ]} />
     {recorded.length === 0 ? <Panel className="p-5 text-label text-muted-foreground">최근 12개월에 마감된 기록이 없습니다.</Panel> : <>
-      <Section title="들어온 돈과 나간 돈" description={<>두 선 사이가 그 달에 남은 돈입니다.{narrowed && ' 일회성과 대출을 모두 넣은 값입니다.'}</>}
-        help="남은 돈은 항상 들어온 돈에서 나간 돈 전부를 뺀 값입니다. 다른 탭에서 고른 일회성·대출 조건은 여기에 적용하지 않습니다.">
+      <Section title="들어온 돈과 나간 돈" description={narrowed ? '일회성과 대출을 모두 넣은 값입니다.' : undefined}
+        help="두 선 사이가 그 달에 남은 돈입니다. 다른 탭에서 고른 일회성·대출 조건은 여기에 적용하지 않습니다.">
         <Panel className="grid gap-3.5 p-4 md:p-5">
           <SwatchLegend label="선과 채운 색 설명" items={[[SURPLUS, '들어온 돈, 남은 만큼 채움'], [OUT, '나간 돈'], [SHORT, '! 더 쓴 구간']]} />
           <p className="sr-only">기록이 있는 {recorded.length}개월 중 들어온 돈보다 더 쓴 달은 {recorded.filter((month) => month.residual < 0).length}개월입니다. 달마다의 금액은 아래 표에 있습니다.</p>
@@ -95,7 +95,7 @@ export function MonthlyFlowView({ closedPeriod, basis }: { closedPeriod: string;
           {missing.length > 0 && <p className="text-caption text-muted-foreground">자료 없음<Gap />{missing.map((point) => formatPeriodKo(point.period)).join(', ')}</p>}
         </Panel>
       </Section>
-      <Section title="남은 비율" description="들어온 돈 중 남은 비율입니다. 선 아래는 더 쓴 달입니다.">
+      <Section title="남은 비율" help="들어온 돈 중 남은 비율입니다. 선 아래는 더 쓴 달입니다.">
         <Panel className="p-4 md:p-5">
           <ChartContainer config={{}} className="h-44">
             <BarChart data={points.map((point) => ({ period: point.period, point, rate: point.month?.residual_rate ?? null }))} accessibilityLayer={false} margin={{ top: 20, right: 0, bottom: 14, left: 0 }}>

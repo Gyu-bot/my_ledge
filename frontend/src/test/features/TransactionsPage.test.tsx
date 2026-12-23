@@ -298,7 +298,7 @@ describe('TransactionsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '적용' }))
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toEqual(expect.objectContaining({ adjustability: 'undecided', type: '지출', page: 1 }))
     // 다른 화면으로 갔다가 같은 주소로 돌아오면 조건이 다시 채워진다
-    fireEvent.click(screen.getByRole('link', { name: '분류하러 가기' }))
+    fireEvent.click(screen.getByRole('link', { name: '지출 분류하기' }))
     expect(screen.getByText('분류 화면')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: '돌아가기' }))
     expect(screen.getByLabelText('조정 가능성')).toHaveValue('undecided')
@@ -342,7 +342,7 @@ describe('TransactionsPage', () => {
     expect(screen.getByText('2026년 6월 1일 ~ 2026년 6월 30일')).toBeInTheDocument()
     const figures = within(screen.getByLabelText('조건 합계'))
     expect(figures.getByText('91,000원')).toBeInTheDocument()
-    expect(figures.getByText('합계에서 뺀 거래 1건')).toBeInTheDocument()
+    expect(figures.getByText('합계에서 뺀 거래')).toBeInTheDocument()
     const day = within(screen.getByRole('row', { name: /2026년 6월 8일 월요일/ }))
     expect(day.getByText('지출 -68,000원')).toBeInTheDocument()
     expect(day.getByText('수입 +5,000원')).toBeInTheDocument()

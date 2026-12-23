@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 vi.mock('../../features/settings/SpendingLimitsEditor', () => ({ SpendingLimitsEditor: () => null }))
 vi.mock('../../features/networth/SelectedInvestmentsPanel', () => ({ SelectedInvestmentsPanel: () => null }))
 vi.mock('../../features/data/SourcePolicyEditor', () => ({ SourcePolicyEditor: () => null }))
@@ -72,8 +73,8 @@ describe('SettingsPage', () => {
     renderPage()
     expect(screen.getByText('최근 6개 마감월의 중앙값')).toBeInTheDocument()
     expect(screen.getByText('같은 경과일까지의 누적끼리 비교')).toBeInTheDocument()
-    expect(within(section('비교 기준')).getByText('마감월과 같은 경과일로 비교합니다.')).toBeVisible()
-    expect(within(section('비교 기준')).getByText('자료 있는 달만 비교')).toBeVisible()
+    expectInfoTooltip(screen.getByRole('button', { name: '비교 기준 설명' }), '마감월과 같은 경과일로 비교합니다.')
+    expectInfoTooltip(screen.getByRole('button', { name: '기준 기간 설명' }), '자료 있는 달만 비교')
     expect(screen.queryByDisplayValue(analyticsSettingsResponse.effective.discretionary_velocity.outlier_policy)).not.toBeInTheDocument()
     expect(screen.queryByDisplayValue(analyticsSettingsResponse.effective.discretionary_velocity.baseline_mode)).not.toBeInTheDocument()
     changeField('기준 구간 시작일', '2026-03-01')
@@ -125,7 +126,7 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('checkbox', { name: '월 상환액은 사람이 확인' })).toBeChecked()
   })
 
-  it('설명과 기본값을 항목마다 바로 보여 주고, 사람이 정한 값이면 그렇게 적는다', () => {
+  it('설명과 기본값을 항목마다 도움말로 보여 주고, 사람이 정한 값이면 그렇게 적는다', () => {
     settingsMock.analyticsSettingsResponse = {
       ...analyticsSettingsResponse,
       saved: { ...analyticsSettingsResponse.saved, purchase_gate: { ...analyticsSettingsResponse.saved.purchase_gate, large_purchase_threshold: 100000 } },
@@ -134,9 +135,9 @@ describe('SettingsPage', () => {
     openStored()
     expect(getByLabelPrefix('큰 구매로 볼 금액')).toHaveAccessibleDescription('한 번에 이만큼 쓰면 올립니다. 기본값 100,000원, 직접 정함 원')
     expect(getByLabelPrefix('다시 볼 가장 적은 금액')).toHaveAccessibleDescription('이보다 적은 거래는 다른 이유가 있어도 올리지 않습니다. 기본값 100,000원 원')
-    expect(screen.getByText('고른 이유에 맞는 거래만 올립니다. 기본값 모두')).toBeVisible()
-    expect(screen.getByText('자산마다 정한 값이 실제 계산에 쓰입니다. 기본값 바로 쓸 수 있음')).toBeInTheDocument()
-    expect(screen.getByText('비상금 옆에 따로 보여 줄지. 기본값 켬')).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '올릴 이유 설명' }), '고른 이유에 맞는 거래만 올립니다. 기본값 모두')
+    expectInfoTooltip(screen.getByRole('button', { name: '비상금으로 셀 자산 설명' }), '자산마다 정한 값이 실제 계산에 쓰입니다. 기본값 바로 쓸 수 있음')
+    expectInfoTooltip(screen.getByRole('button', { name: '현금에 가까운 자산 함께 보기 설명' }), '비상금 옆에 따로 보여 줄지. 기본값 켬')
   })
 
   it('소수 퍼센트 표시값을 그대로 저장하면 spurious analytics PATCH를 만들지 않는다', async () => {

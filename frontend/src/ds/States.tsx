@@ -14,7 +14,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ message, actionLabel, actionTo, className, children }: EmptyStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-2 py-8 text-center', className)}>
+    <div className={cn('flex flex-col items-start gap-2', className)}>
       <p className="text-label text-text-muted">{message}</p>
       {actionLabel && actionTo ? (
         <Link
@@ -37,7 +37,7 @@ interface ErrorStateProps {
 
 export function ErrorState({ message = '데이터를 불러오지 못했습니다', onRetry, className }: ErrorStateProps) {
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-2 py-8 text-center', className)}>
+    <div className={cn('flex flex-col items-start gap-2', className)}>
       <p className="text-label text-text-muted">{message}</p>
       {onRetry ? (
         <button

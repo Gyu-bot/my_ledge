@@ -52,7 +52,7 @@ export function CategoryTrend({ periods, rows, observed, hasRefund, colors, onSe
     </div>
   }
 
-  return <Section title="6개월 구성" description="막대 조각을 누르면 아래에서 그 카테고리가 열립니다."
+  return <Section title="6개월 구성" help="막대 조각을 누르면 아래에서 그 카테고리가 열립니다."
     action={<SegmentedControl ariaLabel="구성 단위" options={hasRefund ? UNIT.slice(0, 1) : UNIT} value={mode} onChange={setMode} />}>
     <Panel className="flex flex-col gap-3.5 p-4 md:p-5">
       <SwatchLegend label="카테고리 색 설명" items={series.map((item) => [item.color, item.name])} />

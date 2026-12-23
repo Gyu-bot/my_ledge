@@ -11,7 +11,7 @@ function localToday(): string {
 /** 정리 · 카테고리 기본값 — 카테고리마다 조정 가능성의 기본값을 사람이 정한다. */
 export function CategoryDefaultsPage() {
   return <>
-    <PageHeader title="카테고리 기본값" help="거래나 정기 지급 묶음에 따로 정하지 않았으면 이 값을 씁니다." />
+    <PageHeader title="카테고리 기본값" />
     <CategoryDefaultsEditor />
   </>
 }

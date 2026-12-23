@@ -53,9 +53,9 @@ export function LoanRulesSection() {
 
   const items = rules.data?.items ?? []
   return (
-    <Section level={3} title="연결 규칙" description="거래처나 원본 설명이 똑같은 거래를 정한 대출에 연결합니다. 직접 연결한 거래는 바꾸지 않습니다."
+    <Section level={3} title="연결 규칙" help="거래처나 원본 설명이 똑같은 거래를 정한 대출에 연결합니다. 직접 연결한 거래는 바꾸지 않습니다."
       action={<>
-        <Button variant="outline" disabled={!hasWrite || apply.isPending || !items.length} onClick={() => void applyAll()}>{apply.isPending ? '적용 중…' : '지금 거래에 적용'}</Button>
+        {items.length ? <Button variant="outline" disabled={!hasWrite || apply.isPending} onClick={() => void applyAll()}>{apply.isPending ? '적용 중…' : '지금 거래에 적용'}</Button> : null}
         {creating ? null : <Button variant="outline" disabled={!hasWrite} onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-4" />규칙 만들기</Button>}
       </>}>
       {creating ? (

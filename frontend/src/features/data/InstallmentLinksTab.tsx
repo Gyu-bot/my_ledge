@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Badge } from '../../ds/Badge'
 import { BulkBar } from '../../ds/BulkBar'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
@@ -58,7 +57,7 @@ function Row({ item, plans, selected, locked, onSelect }: { item: InstallmentTra
         <Checkbox aria-label={`${item.merchant} 선택`} checked={selected} disabled={locked} onCheckedChange={onSelect} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
           <div className="min-w-0 flex-1 basis-44"><h4 className="break-words text-label font-semibold">{item.merchant}</h4><p className="tnum text-caption text-muted-foreground">{formatDateKo(item.date)}<Gap />{item.payment_method ?? '결제수단 기록 없음'}</p></div>
-          {item.link ? <Badge>{item.link.installment_plan_display_name}<Gap />{item.link.installment_number} / {item.link.total_installments}회차</Badge> : <Badge>연결 안 됨</Badge>}
+          {item.link ? <span className="tnum text-caption text-muted-foreground">{item.link.installment_plan_display_name}<Gap />{item.link.installment_number} / {item.link.total_installments}회차</span> : null}
           <span className="tnum whitespace-nowrap text-label font-semibold">{formatSignedWon(item.amount)}</span>
         </div>
         <Button size="sm" variant="outline" aria-expanded={open} disabled={locked} aria-label={`${item.merchant} ${item.link ? '연결 바꾸기' : '연결하기'}`} onClick={() => setOpen(!open)}>{item.link ? '바꾸기' : '연결'}</Button>
@@ -113,11 +112,11 @@ function Workspace({ applied, onApply }: { applied: InstallmentWorkbenchFilters;
   }
 
   return (
-    <Section level={3} title="할부 거래" description={applied.unconfirmedOnly ? '가져온 자료에 할부 표시가 있지만 아직 연결하지 않은 원화 지출입니다. 이미 끝난 할부는 골라서 등록하지 않을 수 있습니다.' : '할부로 볼 수 있는 거래를 찾아 계획의 회차에 직접 연결합니다.'}>
+    <Section level={3} title="할부 거래" help={applied.unconfirmedOnly ? '가져온 자료에 할부 표시가 있지만 아직 연결하지 않은 원화 지출입니다. 이미 끝난 할부는 골라서 등록하지 않을 수 있습니다.' : '할부로 볼 수 있는 거래를 찾아 계획의 회차에 직접 연결합니다.'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Chips label="연결 상태" value={applied.unconfirmedOnly ? 'unconfirmed' : applied.linked}
           onChange={(value) => onApply(value === 'unconfirmed' ? { unconfirmedOnly: true, linked: 'unlinked', plan: '' } : { unconfirmedOnly: false, linked: value })}
-          options={[{ value: 'all', label: '모두' }, { value: 'unlinked', label: '연결 안 됨' }, { value: 'linked', label: '연결됨' }, { value: 'unconfirmed', label: '미확인 표시' }]} />
+          options={[{ value: 'all', label: '모두' }, { value: 'unlinked', label: '연결 안 됨' }, { value: 'linked', label: '연결됨' }, { value: 'unconfirmed', label: '할부 표시만 있음' }]} />
         <div className="flex flex-wrap items-center gap-1.5">
           <Select aria-label="할부 계획으로 거르기" className="max-w-40" disabled={applied.unconfirmedOnly} value={applied.plan} onChange={(event) => onApply({ plan: event.target.value })}>
             <option value="">모든 계획</option>{planItems.map((plan) => <option key={plan.id} value={plan.id}>{plan.display_name}</option>)}
@@ -133,7 +132,7 @@ function Workspace({ applied, onApply }: { applied: InstallmentWorkbenchFilters;
         <Panel>
           <div className="flex items-center justify-between gap-3 border-b border-ui-border bg-bg-side px-4 py-2 text-caption text-muted-foreground md:px-[18px]">
             <label className="flex items-center gap-3"><Checkbox checked={allSelected} disabled={locked} onCheckedChange={() => setSelected(allSelected ? new Set() : new Set(items.map((item) => item.transaction_id)))} />이 쪽 모두 고르기</label>
-            <span className="tnum">{total.toLocaleString('ko-KR')}건 중 {items.length}건</span>
+            <span className="tnum">{total.toLocaleString('ko-KR')}건</span>
           </div>
           <ul aria-label="할부 거래">
             {items.map((item) => <Row key={`${item.transaction_id}:${item.link?.updated_at ?? ''}`} item={item} plans={planItems} locked={locked} selected={selected.has(item.transaction_id)}

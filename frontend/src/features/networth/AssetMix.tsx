@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Gap, Panel, Section, ShareBar, type SharePart } from '../../ds/layout'
-import { formatNetWon, formatPct, formatWonCompact } from '../../ds/format'
+import { formatNetWon, formatPct } from '../../ds/format'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -33,10 +33,10 @@ function Mix({ parts, label }: { parts: Part[]; label: string }) {
   </>
 }
 
-/** 자산이 무엇으로 이루어졌는지. 종류는 스냅샷 분류, 쓸 수 있는 때는 사람이 정한 등급이다. */
+/** 자산이 무엇으로 이루어졌는지. 종류는 스냅샷 분류, 쓸 수 있는 때는 사람이 정한 값이다. */
 export function AssetMix({ breakdown, rows }: {
   breakdown: { data?: NetWorthBreakdownResponse; isLoading: boolean; error: unknown; refetch: () => unknown }
-  rows: { data: AssetSnapshotItemResponse[]; date: string | null; isLoading: boolean; error: unknown; refetch: () => unknown }
+  rows: { data: AssetSnapshotItemResponse[]; isLoading: boolean; error: unknown; refetch: () => unknown }
 }) {
   const [view, setView] = useViewParam('mix', ['kind', 'liquidity'] as const, 'kind')
   const source = view === 'kind' ? breakdown : rows
@@ -48,15 +48,11 @@ export function AssetMix({ breakdown, rows }: {
   const unassigned = tierOf(null)
   const tiers: Part[] = [
     ...TIERS.map((tier, index): Part => ({ label: tier.label, amount: sum(tierOf(tier.value)), color: COLORS[[4, 0, 9][index]] })),
-    ...(unassigned.length ? [{ label: '등급 미지정', note: `${unassigned.length}건`, amount: sum(unassigned), color: OTHER }] : []),
+    ...(unassigned.length ? [{ label: '미정', note: `${unassigned.length}건`, amount: sum(unassigned), color: OTHER }] : []),
   ]
-  const total = decimal(breakdown.data?.asset_total)
-  const description = view === 'kind'
-    ? (total != null && breakdown.data?.snapshot_date ? `${breakdown.data.snapshot_date} 기준, 모두 ${formatWonCompact(total)}` : undefined)
-    : rows.date ? `자산 스냅샷 ${rows.date}, 사람이 정한 등급` : '자산 스냅샷 없음'
 
   return (
-    <Section title="자산 구성" description={description} className="grid-rows-[auto_1fr]"
+    <Section title="자산 구성" className="grid-rows-[auto_1fr]"
       action={<SegmentedControl ariaLabel="자산 묶는 기준" options={VIEW} value={view} onChange={setView} />}>
       <Panel className="grid content-start gap-4 p-4 md:p-5">
         {source.isLoading ? <ListSkeleton rows={5} /> : source.error ? <ErrorState message={loadErrorMessage(source.error)} onRetry={() => void source.refetch()} />
@@ -68,7 +64,7 @@ export function AssetMix({ breakdown, rows }: {
           </>)
           : rows.data.length === 0 ? <EmptyState message="유동성을 정할 자산이 없습니다." /> : <>
             <Mix parts={tiers} label="쓸 수 있는 때별 자산" />
-            <Link to="/cleanup/assets" className="w-fit text-caption font-medium text-accent hover:underline">자산 정리에서 등급 정하기</Link>
+            <Link to="/cleanup/assets" className="w-fit text-caption font-medium text-accent hover:underline">쓸 수 있는 때 정하기</Link>
             <AssetLiquidityEditor rows={rows.data} />
           </>}
       </Panel>

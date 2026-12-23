@@ -226,9 +226,9 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   },
   transfer_internal_move: {
     key: 'transfer_internal_move',
-    label: '그 밖의 계좌 간 이동',
+    label: '계좌 간 이동',
     sign: '',
-    formula: '"그 밖의 계좌 간 이동"으로 정한 이체의 순액. 내 계좌 두 곳 사이 이동은 양쪽이 서로 지워집니다.',
+    formula: '"계좌 간 이동"으로 정한 이체의 순액. 내 계좌 두 곳 사이 이동은 양쪽이 서로 지워집니다.',
     includes: [...COMMON_INCLUDES, '이체의 목적은 사람이 정합니다(거래 지정 → 거래처 규칙 → 카테고리 규칙).'],
     excludes: ['수입·지출은 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: ['internal_move'] },
@@ -248,7 +248,7 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
     key: 'transfer_net',
     label: '이체 순액',
     sign: '',
-    formula: '이체 순액 = 투자·저축 이체 + 그 밖의 계좌 간 이동 + 목적 미정 이체',
+    formula: '이체 순액 = 투자·저축 이체 + 계좌 간 이동 + 목적 미정 이체',
     includes: COMMON_INCLUDES,
     excludes: ['수입·지출은 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: null },
@@ -320,12 +320,6 @@ export const FLOW_ROW_MEASURE: Partial<Record<FlowRowKey, FlowMeasureKey>> = {
   ad_hoc_protected: 'ad_hoc_protected_total',
   ad_hoc_adjustable: 'ad_hoc_adjustable_total',
   undecided: 'undecided_total',
-}
-
-export const ADJUSTABILITY_LABELS: Record<string, string> = {
-  protected: '보호',
-  adjustable: '조정 가능',
-  undecided: '미정',
 }
 
 export const COMMITMENT_KIND_LABELS: Record<string, string> = {

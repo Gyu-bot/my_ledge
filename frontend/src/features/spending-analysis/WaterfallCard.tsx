@@ -35,10 +35,10 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
     const label = steps.find((step) => step.id === id)?.label ?? ''
     return label.length > nameLength ? `${label.slice(0, nameLength)}…` : label
   }
-  return <Section title="무엇이 달라졌나" description={`카테고리마다 ${name}과 비교한 차이입니다.`}
-    help={data?.comparison.baseline_method === 'median_of_recent_closed_months' ? '중앙값은 카테고리마다 따로 구하므로, 차이를 모두 더한 값은 전체 차이와 다를 수 있습니다.' : undefined}>
+  return <Section title="무엇이 달라졌나"
+    help={`카테고리마다 ${name}과 비교한 차이입니다.`}>
     <Panel className="flex flex-col gap-3.5 p-4 md:p-5">
-      {loading ? <Panel className="p-4 md:p-5"><ChartSkeleton height={288} /></Panel> : error ? <QueryMessage error={error} retry={retry} /> : !steps.length ? (
+      {loading ? <ChartSkeleton height={288} /> : error ? <QueryMessage error={error} retry={retry} /> : !steps.length ? (
         <p role="status" className="text-label text-muted-foreground">{missing ? `${name} 자료가 없어 비교하지 않습니다.` : '비교 자료 없음'}</p>
       ) : deltas.length === 0 ? <p className="text-label text-muted-foreground">{name}과 달라진 카테고리가 없습니다.</p> : <>
         <SwatchLegend label="막대 색 설명" items={[[UP, '늘어난 지출 (+)'], [DOWN, '줄어든 지출 (-)'], [SUM, '더한 값']]} />

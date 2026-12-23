@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { TrendingUp } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { TextInput } from '../../ds/Field'
-import { ItemTitle, Panel, Section } from '../../ds/layout'
+import { Panel, Section } from '../../ds/layout'
 import { Pick } from '../../ds/Pick'
 import { RowsSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
@@ -75,8 +74,8 @@ export function SourcePolicyEditor() {
 
   return (
     <>
-      <Section title="계좌마다 쓸 출처" description="계좌마다 어느 쪽 값을 쓸지 정합니다. 원본과 지난 스냅샷은 바뀌지 않습니다."
-        help="토스증권 투자만 바꿀 수 있고 나머지 증권사는 뱅크샐러드를 씁니다. 토스증권에서 온전히 받은 자료가 없으면 뱅크샐러드 값을 대신 씁니다. 뱅크샐러드에 계좌번호가 없으면 증권사 하나를 한 묶음으로 봅니다.">
+      <Section title="계좌마다 쓸 출처"
+        help="원본과 지난 스냅샷은 바뀌지 않습니다. 토스증권 투자만 바꿀 수 있고 나머지 증권사는 뱅크샐러드를 씁니다. 토스증권에서 온전히 받은 자료가 없으면 뱅크샐러드 값을 대신 씁니다. 뱅크샐러드에 계좌번호가 없으면 증권사 하나를 한 묶음으로 봅니다.">
         {policyQuery.isLoading || selected.isLoading ? <RowsSkeleton rows={3} height={67} /> : policyQuery.error || !effective ? (
           <Panel className="p-5"><ErrorState message="출처 설정을 불러오지 못했습니다" onRetry={() => void policyQuery.refetch()} /></Panel>
         ) : (
@@ -92,8 +91,8 @@ export function SourcePolicyEditor() {
                     const choices = isToss(account?.broker) ? SOURCES : SOURCES.filter((source) => source.value === 'banksalad_snapshot' || source.value === override)
                     return (
                       <li key={key} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 border-t border-ui-border px-4 py-3 first:border-t-0 md:px-[18px] ${ACCOUNT_GRID}`}>
-                        <ItemTitle icon={TrendingUp} title={name}
-                          sub={account ? <span className="inline-flex flex-wrap items-center gap-1.5">{account.valuation_at ? `${sourceTime(account.valuation_at, account.valuation_precision === 'observation_proxy' ? 'timestamp' : account.valuation_precision ?? 'date').replace(' (날짜 기준)', '')} ${account.valuation_precision === 'observation_proxy' ? '조회' : '기준'}` : '기준 시각 없음'}{account.is_stale ? <Badge variant="warn">오래된 값</Badge> : null}</span> : undefined} />
+                        <div className="min-w-0"><p className="break-words text-label font-semibold">{name}</p>
+                          {account ? <span className="inline-flex flex-wrap items-center gap-1.5 text-caption text-muted-foreground">{account.valuation_at ? `${sourceTime(account.valuation_at, account.valuation_precision === 'observation_proxy' ? 'timestamp' : account.valuation_precision ?? 'date')} ${account.valuation_precision === 'observation_proxy' ? '조회' : '기준'}` : '기준 시각 없음'}{account.is_stale ? <Badge variant="warn">오래된 값</Badge> : null}</span> : null}</div>
                         <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
                           <Pick label={`${name} 출처`} disabled={!editable} value={override} options={[{ value: 'default', label: '기본대로' }, ...choices]} onChange={(source) => edit({
                             ...effective,
@@ -107,10 +106,10 @@ export function SourcePolicyEditor() {
                 </ul>
               </>
             ) : null}
-            <SettingRow title="토스증권의 기본 출처" description="‘기본대로’로 둔 토스증권 계좌에 씁니다. 다른 증권사는 언제나 뱅크샐러드입니다." className={accountKeys.length > 0 ? 'first:border-t' : undefined}>
+            <SettingRow title="토스증권의 기본 출처" help="‘기본대로’로 둔 토스증권 계좌에 씁니다. 다른 증권사는 언제나 뱅크샐러드입니다." className={accountKeys.length > 0 ? 'first:border-t' : undefined}>
               <Pick label="토스증권의 기본 출처" disabled={!editable} value={effective.investment_source} options={SOURCES} onChange={(source) => edit({ ...effective, investment_source: source })} />
             </SettingRow>
-            <SettingField label="오래된 값으로 볼 날 수" unit="일" description="받은 날이 아니라 평가한 날부터 셉니다.">
+            <SettingField label="오래된 값으로 볼 날 수" unit="일" help="받은 날이 아니라 평가한 날부터 셉니다.">
               <TextInput className="text-right sm:w-28" type="number" min={1} max={365} disabled={!editable} value={Number.isNaN(effective.stale_after_days) ? '' : effective.stale_after_days} onChange={(event) => edit({ ...effective, stale_after_days: event.target.value === '' ? Number.NaN : Number(event.target.value) })} />
             </SettingField>
             {preview ? (
@@ -122,7 +121,7 @@ export function SourcePolicyEditor() {
                 <p className="text-caption text-muted-foreground">평가 시점이 다르고 계좌 사이 이체가 있으면 중복이나 누락이 생길 수 있습니다. 지난 스냅샷과 성과 비교에는 넣지 않습니다.</p>
               </section>
             ) : null}
-            <SettingFoot note={message ? <p role="status">{message}</p> : !hasWrite ? <span className="text-warn">읽기만 할 수 있습니다. 출처를 바꾸려면 쓰기 권한이 필요합니다.</span> : '바뀌는 내용을 본 뒤에 적용합니다.'}>
+            <SettingFoot note={message ? <p role="status">{message}</p> : !hasWrite ? <span className="text-warn">읽기만 할 수 있습니다. 출처를 바꾸려면 쓰기 권한이 필요합니다.</span> : null}>
               <Button variant={preview ? 'outline' : 'default'} disabled={!editable} onClick={() => void runPreview()}>{previewMutation.isPending ? '불러오는 중…' : '바뀌는 내용 보기'}</Button>
               {preview ? <Button disabled={!editable} onClick={() => void apply()}>{applyMutation.isPending ? '저장 중…' : '이대로 적용'}</Button> : null}
             </SettingFoot>

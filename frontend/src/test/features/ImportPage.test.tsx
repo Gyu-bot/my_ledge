@@ -1,3 +1,4 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -196,9 +197,10 @@ describe('ImportPage', () => {
     renderPage()
     expect(screen.getByRole('list', { name: '가져오기 단계' })).toBeInTheDocument()
     expect(screen.getByText('파일 고르기').closest('li')).toHaveAttribute('aria-current', 'step')
-    expect(screen.getByText(/2025년 3월 12일부터 2026년 6월 10일까지/)).toBeInTheDocument()
+    expect(screen.getByText(/거래는 2026년 6월 10일까지 있습니다/)).toBeInTheDocument()
     expect(screen.getByText('finance.xlsx')).toBeInTheDocument()
-    expect(screen.getByText(/반영됨/)).toBeInTheDocument()
+    // 상태는 예외일 때만 붙인다
+    expect(screen.queryByText(/반영됨/)).not.toBeInTheDocument()
     // 평소 흐름(업로드·이력)에서는 되돌리기·초기화를 누를 수 없다
     expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '초기화 실행' })).not.toBeInTheDocument()
@@ -243,7 +245,7 @@ describe('ImportPage', () => {
     expect(
       await screen.findByText('장부에 적은 변경 1건, 스냅샷 자산 2건, 보험 1건, 투자 3건, 대출 4건'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '분류하러 가기' })).toHaveAttribute('href', '/cleanup/inbox')
+    expect(screen.getByRole('link', { name: '지출 분류하기' })).toHaveAttribute('href', '/cleanup/inbox')
   })
 
   it('뱅샐 기간 파일명은 끝 날짜를 스냅샷 기준일로 자동 입력한다', async () => {
@@ -253,7 +255,7 @@ describe('ImportPage', () => {
 
     fireEvent.change(input, { target: { files: [new File(['xlsx'], '강민규님_2025-10-17~2026-10-17.xlsx')] } })
     expect(screen.getByLabelText('스냅샷 날짜 (필수)')).toHaveValue('2026-10-17')
-    expect(screen.getByText('파일 이름의 마지막 날짜를 넣었습니다')).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '스냅샷 날짜 설명' }), '파일 이름의 마지막 날짜를 넣었습니다')
 
     fireEvent.click(screen.getByRole('button', { name: '바뀌는 내용 보기' }))
     await waitFor(() => {
@@ -263,7 +265,8 @@ describe('ImportPage', () => {
     // 미리보기에서 취소하면 같은 파일로 날짜 단계에 돌아온다
     fireEvent.click(await screen.findByRole('button', { name: '취소' }))
     fireEvent.change(screen.getByLabelText('스냅샷 날짜 (필수)'), { target: { value: '2026-10-16' } })
-    expect(screen.queryByText('파일 이름의 마지막 날짜를 넣었습니다')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '스냅샷 날짜 설명' }))
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent('파일 이름')
   })
 
   it('중복 후보와 모호한 항목은 수동 확인 상태로 잠근다', async () => {

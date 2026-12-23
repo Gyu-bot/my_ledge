@@ -6,6 +6,8 @@ export const TIER_CHOICES: ReadonlyArray<{ value: LiquidityTier; label: string; 
   { value: 'near_liquid', label: '며칠 안', title: '단기 현금화' },
   { value: 'illiquid', label: '묶임', title: '비유동' },
 ]
+/** 정한 값을 지우는 선택까지 넣은 목록 */
+export const TIER_PICKS: ReadonlyArray<{ value: LiquidityTier | 'none'; label: string; title?: string }> = [{ value: 'none', label: '미정' }, ...TIER_CHOICES]
 export type CashChoice = 'automatic' | 'include' | 'exclude'
 export const CASH_CHOICES: ReadonlyArray<{ value: CashChoice; label: string }> = [
   { value: 'automatic', label: '자동' }, { value: 'include', label: '넣기' }, { value: 'exclude', label: '빼기' },

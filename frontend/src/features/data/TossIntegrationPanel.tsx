@@ -2,7 +2,7 @@ import { Checkbox } from '../../components/ui/checkbox'
 import { useState } from 'react'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
-import { Gap, Panel, Section } from '../../ds/layout'
+import { Panel, Section } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { useSyncTossIntegration, useTossIntegrationStatus } from '../../hooks/useTossIntegration'
@@ -84,15 +84,15 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
       </div>}>
       <Panel>
         {status.isLoading ? <div className="p-5"><ListSkeleton rows={2} /></div> : status.error || !status.data ? <div className="p-5"><ErrorState message="토스증권 연결 상태를 불러오지 못했습니다" onRetry={() => void status.refetch()} /></div> : <>
-          <SettingRow title="서버의 API 키" description={status.data.configured ? '토스증권에서 자료를 받을 수 있습니다.' : <span className="text-warn">서버에 토스증권 API 키를 설정한 뒤 새로 고쳐 주세요.</span>}>
-            <Badge>{status.data.configured ? '설정됨' : '설정 안 됨'}</Badge>
+          <SettingRow title="서버의 API 키" description={status.data.configured ? undefined : <span className="text-warn">서버에 토스증권 API 키를 설정한 뒤 새로 고쳐 주세요.</span>}>
+            {status.data.configured ? <span className="text-label text-muted-foreground">설정됨</span> : <Badge variant="warn">설정 안 됨</Badge>}
           </SettingRow>
-          <SettingRow title="계좌 연결" description={status.data.mapping_connected ? '뱅크샐러드의 토스증권 묶음과 이어져 있습니다.' : '연결을 확인하지 않아도 받을 수 있지만 합산에서는 뺍니다.'}>
-            <Badge>{status.data.mapping_connected ? '확인됨' : '확인 안 됨'}</Badge>
+          <SettingRow title="계좌 연결" description={status.data.mapping_connected ? undefined : '확인하기 전에는 합산에서 뺍니다.'} help="뱅크샐러드의 토스증권 묶음과 이어진 상태입니다.">
+            {status.data.mapping_connected ? <span className="text-label text-muted-foreground">확인됨</span> : <Badge variant="warn">확인 안 됨</Badge>}
           </SettingRow>
           {attempt ? (
-            <SettingRow title="마지막으로 받은 때" description={<><p className="tnum">조회 {sourceTime(attempt.observed_at)}<Gap />저장 {sourceTime(attempt.ingested_at)}</p>{attempt.error_code ? <p className="text-warn">{errorMessage(attempt.error_code)}</p> : null}</>}>
-              <Badge variant={attempt.status === 'success_complete' ? 'neutral' : 'warn'}>{syncStatus(attempt.status)}</Badge>
+            <SettingRow title="마지막으로 받은 때" description={<><p className="tnum">{sourceTime(attempt.observed_at)}</p>{attempt.error_code ? <p className="text-warn">{errorMessage(attempt.error_code)}</p> : null}</>}>
+              {attempt.status === 'success_complete' ? <span className="text-label text-muted-foreground">{syncStatus(attempt.status)}</span> : <Badge variant="warn">{syncStatus(attempt.status)}</Badge>}
             </SettingRow>
           ) : null}
           {!status.data.mapping_connected ? (
@@ -101,7 +101,7 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
               <span>내 토스 계좌는 하나이며, 뱅크샐러드의 토스증권 투자 묶음과 같은 계좌이고 이 묶음에는 국내·미국 주식(ETF 포함)만 있습니다</span>
             </label>
           ) : null}
-          <SettingFoot note={status.data.cooldown_seconds > 0 ? `${status.data.cooldown_seconds}초 뒤에 다시 받을 수 있습니다.` : '출처를 고르는 것만으로 새로 받지는 않습니다.'}>
+          <SettingFoot note={status.data.cooldown_seconds > 0 ? `${status.data.cooldown_seconds}초 뒤에 다시 받을 수 있습니다.` : null}>
             <Button variant="outline" disabled={unavailable} onClick={() => void refresh()}>{sync.isPending ? '받는 중…' : '지금 다시 받기'}</Button>
           </SettingFoot>
         </>}

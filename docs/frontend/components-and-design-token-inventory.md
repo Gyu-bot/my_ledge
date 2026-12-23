@@ -41,6 +41,7 @@
 | `CellStrip` · `Legend` | 달마다 한 칸인 줄과 칸 색 설명. 줄 전체에 읽기 도구용 요약 문장이 있다 |
 | `ShareBar` · `SwatchLegend` | 전체를 100%로 본 가로 막대와 색 설명. 금액은 옆의 글로도 보인다 |
 | `CellTips` | 작은 칸 여러 개가 함께 쓰는 말풍선 하나 |
+| `PAIRED_SECTIONS` | 나란히 놓은 두 구역의 제목 줄 높이를 맞춰 판의 윗선을 맞추는 클래스 |
 | `Meta` · `Gap` | 짧은 정보 여러 개를 구분 기호 없이 간격으로 나눈다. 빈 값은 건너뛴다 |
 
 ### 조작과 상태
@@ -93,7 +94,7 @@
 | 카테고리 기본값 · 정기 지급 묶음 | `/cleanup/defaults`, `/cleanup/recurring` | `features/workbench/NatureSettingsPages.tsx` + `CategoryDefaultsEditor`, `RecurringCommitmentsEditor`, `RecurringCommitmentMembers`, `RecurringCleanupControls`, `RecurringRenamedCandidates` |
 | 이체 목적 | `/cleanup/transfers` | `features/workbench/TransferPurposePage.tsx` + `TransferChart` |
 | 일회성 지출 | `/cleanup/one-off` | `features/one-off/OneOffEventsPage.tsx` (원장의 묶음 작업은 `OneOffBulkPanel`) |
-| 대출 연결 | `/cleanup/loans` | `features/data/LoansPage.tsx` + `LoanAccountsSection`, `LoanTermsSection`, `LoanRulesSection`, `LoanLinksSection`, `workbench/LoanCandidateCard`, `LinkCard`, `LoanRulePrompt` |
+| 대출 연결 | `/cleanup/loans` | `features/data/LoansPage.tsx` + `LoanAccountsSection`, `LoanTermsSection`, `LoanRulesSection`, `LoanLinksSection`, `workbench/LoanCandidateRow`, `LinkRow`, `LoanRulePrompt` |
 | 할부 연결 | `/cleanup/installments` | `features/data/InstallmentsPage.tsx` + `InstallmentPlansSection`, `InstallmentReviewSection`, `InstallmentLinksTab`, `InstallmentCompletedTab`, `InstallmentCompletionButton` |
 | 자산 정보 | `/cleanup/assets` | `features/data/AssetMetaPage.tsx` + `AssetGroupRow`, `assets/CashDecision` |
 | 자료 현황 | `/records/status` | `features/workbench/DataStatusPage.tsx` + `CoverageGrid` |
@@ -106,6 +107,7 @@
 
 | 부품 | 출처 | 역할 |
 | --- | --- | --- |
+| `MonthStepper` | `features/analysis/MonthStepper.tsx` | 앞뒤로 한 달씩, 또는 목록에서 바로 고르는 달 선택. 홈, 지출 분석, 약정이 함께 쓴다 |
 | `AmountDrilldown` · `flowMeasures` | `features/analysis/` | 금액 근거 패널과, 월 흐름 금액별 이름·산식·포함/제외 문장·거래 조회 조건 |
 | `intervalMeasures` · `netWorthText` · `pairs` | `features/networth/` | 대조 구간 금액의 같은 내용, 상태 말, 이체 목적 화면과 오가는 주소 |
 | `MonthStepper` · `ComparisonBasis` · `MonthCoverageLabel` | `features/analysis/` | 달 옮기기, 비교 기준과 불가 사유, 부분 자료 표시 |

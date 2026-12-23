@@ -60,7 +60,7 @@ interface AmountDrilldownProps {
 const TRANSFER_PURPOSE_LABELS: Record<TransferPurpose, string> = {
   investment: '투자',
   savings: '저축',
-  internal_move: '그 밖의 계좌 간 이동',
+  internal_move: '계좌 간 이동',
   undecided: '목적 미정',
 }
 

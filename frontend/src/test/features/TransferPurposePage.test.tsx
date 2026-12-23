@@ -112,7 +112,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     expect(within(items[2]).getByRole('button', { pressed: true })).toHaveTextContent('저축')
     expect(items[2]).toHaveTextContent('거래처 규칙')
     expect(within(items[3]).getByRole('button', { name: /이체에서 정한 값 지우기/ })).toBeInTheDocument()
-    expect(screen.getByText('목적을 정하지 않은 이체 1,300,000원, 오간 금액의 50.0%')).toBeInTheDocument()
+    expect(screen.getByText('목적 미정 1,300,000원')).toBeInTheDocument()
   })
 
   it('최근 12개월에 보낸 이체를 목적별로 나누고, 받은 이체는 세지 않는다', () => {

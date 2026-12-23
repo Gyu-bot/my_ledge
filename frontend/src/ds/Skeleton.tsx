@@ -11,16 +11,6 @@ export function Skeleton({ className, style }: SkeletonProps) {
   return <div aria-hidden className={cn('animate-pulse rounded-sm bg-bg-inset', className)} style={style} />
 }
 
-export function StatSkeleton({ hero = false }: { hero?: boolean }) {
-  return (
-    <div className="rounded-lg border border-border bg-bg-surface p-4" role="status" aria-label="불러오는 중">
-      <Skeleton className="h-3 w-20" />
-      <Skeleton className={cn('mt-2', hero ? 'h-9 w-44' : 'h-7 w-28')} />
-      <Skeleton className="mt-2 h-3 w-24" />
-    </div>
-  )
-}
-
 export function ListSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-2.5" role="status" aria-label="불러오는 중">

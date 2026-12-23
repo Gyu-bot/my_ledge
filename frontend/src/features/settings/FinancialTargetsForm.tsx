@@ -64,13 +64,13 @@ export function FinancialTargetsForm({ analytics, hasWrite, isPending, onSave }:
   return (
     <Section title="재무 목표" description="비교에만 쓰는 값이며 권장값이 아닙니다.">
       <Panel>
-        <SettingField label="비상금 목표" unit="개월" description={`현금성 자산으로 몇 달치를 두고 싶은지. 기본값 ${analytics.defaults.financial_targets.emergency_fund_target_months}개월`}>
+        <SettingField label="비상금 목표" unit="개월" help={`현금성 자산으로 몇 달치를 두고 싶은지. 기본값 ${analytics.defaults.financial_targets.emergency_fund_target_months}개월`}>
           <TextInput className="text-right sm:w-36" type="number" min={1} max={120} disabled={!hasWrite} value={draft.months} onChange={(event) => edit({ months: event.target.value })} />
         </SettingField>
-        <SettingField label="저축률 목표" unit="%" description="들어온 돈 중 남기고 싶은 비율. 비우면 정하지 않은 것으로 둡니다.">
+        <SettingField label="저축률 목표" unit="%" help="들어온 돈 중 남기고 싶은 비율. 비우면 정하지 않은 것으로 둡니다.">
           <TextInput className="text-right sm:w-36" type="number" min={0} max={100} placeholder="미설정" disabled={!hasWrite} value={draft.savings} onChange={(event) => edit({ savings: event.target.value })} />
         </SettingField>
-        <SettingField label="대출 상환 방식" description="자산·부채 화면에서 대출을 늘어놓는 순서에 씁니다.">
+        <SettingField label="대출 상환 방식" help="자산·부채 화면에서 대출을 늘어놓는 순서에 씁니다.">
           <Select className="sm:w-52" disabled={!hasWrite} value={draft.strategy} onChange={(event) => edit({ strategy: parseStrategy(event.target.value) })}>
             <option value="">정하지 않음 (잔액순)</option>
             <option value="avalanche">이자가 높은 것부터</option>

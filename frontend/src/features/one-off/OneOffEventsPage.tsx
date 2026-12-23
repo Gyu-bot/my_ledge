@@ -128,7 +128,7 @@ function EventBody({ event, endPeriod, hasWrite, onDeleted }: {
         <Button asChild size="sm" variant="outline"><Link to="/ledger">거래 더 넣기</Link></Button>
         <Button size="sm" variant="outline" disabled={!hasWrite || busy} aria-expanded={editing} onClick={() => setEditing((open) => !open)}>이름·메모</Button>
         <Button size="sm" variant="outline" disabled={!hasWrite || busy} onClick={() => setConfirmDelete(true)}>묶음 삭제</Button>
-        <Link to={`/ledger?one_off_event_id=${event.id}`} className="ml-auto text-label text-accent hover:underline">귀속 거래 보기</Link>
+        <Link to={`/ledger?one_off_event_id=${event.id}`} className="ml-auto text-label text-accent hover:underline">거래 원장에서 보기</Link>
       </div>
       {editing ? (
         <div className="border-t border-ui-border bg-bg-side px-4 py-3 md:px-[18px]">
@@ -179,7 +179,7 @@ function EventPanel({ event, open, onToggle, endPeriod, hasWrite, onDeleted }: {
         </div>
         <span className="tnum shrink-0 whitespace-nowrap text-title font-medium md:text-kpi"><span className="sr-only">일회성 합계 </span>{formatNetWon(event.counted_total)}</span>
       </div>
-      {!open ? null : detail.isLoading ? <div className="p-4"><ListSkeleton rows={3} /></div> : detail.error || !detail.data ? (
+      {!open ? null : detail.isLoading ? <div className="p-4" style={{ minHeight: 156 + 67 * event.direct_member_count }}><ListSkeleton rows={event.direct_member_count + 2} /></div> : detail.error || !detail.data ? (
         <ErrorState message={loadErrorMessage(detail.error)} onRetry={() => void detail.refetch()} />
       ) : <EventBody event={detail.data} endPeriod={endPeriod} hasWrite={hasWrite} onDeleted={onDeleted} />}
     </Panel></li>
@@ -218,7 +218,7 @@ export function OneOffEventsPage() {
         ) : null}
         {list.isLoading ? <RowsSkeleton rows={4} height={69} /> : list.error ? (
           <ErrorState message={loadErrorMessage(list.error)} onRetry={() => void list.refetch()} />
-        ) : sorted.length === 0 ? <Panel className="p-5"><EmptyState message="등록된 일회성 묶음이 없습니다." /></Panel> : (
+        ) : sorted.length === 0 ? <Panel className="p-5"><EmptyState message="등록된 일회성 묶음이 없습니다. 위의 새 묶음으로 만듭니다." /></Panel> : (
           <ul aria-label="일회성 묶음" className="grid gap-3.5 [&>*]:min-w-0">
             {sorted.map((event, index) => {
               const open = toggled[event.id] ?? (requested == null ? index < OPEN_FIRST : event.id === requested)

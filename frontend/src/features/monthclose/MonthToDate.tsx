@@ -13,10 +13,11 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import type { MonthlyFlowMonth } from '../../types/metrics'
 import type { DailyFlowItem } from '../../types/readSurface'
 import type { FlowMeasureKey } from '../analysis/flowMeasures'
-import { formatDateKo, periodDateRange } from '../analysis/periods'
+import { periodDateRange } from '../analysis/periods'
 import { loadErrorMessage } from '../analysis/text'
 import { FlowTable } from './FlowTable'
 import { ForecastBreakdown } from './ForecastBreakdown'
+import { cn } from '../../lib/utils'
 
 interface DayRow { day: number; observed: number | null; estimate: number | null }
 
@@ -91,7 +92,7 @@ export function MonthToDate({ period, month, asOf, open, onToggle, onCollapse, d
   const [lines, setLines] = useState(false)
   if (!period) {
     return (
-      <Section title="진행 중인 달" description="월말 추정은 진행 중인 달에만 냅니다.">
+      <Section title="진행 중인 달">
         <Panel className="p-5"><EmptyState message="진행 중인 달이 없습니다. 마지막 거래가 그 달 말일이면 모든 달이 마감월입니다." /></Panel>
       </Section>
     )
@@ -108,12 +109,11 @@ export function MonthToDate({ period, month, asOf, open, onToggle, onCollapse, d
   return (
     <Section
       title={`${number}월, 지금까지`}
-      description={`${formatDateKo(asOf)}까지 기록했습니다.`}
       help="들어온 돈에서 나간 돈을 뺀 누적과 월말 추정입니다. 계좌 잔액이 아닙니다."
       action={<Link to="/settings/income" className="text-label font-medium text-accent hover:underline">수입 예상 설정</Link>}
     >
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:min-w-0">
-        <Panel className="self-start p-4 md:p-5">
+        <Panel className="p-4 md:p-5">
           {daily.isLoading ? <ListSkeleton rows={5} />
             : daily.error ? <ErrorState message={`날짜별 누적: ${loadErrorMessage(daily.error)}`} onRetry={() => void daily.refetch()} />
               : through === 0 ? <p className="text-label text-muted-foreground">이 달에 기록한 거래가 없습니다.</p> : <>
@@ -124,7 +124,7 @@ export function MonthToDate({ period, month, asOf, open, onToggle, onCollapse, d
             <div className="mt-3 border-t border-ui-border pt-1">
               <button type="button" aria-expanded={lines} aria-controls="home-progress-lines" className="flex w-full items-center justify-between gap-3 rounded-md py-2 text-left text-label font-medium hover:text-accent"
                 onClick={() => { if (lines) onCollapse(); setLines(!lines) }}>
-                <span className="flex flex-wrap items-center gap-x-2">기록 누적을 줄마다 보기 <span className="tnum font-normal text-muted-foreground">{formatSignedWon(month.residual)}</span></span>
+                기록 누적을 줄마다 보기
                 {lines ? <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
               </button>
               <div id="home-progress-lines" hidden={!lines}>
@@ -133,7 +133,7 @@ export function MonthToDate({ period, month, asOf, open, onToggle, onCollapse, d
             </div>
           ) : null}
         </Panel>
-        <Panel className="self-start p-4 md:p-5">
+        <Panel className={cn('p-4 md:p-5', lines && 'self-start')}>
           {projection.isLoading ? <ListSkeleton rows={6} />
             : projection.error ? <ErrorState message={`월말 추정: ${loadErrorMessage(projection.error)}`} onRetry={() => void projection.refetch()} />
               : forecast ? <ForecastBreakdown projection={forecast} />

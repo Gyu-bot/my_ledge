@@ -1,5 +1,4 @@
 import { Button } from '../../components/ui/button'
-import { Badge } from '../../ds/Badge'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { categoryIcon } from '../../ds/categoryIcon'
@@ -56,7 +55,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
           <p className="flex flex-wrap items-center gap-x-1.5 text-label font-semibold">
             <span className="min-w-0 break-words">{isTransaction ? item.merchant ?? '거래처 없음' : item.category}</span>
             <span className="tnum">{formatNetWon(item.amount)}</span>
-            <Badge variant="neutral">{item.subject_label}</Badge>{status ? <Badge variant="neutral">{status}</Badge> : null}
+            {status ? <span className="text-caption font-normal text-muted-foreground">{status}</span> : null}
           </p>
           <p className="tnum text-caption text-muted-foreground">
             {isTransaction ? `${formatDateKo(item.date)}, ${item.category}` : `${formatPeriodKo(item.period)}, 기준 ${item.baseline_amount == null ? '없음' : formatNetWon(item.baseline_amount)}`}
@@ -81,7 +80,7 @@ export function ReviewItemsCard({ period }: { period: string }) {
   const query = useReviewItems(period)
   const data = query.data
   return (
-    <Section title="다시 볼 만한 거래" description="기록에서 눈에 띈 이유를 함께 적었습니다. 판단은 직접 합니다.">
+    <Section title="다시 볼 만한 거래">
       {query.isLoading ? <Panel className="p-5"><ListSkeleton rows={4} /></Panel>
         : query.error || !data ? <Panel className="p-5"><ErrorState message={loadErrorMessage(query.error)} onRetry={() => void query.refetch()} /></Panel>
           : data.data.items.length === 0 ? <Panel className="p-5 text-label text-muted-foreground">{data.status === 'not_imported' || data.status === 'no_transactions' ? data.status_label : `${Number(period.slice(5))}월에는 다시 볼 거래가 없습니다.`}</Panel>

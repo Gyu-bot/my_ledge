@@ -216,12 +216,12 @@ describe('MonthClosePage — 월 결산', () => {
     expect(kpis).not.toHaveTextContent(/없음|—/)
   })
 
-  it('순자산 직전 스냅샷 차이와 월 약정 부담의 근거를 표시한다', () => {
+  it('순자산은 직전 스냅샷과의 차이를 함께 표시한다', () => {
     renderPage()
     const kpis = screen.getByRole('region', { name: '핵심 지표' })
     expect(within(kpis).getByText('2026년 7월 31일, 직전보다 +60만원')).toBeInTheDocument()
-    expectInfoTooltip(within(kpis).getByRole('button', { name: '기록된 월 약정 설명' }), '진행 중인 대출, 할부, 정기 지급을 더한 값입니다')
-    expect(within(kpis).getByText(/^그중 정기 지급 /)).toBeInTheDocument()
+    // 월 약정 금액은 약정 화면에만 둔다
+    expect(kpis).not.toHaveTextContent('약정')
   })
 
   it('URL의 month로 다른 마감월을 고를 수 있고, 진행월은 고를 수 없다', () => {
@@ -235,7 +235,7 @@ describe('MonthClosePage — 월 결산', () => {
 
   it('진행월 기록 누적과 월말 추정을 서로 다른 영역에 나눠 보이고 비율은 내지 않는다', () => {
     renderPage()
-    expect(screen.getByRole('button', { name: /기록 누적을 줄마다 보기.*\+225,000원/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: '기록 누적을 줄마다 보기' })).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('list', { name: '2026-08 기록 누적' })).not.toBeInTheDocument()
     expect(screen.getByText(/8월 14일까지 들어온 돈에서 나간 돈을 빼면 -700,000원입니다. 월말 추정은 \+1,400,000원입니다/)).toBeInTheDocument()
     expandProgressLines()
@@ -256,7 +256,7 @@ describe('MonthClosePage — 월 결산', () => {
     const result = screen.getByRole('region', { name: '월말 추정 값' })
     expect(within(result).getByText('+1,400,000원')).toBeInTheDocument()
     expectInfoTooltip(screen.getByRole('button', { name: '추정 신뢰도 설명' }), '판단이나 권고가 아닙니다')
-    expect(within(result).getByText('정기 수입을 식별할 이력이 없음')).toBeInTheDocument()
+    expect(within(result).getByText(/전체 추정이 아닙니다. 빠진 것: 정기 수입을 식별할 이력이 없음/)).toBeInTheDocument()
   })
 
   it('지난 마감월 되짚기 오차를 기준일 구간별로 보인다', () => {
@@ -277,9 +277,8 @@ describe('MonthClosePage — 월 결산', () => {
     expandProgressLines()
     const result = screen.getByRole('region', { name: '월말 추정 값' })
     expect(within(result).getByText('추정 보류')).toBeInTheDocument()
-    expect(within(result).getByText('보류 이유')).toBeInTheDocument()
-    expect(within(result).getByText('변동 지출 기준 달이 부족함')).toBeInTheDocument()
-    expect(within(result).getByText(/이것은 월말 추정이 아닙니다/)).toBeInTheDocument()
+    expect(within(result).getByText('! 추정하지 못한 것: 변동 지출 기준 달이 부족함')).toBeInTheDocument()
+    expect(within(result).getByText(/월말 추정이 아닙니다/)).toBeInTheDocument()
   })
 
   it('날짜별 누적을 못 읽어도 월말 추정과 줄별 누적은 그대로다', () => {
@@ -383,11 +382,12 @@ describe('MonthClosePage — 월 결산', () => {
     } } })
     renderPage()
     expandProgressLines()
-    expect(screen.getByText('! 전체 추정 아님')).toBeInTheDocument()
-    expect(screen.getByText(/반영 가능한 항목의 부분 합계/)).toBeInTheDocument()
+    const result = screen.getByRole('region', { name: '월말 추정 값' })
+    expect(within(result).getByText('! 전체 추정이 아닙니다. 빠진 것: 샘플 대출')).toBeVisible()
+    expect(within(result).getByText('추정한 항목만의 합계')).toBeVisible()
     expect(screen.getByText(/추정 기준일: 2026년 8월 14일/)).toBeInTheDocument()
     expect(screen.getByText(/샘플 대출: 기록된 지출 줄이 없어/)).toBeInTheDocument()
-    expect(screen.getByText('금액 범위: 반영 가능한 구성 요소만의 부분 합계')).toBeInTheDocument()
+    expect(screen.getByText('금액 범위: 추정한 항목만의 부분 합계')).toBeInTheDocument()
   })
 
   it('빠진 조각의 대략 크기와 방향을 부호와 말로 보이고 일회성 제외 값을 함께 보인다', () => {
@@ -424,7 +424,7 @@ describe('MonthClosePage — 월 결산', () => {
     const table = trendTable()
     expect(within(table).getByText(/^월중 시작/)).toBeInTheDocument()
     expect(within(table).getByText(/^거래 기록 없음/)).toBeInTheDocument()
-    expect(screen.getByText(/거래 기록 없는 달은 추정이며 확인되지 않았습니다/)).toBeInTheDocument()
+    expect(screen.getByText(/거래 기록 없는 달에 정말 거래가 없었는지는 확인되지 않았습니다/)).toBeInTheDocument()
   })
 
   it('금액 근거의 월 비교는 중앙값과 다른 직전 월 기간·기준액·차이를 보인다', () => {

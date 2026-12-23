@@ -5,7 +5,6 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { loadErrorMessage } from '../analysis/text'
 import { cn } from '../../lib/utils'
 import { signedWon, won } from './analysisModel'
-import { Gap } from '../../ds/layout'
 
 export function QueryMessage({ loading, error, retry }: { loading?: boolean; error?: unknown; retry: () => void }) {
   if (loading) return <div role="status" aria-label="불러오는 중"><Skeleton className="h-20 w-full" /></div>
@@ -14,13 +13,14 @@ export function QueryMessage({ loading, error, retry }: { loading?: boolean; err
 }
 
 export function DataTable({ label, headers, rows, collapsed = false }: { label: string; headers: string[]; rows: { key: string; cells: ReactNode[] }[]; collapsed?: boolean }) {
-  const table = <Table>
+  // 첫 열은 이름, 나머지는 숫자다. 좁은 화면에서는 숫자를 끊지 않고 옆으로 넘긴다.
+  const table = <div className="overflow-x-auto"><Table className="min-w-max table-auto">
     <TableCaption>{label}</TableCaption>
-    <TableHeader><TableRow>{headers.map((header) => <TableHead key={header}>{header}</TableHead>)}</TableRow></TableHeader>
-    <TableBody>{rows.map(({ key, cells }) => <TableRow key={key}>{cells.map((cell, index) => <TableCell key={index}>{cell}</TableCell>)}</TableRow>)}</TableBody>
-  </Table>
+    <TableHeader><TableRow>{headers.map((header, index) => <TableHead key={header} className={cn('whitespace-nowrap px-2', index > 0 && 'text-right')}>{header}</TableHead>)}</TableRow></TableHeader>
+    <TableBody>{rows.map(({ key, cells }) => <TableRow key={key}>{cells.map((cell, index) => <TableCell key={index} className={cn('whitespace-nowrap px-2', index > 0 && 'text-right')}>{cell}</TableCell>)}</TableRow>)}</TableBody>
+  </Table></div>
   return collapsed ? <details>
-    <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label}<Gap />표로 보기</summary>
+    <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label} 표로 보기</summary>
     {table}
   </details> : table
 }

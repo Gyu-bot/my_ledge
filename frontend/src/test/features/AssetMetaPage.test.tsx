@@ -28,12 +28,11 @@ describe('AssetMetaPage', () => {
   const tier = (name: string) => within(screen.getByRole('group', { name: '테스트 통장 쓸 수 있는 때' })).getByRole('button', { name })
   const cash = (name: string) => within(screen.getByRole('group', { name: '테스트 통장 비상금 계산' })).getByRole('button', { name })
 
-  it.each([['cash', '바로'], ['cash_equivalent', '바로'], ['locked', '묶임'], ['unknown', null]])(
+  it.each([['cash', '바로'], ['cash_equivalent', '바로'], ['locked', '묶임'], ['unknown', '미정']])(
     '이전 등급 %s를 표시하고 비상금 계산만 바꾸면 원래 등급을 보존한다', async (stored, expected) => {
       state.tier = stored
       open()
-      for (const label of ['바로', '며칠 안', '묶임']) expect(tier(label)).toHaveAttribute('aria-pressed', String(label === expected))
-      expect(screen.getByText(new RegExp('1개 자산, 쓸 수 있는 때 미정 ' + (expected ? 0 : 1) + '개'))).toBeVisible()
+      for (const label of ['미정', '바로', '며칠 안', '묶임']) expect(tier(label)).toHaveAttribute('aria-pressed', String(label === expected))
       fireEvent.click(cash('빼기'))
       await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { is_cash_equivalent: false } }))
     },
@@ -42,7 +41,7 @@ describe('AssetMetaPage', () => {
   it('등급이 비어도 자동 판단 근거를 표시하고 쓸 수 있는 때만 바꾸면 비상금 계산은 보내지 않는다', async () => {
     open()
     expect(screen.getByText('2026년 6월 1일')).toBeInTheDocument()
-    expect(screen.getByText('1개 자산, 쓸 수 있는 때 미정 1개, 비상금 계산 보류 0개')).toBeVisible()
+    expect(tier('미정')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('자동 포함, 자산 종류')).toBeVisible()
     expect(cash('자동')).toHaveAttribute('aria-pressed', 'true')
     expectInfoTooltip(screen.getByRole('button', { name: '자산 설명' }), '근거가 모자라면 계산에서 뺍니다')
@@ -60,19 +59,20 @@ describe('AssetMetaPage', () => {
   it('명시적 제외를 자동으로 되돌릴 때만 null을 보낸다', async () => {
     state.cash = false
     open()
-    expect(screen.getByText('제외, 직접 지정')).toBeVisible()
     expect(cash('빼기')).toHaveAttribute('aria-pressed', 'true')
+    // 직접 정한 값은 버튼이 이미 말하므로 글로 다시 적지 않는다
+    expect(screen.queryByText(/직접 지정/)).toBeNull()
     fireEvent.click(cash('자동'))
     await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { is_cash_equivalent: null } }))
   })
 
-  it('이미 정한 값을 다시 누르면 보내지 않고, 지우기는 등급만 비운다', async () => {
+  it('이미 정한 값을 다시 누르면 보내지 않고, 미정은 등급만 비운다', async () => {
     state.tier = 'near_liquid'
     open()
     fireEvent.click(cash('자동'))
     fireEvent.click(tier('며칠 안'))
     expect(state.patch).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '테스트 통장 쓸 수 있는 때 지우기' }))
+    fireEvent.click(tier('미정'))
     await waitFor(() => expect(state.patch).toHaveBeenCalledTimes(1))
     expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { liquidity_tier: null } })
   })
@@ -80,7 +80,7 @@ describe('AssetMetaPage', () => {
   it('판단을 미룬 자산은 맨 위에서 바로 넣거나 뺄 수 있다', async () => {
     state.undecided = true
     open()
-    expect(screen.getByText(/비상금 계산에 넣을지 정하지 않았습니다/)).toBeVisible()
+    expect(screen.getByText(/비상금 계산에 넣을지 정하지 않은 자산: 테스트 통장/)).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '테스트 통장 비상금 계산에 넣기' }))
     await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { is_cash_equivalent: true } }))
   })

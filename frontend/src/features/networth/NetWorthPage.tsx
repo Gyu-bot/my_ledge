@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Gap, Figures, FiguresSkeleton, PageBody, type Figure } from '../../ds/layout'
+import { Gap, Figures, FiguresSkeleton, PageBody, type Figure, PAIRED_SECTIONS } from '../../ds/layout'
 import { Provenance } from '../../ds/Provenance'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { EM_DASH, formatNetWon, formatPct, formatSignedWon, formatWonCompact } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
-import { useAssetSnapshotCompare, useAssetSnapshots, useLoanSummary, useNetWorthBreakdown, useNetWorthHistory } from '../../hooks/useAssets'
+import { useAssetSnapshotCompare, useAssetSnapshots, useNetWorthBreakdown, useNetWorthHistory } from '../../hooks/useAssets'
 import { useNetWorthIntervals } from '../../hooks/useNetWorth'
 import { useProfile } from '../../hooks/useProfile'
 import { formatDateKo } from '../analysis/periods'
@@ -17,6 +17,7 @@ import { decimal, snapshotSlots } from './netWorthSeries'
 import type { SnapshotPair } from './pairs'
 import { useViewParam } from '../../hooks/useViewParam'
 import { ReconciliationSection } from './ReconciliationSection'
+import { cn } from '../../lib/utils'
 
 const COMPARE_OPTIONS = [
   { value: 'latest', label: '직전과 비교' },
@@ -36,7 +37,6 @@ export function NetWorthPage() {
   const history = useNetWorthHistory()
   const compare = useAssetSnapshotCompare(compareMode === 'closed' ? 'last_closed_month_vs_previous_closed_month' : 'latest_available_vs_previous_available')
   const breakdown = useNetWorthBreakdown()
-  const loans = useLoanSummary()
   const profile = useProfile()
 
   function selectPair(next: SnapshotPair | null) {
@@ -65,7 +65,6 @@ export function NetWorthPage() {
   const change = decimal(compareData?.delta?.net_worth)
   const changePct = baselineNetWorth != null && baselineNetWorth > 0 ? compareData?.delta?.net_worth_pct : null
   const creditHistory = [...(profile.data?.credit_score_history ?? [])].filter((item) => item.credit_score_kcb != null)
-  const loanCount = loans.data?.items.length ?? 0
 
   const slots = useMemo(() => snapshotSlots(history.data?.items ?? [], snapshots.data?.items ?? []), [history.data?.items, snapshots.data?.items])
   const recent = intervals.data?.intervals[0]
@@ -78,13 +77,13 @@ export function NetWorthPage() {
       label: '순자산',
       value: <span className="inline-flex items-center gap-1.5">{netWorth != null ? formatNetWon(netWorth, { compact: true }) : EM_DASH}
         <Provenance title="순자산 비교 기준" rows={[
-          { label: '현재 기준', value: current?.snapshot_date ?? EM_DASH },
+          { label: '현재 기준', value: current?.snapshot_date ? formatDateKo(current.snapshot_date) : EM_DASH },
           { label: '현재 순자산', value: netWorth != null ? formatNetWon(netWorth) : EM_DASH },
-          { label: '비교 기준', value: compareData?.baseline?.snapshot_date ?? '비교 스냅샷 없음' },
+          { label: '비교 기준', value: compareData?.baseline?.snapshot_date ? formatDateKo(compareData.baseline.snapshot_date) : '비교 스냅샷 없음' },
           { label: '비교 순자산', value: baselineNetWorth != null ? formatNetWon(baselineNetWorth) : EM_DASH },
         ]} note={compareData?.can_compare ? '두 스냅샷 모두 음수 자산 행을 제외한 동일 기준입니다.' : '선택한 기간에 비교 가능한 스냅샷이 없습니다. 마감월 비교에는 각 월말의 저장 스냅샷이 필요합니다.'} />
       </span>,
-      note: compareData?.baseline && change != null ? `${compareData.baseline.snapshot_date} 대비 ${changeText}` : changeText,
+      note: compareData?.baseline && change != null && compareData.baseline.snapshot_date ? `${formatDateKo(compareData.baseline.snapshot_date)}보다 ${changeText}` : changeText,
     },
     {
       label: '자산',
@@ -93,31 +92,28 @@ export function NetWorthPage() {
           rows={[{ label: '원본 음수 자산 합계', value: formatSignedWon(negativeExcluded) }, { label: '합산 기준', value: '0원 이상 자산 − 부채' }]}
           note="마이너스 통장처럼 음수로 잡힌 자산 행은 부채 행과 이중 계산되지 않도록 총자산에서 제외합니다." /> : null}
       </span>,
-      note: negativeExcluded < 0 ? '음수 잔액은 부채로 셈' : undefined,
     },
-    { label: '부채', value: liabilityTotal != null ? formatWonCompact(liabilityTotal) : EM_DASH, note: loanCount > 0 ? `대출 ${loanCount}건` : undefined },
+    { label: '부채', value: liabilityTotal != null ? formatWonCompact(liabilityTotal) : EM_DASH },
     ...(profile.data?.credit_score_kcb != null ? [{
       label: '신용점수 (KCB)',
       value: <span className="inline-flex items-center gap-1.5"><span>{profile.data.credit_score_kcb}</span>
-        <Provenance title="프로필 출처" rows={creditHistory.slice(-6).map((item) => ({ label: item.snapshot_date, value: `${item.credit_score_kcb}점` }))} note="BankSalad 고객정보 스냅샷입니다. 이름·이메일은 저장하지 않습니다." />
+        <Provenance title="프로필 출처" rows={creditHistory.slice(-6).map((item) => ({ label: formatDateKo(item.snapshot_date), value: `${item.credit_score_kcb}점` }))} note="뱅크샐러드 고객정보에 담긴 점수입니다." />
       </span>,
-      note: profile.data.snapshot_date ? formatDateKo(profile.data.snapshot_date) : undefined,
     }] : []),
   ]
 
   return (
     <>
       <PageHeader title="자산·부채"
-        help="이 화면은 기록된 스냅샷과 거래만 씁니다. 대출·할부·정기 지급의 월 부담과 남은 회차는 약정에서 봅니다."
         controls={<SegmentedControl ariaLabel="순자산 비교 기준" options={COMPARE_OPTIONS} value={compareMode} onChange={setCompareMode} />}
-        meta={current ? <span className="tnum">스냅샷 {current.snapshot_date}{compareData?.is_stale ? <span className="text-warn"><Gap />! 오래됨</span> : null}</span> : undefined} />
+        meta={current ? <span className="tnum">{formatDateKo(current.snapshot_date)} 기준{compareData?.is_stale ? <span className="text-warn"><Gap />! 오래됨</span> : null}</span> : undefined} />
       <PageBody>
         {snapshots.isLoading ? <FiguresSkeleton labels={['순자산', '자산', '부채', '투자']} /> : <Figures label="자산·부채 핵심 지표" items={figures} />}
         <NetWorthHistory slots={slots} loading={history.isLoading} error={history.error} onRetry={() => void history.refetch()} selected={shownPair} onPick={selectPair} />
         <ReconciliationSection intervals={intervals.data} intervalsLoading={intervals.isLoading} intervalsError={intervals.error}
           onRetryIntervals={() => void intervals.refetch()} pair={pair} onSelect={selectPair} />
-        <div className="grid gap-7 lg:grid-cols-2 lg:gap-4 [&>*]:min-w-0">
-          <AssetMix breakdown={breakdown} rows={{ data: liquidityRows, date: latest?.snapshot_date ?? null, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
+        <div className={cn('grid gap-7 lg:grid-cols-2 lg:gap-4', PAIRED_SECTIONS)}>
+          <AssetMix breakdown={breakdown} rows={{ data: liquidityRows, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
           <EmergencyFundCard />
         </div>
         <Holdings />

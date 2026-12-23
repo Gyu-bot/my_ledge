@@ -205,8 +205,8 @@ describe('지출 분석', () => {
 
   it('splits what can be cut and lists only the adjustable recurring commitments', () => {
     renderPage('/analysis?view=levers&one_off=only&spend_scope=living')
-    expect(screen.getByRole('heading', { name: '2026년 7월, 줄일 수 있는 돈은 50,000원' })).toBeInTheDocument()
-    expect(screen.getByText(/나간 돈 110,000원의 45.5%입니다/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '줄일 수 있는 돈 50,000원' })).toBeInTheDocument()
+    expect(screen.getByText('2026년 7월에 나간 돈 110,000원의 45.5%')).toBeInTheDocument()
     const recurring = screen.getByRole('list', { name: '정기 지급 12개월 기록 합계' })
     expect(recurring).toHaveTextContent('합성 구독')
     expect(recurring).toHaveTextContent('123,456원')
@@ -220,7 +220,8 @@ describe('지출 분석', () => {
   it('keeps official flow values and the empty months while stating observed count', () => {
     renderPage('/analysis?view=flow&spend_scope=living&one_off=only')
     expect(figure('최근 6개월에 남은 돈')).toHaveTextContent('+1,350,000원')
-    expect(figure('한 달 평균')).toHaveTextContent('+450,000원기록이 있는 3개월')
+    expect(figure('한 달 평균')).toHaveTextContent('+450,000원')
+    expectInfoTooltip(screen.getByRole('button', { name: '한 달 평균 설명' }), '기록이 있는 3개월로 나눈 값')
     expect(figure('7월 남은 비율')).toHaveTextContent('45.0%')
     expectInfoTooltip(screen.getByRole('button', { name: '들어온 돈과 나간 돈 설명' }), '조건은 여기에 적용하지 않습니다')
     expect(screen.getByText(/^자료 없음20/)).toHaveTextContent('2026년 5월')
@@ -256,7 +257,7 @@ describe('지출 분석', () => {
 
   it('compares elapsed days and uses the server range for in-progress drilldown', () => {
     renderPage('/analysis?period=2026-08&category=&baseline=previous_month')
-    expect(screen.getByRole('note')).toHaveTextContent('같은 날짜까지만 세어 비교')
+    expect(screen.getByRole('note')).toHaveTextContent('같은 날짜까지만 셉니다')
     expect(figure('8월 14일까지 나간 돈')).toBeInTheDocument()
     expect(figure('지난달 같은 기간')).toBeInTheDocument()
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ start_date: '2026-08-01', end_date: '2026-08-14' })

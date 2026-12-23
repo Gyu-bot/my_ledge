@@ -36,10 +36,10 @@ describe('SourcePolicyEditor', () => {
     expect(within(screen.getByRole('group', { name: '토스증권의 기본 출처' })).getByRole('button', { name: '뱅크샐러드' })).toHaveAttribute('aria-pressed', 'true')
     expectInfoTooltip(screen.getByRole('button', { name: '계좌마다 쓸 출처 설명' }), '토스증권 투자만 바꿀 수 있고 나머지 증권사는 뱅크샐러드를 씁니다')
     expect(screen.getByRole('button', { name: '지금 다시 받기' })).toBeInTheDocument()
-    expect(screen.getByText(/뱅크샐러드 스냅샷 2026-09-01/)).toBeInTheDocument()
+    expect(screen.getByText('뱅크샐러드 스냅샷 2026년 9월 1일')).toBeInTheDocument()
     const valuation = screen.getByText(/평가 시점.*2026.*09.*01.*수집 시점.*2026.*09.*03/)
-    expect(valuation).toHaveTextContent('(날짜 기준)')
-    expect(valuation.textContent?.split(', 수집 시점')[0]).not.toMatch(/00:00|09:00/)
+    // 날짜만 아는 값에는 시각을 붙이지 않는다
+    expect(valuation.textContent?.split('수집 시점')[0]).not.toMatch(/00:00|09:00/)
     expect(within(screen.getByRole('list', { name: '계좌마다 쓸 출처' })).getByText('오래된 값')).toBeInTheDocument()
     expect(screen.getByText(/대신 쓴 이유: 선택한 출처의 정상 수집 결과/)).toBeInTheDocument()
   })

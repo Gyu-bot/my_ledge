@@ -1,8 +1,14 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { NativeSelect } from '../../components/ui/select'
+import { Skeleton } from '../../ds/Skeleton'
 import { formatPeriodKo } from './periods'
 
 const STEP = 'grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-35'
+
+/** 고를 수 있는 달을 기다리는 자리. 아래 본문이 밀리지 않게 같은 높이로 잡는다. */
+export function MonthStepperSkeleton() {
+  return <Skeleton className="h-[38px] w-52 rounded-md" />
+}
 
 /** 앞뒤로 한 달씩, 또는 목록에서 바로 고르는 달 선택. */
 export function MonthStepper({ periods, value, onChange, label, inProgress }: {

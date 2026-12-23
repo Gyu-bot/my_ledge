@@ -212,7 +212,6 @@ describe('ClassificationPage — 정리 · 분류 큐', () => {
     expect(titles).toHaveLength(25)
     const amounts = cubeRows.map((row) => row.amount).sort((a, b) => b - a)
     expect(within(screen.getByRole('list', { name: '분류 큐' })).getAllByRole('listitem')[0]).toHaveTextContent(`${amounts[0].toLocaleString('ko-KR')}원`)
-    expect(screen.getByText('3,000개')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(queueTitles()[0]).not.toBe(titles[0])
     expect(elapsed).toBeLessThan(2000)

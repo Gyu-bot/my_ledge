@@ -10,7 +10,7 @@ import { useDataStatus, useMonthlyFlow, useReadDataStatus, useReadHygieneSummary
 import { PageHeader } from '../../shell/PageHeader'
 import type { MonthlyFlowMonth } from '../../types/metrics'
 import { AmountDrilldown, type DrillTarget } from '../analysis/AmountDrilldown'
-import { MonthStepper } from '../analysis/MonthStepper'
+import { MonthStepper, MonthStepperSkeleton } from '../analysis/MonthStepper'
 import { SpendingReferenceCard } from '../analysis/SpendingReferenceCard'
 import type { FlowMeasureKey } from '../analysis/flowMeasures'
 import { loadErrorMessage } from '../analysis/text'
@@ -93,7 +93,7 @@ export function MonthClosePage() {
   return (
     <>
       <PageHeader title="홈"
-        controls={closedPeriods.length > 0 ? <MonthStepper label="결산할 마감월" periods={closedPeriods} value={selectedPeriod} onChange={selectMonth} /> : null}
+        controls={closedPeriods.length > 0 ? <MonthStepper label="결산할 마감월" periods={closedPeriods} value={selectedPeriod} onChange={selectMonth} /> : status.isLoading ? <MonthStepperSkeleton /> : null}
         meta={!loading && !loadError && nonKrwCount > 0 ? <span className="flex items-center gap-1">
           <Badge variant="neutral">원화 외 {nonKrwCount}건</Badge>
           <InfoTooltip label="원화 외 거래" content="원화가 아닌 거래는 모든 합계에서 빠져 있습니다." />

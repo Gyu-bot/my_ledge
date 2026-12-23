@@ -39,8 +39,7 @@ export function EmergencyFundCard() {
   const reasons = data ? emergencyFundReasons(data, data.contract.as_of.transaction_as_of) : []
   return (
     <Section title="현금으로 버틸 수 있는 달" className="grid-rows-[auto_1fr]"
-      description="지금 현금성 자산이 줄이기 어려운 지출 몇 달치인지 나눈 값입니다."
-      help="비상금 개월 수 = 현금성 자산 ÷ 월 보호 지급. 기록된 값으로 계산한 비율이며, 얼마가 적당한지에 대한 조언이 아닙니다.">
+      help="현금성 자산을 한 달 보호 지급으로 나눈 값입니다.">
       <Panel className="grid content-start gap-4 p-4 md:p-5">
         {fund.isLoading ? <ListSkeleton rows={6} /> : fund.error || !data ? <ErrorState message={loadErrorMessage(fund.error)} onRetry={() => void fund.refetch()} /> : <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -54,11 +53,11 @@ export function EmergencyFundCard() {
               <dd className="shrink-0 font-semibold">{data.cash_like_total != null ? formatNetWon(data.cash_like_total) : EM_DASH}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted-foreground"><span className="inline-flex items-center gap-0.5">한 달 보호 지급<InfoTooltip label="한 달 보호 지급" content="대출·할부를 포함해 조정 가능성이 ‘보호’인 지출입니다." /></span><span className="block text-caption">{baselineText(data)}</span></dt>
+              <dt className="text-muted-foreground"><span className="inline-flex items-center gap-0.5">한 달 보호 지급<InfoTooltip label="한 달 보호 지급" content={<>대출·할부를 포함해 조정 가능성이 ‘보호’인 지출입니다. {baselineText(data)}.</>} /></span></dt>
               <dd className="shrink-0 font-semibold">{data.monthly_protected_outflow != null ? formatNetWon(data.monthly_protected_outflow) : EM_DASH}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted-foreground">조정 가능성 미정 비중<span className="block text-caption">한 달 중앙값 {data.monthly_adjustability_undecided_outflow != null ? formatNetWon(data.monthly_adjustability_undecided_outflow) : EM_DASH}{hasUndecidedExpenses(data) ? <><Gap /><Link to="/cleanup/inbox" className="font-medium text-accent hover:underline">분류하러 가기</Link></> : null}</span></dt>
+              <dt className="text-muted-foreground">조정 가능성을 정하지 않은 지출{hasUndecidedExpenses(data) ? <><Gap /><Link to="/cleanup/inbox" className="text-caption font-medium text-accent hover:underline">분류하기</Link></> : null}</dt>
               <dd className="shrink-0 font-semibold">{sharePct(data.adjustability_undecided_share)}</dd>
             </div>
           </dl>

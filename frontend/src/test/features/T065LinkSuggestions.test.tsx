@@ -1,10 +1,11 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { transactionApi } from '../../api/transactions'
 import { InstallmentReviewSection } from '../../features/data/InstallmentReviewSection'
-import { LoanCandidateCard } from '../../features/workbench/LoanCandidateCard'
+import { LoanCandidateRow } from '../../features/workbench/LoanCandidateRow'
 import type { InstallmentPlanCandidate, LoanAccountCandidate } from '../../types/transaction'
 
 const access = vi.hoisted(() => ({ write: true }))
@@ -37,11 +38,11 @@ describe('T065 사람이 확인하는 연결 제안', () => {
   it('prefills loan history, shows reasons, and sends a manual link only after click', async () => {
     const link = vi.spyOn(transactionApi, 'bulkLoanLink').mockResolvedValue({ updated: 1 })
     const onLinked = vi.fn()
-    wrap(<LoanCandidateCard item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggested_loan_account_id: 9, suggestion_basis: 'history', suggestion_confidence: 'high', suggestion_reasons: ['same_payment_method', 'within_day_window', 'merchant_seen'] }} accounts={[{ ...account, is_hidden: true }]} onLinked={onLinked} />)
-    expect(screen.getByLabelText('대출 계좌')).toHaveValue('id:9')
+    wrap(<LoanCandidateRow item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggested_loan_account_id: 9, suggestion_basis: 'history', suggestion_confidence: 'high', suggestion_reasons: ['same_payment_method', 'within_day_window', 'merchant_seen'] }} accounts={[{ ...account, is_hidden: true }]} onLinked={onLinked} />)
+    expect(screen.getByLabelText(/대출 계좌$/)).toHaveValue('id:9')
     expect(screen.getByRole('option', { name: '합성계좌 (숨김)' })).toBeInTheDocument()
     expect(screen.getByText(/이전 연결과 같음/)).toBeVisible()
-    expect(screen.getByText(/출금 수단 일치/)).toBeVisible()
+    expectInfoTooltip(screen.getByRole('button', { name: '이전 연결과 같음 설명' }), /출금 수단 일치.*납부일 ±3일/)
     expect(link).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '연결' }))
     await waitFor(() => expect(link).toHaveBeenCalledWith(expect.objectContaining({ transaction_ids: [1], loan_account_id: 9 })))
@@ -50,9 +51,9 @@ describe('T065 사람이 확인하는 연결 제안', () => {
 
   it('leaves ambiguous accounts empty and disables writes without a key', () => {
     access.write = false
-    wrap(<LoanCandidateCard item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggestion_basis: 'history', suggestion_ambiguous: true, suggestion_confidence: 'low' }} accounts={[account]} />)
+    wrap(<LoanCandidateRow item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggestion_basis: 'history', suggestion_ambiguous: true, suggestion_confidence: 'low' }} accounts={[account]} />)
     expect(screen.getByText(/맞는 계좌가 여러 개입니다/)).toBeVisible()
-    expect(screen.getByLabelText('대출 계좌')).toHaveValue('')
+    expect(screen.getByLabelText(/대출 계좌$/)).toHaveValue('')
     expect(screen.getByRole('button', { name: '연결' })).toBeDisabled()
   })
 

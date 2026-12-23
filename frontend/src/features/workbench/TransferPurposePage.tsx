@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowDownLeft, ArrowLeft, ArrowLeftRight, ListChecks, Plus } from 'lucide-react'
+import { ArrowLeft, ListChecks, Plus } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { Field, Select, TextInput } from '../../ds/Field'
-import { Chips, IconCircle, Meta, Notice, PageBody, Panel, Section } from '../../ds/layout'
+import { Chips, Meta, Notice, PageBody, Panel, Section } from '../../ds/layout'
 import { Pick as PickOne } from '../../ds/Pick'
 import { ListSkeleton, RowsSkeleton, Skeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -26,7 +26,7 @@ import { PageHeader } from '../../shell/PageHeader'
 import type { TransferPurposeItem } from '../../types/metrics'
 import type { TransferPurposeRule, TransferPurposeRuleCreateRequest, TransferPurposeValue, TransferRuleScope } from '../../types/nature'
 import { formatDateKo, lastMonths } from '../analysis/periods'
-import { loadErrorMessage, sharePct, writeErrorMessage } from '../analysis/text'
+import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { TRANSFER_PURPOSE_TEXT, categoryText } from '../classification/labels'
 import { netWorthPairLink, parsePairKey } from '../networth/pairs'
 import { BulkRejections } from '../transactions/BulkRejections'
@@ -39,13 +39,13 @@ const PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_mov
 const TRANSFER_PURPOSE_HELP: Record<TransferPurposeValue, string> = {
   investment: '투자 스냅샷에 잡히는 보유분(증권 계좌 등)으로 보내거나 거기서 받은 돈',
   savings: '투자 스냅샷이 아닌 예금·적금으로 보내거나 거기서 받은 돈',
-  internal_move: '그 밖에 내 계좌 사이에서 오간 돈. 장부 안의 두 계좌 사이라면 양쪽 거래를 모두 이것으로 정합니다',
+  internal_move: '투자·저축이 아닌, 내 계좌 사이에서 오간 돈. 장부 안의 두 계좌 사이라면 양쪽 거래를 모두 이것으로 정합니다',
 }
 
 const PICK_OPTIONS = [
   { value: 'investment', label: '투자', title: TRANSFER_PURPOSE_HELP.investment },
   { value: 'savings', label: '저축', title: TRANSFER_PURPOSE_HELP.savings },
-  { value: 'internal_move', label: '다른 계좌로', title: TRANSFER_PURPOSE_HELP.internal_move },
+  { value: 'internal_move', label: '계좌 간 이동', title: TRANSFER_PURPOSE_HELP.internal_move },
 ] as const
 
 const SOURCE_TEXT: Record<NonNullable<TransferPurposeItem['purpose_source']>, string> = {
@@ -141,7 +141,6 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
   const own = item.transaction_purpose
   const source = item.purpose_source ?? 'none'
   const decided = item.purpose && item.purpose !== 'undecided' ? item.purpose : null
-  const category = categoryText(item.effective_category_major, item.effective_category_minor)
   const sameRows = listed.filter((row) => sameMerchant(row.merchant, item.merchant))
   const existing = rules.find((rule) => rule.match_scope === 'merchant' && sameMerchant(rule.merchant, item.merchant))
 
@@ -172,11 +171,10 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
               onCheckedChange={(checked) => onSelect(checked === true)}
             />
           ) : null}
-          <IconCircle icon={item.amount < 0 ? ArrowLeftRight : ArrowDownLeft} />
           <div className="min-w-0">
             <h4 className="break-words text-label font-semibold">{item.merchant || '거래처 없음'}</h4>
             <p className="tnum text-caption text-muted-foreground">
-              <Meta parts={[formatDateKo(item.date), category === '이체' ? null : category, decided && !own ? SOURCE_TEXT[source] : null]} />
+              <Meta parts={[formatDateKo(item.date), item.amount > 0 ? '받음' : null, decided && !own ? SOURCE_TEXT[source] : null]} />
             </p>
             {own ? (
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-caption">
@@ -188,7 +186,7 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
         </div>
         <span className="tnum whitespace-nowrap text-right text-label font-semibold">
           {item.amount < 0 ? formatNetWon(-item.amount) : formatSignedWon(item.amount)}
-          <span className={item.amount < 0 ? 'sr-only' : 'block text-caption font-normal text-muted-foreground'}>{item.amount < 0 ? ' 보냄' : '받음'}</span>
+          {item.amount < 0 ? <span className="sr-only"> 보냄</span> : null}
         </span>
         <PickOne className="col-span-2 justify-self-start md:col-span-1 md:justify-self-end" label={`${item.merchant} ${item.date} 이체의 목적`} options={PICK_OPTIONS} value={decided}
           disabled={!hasWrite || busy || setPurpose.isPending} onChange={(next) => void change(next)} />
@@ -428,7 +426,7 @@ function RuleRow({ rule, merchants }: { rule: TransferPurposeRule; merchants: st
         <div className="min-w-0 flex-1">
           <h4 className="break-words text-label font-medium">{ruleTarget(rule)}</h4>
           <p className="tnum text-caption text-muted-foreground">
-            <Meta parts={[rule.label, `이체 ${rule.matched_transfer_count}건에 적용됨`]} />
+            <Meta parts={[rule.label && rule.label !== rule.merchant ? rule.label : null, `이체 ${rule.matched_transfer_count}건에 적용됨`]} />
           </p>
         </div>
         <span className="text-label">{TRANSFER_PURPOSE_TEXT[rule.purpose]}</span>
@@ -537,7 +535,6 @@ export function TransferPurposePage() {
   const undecided = (item: TransferPurposeItem) => item.purpose == null || item.purpose === 'undecided'
   const items = [...effective.filter(undecided), ...effective.filter((item) => !undecided(item))]
   const merchants = [...new Set(items.map((item) => item.merchant).filter((merchant) => merchant.trim() !== ''))].sort((a, b) => a.localeCompare(b, 'ko'))
-  const share = data && data.activity_total > 0 ? data.undecided_activity_total / data.activity_total : null
 
   return (
     <>
@@ -554,10 +551,10 @@ export function TransferPurposePage() {
         {endPeriod || status.isLoading ? <TransferChart months={endPeriod ? lastMonths(endPeriod, 12) : null} /> : null}
 
         <Section level={3} title="이체 목록"
-          description={data ? <span className="tnum">목적을 정하지 않은 이체 {formatNetWon(data.undecided_activity_total)}, 오간 금액의 {sharePct(share)}</span> : <Skeleton className="my-1 h-3 w-56" />}
+          description={!data ? <Skeleton className="my-1 h-3 w-40" /> : data.undecided_activity_total > 0 ? <span className="tnum">목적 미정 {formatNetWon(data.undecided_activity_total)}</span> : undefined}
           help={<dl className="grid gap-2">
             {PURPOSES.map((purpose) => <div key={purpose}><dt className="font-semibold">{TRANSFER_PURPOSE_TEXT[purpose]}</dt><dd>{TRANSFER_PURPOSE_HELP[purpose]}</dd></div>)}
-            <div><dt className="font-semibold">오간 금액</dt><dd>보낸 돈과 받은 돈을 부호 없이 더한 값입니다.</dd></div>
+            <div><dt className="font-semibold">목적 미정 금액</dt><dd>보낸 돈과 받은 돈을 부호 없이 더한 값입니다.</dd></div>
             <div><dt className="font-semibold">순서</dt><dd>목적 미정이 먼저, 그 안에서는 금액이 큰 순서입니다. 화면이 목적을 추정하지 않습니다.</dd></div>
           </dl>}
           action={<Button variant="outline" aria-pressed={selecting} disabled={!hasWrite || !items.length} onClick={() => setSelecting((on) => !on)}><ListChecks aria-hidden="true" className="size-4" />{selecting ? '고르기 끝내기' : '골라서 정하기'}</Button>}

@@ -1,11 +1,12 @@
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CreditCard, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { formatNetWon, formatWon } from '../../ds/format'
-import { Gap, IconCircle, Panel, Section } from '../../ds/layout'
+import { Gap, Panel, Section } from '../../ds/layout'
 import { RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
@@ -110,17 +111,14 @@ function PlanRow({ plan, item }: { plan: InstallmentPlanResponse; item: Commitme
   return (
     <li className="border-t border-ui-border first:border-t-0">
       <div className={cn(ROW, 'hover:bg-bg-hover')}>
-        <div className="flex min-w-0 items-center gap-3">
-          <IconCircle icon={CreditCard} />
           <div className="min-w-0">
             <h4 className="break-words text-label font-semibold">{plan.display_name}</h4>
             <div className="tnum flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
               <span>{schedule?.total_count != null ? `${schedule.elapsed_count} / ${schedule.total_count}회` : `총 ${plan.total_installments}회`}</span>
               {plan.status !== 'active' && !state ? <Badge>{STATUS_TEXT[plan.status]}</Badge> : null}
-              {state ? <Badge variant={state.warn ? 'warn' : 'neutral'}>{state.label}</Badge> : null}
+              {state?.warn ? <Badge variant="warn">! {state.label}</Badge> : state ? <span><Gap />{state.label}</span> : null}
             </div>
           </div>
-        </div>
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
           {item && schedule?.slots.length ? <Ticks item={item} schedule={schedule} /> : <p className="text-caption text-muted-foreground">회차 기록 없음</p>}
         </div>
@@ -135,7 +133,7 @@ function PlanRow({ plan, item }: { plan: InstallmentPlanResponse; item: Commitme
           </div>
           <div className="grid gap-3 sm:grid-cols-3 [&_input]:min-w-0">
             <Field label="이름"><TextInput disabled={!hasWrite} value={name} onChange={(event) => setName(event.target.value)} /></Field>
-            <Field label="진행 상태" hint="완료·중단하면 앞으로 낼 금액에서 뺍니다"><Select aria-label={`${plan.display_name} 진행 상태`} disabled={!hasWrite} value={status} onChange={(event) => setStatus(event.target.value as InstallmentPlanStatus)}>{(Object.entries(STATUS_TEXT) as [InstallmentPlanStatus, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
+            <Field label="진행 상태" help={<InfoTooltip label="진행 상태" content="완료나 중단으로 바꾸면 앞으로 낼 금액에서 뺍니다." />}><Select aria-label={`${plan.display_name} 진행 상태`} disabled={!hasWrite} value={status} onChange={(event) => setStatus(event.target.value as InstallmentPlanStatus)}>{(Object.entries(STATUS_TEXT) as [InstallmentPlanStatus, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
             <Field label="메모"><TextInput disabled={!hasWrite} value={memo} onChange={(event) => setMemo(event.target.value)} /></Field>
           </div>
           <Button className="justify-self-end" disabled={!hasWrite || patch.isPending || !name.trim()} onClick={() => void save()}>저장</Button>
@@ -158,7 +156,6 @@ export function InstallmentPlansSection() {
   const commitments = useCommitments(period)
   const records = new Map((commitments.data?.data.items ?? []).flatMap((item) => item.kind === 'installment' && item.source_id != null ? [[item.source_id, item] as const] : []))
   const items = plans.data?.items ?? []
-  const active = items.filter((plan) => plan.status === 'active').length
 
   function setMonth(month: string) {
     setParams((current) => {
@@ -170,10 +167,9 @@ export function InstallmentPlansSection() {
   }
 
   return (
-    <Section level={3} title="할부 계획" description={plans.data ? `진행 중 ${active}개, 전체 ${items.length}개. 한 칸이 한 회차입니다.` : '한 칸이 한 회차입니다.'}
-      help="고른 달의 상태는 이 달에 연결된 기록이 있는지를 말합니다. 앞으로의 출금 예측이나 미납 판정이 아닙니다."
+    <Section level={3} title="할부 계획" help="한 칸이 한 회차입니다. 고른 달의 상태는 이 달에 연결된 기록이 있는지를 말합니다. 앞으로의 출금 예측이나 미납 판정이 아닙니다."
       action={<>
-        <Select aria-label="할부 기록을 볼 달" value={period ?? commitments.data?.data.period ?? ''} onChange={(event) => setMonth(event.target.value)}>
+        <Select aria-label="할부 기록을 볼 달" className="min-w-32" value={period ?? commitments.data?.data.period ?? ''} onChange={(event) => setMonth(event.target.value)}>
           {[...(status.data?.data.periods ?? [])].reverse().map((item) => <option key={item.period} value={item.period}>{formatPeriodKo(item.period)}</option>)}
         </Select>
         {creating ? null : <Button variant="outline" disabled={!hasWrite} onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-4" />계획 만들기</Button>}
@@ -181,7 +177,7 @@ export function InstallmentPlansSection() {
       {creating ? <NewPlanForm merchant={merchant} amount={amount} onDone={() => setCreating(false)} /> : null}
       {commitments.error ? <ErrorState message="회차 기록을 불러오지 못했습니다." onRetry={() => void commitments.refetch()} /> : null}
       {plans.isLoading ? <RowsSkeleton rows={4} height={92} /> : plans.error ? <ErrorState message={loadErrorMessage(plans.error)} onRetry={() => void plans.refetch()} />
-        : items.length === 0 ? <Panel className="p-5"><EmptyState message="아직 만든 할부 계획이 없습니다." /></Panel>
+        : items.length === 0 ? <Panel className="p-5"><EmptyState message="아직 만든 할부 계획이 없습니다. 위의 계획 만들기나 할부 거래의 제안에서 만듭니다." /></Panel>
           : <Panel><ul aria-label="할부 계획">{items.map((plan) => <PlanRow key={plan.id} plan={plan} item={records.get(plan.id)} />)}</ul></Panel>}
     </Section>
   )

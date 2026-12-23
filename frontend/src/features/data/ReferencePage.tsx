@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Badge } from '../../ds/Badge'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -32,12 +32,11 @@ function Values({ month }: { month: MonthlyFlowMonth | undefined }) {
     { label: '남은 비율', value: formatPct(month.residual_rate == null ? null : month.residual_rate * 100), note: running ? '진행 중인 달에는 내지 않음' : '남은 돈 ÷ 들어온 돈' },
   ] : []
   return (
-    <Section level={3} title="외부에서 읽는 값" description={month
-      ? `외부 에이전트가 이 화면과 같은 값을 읽습니다. ${formatPeriodKo(month.period)} ${running ? '진행 중 기록' : '마감'} 기준입니다.`
-      : '외부 에이전트가 이 화면과 같은 값을 읽습니다.'}>
+    <Section level={3} title="외부에서 읽는 값" description={month ? `${formatPeriodKo(month.period)}${running ? ' (진행 중)' : ''}` : undefined}
+      help="외부 에이전트가 이 화면과 같은 값을 읽습니다.">
       <Panel>
         {month ? <dl className="grid grid-cols-2 gap-4 px-4 py-[18px] md:px-[18px] xl:grid-cols-4">
-          {items.map((item) => <div key={item.label} className="min-w-0"><dt className="text-caption text-muted-foreground">{item.label}</dt><dd className="tnum text-title font-medium">{item.value}</dd><dd className="tnum text-caption text-muted-foreground">{item.note}</dd></div>)}
+          {items.map((item) => <div key={item.label} className="min-w-0"><dt className="flex items-center text-caption text-muted-foreground">{item.label}<InfoTooltip label={item.label} content={item.note} /></dt><dd className="tnum text-title font-medium">{item.value}</dd></div>)}
         </dl> : <EmptyState message="아직 읽을 값이 없습니다" />}
       </Panel>
     </Section>
@@ -71,15 +70,15 @@ function Views({ views }: { views: SchemaRelation[] }) {
   const items = orderViews(views)
   const shown = all ? items : items.slice(0, FIRST_VIEWS)
   return (
-    <Section level={3} title="읽기 전용 뷰" description={`모두 ${items.length}개입니다. 외부에서는 표보다 뷰를 먼저 읽습니다.`}
-      action={items.length > FIRST_VIEWS ? <Button size="sm" variant="outline" aria-expanded={all} onClick={() => setAll((open) => !open)}>{all ? '접기' : '모두 보기'}</Button> : null}>
+    <Section level={3} title="읽기 전용 뷰" help="외부에서는 표보다 뷰를 먼저 읽습니다."
+      action={items.length > FIRST_VIEWS ? <Button size="sm" variant="outline" aria-expanded={all} onClick={() => setAll((open) => !open)}>{all ? '접기' : `${items.length}개 모두 보기`}</Button> : null}>
       <Panel>
         {shown.length ? <ul className="grid gap-px bg-ui-border md:grid-cols-2">
           {shown.map((view) => {
             const text = viewText(view)
             return (
               <li key={view.name} className="grid min-w-0 content-start gap-2 bg-card px-4 py-3 md:px-[18px]">
-                <div className="flex items-center justify-between gap-3"><ItemTitle icon={text.icon} title={text.label} sub={text.note} />{view.recommended_for_ai ? <Badge>먼저 읽기</Badge> : null}</div>
+                <ItemTitle icon={text.icon} title={text.label} sub={text.note} />
                 <details className="min-w-0 pl-12 text-caption text-muted-foreground">
                   <summary className="cursor-pointer break-all">{text.label === view.name ? null : <code>{view.name}</code>} 열 {view.columns.length}개</summary>
                   <p className="mt-1 break-words font-mono text-micro">{view.columns.map((column) => column.name).join(', ')}</p>
@@ -122,11 +121,10 @@ export function ReferencePage() {
   const failed = queries.find((query) => query.isError)
   const months = flow.data?.items ?? []
   const month = [...months].reverse().find((item) => item.month_status === 'closed') ?? months[months.length - 1]
-  const undecided = status.data?.data.classification.adjustability_undecided_transaction_count ?? 0
 
   return (
     <>
-      <PageHeader title="데이터 사전" help="이 장부를 밖에서 읽을 때 쓰는 값과 이름의 뜻입니다." />
+      <PageHeader title="데이터 사전" />
       {queries.some((query) => query.isLoading) ? <Panel className="p-5"><ListSkeleton rows={6} /></Panel>
         : failed ? <Panel className="p-5"><ErrorState message={loadErrorMessage(failed.error)} onRetry={() => queries.forEach((query) => void query.refetch())} /></Panel>
           : (
@@ -136,12 +134,6 @@ export function ReferencePage() {
               <Months flow={months} periods={status.data?.data.periods ?? []} />
               <Views views={schema.data?.views ?? []} />
               <Columns tables={schema.data?.tables} />
-              <Section level={3} title="함께 보는 화면" description={`조정 가능성을 정하지 않은 거래가 ${undecided.toLocaleString('ko-KR')}건 있습니다. 정하지 않은 만큼 분류별 값도 불완전합니다.`}
-                help="엑셀의 현금흐름현황 표는 가져온 거래의 합계와 맞는지 비교할 때만 읽고 저장하지 않습니다. 맞지 않아도 가져오기는 계속됩니다. 가져온 결과와 원본 파일을 견주어 확인하세요.">
-                <div className="flex flex-wrap gap-2">
-                  {[['/cleanup/inbox', '지출 분류'], ['/analysis', '지출 분석'], ['/commitments', '약정'], ['/records/import', '가져온 결과']].map(([to, label]) => <Button key={to} asChild size="sm" variant="outline"><Link to={to}>{label}</Link></Button>)}
-                </div>
-              </Section>
             </PageBody>
           )}
     </>

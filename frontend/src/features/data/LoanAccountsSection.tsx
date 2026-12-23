@@ -106,7 +106,7 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
           <div className="min-w-0">
             <h4 className="break-words text-label font-semibold">{account.display_name}</h4>
             <div className="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
-              <span>{ruleCount ? `연결 규칙 ${ruleCount}개` : '연결 규칙 없음'}</span>
+              {ruleCount ? <span>연결 규칙 {ruleCount}개</span> : null}
               {account.is_hidden ? <Badge variant="neutral">숨김</Badge> : null}
               {!account.included_in_active_summary ? <Badge variant="neutral">현재 합계 제외</Badge> : null}
               {account.is_stale ? <Badge variant="warn">오래된 기록</Badge> : null}
@@ -119,8 +119,10 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
             : <span className="text-caption text-muted-foreground">약정에 없어 달별 기록을 보이지 않습니다</span>}
         </div>
         <div className="text-right">
-          <p className="tnum text-label font-semibold">{loan?.monthly_payment != null ? formatWon(Number(loan.monthly_payment)) : '기록 없음'}</p>
-          <p className={cn('text-caption', missing ? 'text-warn' : 'text-muted-foreground')}>{missing ? '! 월 상환 정보 없음' : loan ? monthlyPaymentSourceLabel(loan) : '상환 정보 없음'}</p>
+          {loan?.monthly_payment != null ? <>
+            <p className="tnum text-label font-semibold">{formatWon(Number(loan.monthly_payment))}</p>
+            <p className={cn('text-caption', missing ? 'text-warn' : 'text-muted-foreground')}>{missing ? '! 근거 부족' : monthlyPaymentSourceLabel(loan)}</p>
+          </> : <p className={cn('text-caption', loan ? 'text-warn' : 'text-muted-foreground')}>{loan ? '! 월 상환액 없음' : '상환 정보 없음'}</p>}
         </div>
         <Button size="sm" variant="outline" className="col-start-2 row-start-2 justify-self-end md:col-start-auto md:row-start-auto" aria-expanded={open} aria-label={`${account.display_name} 고치기`} onClick={() => setOpen((on) => !on)}>고치기</Button>
       </div>
@@ -134,7 +136,7 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
             <Field label="대출 구분"><Select disabled={locked} value={draft.loan_kind} onChange={(event) => edit({ loan_kind: event.target.value as LoanKind })}>{(Object.entries(LOAN_KIND_LABEL) as [LoanKind, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
             <Field label="월상환액 산정"><Select disabled={locked || loan?.id == null} value={draft.monthly_payment_mode} onChange={(event) => edit({ monthly_payment_mode: event.target.value as 'automatic' | 'manual', ...(event.target.value === 'manual' ? { monthly_payment: draft.monthly_payment } : {}) })}><option value="automatic">자동 추정</option><option value="manual">수동 입력</option></Select></Field>
             <Field label="수동 월상환액" hint={invalidPayment ? '수동 월상환액을 0원 이상 입력하세요' : undefined}><TextInput aria-invalid={invalidPayment || undefined} type="number" min={0} disabled={locked || loan?.id == null || draft.monthly_payment_mode === 'automatic'} value={draft.monthly_payment} onChange={(event) => edit({ monthly_payment: event.target.value, monthly_payment_mode: 'manual' })} /></Field>
-            <Field label="상환 방식"><Select disabled={locked || loan?.id == null} value={draft.repayment_method} onChange={(event) => edit({ repayment_method: event.target.value as LoanRepaymentMethod | 'automatic' })}><option value="automatic">자동<Gap />대출 구분 기준</option>{(Object.entries(REPAYMENT_METHOD_LABEL) as [LoanRepaymentMethod, string][]).map(([value, label]) => <option key={value} value={value}>수동<Gap />{label}</option>)}</Select></Field>
+            <Field label="상환 방식"><Select disabled={locked || loan?.id == null} value={draft.repayment_method} onChange={(event) => edit({ repayment_method: event.target.value as LoanRepaymentMethod | 'automatic' })}><option value="automatic">자동 (대출 구분 기준)</option>{(Object.entries(REPAYMENT_METHOD_LABEL) as [LoanRepaymentMethod, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
           </div>
           {loan ? (
             <div className="grid gap-0.5 text-caption text-muted-foreground">
@@ -170,7 +172,7 @@ export function LoanAccountsSection() {
   const items = accounts.data?.items ?? []
 
   return (
-    <Section level={3} title="대출 계좌" description="최근 12개월에 상환 거래가 이어졌는지 봅니다."
+    <Section level={3} title="대출 계좌" help="칸은 그 달에 연결된 상환 거래가 있었는지 보여 줍니다."
       action={<Toggle label="숨김 포함" checked={includeHidden} onChange={setIncludeHidden} />}>
       {accounts.isLoading ? <ListSkeleton rows={3} /> : accounts.error ? (
         <ErrorState message={loadErrorMessage(accounts.error)} onRetry={() => void accounts.refetch()} />

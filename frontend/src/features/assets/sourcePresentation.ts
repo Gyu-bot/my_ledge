@@ -15,10 +15,10 @@ export function sourceTime(value: string | null, precision: 'date' | 'timestamp'
   if (!value) return '정보 없음'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  if (precision === 'date') return `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)} (날짜 기준)`
+  if (precision === 'date') return `${new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)}`
   return `${new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
-  }).format(date)} KST`
+  }).format(date)}`
 }
 
 const REASON_LABEL: Record<string, string> = {

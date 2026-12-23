@@ -43,7 +43,7 @@ describe('T062 참고 표시와 한도 대비', () => {
     expect(screen.getByRole('heading', { name: '12월 한도' })).toBeInTheDocument()
     expect(screen.getByText(/나간 돈 120원/)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: '연간성 지출 월 환산' })).toHaveTextContent('12개월 합계 12,000원한 달로 나누면 1,000원')
-    expectInfoTooltip(screen.getByRole('button', { name: '드물게 나가는 지출 설명' }), '나간 돈이나 한도 대비 실적에 다시 더하지 않습니다')
+    expectInfoTooltip(screen.getByRole('button', { name: '드물게 나가는 지출 설명' }), '위 지출에 이미 들어 있습니다')
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('20원 초과')
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('그중 일회성 30원')
     expect(periods).toContain('2030-12')
@@ -62,7 +62,7 @@ describe('T062 참고 표시와 한도 대비', () => {
     expect(list).toHaveTextContent('합성 약정합성 대분류 등록한 연간 약정')
     expect(within(list).getByRole('img', { name: '2개월 기록 (2030-02, 2030-09)' })).toBeInTheDocument()
     expect(list).toHaveTextContent('12개월 합계 2,400원한 달로 나누면 200원')
-    expectInfoTooltip(screen.getByRole('button', { name: '드물게 나가는 지출 설명' }), '지출 합계에 포함하지 않는 참고값')
+    
   })
   it('항목이 없으면 빈 상태를 표시한다', () => {
     reference.data.annual_items = []
@@ -75,24 +75,19 @@ describe('T062 참고 표시와 한도 대비', () => {
     const view = card()
     expect(screen.getByText('아직 설정된 월 한도가 없습니다')).toBeVisible()
     expect(screen.getByRole('link', { name: '설정에서 한도 추가' })).toHaveAttribute('href', '/settings/limits#spending-limits')
-    const toggle = screen.getByText('한도를 정하지 않은 항목 1개')
-    expect(toggle.closest('details')).not.toHaveAttribute('open')
-    fireEvent.click(toggle)
-    expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('이 달에 적용할 한도가 없습니다.')
+    expect(screen.queryByText('합성 항목')).not.toBeInTheDocument()
     reference.data.annual_items = []; reference.data.annual_missing_reason_label = '진행월에는 12개월 월 환산을 표시하지 않습니다.'
-    reference.data.comparisons[0] = { ...reference.data.comparisons[0], missing_reason: 'month_in_progress', missing_reason_label: '진행월은 한도와 비교하지 않습니다.' }
+    reference.data.comparisons[0] = { ...reference.data.comparisons[0], limit_amount: 100, missing_reason: 'month_in_progress', missing_reason_label: '진행월은 한도와 비교하지 않습니다.' }
     view.rerender(<MemoryRouter><SpendingReferenceCard period="2031-01" /></MemoryRouter>)
     expect(screen.getByText('진행월은 한도와 비교하지 않습니다.')).toBeInTheDocument()
     expect(screen.queryByText(/20원 초과/)).not.toBeInTheDocument()
   })
-  it('한도가 있는 항목을 먼저 보여주고 문자 미분류와 빈 값 실적을 구별한다', () => {
+  it('한도가 있는 항목만 보이고 문자 미분류와 빈 값을 구별한다', () => {
     reference.data.comparisons[0] = { ...reference.data.comparisons[0], target_value: '미분류', target_label: '미분류' }
-    reference.data.comparisons.push({ ...reference.data.comparisons[0], target_value: '', limit_amount: null, difference_amount: null })
+    reference.data.comparisons.push({ ...reference.data.comparisons[0], target_value: '' })
     card()
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('미분류! 20원 초과')
-    expect(screen.getByText('미분류(빈 값)')).not.toBeVisible()
-    fireEvent.click(screen.getByText('한도를 정하지 않은 항목 1개'))
-    expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('미분류(빈 값)')
+    expect(screen.getByText('미분류(빈 값)')).toBeVisible()
   })
 
   it('불완전한 12개월 창, 오류와 대기 상태를 처리한다', () => {

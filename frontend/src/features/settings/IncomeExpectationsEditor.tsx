@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Wallet } from 'lucide-react'
-import { Badge } from '../../ds/Badge'
+import { Plus } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { Field, TextInput } from '../../ds/Field'
-import { CellStrip, ItemTitle, Panel, Section } from '../../ds/layout'
+import { CellStrip, Panel, Section } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { formatWon } from '../../ds/format'
@@ -60,10 +59,9 @@ function suggestionDraft(source: IncomeProjectionSource): ExpectationDraft {
 const GRID = 'md:grid-cols-[minmax(0,1.2fr)_minmax(150px,1fr)_120px_96px]'
 
 /** 수입 한 줄. 칸은 월말 추정이 근거로 삼은 달만 그린다. */
-function IncomeRow({ name, sub, badge, amount, periods, source, action, children }: {
+function IncomeRow({ name, sub, amount, periods, source, action, children }: {
   name: string
   sub: string
-  badge?: ReactNode
   amount: string
   periods: string[]
   source: IncomeProjectionSource | undefined
@@ -74,7 +72,7 @@ function IncomeRow({ name, sub, badge, amount, periods, source, action, children
   return (
     <li className="border-t border-ui-border first:border-t-0">
       <div className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 md:px-[18px]', GRID)}>
-        <ItemTitle icon={Wallet} title={<span className="inline-flex flex-wrap items-center gap-1.5">{name}{badge}</span>} sub={sub} />
+        <div className="min-w-0"><p className="break-words text-label font-semibold">{name}</p><p className="text-caption text-muted-foreground">{sub}</p></div>
         <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
           {source && periods.length > 0
             ? <CellStrip label={`${name}: 본 ${periods.length}개월 중 ${seen.length}개월에 들어온 기록`} cells={periods.map((period) => ({ key: period, tone: seen.includes(period) ? 'on' : 'empty', text: `${formatPeriodKo(period)}, ${seen.includes(period) ? '들어온 기록 있음' : '들어온 기록 없음'}` }))} />
@@ -157,8 +155,8 @@ export function IncomeExpectationsEditor() {
   }
 
   return (
-    <Section title="들어올 돈" description="월말 추정에만 씁니다. 기록된 수입은 바뀌지 않습니다."
-      help="중단으로 저장한 수입은 월말 추정에서 뺍니다. 그 달에 예정일이 없으면 말일로 봅니다."
+    <Section title="들어올 돈"
+      help="월말 추정에만 쓰며 기록된 수입은 바뀌지 않습니다. 중단으로 저장한 수입은 월말 추정에서 뺍니다. 그 달에 예정일이 없으면 말일로 봅니다."
       action={hasWrite ? <Button variant="outline" disabled={disabled} onClick={() => add({ source_key: `draft:${Date.now()}`, merchant: '', expected_amount: '', expected_day: '', stopped: false })}><Plus className="size-3.5" aria-hidden="true" />수입 더하기</Button> : null}>
       {!hasWrite ? <Panel className="p-5 text-label text-warn">들어올 돈을 보거나 고치려면 쓰기 권한이 필요합니다.</Panel>
         : saved.isLoading ? <Panel className="p-5"><ListSkeleton rows={3} /></Panel>
@@ -177,8 +175,7 @@ export function IncomeExpectationsEditor() {
                 const expanded = open === item.source_key
                 return (
                   <IncomeRow key={item.source_key} name={name} periods={periods} source={source}
-                    badge={item.stopped ? <Badge>중단함</Badge> : <Badge>직접 정함</Badge>}
-                    sub={item.expected_day.trim() ? `매월 ${item.expected_day}일 무렵` : '날짜를 정하지 않음'}
+                    sub={`${item.expected_day.trim() ? `매월 ${item.expected_day}일 무렵` : '날짜를 정하지 않음'}, ${item.stopped ? '중단함' : '직접 정함'}`}
                     amount={item.expected_amount.trim() && Number.isFinite(Number(item.expected_amount)) ? formatWon(Number(item.expected_amount)) : '금액 미정'}
                     action={<Button size="sm" variant="outline" aria-label={`${name} 고치기`} aria-expanded={expanded} disabled={disabled} onClick={() => setOpen(expanded ? null : item.source_key)}>{expanded ? '접기' : '고치기'}</Button>}>
                     {expanded ? (
@@ -206,7 +203,7 @@ export function IncomeExpectationsEditor() {
                 const day = suggestionDraft(source).expected_day
                 return (
                   <IncomeRow key={source.source_key} name={source.merchant} periods={periods} source={source}
-                    badge={<Badge>기록에서 찾음</Badge>} sub={day ? `매월 ${day}일 무렵` : '날짜 근거 없음'} amount={formatWon(source.expected_amount)}
+                    sub={`${day ? `매월 ${day}일 무렵` : '날짜 근거 없음'}, 기록에서 찾음`} amount={formatWon(source.expected_amount)}
                     action={<Button size="sm" variant="outline" aria-label={`${source.merchant} 직접 정하기`} disabled={disabled} onClick={() => add(suggestionDraft(source))}>직접 정하기</Button>} />
                 )
               })}
@@ -215,7 +212,7 @@ export function IncomeExpectationsEditor() {
           {items.length === 0 && suggestions.length === 0 ? <p className="px-4 py-5 text-label text-muted-foreground md:px-[18px]">기록에서 찾은 정기 수입이 없습니다. 직접 더할 수 있습니다.</p> : null}
           {error ? <p role="alert" className="border-t border-ui-border px-4 py-2.5 text-caption text-warn md:px-[18px]">{error}</p> : null}
           {draft || items.length > 0 ? (
-            <SettingFoot note={draft ? '아직 저장하지 않은 변경이 있습니다.' : '목록에서 뺀 수입은 기록에서 다시 찾을 수 있습니다.'}>
+            <SettingFoot note={draft ? '아직 저장하지 않은 변경이 있습니다.' : null}>
               {items.length > 0 ? <Button variant="outline" disabled={disabled} onClick={() => void save(true)}>모두 기록에서 찾은 값으로</Button> : null}
               <Button disabled={disabled || !draft} onClick={() => void save()}>저장</Button>
             </SettingFoot>

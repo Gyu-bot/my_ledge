@@ -60,7 +60,7 @@ const SPEND_INCLUDES = [...RANGE_INCLUDES, '환불은 지출에서 뺍니다.', 
 const TRANSFER_INCLUDES = [
   ...RANGE_INCLUDES,
   '이체는 원래 부호대로 더합니다(받은 돈 +, 보낸 돈 −).',
-  '내 장부 안의 두 계좌 사이 이동은 양쪽 거래가 모두 "그 밖의 계좌 간 이동"으로 정해져 서로 지워지므로 두 번 세지 않습니다.',
+  '내 장부 안의 두 계좌 사이 이동은 양쪽 거래가 모두 "계좌 간 이동"으로 정해져 서로 지워지므로 두 번 세지 않습니다.',
 ]
 
 /** 지출 줄 — 총지급을 이루는 흐름표 줄 (2.3) */
@@ -120,8 +120,8 @@ export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> =
   },
   transfer_internal_move: {
     key: 'transfer_internal_move',
-    label: '그 밖의 계좌 간 이동',
-    formula: '그 밖의 계좌 간 이동 = 사람이 목적을 "그 밖의 계좌 간 이동"으로 정한 이체의 합계',
+    label: '계좌 간 이동',
+    formula: '계좌 간 이동 = 사람이 목적을 "계좌 간 이동"으로 정한 이체의 합계',
     withValues: () => null,
     includes: TRANSFER_INCLUDES,
     excludes: ['목적이 정해지지 않은 이체는 넣지 않습니다.'],

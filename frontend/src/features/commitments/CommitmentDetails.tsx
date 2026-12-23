@@ -14,14 +14,12 @@ import { Gap } from '../../ds/layout'
 export function ObservationBadge({ item, short = false }: { item: CommitmentItem; short?: boolean }) {
   const { state } = item.observation
   const { variant, Icon } = OBSERVATION_STYLE[state]
-  return (
-    <Badge variant={variant} title={OBSERVATION_TEXT[state]}>
-      <Icon className="size-3 shrink-0" aria-hidden="true" />
-      {short && SHORT_OBSERVATION_TEXT[state] !== OBSERVATION_TEXT[state]
-        ? <><span className="sr-only">{OBSERVATION_TEXT[state]}</span><span aria-hidden="true">{SHORT_OBSERVATION_TEXT[state]}</span></>
-        : OBSERVATION_TEXT[state]}
-    </Badge>
-  )
+  const text = short && SHORT_OBSERVATION_TEXT[state] !== OBSERVATION_TEXT[state]
+    ? <><span className="sr-only">{OBSERVATION_TEXT[state]}</span><span aria-hidden="true">{SHORT_OBSERVATION_TEXT[state]}</span></>
+    : OBSERVATION_TEXT[state]
+  // 배지는 확인할 것이 있는 상태에만 쓴다.
+  if (variant !== 'warn') return <span className="text-caption text-muted-foreground" title={OBSERVATION_TEXT[state]}>{text}</span>
+  return <Badge variant="warn" title={OBSERVATION_TEXT[state]}><Icon className="size-3 shrink-0" aria-hidden="true" />{text}</Badge>
 }
 
 function ObservationBlock({ item }: { item: CommitmentItem }) {
@@ -68,13 +66,15 @@ export function CommitmentDetails({ item, id }: { item: CommitmentItem; id: stri
     ['남은 회차와 종료 시점', `${countText(item)}, ${endText(item)}`],
     ['주기', item.cycle ? item.cycle_label : '주기 기록 없음'],
   ]
-  if (item.history?.schedule) rows.push(['칸 기준', item.history.schedule.basis_label])
+  const schedule = item.history?.schedule
+  if (schedule) rows.push(['칸 기준', schedule.basis_label])
+  if (schedule && item.kind === 'loan' && schedule.slots.length > 0) {
+    const { linked, before_records: before } = schedule.counts_by_state
+    rows.push(['기간', [`전체 ${schedule.total_count}개월 중 ${schedule.elapsed_count}개월 지남`, `상환 거래 연결 ${linked ?? 0}개월`, before ? `거래 기록 시작 전 ${before}개월` : null].filter(Boolean).join(', ')])
+  }
   if (remainder) rows.push(['남은 금액 (계산값)', remainder])
   return (
     <section id={id} aria-label={`${item.name} 상세`} className="grid gap-3 border-t border-ui-border bg-bg-side px-4 py-4 md:px-[18px]">
-      <div className="flex flex-wrap gap-1.5">
-        {item.needs_attribute_confirmation && <Badge variant="warn">확인 필요</Badge>}
-      </div>
       <dl className="grid gap-x-8 gap-y-2.5 text-label md:grid-cols-2">
         {rows.map(([label, value]) => <div key={label}><dt className="text-caption text-muted-foreground">{label}</dt><dd className="tnum">{value}</dd></div>)}
       </dl>
