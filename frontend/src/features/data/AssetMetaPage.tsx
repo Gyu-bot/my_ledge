@@ -126,7 +126,7 @@ export function AssetMetaPage() {
           </Section>
         ) : null}
         <Section level={3} title="자산" help="누르면 바로 저장됩니다. ‘쓸 수 있는 때’는 자산 구성에, ‘비상금 계산’은 현금으로 버틸 수 있는 달에 쓰입니다. ‘자동’은 쓸 수 있는 때를 먼저 보고, 없으면 자산 종류와 상품명을 봅니다. 근거가 모자라면 계산에서 뺍니다.">
-          {loading ? <RowsSkeleton rows={6} height={67} /> : snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} />
+          {loading ? <RowsSkeleton rows={6} rowClassName="h-[194px] lg:h-[62px]" /> : snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} />
             : rows.length === 0 ? <Panel className="p-5"><EmptyState message="정할 자산이 없습니다." actionLabel="가져오기" actionTo="/records/import" /></Panel> : (
               <Panel>
                 <div aria-hidden="true" className={cn(ROW, 'hidden border-b border-ui-border bg-bg-side py-2 text-caption text-muted-foreground md:hidden lg:grid')}>

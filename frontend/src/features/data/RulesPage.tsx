@@ -53,7 +53,7 @@ export function RulesPage() {
     <PageBody>
       <Section title="거래처 이름 정리" help="가져온 원문을 분석용 거래처로 바꿉니다. 직접 고친 이름은 바꾸지 않습니다."
         action={<Button variant="outline" disabled={!hasWrite || rules.length === 0 || applyAlias.isPending} onClick={() => void applyAliases()}>지난 거래에 적용</Button>}>
-        {aliasRules.isLoading ? <Panel className="p-5"><ListSkeleton rows={3} /></Panel>
+        {aliasRules.isLoading ? <Panel className="min-h-[193px] p-5 md:min-h-[148px]"><ListSkeleton rows={3} /></Panel>
           : aliasRules.error ? <Panel className="p-5"><ErrorState message="규칙을 불러오지 못했습니다" onRetry={() => void aliasRules.refetch()} /></Panel> : (
           <Panel>
             <div aria-hidden="true" className={`${GRID} border-b border-ui-border bg-bg-side py-2 text-caption text-muted-foreground`}><span>원문에 이 글자가 있으면</span><span /><span>이 거래처로</span></div>

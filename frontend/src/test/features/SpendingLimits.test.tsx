@@ -62,7 +62,7 @@ describe('T062 참고 표시와 한도 대비', () => {
     expect(list).toHaveTextContent('합성 약정합성 대분류 등록한 연간 약정')
     expect(within(list).getByRole('img', { name: '2개월 기록 (2030-02, 2030-09)' })).toBeInTheDocument()
     expect(list).toHaveTextContent('12개월 합계 2,400원한 달로 나누면 200원')
-    
+
   })
   it('항목이 없으면 빈 상태를 표시한다', () => {
     reference.data.annual_items = []

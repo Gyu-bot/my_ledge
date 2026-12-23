@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Gap, Figures, FiguresSkeleton, PageBody, type Figure, PAIRED_SECTIONS } from '../../ds/layout'
+import { Skeleton } from '../../ds/Skeleton'
 import { Provenance } from '../../ds/Provenance'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { EM_DASH, formatNetWon, formatPct, formatSignedWon, formatWonCompact } from '../../ds/format'
@@ -106,9 +107,9 @@ export function NetWorthPage() {
     <>
       <PageHeader title="자산·부채"
         controls={<SegmentedControl ariaLabel="순자산 비교 기준" options={COMPARE_OPTIONS} value={compareMode} onChange={setCompareMode} />}
-        meta={current ? <span className="tnum">{formatDateKo(current.snapshot_date)} 기준{compareData?.is_stale ? <span className="text-warn"><Gap />! 오래됨</span> : null}</span> : undefined} />
+        meta={current ? <span className="tnum">{formatDateKo(current.snapshot_date)} 기준{compareData?.is_stale ? <span className="text-warn"><Gap />! 오래됨</span> : null}</span> : snapshots.isLoading ? <Skeleton className="h-[18px] w-32" /> : undefined} />
       <PageBody>
-        {snapshots.isLoading ? <FiguresSkeleton labels={['순자산', '자산', '부채', '투자']} /> : <Figures label="자산·부채 핵심 지표" items={figures} />}
+        {snapshots.isLoading ? <FiguresSkeleton labels={['순자산', '자산', '부채']} /> : <Figures label="자산·부채 핵심 지표" items={figures} />}
         <NetWorthHistory slots={slots} loading={history.isLoading} error={history.error} onRetry={() => void history.refetch()} selected={shownPair} onPick={selectPair} />
         <ReconciliationSection intervals={intervals.data} intervalsLoading={intervals.isLoading} intervalsError={intervals.error}
           onRetryIntervals={() => void intervals.refetch()} pair={pair} onSelect={selectPair} />
