@@ -66,7 +66,6 @@ function setup({ reject = false, dismissed = false, hasWrite = true } = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const invalidation = vi.spyOn(qc, 'invalidateQueries')
   render(<QueryClientProvider client={qc}><RecurringRenamedCandidates /></QueryClientProvider>)
-  fireEvent.click(screen.getByText('이름이 바뀐 정기 결제 후보'))
   return { writes, invalidation }
 }
 
@@ -82,7 +81,7 @@ describe('RecurringRenamedCandidates', () => {
     fireEvent.click(screen.getByText('후보 거래 2건 자세히'))
     expect(screen.getByText('2026-04-15')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '묶음에 넣기' }))
-    expect(await screen.findByText('검토 대기 0건')).toBeVisible()
+    await waitFor(() => expect(screen.queryByText('이름이 바뀐 정기 결제 후보')).not.toBeInTheDocument())
     expect(writes).toEqual([{ path: membersPath, method: 'POST', body: { transaction_ids: [42, 41] } }])
     expect(invalidation).toHaveBeenCalledWith({ queryKey: ['nature'] })
   })

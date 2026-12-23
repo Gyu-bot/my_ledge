@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CellTips, Panel, Section } from '../../ds/layout'
+import { Panel, Section, ShareBar, type SharePart } from '../../ds/layout'
 import { formatNetWon, formatPct, formatWonCompact } from '../../ds/format'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -16,14 +16,12 @@ const VIEW = [{ value: 'kind', label: '종류별' }, { value: 'liquidity', label
 const COLORS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((index) => `var(--ds-chart-${index})`)
 const OTHER = 'var(--ds-chart-other)'
 
-interface Part { label: string; amount: number; color: string; note?: string }
+interface Part extends SharePart { note?: string }
 
 function Mix({ parts, label }: { parts: Part[]; label: string }) {
   const total = parts.reduce((sum, part) => sum + part.amount, 0)
   return <>
-    <CellTips><div aria-hidden="true" className="flex h-8 gap-0.5 overflow-hidden rounded-md">
-      {parts.filter((part) => part.amount > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${formatNetWon(part.amount)}`} className="min-w-1 rounded-[3px]" style={{ flex: `${part.amount} 0 0`, background: part.color }} />)}
-    </div></CellTips>
+    <ShareBar parts={parts} />
     <ul aria-label={label} className="grid gap-3 text-label">
       {parts.map((part) => <li key={part.label} className="flex items-center gap-2.5">
         <i aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: part.color }} />

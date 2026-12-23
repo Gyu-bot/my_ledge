@@ -1,13 +1,15 @@
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, ShieldCheck, Scissors } from 'lucide-react'
+import { ChevronDown, Repeat } from 'lucide-react'
 import { transactionApi } from '../../api/transactions'
-import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
-import { WorkbenchCard as Card } from './WorkbenchCard'
+import { categoryIcon } from '../../ds/categoryIcon'
+import { MonthBars } from '../../ds/charts/MonthBars'
+import { Figures, IconCircle, PageBody, Panel, Section } from '../../ds/layout'
 import { Pagination } from '../../ds/Pagination'
+import { Pick } from '../../ds/Pick'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -21,6 +23,7 @@ import {
 } from '../../hooks/useNature'
 import { useTransactionList } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
+import { cn } from '../../lib/utils'
 import type { SpendCubeQuery, SpendCubeRow } from '../../types/metrics'
 import type { AdjustabilityValue } from '../../types/nature'
 import type { TransactionListParams } from '../../types/transaction'
@@ -47,7 +50,6 @@ interface DateScope {
 }
 
 const VALUES: AdjustabilityValue[] = ['protected', 'adjustable']
-const VALUE_ICON = { protected: ShieldCheck, adjustable: Scissors } as const
 
 function groupKey(row: SpendCubeRow): string {
   return `${row.effective_category_major ?? ''}\u0000${row.effective_category_minor ?? ''}\u0000${row.merchant ?? ''}`
@@ -129,9 +131,9 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
   }
 
   return (
-    <div className="mt-2 space-y-1.5">
+    <div className="space-y-2">
       {items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2 text-caption">
+        <div className="flex flex-wrap items-center gap-2 text-caption">
           <span role="status" className="text-muted-foreground">{activeSelection.length}건 선택</span>
           {VALUES.map((value) => (
             <Button key={value} size="sm" variant="outline" disabled={!hasWrite || bulk.isPending || !activeSelection.length}
@@ -141,7 +143,7 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
       )}
       <BulkRejections error={failure} transactionLabels={labels} />
       {items.length === 0 ? <p className="text-caption text-text-muted">미정인 거래가 남아 있지 않습니다.</p> : (
-        <ul aria-label={`${merchant ?? category} 미정 거래`} className="divide-y divide-border-subtle rounded-md border border-border bg-bg-inset">
+        <ul aria-label={`${merchant ?? category} 미정 거래`} className="divide-y divide-ui-border rounded-md border border-ui-border bg-card">
           {items.map((tx) => (
             <li key={tx.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-2">
               <Checkbox aria-label={`${tx.merchant} ${tx.date} 거래 #${tx.id} 선택`} checked={selected.has(tx.id)}
@@ -181,13 +183,13 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
 interface QueueRowProps {
   row: SpendCubeRow
   view: QueueView
-  rank: number
   undecidedTotal: number
+  /** 막대 길이의 기준이 되는 가장 큰 묶음 금액 */
+  largest: number
   scope: DateScope
-  rangeLabel: string
 }
 
-function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueRowProps) {
+function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) {
   const hasWrite = useWriteAccess()
   const setDefault = useSetCategoryDefault()
   const deleteDefault = useDeleteCategoryDefault()
@@ -273,83 +275,48 @@ function QueueRow({ row, view, rank, undecidedTotal, scope, rangeLabel }: QueueR
     ...(group.minor ? { category_minor: group.minor } : {}),
     ...(merchant ? { merchant } : {}),
   })
+  const byCategory = merchant == null
+  const pick = (value: AdjustabilityValue) => void (byCategory ? applyCategory(value) : applyMerchant(value))
+  const message = locating || bulk.isPending || tooMany || failure
 
   return (
-    <li className="rounded-md border border-border bg-bg-surface px-3.5 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="tnum text-micro text-text-faint">{rank}.</span>
-            <h3 className="break-all text-label font-semibold text-text-primary">{title}</h3>
-            {merchant ? <Badge variant="neutral">{categoryText(category, group.minor)}</Badge> : null}
+    <li className="border-t border-ui-border first:border-t-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 hover:bg-bg-hover md:grid-cols-[minmax(0,1.2fr)_minmax(80px,1fr)_auto_auto] md:px-[18px]">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconCircle icon={categoryIcon(group.minor || category)} />
+          <div className="min-w-0">
+            <h4 className="text-label font-semibold">
+              <button type="button" aria-expanded={open} aria-label={`${title} 거래 보기`} onClick={() => setOpen((value) => !value)} className="flex max-w-full items-center gap-1 rounded-sm text-left hover:underline">
+                <span className="min-w-0 break-words">{title}</span>
+                <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
+              </button>
+            </h4>
+            <p className="tnum text-caption text-muted-foreground">{byCategory ? '카테고리 전체' : categoryText(category, group.minor)} · {row.transaction_count.toLocaleString('ko-KR')}건{share != null ? ` · 미정의 ${sharePct(share)}` : ''}</p>
           </div>
-          <p className="tnum mt-0.5 text-caption text-text-muted">
-            미정 {formatNetWon(row.amount)} · {row.transaction_count}건{share != null ? ` · 미정 금액의 ${sharePct(share)}` : ''} · {rangeLabel}
-          </p>
         </div>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-          className="inline-flex shrink-0 items-center gap-0.5 text-caption font-medium text-transfer hover:underline"
-        >
-          거래 보기
-          <ArrowRight className={open ? 'h-3 w-3 rotate-90' : 'h-3 w-3'} />
-        </button>
+        <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted md:block"><i className="block h-full rounded-full bg-cell-past" style={{ width: `${Math.max(0, row.amount) / largest * 100}%` }} /></span>
+        <p className="tnum text-right text-label font-semibold md:min-w-24">{formatNetWon(row.amount)}</p>
+        <div className="col-span-2 flex items-center justify-end gap-1.5 md:col-span-1">
+          <Pick label={byCategory ? `카테고리 ${category} 기본값` : `${merchant} 미정 거래`} value={null} disabled={!hasWrite || busy || (byCategory && !category)} onChange={pick}
+            options={VALUES.map((value) => ({
+              value, label: ADJUSTABILITY_TEXT[value], title: ADJUSTABILITY_HELP[value],
+              ariaLabel: byCategory ? `카테고리 ${category} 기본값을 ${ADJUSTABILITY_TEXT[value]}(으)로` : `${merchant} 미정 거래를 ${ADJUSTABILITY_TEXT[value]}(으)로`,
+            }))} />
+          {merchant ? <Button asChild size="sm" variant="outline"><Link to={`/cleanup/recurring?${registerQuery.toString()}`} aria-label={`${merchant} 정기 지급으로 등록`}><Repeat aria-hidden="true" className="size-3.5" />정기</Link></Button> : null}
+        </div>
       </div>
-
-      <div className="mt-2 flex flex-col gap-2 text-caption">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-text-muted">카테고리 '{category || '미분류'}' 전체의 기본값:</span>
-          {VALUES.map((value) => {
-            const Icon = VALUE_ICON[value]
-            return (
-              <Button
-                key={value}
-                size="sm"
-                variant="outline"
-                disabled={!hasWrite || busy || !category}
-                title={ADJUSTABILITY_HELP[value]}
-                onClick={() => void applyCategory(value)}
-                aria-label={`카테고리 ${category} 기본값을 ${ADJUSTABILITY_TEXT[value]}(으)로`}
-              >
-                <Icon className="h-3 w-3" aria-hidden="true" />
-                {ADJUSTABILITY_TEXT[value]}
-              </Button>
-            )
-          })}
-        </div>
-        {merchant ? (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-text-muted">이 거래처의 미정 거래 {row.transaction_count}건만:</span>
-            {VALUES.map((value) => {
-              const Icon = VALUE_ICON[value]
-              return (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant="outline"
-                  disabled={!hasWrite || busy}
-                  title={ADJUSTABILITY_HELP[value]}
-                  onClick={() => void applyMerchant(value)}
-                  aria-label={`${merchant} 미정 거래를 ${ADJUSTABILITY_TEXT[value]}(으)로`}
-                >
-                  <Icon className="h-3 w-3" aria-hidden="true" />
-                  {ADJUSTABILITY_TEXT[value]}
-                </Button>
-              )
-            })}
-            <Link to={`/cleanup/recurring?${registerQuery.toString()}`} className="text-transfer hover:underline">정기 지급으로 등록</Link>
-          </div>
-        ) : null}
-        {locating || bulk.isPending ? <p role="status" className="text-text-muted">{bulk.isPending ? '저장 중…' : '미정 거래를 찾는 중…'}</p> : null}
+      {message ? <div className="px-4 pb-3 text-caption md:px-[18px]">
+        {locating || bulk.isPending ? <p role="status" className="text-muted-foreground">{bulk.isPending ? '저장 중…' : '미정 거래를 찾는 중…'}</p> : null}
         {tooMany ? <p role="alert" className="text-warn">한 번에 {BULK_TRANSACTION_LIMIT}건까지만 저장할 수 있습니다. 거래 보기에서 직접 선택하거나 기간을 좁혀 주세요. 아무 거래도 바꾸지 않았습니다.</p> : null}
         <BulkRejections error={failure?.error} transactionLabels={failure?.labels} />
-      </div>
-      {open ? <GroupTransactions key={`${scope.start_date ?? ''}:${scope.end_date ?? ''}`} group={group} scope={scope} /> : null}
+      </div> : null}
+      {open ? <div className="border-t border-ui-border bg-bg-side px-4 py-3 md:px-[18px]"><GroupTransactions key={`${scope.start_date ?? ''}:${scope.end_date ?? ''}`} group={group} scope={scope} /></div> : null}
     </li>
   )
 }
+
+const VIEWS = [{ value: 'merchant', label: '거래처별' }, { value: 'category', label: '카테고리별' }] as const
+const RANGES = [{ value: 'all', label: '모든 기간' }, { value: 'recent12', label: '최근 12개월' }] as const
 
 /**
  * 분류 큐 (Implentation-plan.md 3.1 작업대) — 조정 가능성이 미정인 지출을 금액이 큰 묶음부터.
@@ -362,7 +329,8 @@ export function ClassificationQueue() {
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const status = useDataStatus()
   const endPeriod = status.data?.in_progress_period ?? status.data?.as_of.last_closed_period ?? null
-  const months = range === 'recent12' && endPeriod ? lastMonths(endPeriod, 12) : null
+  const chartMonths = endPeriod ? lastMonths(endPeriod, 12) : []
+  const months = range === 'recent12' && chartMonths.length ? chartMonths : null
   const scope: DateScope = months
     ? {
         start_period: months[0],
@@ -371,6 +339,9 @@ export function ClassificationQueue() {
         end_date: periodDateRange(months[months.length - 1]).end_date,
       }
     : {}
+  const monthly = useSpendCube(chartMonths.length ? {
+    group_by: ['period'], adjustability: 'undecided', start_period: chartMonths[0], end_period: chartMonths[chartMonths.length - 1], limit: 12,
+  } : null)
   const query: SpendCubeQuery | null = status.data
     ? {
         group_by: view === 'merchant' ? ['effective_category_major', 'effective_category_minor', 'merchant'] : ['effective_category_major'],
@@ -394,63 +365,53 @@ export function ClassificationQueue() {
 
   const rows = [...(cube.data?.rows ?? [])].sort((a, b) => b.amount - a.amount || b.transaction_count - a.transaction_count)
   const undecidedTotal = cube.data?.total_amount ?? 0
+  const largest = Math.max(1, rows[0]?.amount ?? 0)
   const pageCount = Math.max(1, Math.ceil(rows.length / QUEUE_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const pageRows = rows.slice((currentPage - 1) * QUEUE_PAGE_SIZE, currentPage * QUEUE_PAGE_SIZE)
   const rangeLabel = range === 'recent12' ? '최근 12개월' : '모든 기간'
+  const share = range === 'all' ? status.data?.adjustability_undecided_share ?? null : null
+  const recorded = new Set([...(status.data?.closed_periods ?? []), ...(status.data?.in_progress_period ? [status.data.in_progress_period] : [])])
+  const amountByMonth = new Map((monthly.data?.rows ?? []).map((row) => [row.period, row.amount]))
+  const points = chartMonths.map((period) => ({ period, amount: amountByMonth.get(period) ?? (recorded.has(period) ? 0 : null) }))
+
+  if (status.isLoading || cube.isLoading) return <ListSkeleton rows={6} />
+  if (status.error || cube.error) return <ErrorState message={loadErrorMessage(status.error ?? cube.error)} onRetry={() => { void status.refetch(); void cube.refetch() }} />
 
   return (
-    <Card
-      title="분류할 지출"
-      meta={<div className="space-y-1">
-        <p>조정 가능성이 아직 정해지지 않은 지출입니다. 금액이 큰 묶음부터 보여 주며, 값은 직접 고릅니다.</p>
-        <p>카테고리 기본값은 지난 거래와 앞으로 가져올 거래에 모두 적용됩니다. 거래나 정기 지급에서 따로 정한 값이 있으면 그 값이 먼저입니다. 거래처 버튼은 해당 거래처의 현재 미정 거래에만 값을 씁니다.</p>
-      </div>}
-    >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SegmentedControl
-          ariaLabel="묶는 방법"
-          options={[{ value: 'merchant', label: '카테고리 · 거래처별' }, { value: 'category', label: '카테고리별' }] as const}
-          value={view}
-          onChange={(next) => setParam({ view: next === 'merchant' ? null : next, page: null })}
-        />
-        <SegmentedControl
-          ariaLabel="기간"
-          options={[{ value: 'all', label: '모든 기간' }, { value: 'recent12', label: '최근 12개월' }] as const}
-          value={range}
-          onChange={(next) => setParam({ range: next === 'all' ? null : next, page: null })}
-        />
-      </div>
-
-      {status.isLoading || cube.isLoading ? (
-        <ListSkeleton rows={6} />
-      ) : status.error || cube.error ? (
-        <ErrorState message={loadErrorMessage(status.error ?? cube.error)} onRetry={() => { void status.refetch(); void cube.refetch() }} />
-      ) : rows.length === 0 ? (
-        <EmptyState message={status.data?.as_of.transaction_as_of ? '조정 가능성이 미정인 지출이 없습니다.' : '아직 가져온 거래가 없습니다.'} />
-      ) : (
-        <div className="flex flex-col gap-2.5">
-          <p className="tnum text-caption text-text-secondary">
-            {rangeLabel} 미정 지출 <span className="font-semibold text-text-primary">{formatNetWon(undecidedTotal)}</span> · {rows.length.toLocaleString('ko-KR')}개 묶음
-            {range === 'all' && status.data?.adjustability_undecided_share != null ? ` · 전체 지출의 ${sharePct(status.data.adjustability_undecided_share)}` : ''}
-            {rows.length >= CUBE_LIMIT ? ` · 금액이 큰 ${CUBE_LIMIT.toLocaleString('ko-KR')}묶음까지 표시` : ''}
-          </p>
-          <ul aria-label="분류 큐" className="flex flex-col gap-2">
-            {pageRows.map((row, index) => (
-              <QueueRow
-                key={groupKey(row)}
-                row={row}
-                view={view}
-                rank={(currentPage - 1) * QUEUE_PAGE_SIZE + index + 1}
-                undecidedTotal={undecidedTotal}
-                scope={scope}
-                rangeLabel={rangeLabel}
-              />
-            ))}
-          </ul>
+    <PageBody>
+      <Figures label="미정 지출 요약" items={[
+        { label: '아직 정하지 않은 지출', value: formatNetWon(undecidedTotal), note: share != null ? `전체 지출의 ${sharePct(share)}` : rangeLabel },
+        { label: '남은 묶음', value: `${rows.length.toLocaleString('ko-KR')}개`, note: rows.length >= CUBE_LIMIT ? `금액이 큰 ${CUBE_LIMIT.toLocaleString('ko-KR')}개까지` : rangeLabel },
+      ]} />
+      {points.length > 0 && !monthly.error && points.some((point) => point.amount) ? (
+        <Section level={3} title="달별 미정 금액" description="최근 12개월에서 아직 정하지 않은 지출입니다.">
+          <Panel className="p-4 md:p-5"><MonthBars name="달별 미정 금액" points={points} highlight={endPeriod ?? undefined} /></Panel>
+        </Section>
+      ) : null}
+      <Section
+        level={3}
+        title="줄이지 않을 지출인가요, 줄일 수 있는 지출인가요?"
+        description={`보호는 줄이지 않기로 한 지출, 조정 가능은 줄일 수 있는 지출입니다. ${view === 'merchant'
+          ? '고르면 그 거래처의 지금 미정 거래에만 적용됩니다.'
+          : '고르면 그 카테고리의 기본값이 되어 지난 거래와 앞으로 가져올 거래에 적용됩니다.'}`}
+        help="금액이 큰 묶음부터 보여 주며, 값은 직접 고릅니다. 거래나 정기 지급에서 따로 정한 값이 있으면 카테고리 기본값보다 그 값이 먼저입니다."
+        action={<>
+          <SegmentedControl ariaLabel="묶는 방법" options={VIEWS} value={view} onChange={(next) => setParam({ view: next === 'merchant' ? null : next, page: null })} />
+          <SegmentedControl ariaLabel="기간" options={RANGES} value={range} onChange={(next) => setParam({ range: next === 'all' ? null : next, page: null })} />
+        </>}
+      >
+        {rows.length === 0 ? (
+          <Panel className="p-5"><EmptyState message={status.data?.as_of.transaction_as_of ? '조정 가능성이 미정인 지출이 없습니다.' : '아직 가져온 거래가 없습니다.'} /></Panel>
+        ) : <>
+          <Panel>
+            <ul aria-label="분류 큐">
+              {pageRows.map((row) => <QueueRow key={groupKey(row)} row={row} view={view} undecidedTotal={undecidedTotal} largest={largest} scope={scope} />)}
+            </ul>
+          </Panel>
           <Pagination page={currentPage} perPage={QUEUE_PAGE_SIZE} total={rows.length} onPageChange={(next) => setParam({ page: next === 1 ? null : String(next) })} />
-        </div>
-      )}
-    </Card>
+        </>}
+      </Section>
+    </PageBody>
   )
 }

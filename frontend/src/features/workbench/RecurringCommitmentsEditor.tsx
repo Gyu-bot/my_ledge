@@ -1,5 +1,6 @@
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { useState, type FormEvent } from 'react'
+import { ChevronDown, ListChecks, Plus, Repeat, Tag } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { RecurringCommitmentMembersPanel } from './RecurringCommitmentMembers'
 import { RecurringCleanupControls } from './RecurringCleanupControls'
@@ -8,10 +9,11 @@ import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Input as TextInput } from '../../components/ui/input'
-import { WorkbenchCard as Card } from './WorkbenchCard'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { Field, Select } from '../../ds/Field'
-import { SegmentedControl } from '../../ds/SegmentedControl'
+import { categoryIcon } from '../../ds/categoryIcon'
+import { formatNetWon } from '../../ds/format'
+import { CellStrip, Chips, IconCircle, PageBody, Panel, Section, type StripCell } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
@@ -22,8 +24,10 @@ import {
   useRecurringCommitments,
   useUpdateRecurringCommitment,
 } from '../../hooks/useNature'
+import { useDataStatus, useSpendCube } from '../../hooks/useMetrics'
 import { useTransactionFilterOptions } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
+import { cn } from '../../lib/utils'
 import type {
   AdjustabilityValue,
   CommitmentAmountKind,
@@ -33,7 +37,7 @@ import type {
   RecurringCommitment,
   RecurringCommitmentCreateRequest,
 } from '../../types/nature'
-import { formatDateKo } from '../analysis/periods'
+import { formatDateKo, formatPeriodKo, lastMonths } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { merchantRuleError, recurringCommitmentName as bundleName } from '../classification/membership'
 import {
@@ -163,7 +167,7 @@ function CommitmentForm({
   }
 
   return (
-    <form onSubmit={submit} aria-label={submitLabel} className="flex flex-col gap-3 rounded-md border border-border bg-bg-inset p-3">
+    <form onSubmit={submit} aria-label={submitLabel} className="flex flex-col gap-3">
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 [&_input]:min-w-0 [&_select]:min-w-0 [&_select]:max-w-full">
         <Field label="이름 (선택)">
           <TextInput value={form.label} disabled={!hasWrite} onChange={(event) => set('label', event.target.value)} placeholder="비우면 거래처·카테고리로 표시" />
@@ -248,7 +252,21 @@ function isEnded(item: RecurringCommitment, today: string): boolean {
   return item.end_date != null && item.end_date < today
 }
 
-function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect }: { selected: boolean; onSelect: () => void; item: RecurringCommitment; startEditing: () => void; editing: boolean; onDone: () => void }) {
+const ROW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 md:grid-cols-[minmax(170px,1.2fr)_minmax(150px,1.3fr)_104px_auto] md:px-[18px]'
+
+function CommitmentRow({ item, months, amounts, today, startEditing, editing, onDone, selected, onSelect }: {
+  item: RecurringCommitment
+  months: string[]
+  /** 달 → 그 달에 묶음에 속한 순지출. 거래가 없던 달은 없다. 아직 못 읽었으면 null */
+  amounts: Map<string, { amount: number; count: number }> | null
+  today: string
+  startEditing: () => void
+  editing: boolean
+  onDone: () => void
+  selected: boolean
+  /** 골라서 합치거나 지우는 중일 때만 준다 */
+  onSelect?: () => void
+}) {
   const hasWrite = useWriteAccess()
   const update = useUpdateRecurringCommitment()
   const end = useEndRecurringCommitment()
@@ -257,6 +275,30 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
   const [ending, setEnding] = useState(false)
   const [showMembers, setShowMembers] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // 확인이 필요한 묶음은 바로 확인할 수 있게 펼쳐 둔다.
+  const [opened, setOpened] = useState<boolean | null>(null)
+  const open = opened ?? item.needs_attribute_confirmation
+  const ended = isEnded(item, today)
+  const icon = categoryIcon(item.category_minor || item.category_major)
+  const lastPeriod = amounts ? [...amounts.keys()].sort().pop() : undefined
+  const lastAmount = lastPeriod ? amounts?.get(lastPeriod)?.amount ?? null : null
+  const cells = months.map((period): StripCell => {
+    const month = amounts?.get(period)
+    return { key: period, tone: month ? 'on' : 'empty', text: `${formatPeriodKo(period)} · ${month ? `${formatNetWon(month.amount)} · ${month.count}건` : '거래 없음'}` }
+  })
+  const strip = amounts && months.length
+    ? <CellStrip cells={cells} label={`${bundleName(item)} 최근 12개월 중 ${cells.filter((cell) => cell.tone === 'on').length}개월 거래 있음`} />
+    : <span className="text-caption text-muted-foreground">{months.length ? '달별 기록을 읽지 못했습니다' : '가져온 거래 없음'}</span>
+  const facts: Array<[string, string]> = [
+    ['묶는 기준', item.match_scope === 'merchant' ? `${SCOPE_TEXT.merchant} · ${MERCHANT_MATCH_TEXT[item.merchant_match]}` : SCOPE_TEXT.category],
+    ['주기', item.cycle ? `${CYCLE_TEXT[item.cycle]}${item.cycle === 'n_times' && item.total_count != null ? ` (${item.total_count}회)` : ''}` : item.attributes_confirmed_at ? '기록하지 않음 (확인함)' : '미정'],
+    ['금액', item.amount_kind ? AMOUNT_KIND_TEXT[item.amount_kind] : '미정'],
+    ['조정 가능성', item.adjustability ? ADJUSTABILITY_TEXT[item.adjustability] : '미정'],
+    ['기간', `${item.start_date ? formatDateKo(item.start_date) : '처음부터'} ~ ${item.end_date ? formatDateKo(item.end_date) : '끝 없음'}`],
+    ['관측', `${item.observed_transaction_count}회${item.first_observed_date ? ` (${item.first_observed_date} ~ ${item.last_observed_date})` : ''}`],
+    ['등록', ORIGIN_TEXT[item.origin]],
+    ...(item.memo ? [['메모', item.memo] as [string, string]] : []),
+  ]
 
   async function save(form: FormState) {
     try {
@@ -300,60 +342,63 @@ function CommitmentRow({ item, startEditing, editing, onDone, selected, onSelect
   }
 
   return (
-    <li id={`recurring-${item.id}`} className="rounded-md border border-border bg-bg-surface px-3.5 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Checkbox aria-label={`${bundleName(item)} 선택`} checked={selected} onCheckedChange={onSelect} disabled={!hasWrite} />
-            <div className="flex min-w-0 items-center gap-1">
-              <h3 className="break-all text-label font-semibold text-text-primary">{bundleName(item)}</h3>
-              <InfoTooltip label={bundleName(item)} content={item.match_scope === 'merchant' && !item.adjustability ? '소속 거래는 해당 카테고리 묶음에서 조정 가능성을 상속할 수 있습니다.' : undefined} />
-            </div>
-            <Badge variant="neutral">{SCOPE_TEXT[item.match_scope]}</Badge>
-            {item.low_observation ? <Badge variant="warn">1회만 관측 (이전 분류에서 옮김, 미확인)</Badge> : null}
-            {item.match_scope === 'merchant' ? <Badge variant="neutral">{MERCHANT_MATCH_TEXT[item.merchant_match]}</Badge> : null}
-            {item.needs_attribute_confirmation ? <Badge variant="warn">확인 필요</Badge> : null}
-            {item.origin !== 'user' ? <Badge variant="neutral">{ORIGIN_TEXT[item.origin]}</Badge> : null}
+    <li id={`recurring-${item.id}`} className="border-t border-ui-border first:border-t-0">
+      <div className={cn(ROW, 'hover:bg-bg-hover')}>
+        <div className="flex min-w-0 items-center gap-3">
+          {onSelect ? <Checkbox aria-label={`${bundleName(item)} 선택`} checked={selected} onCheckedChange={onSelect} disabled={!hasWrite} /> : null}
+          <IconCircle icon={icon === Tag ? Repeat : icon} />
+          <div className="min-w-0">
+            <h4 className="text-label font-semibold">
+              <button type="button" aria-expanded={open} aria-label={`${bundleName(item)} 자세히`} onClick={() => setOpened(!open)} className="flex max-w-full items-center gap-1 rounded-sm text-left hover:underline">
+                <span className="min-w-0 break-words">{bundleName(item)}</span>
+                <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
+              </button>
+            </h4>
+            <p className="text-caption text-muted-foreground">{categoryText(item.category_major, item.category_minor)} · {item.match_scope === 'merchant' ? MERCHANT_MATCH_TEXT[item.merchant_match] : SCOPE_TEXT.category}</p>
+            {item.low_observation || item.needs_attribute_confirmation || ended ? <div className="mt-1 flex flex-wrap gap-1">
+              {item.needs_attribute_confirmation ? <Badge variant="warn">! 확인 필요</Badge> : null}
+              {item.low_observation ? <Badge variant="warn">! 1회만 관측</Badge> : null}
+              {ended ? <Badge variant="neutral">끝남</Badge> : null}
+            </div> : null}
           </div>
-          <p className="mt-0.5 text-caption text-text-muted">
-            {categoryText(item.category_major, item.category_minor)}
-            {' · '}주기 {item.cycle ? CYCLE_TEXT[item.cycle] : item.attributes_confirmed_at ? '기록하지 않음 (확인함)' : '미정'}
-            {item.cycle === 'n_times' && item.total_count != null ? ` (${item.total_count}회)` : ''}
-            {' · '}{item.amount_kind ? AMOUNT_KIND_TEXT[item.amount_kind] : '금액 미정'}
-            {' · '}조정 가능성 {item.adjustability ? ADJUSTABILITY_TEXT[item.adjustability] : '미정'}
-          </p>
-          <p className="tnum text-caption text-text-muted">
-            기간 {item.start_date ? formatDateKo(item.start_date) : '처음부터'} ~ {item.end_date ? formatDateKo(item.end_date) : '끝 없음'}
-            {' · '}관측 {item.observed_transaction_count}회
-            {item.first_observed_date ? ` (${item.first_observed_date} ~ ${item.last_observed_date})` : ''}
-          </p>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-1.5">
+        <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">{strip}</div>
+        <div className="col-start-2 row-start-1 text-right md:col-start-auto md:row-start-auto">
+          <p className="tnum text-label font-semibold">{lastAmount == null ? '12개월간 없음' : formatNetWon(lastAmount)}</p>
+          <p className="text-caption text-muted-foreground">{item.cycle ? `${CYCLE_TEXT[item.cycle]}${item.cycle === 'n_times' && item.total_count != null ? ` ${item.total_count}회` : ''}` : item.attributes_confirmed_at ? '주기 없음 (확인함)' : '주기 미정'}</p>
+        </div>
+        <Button className="col-span-2 justify-self-end md:col-span-1" size="sm" variant="outline" disabled={!hasWrite} onClick={startEditing}>고치기</Button>
+      </div>
+      {open ? <div className="grid gap-3 border-t border-ui-border bg-bg-side px-4 py-3 md:px-[18px]">
+        <dl className="tnum grid gap-x-8 gap-y-1 text-caption sm:grid-cols-2">
+          {facts.map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="text-right">{value}</dd></div>)}
+        </dl>
+        {item.match_scope === 'merchant' && !item.adjustability ? <p className="text-caption text-muted-foreground">소속 거래는 해당 카테고리 묶음에서 조정 가능성을 상속할 수 있습니다.</p> : null}
+        <div className="flex flex-wrap gap-1.5">
           <Button size="sm" variant="outline" aria-expanded={showMembers} onClick={() => setShowMembers(!showMembers)}>소속 거래 {item.member_transaction_count}건</Button>
-          <Button size="sm" variant="secondary" disabled={!hasWrite} onClick={startEditing}>고치기</Button>
-          <Button size="sm" variant="secondary" disabled={!hasWrite} aria-expanded={ending} onClick={() => setEnding((value) => !value)}>끝내기</Button>
+          <Button size="sm" variant="outline" disabled={!hasWrite} aria-expanded={ending} onClick={() => setEnding((value) => !value)}>끝내기</Button>
           <Button size="sm" variant="ghost" className="text-expense hover:bg-expense-bg hover:text-expense" disabled={!hasWrite} onClick={() => setConfirmDelete(true)}>지우기</Button>
         </div>
-      </div>
       {showMembers ? <RecurringCommitmentMembersPanel id={item.id} hasWrite={hasWrite} /> : null}
       {item.needs_attribute_confirmation ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-caption text-text-secondary">
+        <div className="flex flex-wrap items-center gap-2 text-caption text-text-secondary">
           <span>이전 분류의 주기·금액 확인</span>
           <InfoTooltip label="주기·금액 확인" content="빈 주기는 그대로 둘 수 있습니다. 바꾸려면 고치기를 누르세요." />
-          <Button size="sm" variant="secondary" disabled={!hasWrite || update.isPending} onClick={() => void confirmAttributes()}>지금 주기·금액 그대로 확인</Button>
+          <Button size="sm" variant="outline" disabled={!hasWrite || update.isPending} onClick={() => void confirmAttributes()}>지금 주기·금액 그대로 확인</Button>
         </div>
       ) : null}
       {ending ? (
-        <div className="mt-2 flex flex-wrap items-end gap-2 rounded-md border border-border-subtle bg-bg-inset px-3 py-2">
+        <div className="flex flex-wrap items-end gap-2">
           <Field label="마지막 날">
             <TextInput type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           </Field>
           <Button variant="outline" disabled={!hasWrite || !endDate || end.isPending} onClick={() => void finish()}>이 날까지로 끝내기</Button>
-          <InfoTooltip label="정기 지급 끝내기" content="이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다." />
+          <p className="basis-full text-caption text-muted-foreground">이 날 뒤에는 규칙으로 들어오지 않습니다. 직접 넣은 거래는 남습니다.</p>
         </div>
       ) : null}
+      </div> : null}
       {editing ? (
-        <div className="mt-2">
+        <div className="border-t border-ui-border px-4 py-3.5 md:px-[18px]">
           {item.needs_attribute_confirmation ? <p className="mb-2 text-caption text-text-secondary">저장하면 표시된 주기와 금액을 확인한 것으로 기록합니다. 빈 값도 그대로 확인할 수 있습니다.</p> : null}
           <CommitmentForm initial={formFrom(item)} submitLabel="고친 내용 저장" pending={update.isPending} onSubmit={(form) => void save(form)} onCancel={onDone} />
         </div>
@@ -384,6 +429,18 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
   const filter: ListFilter = searchParams.get('confirmation') === 'pending' ? 'pending'
     : searchParams.get('observation') === 'low' ? 'low' : state === 'ended' || state === 'all' ? state : 'active'
   const [selected, setSelected] = useState<number[]>([])
+  const [selecting, setSelecting] = useState(false)
+  const status = useDataStatus()
+  const endPeriod = status.data?.in_progress_period ?? status.data?.as_of.last_closed_period ?? null
+  const months = endPeriod ? lastMonths(endPeriod, 12) : []
+  const history = useSpendCube(months.length ? { group_by: ['period', 'recurring_commitment_id'], commitment_kind: 'recurring', start_period: months[0], end_period: months[months.length - 1], limit: 2000 } : null)
+  const amountsById = new Map<number, Map<string, { amount: number; count: number }>>()
+  for (const row of history.data?.rows ?? []) {
+    if (row.recurring_commitment_id == null || !row.period) continue
+    const byPeriod = amountsById.get(row.recurring_commitment_id) ?? new Map<string, { amount: number; count: number }>()
+    byPeriod.set(row.period, { amount: row.amount, count: row.transaction_count })
+    amountsById.set(row.recurring_commitment_id, byPeriod)
+  }
   const search = searchParams.get('search') ?? ''
   const creating = searchParams.get('new') === '1'
   const editId = Number(searchParams.get('edit')) || null
@@ -424,61 +481,81 @@ export function RecurringCommitmentsEditor({ today }: { today: string }) {
     .sort((a, b) => Number(isEnded(a, today)) - Number(isEnded(b, today)) || bundleName(a).localeCompare(bundleName(b), 'ko'))
 
   return (
-    <Card
-      title="묶음 목록"
-      meta="사람이 등록한 거래처나 카테고리 단위의 정기 지급입니다. 묶음에 속한 지출은 약정 지급으로 집계됩니다. 주기·금액·끝은 묶음의 속성이며 거래마다 묻지 않습니다."
-      action={creating ? undefined : <Button disabled={!hasWrite} onClick={() => setParams({ new: '1' })}>새 정기 지급 등록</Button>}
-    >
-      {creating ? (
-        <div className="mb-3">
-          <CommitmentForm
-            key={`${prefill.merchant}-${prefill.category_major}-${prefill.category_minor}`}
-            initial={prefill}
-            submitLabel="정기 지급 등록"
-            primary
-            pending={create.isPending}
-            onSubmit={(form) => void add(form)}
-            onCancel={() => setParams({ new: null, merchant: null, category_major: null, category_minor: null })}
-          />
-        </div>
-      ) : null}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SegmentedControl
-          ariaLabel="정기 지급 보기"
-          options={[{ value: 'active', label: '진행 중' }, { value: 'ended', label: '끝난 것' }, { value: 'all', label: '모두' }, { value: 'pending', label: `확인 필요 ${commitments.data?.pending_confirmation_count ?? 0}` }, { value: 'low', label: `1회 관측·미확인 ${items.filter((item) => item.low_observation).length}` }] as const}
-          value={filter}
-          onChange={(next) => setParams({
-            observation: next === 'low' ? 'low' : null,
-            confirmation: next === 'pending' ? 'pending' : null,
-            state: next === 'ended' || next === 'all' ? next : null,
-          })}
-        />
-        <label className="flex items-center gap-2 text-caption text-text-muted">
-          찾기
-          <TextInput placeholder="묶음 이름 검색" value={search} onChange={(event) => setParams({ search: event.target.value || null })} className="w-40 max-w-full" />
-        </label>
-      </div>
+    <PageBody>
       <RecurringRenamedCandidates />
-      <RecurringCleanupControls items={items} visibleIds={visible.map((item) => item.id)} selected={selected} setSelected={setSelected} suggestions={commitments.data?.merge_suggestions ?? []} />
-      {commitments.isLoading ? <ListSkeleton rows={4} /> : commitments.error ? (
-        <ErrorState message={loadErrorMessage(commitments.error)} onRetry={() => void commitments.refetch()} />
-      ) : visible.length === 0 ? (
-        <EmptyState message={items.length === 0 ? '등록된 정기 지급이 없습니다. 분류 큐의 "정기 지급으로 등록"이나 위 버튼으로 등록합니다.' : '조건에 맞는 정기 지급이 없습니다.'} />
-      ) : (
-        <ul aria-label="정기 지급 묶음" className="flex flex-col gap-2">
-          {visible.map((item) => (
-            <CommitmentRow
-              key={item.id}
-              item={item}
-              selected={selected.includes(item.id)}
-              onSelect={() => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])}
-              editing={editId === item.id}
-              startEditing={() => setParams({ edit: String(item.id) })}
-              onDone={() => setParams({ edit: null })}
+      <Section
+        level={3}
+        title="묶음 목록"
+        description="칸은 그 달에 거래가 있었는지 보여 줍니다."
+        help="사람이 등록한 거래처나 카테고리 단위의 정기 지급입니다. 묶음에 속한 지출은 약정 지급으로 집계됩니다. 주기·금액·끝은 묶음의 속성이며 거래마다 묻지 않습니다."
+        action={<>
+          <Button variant="outline" aria-pressed={selecting} disabled={!hasWrite || !items.length} onClick={() => { setSelecting(!selecting); setSelected([]) }}><ListChecks aria-hidden="true" className="size-4" />{selecting ? '고르기 끝내기' : '골라서 정리'}</Button>
+          {creating ? null : <Button disabled={!hasWrite} onClick={() => setParams({ new: '1' })}><Plus aria-hidden="true" className="size-4" />새 정기 지급 등록</Button>}
+        </>}
+      >
+        {creating ? (
+          <Panel className="p-4 md:p-5">
+            <CommitmentForm
+              key={`${prefill.merchant}-${prefill.category_major}-${prefill.category_minor}`}
+              initial={prefill}
+              submitLabel="정기 지급 등록"
+              primary
+              pending={create.isPending}
+              onSubmit={(form) => void add(form)}
+              onCancel={() => setParams({ new: null, merchant: null, category_major: null, category_minor: null })}
             />
-          ))}
-        </ul>
-      )}
-    </Card>
+          </Panel>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Chips
+            label="정기 지급 보기"
+            options={[
+              { value: 'active', label: '진행 중', count: items.filter((item) => !isEnded(item, today)).length },
+              { value: 'pending', label: '확인 필요', count: commitments.data?.pending_confirmation_count ?? 0 },
+              { value: 'low', label: '1회만 관측', count: items.filter((item) => item.low_observation).length },
+              { value: 'ended', label: '끝난 것', count: items.filter((item) => isEnded(item, today)).length },
+              { value: 'all', label: '모두', count: items.length },
+            ]}
+            value={filter}
+            onChange={(next) => setParams({
+              observation: next === 'low' ? 'low' : null,
+              confirmation: next === 'pending' ? 'pending' : null,
+              state: next === 'ended' || next === 'all' ? next : null,
+            })}
+          />
+          <TextInput aria-label="묶음 찾기" placeholder="묶음 이름 검색" value={search} onChange={(event) => setParams({ search: event.target.value || null })} className="w-44 max-w-full" />
+        </div>
+        <RecurringCleanupControls selecting={selecting} items={items} visibleIds={visible.map((item) => item.id)} selected={selected} setSelected={setSelected} suggestions={commitments.data?.merge_suggestions ?? []} />
+        {commitments.isLoading ? <ListSkeleton rows={4} /> : commitments.error ? (
+          <ErrorState message={loadErrorMessage(commitments.error)} onRetry={() => void commitments.refetch()} />
+        ) : visible.length === 0 ? (
+          <Panel className="p-5"><EmptyState message={items.length === 0 ? '등록된 정기 지급이 없습니다. 지출 분류의 "정기" 단추나 위 단추로 등록합니다.' : '조건에 맞는 정기 지급이 없습니다.'} /></Panel>
+        ) : (
+          <Panel>
+            <div aria-hidden="true" className={cn(ROW, 'hidden border-b border-ui-border bg-bg-side py-2 text-caption text-muted-foreground md:grid')}>
+              <span>묶음</span>
+              <span className="tnum grid grid-cols-12 gap-[3px] text-center text-micro">{months.map((month) => <span key={month}>{Number(month.slice(5))}</span>)}</span>
+              <span className="text-right">마지막 금액</span><span className="w-[58px]" />
+            </div>
+            <ul aria-label="정기 지급 묶음">
+              {visible.map((item) => (
+                <CommitmentRow
+                  key={item.id}
+                  item={item}
+                  months={months}
+                  amounts={history.data ? amountsById.get(item.id) ?? new Map() : null}
+                  today={today}
+                  selected={selected.includes(item.id)}
+                  onSelect={selecting ? () => setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id]) : undefined}
+                  editing={editId === item.id}
+                  startEditing={() => setParams({ edit: String(item.id) })}
+                  onDone={() => setParams({ edit: null })}
+                />
+              ))}
+            </ul>
+          </Panel>
+        )}
+      </Section>
+    </PageBody>
   )
 }

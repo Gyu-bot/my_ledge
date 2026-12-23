@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Badge } from '../../components/ui/badge'
 import { formatNetWon } from '../../ds/format'
 import { CELL_CLASS, type CellTone } from '../../ds/cells'
-import { CellTips, IconCircle, Legend, Panel } from '../../ds/layout'
+import { CellStrip, CellTips, IconCircle, Legend, Panel } from '../../ds/layout'
 import { cn } from '../../lib/utils'
 import type { CommitmentItem, CommitmentSchedule, ScheduleSlotState } from '../../types/readSurface'
 import { formatDateKo, formatPeriodKo, lastMonths } from '../analysis/periods'
@@ -212,11 +212,8 @@ function MonthStrip({ item, months, firstPeriod }: { item: CommitmentItem; month
     return { period, tone: 'empty', text: '기록 없음' }
   })
   return (
-    <CellTips>
-      <div role="img" aria-label={`${item.name} 최근 12개월 중 ${cells.filter((cell) => cell.tone === 'on').length}개월 기록 있음`} className="grid grid-cols-12 gap-[3px]">
-        {cells.map((cell) => <i key={cell.period} data-tone={cell.tone} data-tip={`${formatPeriodKo(cell.period)} · ${cell.text}`} className={cn('h-4 rounded-[3px]', CELL_CLASS[cell.tone])} />)}
-      </div>
-    </CellTips>
+    <CellStrip label={`${item.name} 최근 12개월 중 ${cells.filter((cell) => cell.tone === 'on').length}개월 기록 있음`}
+      cells={cells.map((cell) => ({ key: cell.period, tone: cell.tone, text: `${formatPeriodKo(cell.period)} · ${cell.text}` }))} />
   )
 }
 

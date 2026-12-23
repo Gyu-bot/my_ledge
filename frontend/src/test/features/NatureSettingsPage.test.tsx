@@ -79,6 +79,9 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset().mockResolvedValue({ id: 99, member_transaction_count: 4 })
 })
 
+const pick = (name: string) => screen.getByRole('group', { name: `${name} 조정 가능성 기본값` })
+const expand = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
 describe('NatureSettingsPage — 카테고리 기본값', () => {
   it('미정 금액이 큰 카테고리부터 보이고, 기본값을 고르면 저장한다', async () => {
     renderPage()
@@ -87,19 +90,20 @@ describe('NatureSettingsPage — 카테고리 기본값', () => {
     const firstRow = within(list).getAllByRole('listitem')[0]
     expect(within(firstRow).getByText('샘플 식비')).toBeInTheDocument()
     expect(within(firstRow).getByText('미정 60,000원')).toBeInTheDocument()
-    expect(screen.getByLabelText('샘플 교통 조정 가능성 기본값')).toHaveValue('protected')
-    fireEvent.change(screen.getByLabelText('샘플 식비 조정 가능성 기본값'), { target: { value: 'adjustable' } })
+    expect(within(pick('샘플 교통')).getByRole('button', { name: '보호' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(pick('샘플 식비')).getByRole('button', { name: '조정 가능' }))
     await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith({ category_major: '샘플 식비', category_minor: null, adjustability: 'adjustable' }))
   })
 
   it('소분류는 대분류 값을 따르거나 따로 정할 수 있고, 정하지 않음으로 돌리면 지운다', async () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /소분류 2개/ }))
-    const cafe = screen.getByLabelText('샘플 식비 / 카페 조정 가능성 기본값')
-    expect(within(cafe).getByRole('option', { name: '대분류 값 따름 (미정)' })).toBeInTheDocument()
-    fireEvent.change(cafe, { target: { value: 'protected' } })
+    const cafe = pick('샘플 식비 / 카페')
+    expect(within(cafe).getByRole('button', { name: '대분류 따름' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(cafe).getByRole('button', { name: '대분류 따름' })).toHaveAttribute('title', '대분류 값: 정하지 않음')
+    fireEvent.click(within(cafe).getByRole('button', { name: '보호' }))
     await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith({ category_major: '샘플 식비', category_minor: '카페', adjustability: 'protected' }))
-    fireEvent.change(screen.getByLabelText('샘플 교통 조정 가능성 기본값'), { target: { value: '' } })
+    fireEvent.click(within(pick('샘플 교통')).getByRole('button', { name: '정하지 않음' }))
     await waitFor(() => expect(mocks.deleteDefault).toHaveBeenCalledWith(3))
   })
 })
@@ -109,10 +113,14 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
     renderPage('/cleanup/recurring')
     const list = screen.getByRole('list', { name: '정기 지급 묶음' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(list).getByText(/주기 매월 · 매번 같은 금액 · 조정 가능성 조정 가능/)).toBeInTheDocument()
-    expect(within(list).getByText('예전 분류에서 옮김')).toBeInTheDocument()
-    expect(within(list).getByText(/주기 미정 · 금액 미정 · 조정 가능성 미정/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: '끝난 것' }))
+    expand(/샘플 구독.*자세히$/)
+    expand(/샘플 보험.*자세히$/)
+    const [first, second] = within(list).getAllByRole('listitem').map((row) => row.textContent)
+    expect([first, second].sort()).toEqual(expect.arrayContaining([
+      expect.stringMatching(/주기매월금액매번 같은 금액조정 가능성조정 가능/),
+      expect.stringMatching(/주기미정금액미정조정 가능성미정.*예전 분류에서 옮김/),
+    ]))
+    fireEvent.click(screen.getByRole('button', { name: /^끝난 것/ }))
     expect(within(screen.getByRole('list', { name: '정기 지급 묶음' })).getByText('샘플 끝난 구독')).toBeInTheDocument()
   })
 
@@ -147,7 +155,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ merchant: '월 구독', merchant_match: 'contains' })))
 
     const row = within(screen.getByRole('list', { name: '정기 지급 묶음' }))
-    expect(row.getByText('이 글자 포함')).toBeInTheDocument()
+    expect(row.getByText(/이 글자 포함/)).toBeInTheDocument()
     fireEvent.click(row.getByRole('button', { name: '고치기' }))
     expect(row.getByLabelText('일치 방식')).toHaveValue('contains')
     fireEvent.change(row.getByLabelText('거래처 이름에 포함할 글자'), { target: { value: '구독%_' } })
@@ -177,6 +185,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
     fireEvent.click(within(form).getByRole('button', { name: '고친 내용 저장' }))
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ id: 7, data: expect.objectContaining({ adjustability: 'protected', merchant: '샘플 구독', cycle: 'monthly' }) }))
 
+    fireEvent.click(within(row).getByRole('button', { name: /자세히$/ }))
     fireEvent.click(within(row).getByRole('button', { name: '끝내기' }))
     expect(within(row).getByRole('button', { name: '이 날까지로 끝내기' })).toBeDisabled()
     fireEvent.change(within(row).getByLabelText('마지막 날'), { target: { value: '2026-07-31' } })
@@ -207,7 +216,7 @@ it('확인 대기는 끝난 묶음도 보여 주고 빈 속성을 그대로 확�
   commitments = [recurringFixture({ id: 8, label: '샘플 확인 대기', origin: 'migration', cycle: null, amount_kind: null, needs_attribute_confirmation: true, end_date: '2026-01-01' })]
   renderPage('/cleanup/recurring?confirmation=pending')
   const list = screen.getByRole('list', { name: '정기 지급 묶음' })
-  expect(within(list).getByText('확인 필요')).toBeInTheDocument()
+  expect(within(list).getByText('! 확인 필요')).toBeInTheDocument()
   fireEvent.click(within(list).getByRole('button', { name: '지금 주기·금액 그대로 확인' }))
   await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ id: 8, data: { confirm_attributes: true } }))
 })
@@ -228,7 +237,9 @@ describe('T066 정기 지급 정리', () => {
     commitments = [recurringFixture({ origin: 'migration', low_observation: true, observed_transaction_count: 1 }), recurringFixture({ id: 8, merchant: '샘플 다른 구독' })]
     renderPage('/cleanup/recurring?observation=low')
     expect(within(screen.getByRole('list', { name: '정기 지급 묶음' })).getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByText(/관측 1회/)).toHaveTextContent('2026-01-05 ~ 2026-07-05')
+    expand(/자세히$/)
+    expect(screen.getByText(/^1회 \(/)).toHaveTextContent('2026-01-05 ~ 2026-07-05')
+    fireEvent.click(screen.getByRole('button', { name: '골라서 정리' }))
     fireEvent.click(screen.getByRole('button', { name: '보이는 항목 모두 선택' }))
     fireEvent.click(screen.getByRole('button', { name: '선택 일괄 삭제' }))
     const dialog = screen.getByRole('alertdialog', { name: '정기 지급 1개 일괄 삭제' })
@@ -261,6 +272,7 @@ describe('T066 정기 지급 정리', () => {
   it('서로 다른 카테고리 선택은 합칠 수 없다', () => {
     commitments = [recurringFixture(), recurringFixture({ id: 8, category_minor: '다른 소분류' })]
     renderPage('/cleanup/recurring')
+    fireEvent.click(screen.getByRole('button', { name: '골라서 정리' }))
     fireEvent.click(screen.getByRole('button', { name: '보이는 항목 모두 선택' }))
     expect(screen.getByRole('button', { name: '선택 합치기' })).toBeDisabled()
     expect(screen.getByText('대분류와 소분류가 같은 항목만 합칠 수 있습니다.')).toBeInTheDocument()

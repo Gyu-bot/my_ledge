@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react'
 import { InfoTooltip } from '../components/ui/info-tooltip'
 import { cn } from '../lib/utils'
 import { CELL_CLASS, type CellTone } from './cells'
+import { formatNetWon } from './format'
 
 /** 화면 전체 묶음. 구역 사이 간격을 한곳에서 정한다. */
 export function PageBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -144,6 +145,30 @@ export function CellTips({ children, className }: { children: ReactNode; classNa
         document.body,
       ) : null}
     </div>
+  )
+}
+
+export interface SharePart { label: string; amount: number; color: string }
+
+/** 전체를 100%로 본 가로 막대. 비율과 금액은 옆이나 아래의 글로 함께 보인다. */
+export function ShareBar({ parts, className }: { parts: SharePart[]; className?: string }) {
+  return (
+    <CellTips><div aria-hidden="true" className={cn('flex h-8 gap-0.5 overflow-hidden rounded-md', className)}>
+      {parts.filter((part) => part.amount > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${formatNetWon(part.amount)}`} className="min-w-1 rounded-[3px]" style={{ flex: `${part.amount} 0 0`, background: part.color }} />)}
+    </div></CellTips>
+  )
+}
+
+export interface StripCell { key: string; tone: CellTone; text: string }
+
+/** 달마다 한 칸인 줄. 칸의 뜻은 말풍선과 label 문장으로 함께 전한다. */
+export function CellStrip({ cells, label, className }: { cells: StripCell[]; label: string; className?: string }) {
+  return (
+    <CellTips>
+      <div role="img" aria-label={label} className={cn('grid gap-[3px]', className)} style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+        {cells.map((cell) => <i key={cell.key} data-tone={cell.tone} data-tip={cell.text} className={cn('h-4 rounded-[3px]', CELL_CLASS[cell.tone])} />)}
+      </div>
+    </CellTips>
   )
 }
 
