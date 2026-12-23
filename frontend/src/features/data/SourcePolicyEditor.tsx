@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button'
 import { TextInput } from '../../ds/Field'
 import { ItemTitle, Panel, Section } from '../../ds/layout'
 import { Pick } from '../../ds/Pick'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { RowsSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { useApplySourcePolicy, usePreviewSourcePolicy, useSelectedInvestments, useSourcePolicy } from '../../hooks/useSourcePolicy'
@@ -77,7 +77,7 @@ export function SourcePolicyEditor() {
     <>
       <Section title="계좌마다 쓸 출처" description="계좌마다 어느 쪽 값을 쓸지 정합니다. 원본과 지난 스냅샷은 바뀌지 않습니다."
         help="토스증권 투자만 바꿀 수 있고 나머지 증권사는 뱅크샐러드를 씁니다. 토스증권에서 온전히 받은 자료가 없으면 뱅크샐러드 값을 대신 씁니다. 뱅크샐러드에 계좌번호가 없으면 증권사 하나를 한 묶음으로 봅니다.">
-        {policyQuery.isLoading ? <Panel className="p-5"><ListSkeleton rows={3} /></Panel> : policyQuery.error || !effective ? (
+        {policyQuery.isLoading || selected.isLoading ? <RowsSkeleton rows={3} height={67} /> : policyQuery.error || !effective ? (
           <Panel className="p-5"><ErrorState message="출처 설정을 불러오지 못했습니다" onRetry={() => void policyQuery.refetch()} /></Panel>
         ) : (
           <Panel>

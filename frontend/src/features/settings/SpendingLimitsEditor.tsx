@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Field, Select, TextInput } from '../../ds/Field'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { ChartSkeleton, RowsSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { formatNetWon } from '../../ds/format'
 import { Panel, Section } from '../../ds/layout'
@@ -107,7 +107,7 @@ export function SpendingLimitsEditor() {
     <div id="spending-limits" className="min-w-0 scroll-mt-20">
       <Section title="지출 한도" help={history.data?.history_rule}
         description={<>직접 정한 금액만 씁니다. 고치면 적용 시작 달부터 새 한도로 비교합니다.{lastClosed ? ` ${formatPeriodKo(lastClosed)}까지 마감되어 그 뒤의 달부터 정할 수 있습니다.` : ''}</>}>
-        {history.isLoading ? <Panel className="p-5"><ListSkeleton rows={3} /></Panel>
+        {history.isLoading ? <div className="grid items-start gap-4 lg:grid-cols-2"><Panel className="p-4 md:p-5"><ChartSkeleton height={278} /></Panel><RowsSkeleton rows={3} height={65} /></div>
           : history.error ? <Panel className="p-5"><ErrorState message={loadErrorMessage(history.error)} onRetry={() => void history.refetch()} /></Panel> : (
           <div className={cn('grid items-start gap-4 [&>*]:min-w-0', shown && lastClosed && 'lg:grid-cols-2')}>
             {shown && lastClosed ? (

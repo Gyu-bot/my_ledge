@@ -1,11 +1,12 @@
 // 화면 뼈대 — docs/frontend-design-tokens.md "화면 뼈대"
-import { useId, useRef, useState, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react'
+import { Fragment, useId, useRef, useState, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { InfoTooltip } from '../components/ui/info-tooltip'
 import { cn } from '../lib/utils'
 import { CELL_CLASS, type CellTone } from './cells'
 import { formatNetWon } from './format'
+import { WAITING_FIGURE } from './waitingFigure'
 
 /** 화면 전체 묶음. 구역 사이 간격을 한곳에서 정한다. */
 export function PageBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -18,6 +19,11 @@ export interface Figure {
   note?: ReactNode
   help?: ReactNode
   tone?: 'default' | 'estimate' | 'warn'
+}
+
+/** 요약 숫자를 기다리는 동안의 같은 높이 자리. */
+export function FiguresSkeleton({ labels }: { labels: string[] }) {
+  return <div role="status" aria-label="불러오는 중"><Figures items={labels.map((label) => ({ label, ...WAITING_FIGURE }))} /></div>
 }
 
 /** 화면 맨 위 요약 숫자 한 줄. 카드로 감싸지 않는다. */
@@ -92,11 +98,11 @@ export function Chips<T extends string>({ options, value, onChange, label, class
             aria-label={option.ariaLabel}
             onClick={() => onChange(option.value)}
             className={cn('inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-label transition-colors duration-fast',
-              active ? 'border-transparent bg-accent-bg font-semibold text-accent' : 'border-ui-border bg-card hover:bg-bg-hover')}
+              active ? 'border-transparent bg-accent-bg text-accent' : 'border-ui-border bg-card hover:bg-bg-hover')}
           >
             {option.icon ? <option.icon className="size-3.5" aria-hidden="true" /> : null}
             {option.label}
-            {option.count != null ? <span className={cn('tnum text-micro font-normal', active ? 'text-accent' : 'text-muted-foreground')}>{option.count.toLocaleString('ko-KR')}</span> : null}
+            {option.count != null ? <span className={cn('tnum text-micro', active ? 'text-accent' : 'text-muted-foreground')}>{option.count.toLocaleString('ko-KR')}</span> : null}
           </button>
         )
       })}
@@ -170,6 +176,17 @@ export function CellStrip({ cells, label, className }: { cells: StripCell[]; lab
       </div>
     </CellTips>
   )
+}
+
+/** 한 줄에 나란히 놓은 사실 사이의 간격. 기호를 쓰지 않으며, 줄이 바뀌면 사라진다. */
+export function Gap() {
+  return <span className="[word-spacing:0.55em]">{' '}</span>
+}
+
+/** 한 줄에 놓는 짧은 사실들. 비어 있는 값은 건너뛴다. */
+export function Meta({ parts }: { parts: ReactNode[] }) {
+  const shown = parts.filter((part) => part != null && part !== false && part !== '')
+  return <>{shown.map((part, index) => <Fragment key={index}>{index > 0 ? <Gap /> : null}{part}</Fragment>)}</>
 }
 
 /** 이름 앞에 동그란 아이콘을 둔 항목 머리. */

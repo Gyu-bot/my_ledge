@@ -3,7 +3,8 @@ import { ChevronDown } from 'lucide-react'
 import { Badge } from '../../components/ui/badge'
 import { formatNetWon } from '../../ds/format'
 import { CELL_CLASS, type CellTone } from '../../ds/cells'
-import { CellStrip, CellTips, IconCircle, Legend, Panel } from '../../ds/layout'
+import { Gap, CellStrip, CellTips, IconCircle, Legend, Meta, Panel } from '../../ds/layout'
+import { rowClick } from '../../ds/rowClick'
 import { cn } from '../../lib/utils'
 import type { CommitmentItem, CommitmentSchedule, ScheduleSlotState } from '../../types/readSurface'
 import { formatDateKo, formatPeriodKo, lastMonths } from '../analysis/periods'
@@ -51,7 +52,7 @@ function YearBlock({ years, cells, continued = false }: { years: number[]; conti
           {Array.from({ length: 12 }, (_, month) => {
             const period = `${year}-${String(month + 1).padStart(2, '0')}`
             const cell = cells.get(period)
-            return <i key={month} data-state={cell?.state} data-tip={cell ? `${year}년 ${month + 1}월 · ${slotText(cell.state, 'month')}` : undefined}
+            return <i key={month} data-state={cell?.state} data-tip={cell ? `${year}년 ${month + 1}월, ${slotText(cell.state, 'month')}` : undefined}
               className={cn('h-[15px] rounded-[3px]', cell ? CELL_CLASS[SLOT_TONE[cell.state]] : 'invisible')} />
           })}
         </div>
@@ -94,13 +95,13 @@ function LoanCard({ item }: { item: CommitmentItem }) {
   const drawable = schedule && schedule.slots.length > 0
   const balance = item.loan_balance == null ? null : { value: formatNetWon(item.loan_balance), note: item.loan_balance_as_of ? `${formatDateKo(item.loan_balance_as_of)} 잔액` : '기록된 잔액' }
   const maturity = item.end_date ? `${formatPeriodKo(item.end_date.slice(0, 7))} 만기` : '만기 기록 없음'
-  const title = <Title item={item} sub={item.loan_kind === 'overdraft' ? '한도 대출' : `${repaymentText(item)} · ${maturity}`} open={open} onToggle={toggle} controls={id} />
+  const title = <Title item={item} sub={item.loan_kind === 'overdraft' ? '한도 대출' : <Meta parts={[repaymentText(item), maturity]} />} open={open} onToggle={toggle} controls={id} />
   const details = open ? <CommitmentDetails item={item} id={id} /> : null
   if (!drawable) {
     const amount = item.monthly_burden != null ? { value: burdenText(item), note: '기록된 월 상환액' } : balance ?? { value: '기록 없음', note: '월 상환액' }
     return (
       <Panel>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 md:px-5">
+        <div onClick={rowClick(toggle)} className="flex cursor-pointer flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4 hover:bg-bg-hover md:px-5">
           {title}
           <p className="order-3 basis-full text-caption text-muted-foreground md:order-none md:flex-1 md:basis-auto">{UNAVAILABLE_TEXT[schedule?.unavailable_reason ?? ''] ?? '기간 기록이 없어 칸으로 나누지 않습니다.'}</p>
           <div className="ml-auto text-right"><p className="tnum text-title font-medium md:text-kpi">{amount.value}</p><p className="text-caption text-muted-foreground">{amount.note}</p></div>
@@ -118,7 +119,7 @@ function LoanCard({ item }: { item: CommitmentItem }) {
   if (balance) facts.push([balance.note, balance.value])
   return (
     <Panel>
-      <div className="grid gap-5 p-4 md:p-5 xl:grid-cols-[230px_minmax(0,1fr)] xl:gap-x-9">
+      <div onClick={rowClick(toggle)} className="grid cursor-pointer gap-5 p-4 md:p-5 xl:grid-cols-[230px_minmax(0,1fr)] xl:gap-x-9">
         <div className="grid content-start gap-4 md:grid-cols-[auto_1fr] md:gap-x-8 md:gap-y-3 xl:grid-cols-1 xl:gap-y-4">
           {title}
           <div className="md:text-right xl:text-left"><p className="tnum text-kpi font-medium">{burdenText(item)}</p><p className="text-caption text-muted-foreground">기록된 월 상환액</p></div>
@@ -159,7 +160,7 @@ export function Ticks({ item, schedule }: { item: CommitmentItem; schedule: Comm
     <CellTips>
       <div role="img" aria-label={label} className={cn('flex', schedule.slots.length > 48 ? 'gap-px' : many ? 'gap-0.5' : 'gap-[3px]')}>
         {schedule.slots.map((slot) => <i key={slot.number} data-state={slot.state}
-          data-tip={`${slot.number}회차${slot.period ? ` · ${formatPeriodKo(slot.period)}` : ''} · ${slotText(slot.state, unit)}`}
+          data-tip={`${slot.number}회차${slot.period ? `, ${formatPeriodKo(slot.period)}` : ''}, ${slotText(slot.state, unit)}`}
           className={cn('h-4 min-w-0 flex-1', many ? 'rounded-[2px]' : 'rounded-[3px]', CELL_CLASS[SLOT_TONE[slot.state]])} />)}
       </div>
       {missing.length ? <p className="tnum pt-1 text-caption text-warn">! {missing.length > 4 ? `${missing.length}개 회차` : `${missing.join('·')}회차`} 연결된 거래 없음</p> : null}
@@ -178,8 +179,8 @@ function FixedRow({ item }: { item: CommitmentItem }) {
     : item.last_observed_amount != null ? { value: formatNetWon(item.last_observed_amount), note: '마지막 기록' } : { value: '기록 없음', note: null }
   return (
     <li className="border-t border-ui-border first:border-t-0">
-      <div className={cn(ROW, 'grid-cols-[minmax(0,1fr)_auto] hover:bg-bg-hover', FIXED_GRID)}>
-        <Title item={item} open={open} onToggle={toggle} controls={id} sub={<>{group}<span className="xl:hidden"> · {end}{item.end_date ? '까지' : ''}</span></>} />
+      <div onClick={rowClick(toggle)} className={cn(ROW, 'cursor-pointer grid-cols-[minmax(0,1fr)_auto] hover:bg-bg-hover', FIXED_GRID)}>
+        <Title item={item} open={open} onToggle={toggle} controls={id} sub={<>{group}<span className="xl:hidden"><Gap />{end}{item.end_date ? '까지' : ''}</span></>} />
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto">
           {schedule && schedule.slots.length > 0 ? <Ticks item={item} schedule={schedule} /> : <p className="text-caption text-muted-foreground">{UNAVAILABLE_TEXT[schedule?.unavailable_reason ?? ''] ?? '회차 기록이 없어 칸으로 나누지 않습니다.'}</p>}
         </div>
@@ -207,14 +208,14 @@ function MonthStrip({ item, months, firstPeriod }: { item: CommitmentItem; month
   const recorded = new Map((item.history?.months ?? []).map((month) => [month.period, month]))
   const cells = months.map((period): { period: string; tone: CellTone; text: string } => {
     const month = recorded.get(period)
-    if (month && month.transaction_count > 0) return { period, tone: 'on', text: `${formatNetWon(month.amount)} · ${month.transaction_count}건` }
+    if (month && month.transaction_count > 0) return { period, tone: 'on', text: `${formatNetWon(month.amount)}, ${month.transaction_count}건` }
     if (period === item.observation.period && item.observation.state === 'expected_not_observed') return { period, tone: 'missing', text: '주기상 있어야 하는데 기록 없음' }
     if (firstPeriod && period < firstPeriod) return { period, tone: 'empty', text: '거래 기록 시작 전' }
     return { period, tone: 'empty', text: '기록 없음' }
   })
   return (
     <CellStrip label={`${item.name} 최근 12개월 중 ${cells.filter((cell) => cell.tone === 'on').length}개월 기록 있음`}
-      cells={cells.map((cell) => ({ key: cell.period, tone: cell.tone, text: `${formatPeriodKo(cell.period)} · ${cell.text}` }))} />
+      cells={cells.map((cell) => ({ key: cell.period, tone: cell.tone, text: `${formatPeriodKo(cell.period)}, ${cell.text}` }))} />
   )
 }
 
@@ -225,11 +226,11 @@ function OpenRow({ item, months, firstPeriod }: { item: CommitmentItem; months: 
   const note = item.monthly_burden != null || item.cycle === 'yearly' || amount == null
     ? (item.cycle ? item.cycle_label : '주기 기록 없음')
     : '마지막 기록'
-  const category = [item.category_major, item.category_minor].filter(Boolean).join(' · ') || KIND_TEXT[item.kind]
+  const category = item.category_minor || item.category_major || KIND_TEXT[item.kind]
   return (
     <li className="border-t border-ui-border first:border-t-0">
-      <div className={cn(ROW, 'grid-cols-[minmax(0,1fr)_auto] hover:bg-bg-hover', OPEN_GRID)}>
-        <Title item={item} open={open} onToggle={toggle} controls={id} sub={<>{category}<span className="xl:hidden"> · {item.adjustability_label}</span></>} />
+      <div onClick={rowClick(toggle)} className={cn(ROW, 'cursor-pointer grid-cols-[minmax(0,1fr)_auto] hover:bg-bg-hover', OPEN_GRID)}>
+        <Title item={item} open={open} onToggle={toggle} controls={id} sub={<>{category}<span className="xl:hidden"><Gap />{item.adjustability_label}</span></>} />
         <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:row-start-auto"><MonthStrip item={item} months={months} firstPeriod={firstPeriod} /></div>
         <div className="col-span-2 md:col-span-1"><ObservationBadge item={item} short /></div>
         <div className="hidden text-label text-muted-foreground xl:block">{item.adjustability_label}{inherited ? <p className="text-micro">{inherited}</p> : null}</div>

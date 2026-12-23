@@ -27,7 +27,7 @@ function SavedSettings({ view }: { view: 'limits' | 'basis' }) {
   const settings = useAnalyticsSettings()
   const patch = usePatchAnalyticsSettings()
 
-  if (settings.isLoading) return <Panel className="p-5"><ListSkeleton rows={5} /></Panel>
+  if (settings.isLoading) return <Panel className="p-5"><ListSkeleton rows={view === 'limits' ? 5 : 8} /></Panel>
   if (settings.error || !settings.data) return <Panel className="p-5"><ErrorState message="설정을 불러오지 못했습니다" onRetry={() => void settings.refetch()} /></Panel>
   if (view === 'limits') return <FinancialTargetsForm analytics={settings.data} hasWrite={hasWrite} isPending={patch.isPending} onSave={(payload) => patch.mutateAsync(payload)} />
   return (

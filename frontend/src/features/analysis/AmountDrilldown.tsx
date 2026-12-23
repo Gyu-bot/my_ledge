@@ -11,8 +11,9 @@ import type { BaselineMethod } from '../../types/metrics'
 import { useMonthlyFlowComparison, useSpendCube, useTransferTransactions } from '../../hooks/useMetrics'
 import { useTransactionList } from '../../hooks/useTransactions'
 import { categoryIcon } from '../../ds/categoryIcon'
-import { IconCircle } from '../../ds/layout'
+import { Gap, IconCircle, Meta } from '../../ds/layout'
 import { cn } from '../../lib/utils'
+import { categoryText } from '../classification/labels'
 import type { FlowRowKey, MonthStatus, MonthlyFlowMonth, SpendCubeFilters, SpendCubeRow, TransferPurpose } from '../../types/metrics'
 import type { TransactionListParams } from '../../types/transaction'
 import { TransactionRows, type TxRow } from '../transactions/TransactionRows'
@@ -124,7 +125,7 @@ function CellTransactions({
       id: tx.id,
       date: tx.date,
       title: tx.merchant,
-      sub: [tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(' · '),
+      sub: <Meta parts={[categoryText(tx.effective_category_major, tx.effective_category_minor), tx.memo]} />,
       amount: tx.amount,
     }))
   const truncated = (list.data?.total ?? 0) > TX_LIMIT
@@ -143,7 +144,7 @@ function CellTransactions({
       ) : (
         <>
           <ListTotalCheck rows={rows} amount={cell.amount} count={cell.transaction_count} truncated={truncated} />
-          <TransactionRows rows={rows} caption={`${category} · ${merchant} 거래`} />
+          <TransactionRows rows={rows} caption={`${category}, ${merchant} 거래`} />
           {truncated ? (
             <p className="text-text-muted">
               거래가 많아 최근 {TX_LIMIT}건까지만 보여 줍니다.{' '}
@@ -179,7 +180,7 @@ function CubeBreakdown({ period, filters }: { period: string; filters: SpendCube
     <div className="space-y-1.5">
       <p className="text-text-muted">
         카테고리를 유지한 채 거래처별로 나눈 금액입니다(같은 거래처라도 카테고리가 다르면 따로). 합계 {formatNetWon(cube.data.total_amount)}
-        {rows.length >= 100 ? ' · 금액이 큰 100칸까지 표시' : ''}. 칸을 누르면 거래가 열립니다.
+        {rows.length >= 100 ? ', 금액이 큰 100칸까지 표시' : ''}. 칸을 누르면 거래가 열립니다.
       </p>
       <ul aria-label="카테고리·거래처 구성" className="divide-y divide-ui-border border-y border-ui-border">
         {(showAll ? rows : rows.slice(0, INITIAL_CELLS)).map((row) => {
@@ -244,7 +245,7 @@ function FlowRowsBreakdown({
           <li key={row.row} className="flex items-center gap-3 px-1.5 py-2.5">
             <span className="min-w-0 flex-1 text-label text-text-primary">
               {FLOW_ROW_LABELS[row.row]}
-              {excluded ? <Badge variant="neutral" className="ml-1.5">빠짐</Badge> : <Badge variant="accent" className="ml-1.5">포함</Badge>}
+              {excluded ? <Badge className="ml-1.5">빠짐</Badge> : null}
             </span>
             <span className="tnum shrink-0 text-label font-semibold">{formatNetWon(row.amount)}</span>
             {measure && onNavigate ? (
@@ -273,7 +274,7 @@ function IncomeTransactions({ range, expectedCount }: { range: DateRange; expect
       id: tx.id,
       date: tx.date,
       title: tx.merchant,
-      sub: [tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(' · '),
+      sub: <Meta parts={[categoryText(tx.effective_category_major, tx.effective_category_minor), tx.memo]} />,
       amount: tx.amount,
     }))
   return (
@@ -296,7 +297,7 @@ function TransferTransactions({ range, purposes }: { range: DateRange; purposes:
       id: item.transaction_id,
       date: item.date,
       title: item.merchant,
-      sub: [item.purpose ? `목적: ${TRANSFER_PURPOSE_LABELS[item.purpose]}` : null, item.effective_category_major].filter(Boolean).join(' · '),
+      sub: <Meta parts={[item.purpose ? `목적: ${TRANSFER_PURPOSE_LABELS[item.purpose]}` : null, item.effective_category_major]} />,
       amount: item.amount,
     }))
   return (
@@ -328,7 +329,7 @@ function RangeRowTransactions({ range, flowRow }: { range: DateRange; flowRow: F
       id: tx.id,
       date: tx.date,
       title: tx.merchant,
-      sub: [tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(' · '),
+      sub: <Meta parts={[categoryText(tx.effective_category_major, tx.effective_category_minor), tx.memo]} />,
       amount: tx.amount,
     }))
   const query = new URLSearchParams({ flow_row: flowRow, start_date: range.start_date, end_date: range.end_date })
@@ -351,8 +352,8 @@ function OutflowRowsPicker({ range }: { range: DateRange }) {
   const [row, setRow] = useState<FlowRowKey | null>(null)
   return (
     <div className="space-y-2">
-      <p className="text-text-muted">총지급은 아래 줄로 이루어집니다. 줄을 누르면 이 구간의 거래가 열립니다.</p>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="총지급의 흐름표 줄">
+      <p className="text-text-muted">나간 돈은 아래 줄로 이루어집니다. 줄을 누르면 이 구간의 거래가 열립니다.</p>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="나간 돈의 흐름표 줄">
         {OUTFLOW_FLOW_ROWS.map((key) => (
           <button
             key={key}
@@ -386,7 +387,7 @@ function ComparisonLine({ period, comparisonKey }: { period: string; comparisonK
       {control}
       {measure?.baseline_amount != null ? <p className="tnum">
         {basis.baseline_method_label} {formatNetWon(measure.baseline_amount)}
-        {measure.change_amount != null ? ` · 차이 ${formatSignedWon(measure.change_amount)}` : ''}
+        {measure.change_amount != null ? `, 차이 ${formatSignedWon(measure.change_amount)}` : ''}
       </p> : <p>비교할 기준 금액이 없습니다.</p>}
       <BasisNote basis={basis} />
     </div>
@@ -481,7 +482,7 @@ function IntervalDrilldown({ target, onClose, onNavigate, nonKrwCount }: AmountD
   return (
     <DrillFrame
       label={def.label} amount={def.signed ? formatSignedWon(amount) : formatNetWon(amount)}
-      meta={<><span className="tnum">{formatDateKo(range.start_date)} ~ {formatDateKo(range.end_date)}</span><Badge variant="neutral">스냅샷 구간</Badge></>}
+      meta={<><span className="tnum">{formatDateKo(range.start_date)} ~ {formatDateKo(range.end_date)}</span></>}
       formula={def.formula} withValues={withValues} includes={def.includes} excludes={def.excludes} nonKrwCount={nonKrwCount}
       bodyTitle={source.kind === 'parts' ? '이루는 금액' : '거래'} body={body} onClose={onClose}
     />
@@ -537,7 +538,7 @@ export function AmountDrilldown({ target, onClose, onNavigate, nonKrwCount = 0 }
       label={label} amount={amountText}
       meta={<>
         {formatPeriodKo(period)}
-        {monthStatus === 'in_progress' ? <Badge variant="warn">진행월 · 부분 기록</Badge> : monthStatus === 'closed' ? <Badge variant="neutral">마감월</Badge> : null}
+        {monthStatus === 'in_progress' ? <Badge variant="warn">진행월<Gap />부분 기록</Badge> : monthStatus === 'closed' ? <Badge variant="neutral">마감월</Badge> : null}
         {txCount != null ? <span>{txCount}건</span> : null}
       </>}
       formula={formula} withValues={withValues} includes={includes} excludes={excludes} nonKrwCount={nonKrwCount}

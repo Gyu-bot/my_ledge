@@ -1,4 +1,3 @@
-import { expectInfoTooltip } from '../expectInfoTooltip'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
@@ -43,7 +42,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('heading', { level: 1, name: '정리' })).toBeInTheDocument()
   })
 
-  it('제목 옆에서 거래 기준일을 보이고 펼치면 종류별 기준일과 미정 비중을 보인다', () => {
+  it('제목 옆에서 거래 기준일을 보이고 펼치면 종류별 기준일만 보인다', () => {
     renderShell()
     const bar = screen.getByRole('region', { name: '자료 현황' })
     const trigger = within(bar).getByRole('button', { name: '8월 14일까지 기록' })
@@ -51,30 +50,12 @@ describe('AppShell', () => {
     fireEvent.click(trigger)
     const dates = screen.getByRole('dialog', { name: '어디까지 기록됐나' })
     expect(within(dates).getByText('2026-08-14')).toBeInTheDocument()
-    expect(within(dates).getByText('10.0%')).toBeInTheDocument()
     for (const label of ['자산', '대출', '투자', '보험', '프로필']) expect(within(dates).getByText(label)).toBeInTheDocument()
     expect(within(dates).getByText('2026-07-31')).toBeInTheDocument()
     expect(within(dates).getByText('2026-06-30')).toBeInTheDocument()
     expect(within(dates).getAllByText('없음')).toHaveLength(3)
-  })
-
-  it('정리할 항목은 발생한 유형만 세고 7개 개별 기준과 딥링크를 연다', () => {
-    const router = renderShell()
-    fireEvent.click(screen.getByRole('button', { name: '8월 14일까지 기록' }))
-    const popup = screen.getByRole('dialog', { name: '어디까지 기록됐나' })
-    expect(within(popup).getByText('3개 유형')).toBeInTheDocument()
-    expect(within(popup).getAllByRole('listitem')).toHaveLength(7)
-    expect(within(popup).getByRole('link', { name: '정리 열기' })).toHaveAttribute('href', '/cleanup/inbox')
-    expect(within(popup).getByText('42 건')).toBeInTheDocument()
-    expect(within(popup).getByText('300,000원')).toBeInTheDocument()
-    expect(within(popup).queryByText(/원화 순액/)).not.toBeInTheDocument()
-    expectInfoTooltip(within(popup).getByRole('button', { name: '정리할 항목 설명' }), '같은 거래가 여러 유형에 포함될 수 있습니다')
-    expect(popup).toBeInTheDocument()
-    expectInfoTooltip(within(popup).getByRole('button', { name: '조정 가능성 미정 설명' }), '합성 자료 · 원화 순액')
-    expect(within(popup).getAllByText('기준일 2026-08-14')).toHaveLength(7)
-    fireEvent.click(within(popup).getByRole('link', { name: '할부 연결 미확인' }))
-    expect(router.state.location).toMatchObject({ pathname: '/cleanup/installments', search: '?tab=links&linked=unlinked&unconfirmed_only=1' })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // 정리할 것은 정리 메뉴와 홈에서만 말한다.
+    expect(within(dates).queryByRole('list')).not.toBeInTheDocument()
   })
 
   it('정리 메뉴 안에서는 항목별 건수를 따로 보이고 합치지 않는다', () => {

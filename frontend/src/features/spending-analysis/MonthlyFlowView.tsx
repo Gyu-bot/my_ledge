@@ -1,6 +1,6 @@
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
-import { Figures, Panel, Section, SwatchLegend } from '../../ds/layout'
+import { Gap, Figures, Panel, Section, SwatchLegend } from '../../ds/layout'
 import { axisWon } from '../../ds/ticks'
 import { useMonthlyFlow } from '../../hooks/useMetrics'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -41,7 +41,7 @@ function MonthTip({ active, payload }: { active?: boolean; payload?: ReadonlyArr
   const month = point.month
   return <div className="tnum rounded-md bg-foreground px-2.5 py-1.5 text-caption text-background">
     <p className="font-semibold">{formatPeriodKo(point.period)}</p>
-    {month ? <><p>들어온 돈 {won(month.income_total)}</p><p>나간 돈 {won(month.total_outflow)}</p><p>남은 돈 {signedWon(month.residual)}</p><p>잔여율 {percent(month.residual_rate)}</p></> : <p>자료 없음</p>}
+    {month ? <><p>들어온 돈 {won(month.income_total)}</p><p>나간 돈 {won(month.total_outflow)}</p><p>남은 돈 {signedWon(month.residual)}</p><p>남은 비율 {percent(month.residual_rate)}</p></> : <p>자료 없음</p>}
   </div>
 }
 
@@ -72,7 +72,7 @@ export function MonthlyFlowView({ closedPeriod, basis }: { closedPeriod: string;
     <Figures label="최근 6개월 남은 돈" items={[
       { label: '최근 6개월에 남은 돈', value: lastSix.length ? signedWon(total) : '자료 없음', note: `${formatPeriodKo(periods[6])}부터 ${Number(closedPeriod.slice(5))}월까지` },
       { label: '한 달 평균', value: lastSix.length ? signedWon(Math.round(total / lastSix.length)) : '자료 없음', note: `기록이 있는 ${lastSix.length}개월`, help: '자료가 없는 달은 0원으로 세지 않고, 기록이 있는 달 수로만 나눕니다.' },
-      { label: `${Number(closedPeriod.slice(5))}월 잔여율`, value: latest?.residual_rate == null ? '자료 없음' : percent(latest.residual_rate), note: '들어온 돈에서 남은 비율' },
+      { label: `${Number(closedPeriod.slice(5))}월 남은 비율`, value: latest?.residual_rate == null ? '자료 없음' : percent(latest.residual_rate), note: '들어온 돈에서 남은 비율' },
     ]} />
     {recorded.length === 0 ? <Panel className="p-5 text-label text-muted-foreground">최근 12개월에 마감된 기록이 없습니다.</Panel> : <>
       <Section title="들어온 돈과 나간 돈" description={<>두 선 사이가 그 달에 남은 돈입니다.{narrowed && ' 일회성과 대출을 모두 넣은 값입니다.'}</>}
@@ -92,10 +92,10 @@ export function MonthlyFlowView({ closedPeriod, basis }: { closedPeriod: string;
               <Line dataKey="outflow" type="linear" stroke={OUT} strokeWidth={2} dot={missing.length > 0 ? { r: 2.5 } : false} isAnimationActive={false} label={endLabel('나간 돈')} />
             </ComposedChart>
           </ChartContainer>
-          {missing.length > 0 && <p className="text-caption text-muted-foreground">자료 없음 · {missing.map((point) => formatPeriodKo(point.period)).join(', ')}</p>}
+          {missing.length > 0 && <p className="text-caption text-muted-foreground">자료 없음<Gap />{missing.map((point) => formatPeriodKo(point.period)).join(', ')}</p>}
         </Panel>
       </Section>
-      <Section title="잔여율" description="들어온 돈 중 남은 비율입니다. 선 아래는 더 쓴 달입니다.">
+      <Section title="남은 비율" description="들어온 돈 중 남은 비율입니다. 선 아래는 더 쓴 달입니다.">
         <Panel className="p-4 md:p-5">
           <ChartContainer config={{}} className="h-44">
             <BarChart data={points.map((point) => ({ period: point.period, point, rate: point.month?.residual_rate ?? null }))} accessibilityLayer={false} margin={{ top: 20, right: 0, bottom: 14, left: 0 }}>
@@ -103,7 +103,7 @@ export function MonthlyFlowView({ closedPeriod, basis }: { closedPeriod: string;
               <YAxis hide domain={['auto', 'auto']} />
               <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.45} />
               <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} filterNull={false} content={<MonthTip />} />
-              <Bar dataKey="rate" radius={3} maxBarSize={30} isAnimationActive={false}>
+              <Bar dataKey="rate" maxBarSize={30} isAnimationActive={false}>
                 {points.map((point) => <Cell key={point.period} fill={(point.month?.residual_rate ?? 0) < 0 ? SHORT : SURPLUS} />)}
                 <LabelList dataKey="rate" position="top" className="fill-foreground tnum" formatter={(value) => typeof value === 'number' ? `${Math.round(value * 100)}${wide ? '%' : ''}` : ''} />
               </Bar>

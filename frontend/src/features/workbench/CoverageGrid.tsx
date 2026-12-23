@@ -30,9 +30,9 @@ export function CoverageGrid({ periods }: { periods: ReadPeriodState[] }) {
               const base = 'tnum grid h-7 min-w-0 place-items-center rounded-[4px] text-[10px] text-foreground md:h-[30px] md:text-caption'
               if (!item) return <i key={month} className={cn(base, 'cell-empty opacity-50')} />
               const name = formatPeriodKo(item.period)
-              if (item.transaction_count === 0) return <i key={month} data-tip={`${name} · 거래 0건, 빠졌는지 확인 필요`} className={cn(base, 'cell-missing')} />
+              if (item.transaction_count === 0) return <i key={month} data-tip={`${name}, 거래 0건, 빠졌는지 확인 필요`} className={cn(base, 'cell-missing')} />
               const part = isPartialMonth(item)
-              return <span key={month} data-tip={`${name} · 거래 ${item.transaction_count}건${part ? ` · ${partialMonthText(item)}` : ''}`}
+              return <span key={month} data-tip={`${name}, 거래 ${item.transaction_count}건${part ? `, ${partialMonthText(item)}` : ''}`}
                 className={cn(base, part && 'shadow-[inset_0_0_0_1.5px_var(--ds-accent-fg)]')} style={{ background: shade(item.transaction_count / max) }}>{item.transaction_count}</span>
             })}
           </div>

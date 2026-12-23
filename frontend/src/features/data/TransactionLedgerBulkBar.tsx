@@ -28,13 +28,13 @@ const PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_mov
 function previewText(count: number, preview: TransactionBulkMutationPreview | null) {
   if (!preview) return `선택한 거래 ${count}건`
   const merchants = preview.representative_merchants.join(', ') || '없음'
-  return `거래 ${preview.count}건 · ${preview.period_start ?? '—'} ~ ${preview.period_end ?? '—'} · 지출 ${formatNetWon(preview.expense_total)}\n대표 거래처: ${merchants}`
+  return `거래 ${preview.count}건, ${preview.period_start ?? '—'} ~ ${preview.period_end ?? '—'}, 지출 ${formatNetWon(preview.expense_total)}\n대표 거래처: ${merchants}`
 }
 
 function bulkCategoryText(data: TransactionBulkUpdateRequest, rows: TransactionResponse[]) {
-  const changes = [data.merchant ? `거래처: ${data.merchant}` : '', data.category_major_user ? `대분류: ${data.category_major_user}` : ''].filter(Boolean).join(' · ')
+  const changes = [data.merchant ? `거래처: ${data.merchant}` : '', data.category_major_user ? `대분류: ${data.category_major_user}` : ''].filter(Boolean).join(', ')
   const merchants = [...new Set(rows.map((row) => row.merchant).filter(Boolean))].slice(0, 3).join(', ')
-  return `선택한 거래 ${data.ids.length}건 · ${changes}${merchants ? `\n대표 거래처: ${merchants}` : ''}`
+  return `선택한 거래 ${data.ids.length}건, ${changes}${merchants ? `\n대표 거래처: ${merchants}` : ''}`
 }
 
 export function TransactionLedgerBulkBar({
@@ -162,7 +162,7 @@ export function TransactionLedgerBulkBar({
     <>
       <Card className="sticky bottom-0 z-20 flex flex-col gap-2 p-2.5 shadow-md" aria-label="거래 일괄 작업">
         <div className="flex flex-wrap items-center justify-between gap-1">
-          <span className="text-sm font-semibold tabular-nums" role="status">{ids.length}건 선택됨{busy ? ' · 처리 중…' : ''}</span>
+          <span className="text-sm font-semibold tabular-nums" role="status">{ids.length}건 선택됨{busy ? ', 처리 중…' : ''}</span>
           <Button size="sm" variant="ghost" disabled={busy || oneOffOpen} onClick={onClear}>선택 해제</Button>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

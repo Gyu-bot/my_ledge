@@ -21,7 +21,7 @@ export function LoanTermsSection() {
             const name = loan.product_name
             return (
               <li key={loan.id ?? index} className="flex items-center gap-4 border-t border-ui-border px-4 py-3 first:border-t-0 hover:bg-bg-hover md:px-[18px]">
-                <ItemTitle className="flex-1" icon={loanIcon(name, loan.loan_kind)} title={name} sub={`${loan.lender} · ${loanRepaymentLabel(loan)}`} />
+                <ItemTitle className="flex-1" icon={loanIcon(name, loan.loan_kind)} title={name} sub={`${loan.lender}, ${loanRepaymentLabel(loan)}`} />
                 <div className="text-right">
                   <p className="tnum text-label font-semibold">{loan.monthly_payment != null ? formatWon(Number(loan.monthly_payment)) : loan.loan_kind === 'overdraft' ? '상환 회차 없음' : '기록 없음'}</p>
                   {loan.monthly_payment != null ? <p className="text-caption text-muted-foreground">{monthlyPaymentSourceLabel(loan)}</p> : null}

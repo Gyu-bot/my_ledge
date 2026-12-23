@@ -54,7 +54,7 @@ export function CalendarHeat({ month, items, onSelectDay, selectedDate }: Calend
               type="button"
               disabled={!onSelectDay}
               onClick={() => onSelectDay?.(date)}
-              title={amount != null ? `${date} · ${amount < 0 ? '-' : '+'}${formatWon(amount)}` : date}
+              title={amount != null ? `${date}, ${amount < 0 ? '-' : '+'}${formatWon(amount)}` : date}
               className={cn(
                 'flex aspect-square flex-col items-center justify-center rounded-sm border text-micro transition-colors duration-fast',
                 selected ? 'border-accent' : 'border-border-subtle',

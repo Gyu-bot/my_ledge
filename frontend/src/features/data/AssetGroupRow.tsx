@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/button'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Field, Select } from '../../ds/Field'
 import { formatNetWon } from '../../ds/format'
-import { ItemTitle } from '../../ds/layout'
+import { Gap, ItemTitle } from '../../ds/layout'
 import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse, LiquidityTier, TossAssetGroup } from '../../types/asset'
 import { writeErrorMessage } from '../analysis/text'
 import { cashDecisionText } from '../assets/cashDecisionText'
@@ -59,8 +59,8 @@ export function AssetGroupRow({ group, members, disabled, expanded, onToggle, on
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3 md:px-[18px]">
         <ItemTitle icon={ChartNoAxesCombined} className="flex-1 basis-56"
           title={<span className="inline-flex items-center gap-1">토스증권<InfoTooltip label="토스증권 묶음" content="같은 기준일의 뱅크샐러드 자산과 토스증권 투자 내역에서 상품명과 평가액이 하나씩 일치하는 종목입니다." /></span>}
-          sub={<><span className="tnum">{members.length}종목 · {formatNetWon(Number(group.amount))}</span>{missing > 0 ? <span className="text-warn"> · ! 쓸 수 있는 때 미정 {missing}종목</span> : null}</>} />
-        <p className="text-caption text-muted-foreground">쓸 수 있는 때 {same((asset) => tierLabel(displayTier(asset.liquidity_tier)))} · 비상금 계산 {same(cashDecisionText)}</p>
+          sub={<><span className="tnum">{members.length}종목<Gap />{formatNetWon(Number(group.amount))}</span>{missing > 0 ? <span className="text-warn"><Gap />! 쓸 수 있는 때 미정 {missing}종목</span> : null}</>} />
+        <p className="text-caption text-muted-foreground">쓸 수 있는 때 {same((asset) => tierLabel(displayTier(asset.liquidity_tier)))}<Gap />비상금 계산 {same(cashDecisionText)}</p>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" aria-expanded={expanded} onClick={onToggle}>{expanded ? '종목 접기' : '종목 펼치기'}</Button>
           {draft ? null : <Button variant="outline" size="sm" disabled={disabled} onClick={() => setDraft({})}>한꺼번에 정하기</Button>}
@@ -87,8 +87,8 @@ export function AssetGroupRow({ group, members, disabled, expanded, onToggle, on
               <AlertDialogTitle className="font-semibold">토스증권 {members.length}종목 한꺼번에 바꾸기</AlertDialogTitle>
               <AlertDialogDescription className="text-sm text-muted-foreground">
                 {group.snapshot_date} 기준으로 묶인 모든 종목에 적용합니다.<br />
-                쓸 수 있는 때 · {draft.tier === undefined ? '그대로 두기' : tierLabel(draft.tier || null)}<br />
-                비상금 계산 · {CASH_CHOICES.find((choice) => choice.value === draft.cash)?.label ?? '그대로 두기'}
+                쓸 수 있는 때<Gap />{draft.tier === undefined ? '그대로 두기' : tierLabel(draft.tier || null)}<br />
+                비상금 계산<Gap />{CASH_CHOICES.find((choice) => choice.value === draft.cash)?.label ?? '그대로 두기'}
               </AlertDialogDescription>
               <div className="flex justify-end gap-2">
                 <AlertDialogCancel asChild><Button variant="outline">취소</Button></AlertDialogCancel>

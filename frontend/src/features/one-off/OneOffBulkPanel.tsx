@@ -8,6 +8,7 @@ import { useOneOffEventActions, useOneOffEvents } from '../../hooks/useOneOffEve
 import type { TransactionResponse } from '../../types/transaction'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { memberRejections, oneOffEventLink, REJECTION_REASON } from './oneOffLabels'
+import { Gap } from '../../ds/layout'
 
 interface Props {
   transactionIds: number[]
@@ -67,7 +68,7 @@ export function OneOffBulkPanel({ transactionIds, rows, onClose, onSaved }: Prop
                 <p>선택한 거래를 추가하지 못했습니다.</p>
                 <ul className="space-y-1">
                   {rejections.map(({ transaction_id, reason }) => (
-                    <li key={transaction_id}>{merchants.get(transaction_id) ?? `거래 #${transaction_id}`} · {REJECTION_REASON[reason]}</li>
+                    <li key={transaction_id}>{merchants.get(transaction_id) ?? `거래 #${transaction_id}`}<Gap />{REJECTION_REASON[reason]}</li>
                   ))}
                 </ul>
               </>

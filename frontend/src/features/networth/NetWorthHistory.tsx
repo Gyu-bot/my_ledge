@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Area, Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceArea, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { EM_DASH, formatNetWon, formatWonCompact } from '../../ds/format'
@@ -12,6 +11,7 @@ import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage } from '../analysis/text'
 import { DataTable } from '../spending-analysis/AnalysisPrimitives'
 import type { SnapshotSlot } from './netWorthSeries'
+import { useViewParam } from '../../hooks/useViewParam'
 import type { SnapshotPair } from './pairs'
 
 const NET = 'var(--ds-chart-1)'
@@ -55,7 +55,7 @@ export function NetWorthHistory({ slots, loading, error, onRetry, selected, onPi
   selected: SnapshotPair | null
   onPick: (pair: SnapshotPair) => void
 }) {
-  const [view, setView] = useState<'net' | 'both'>('net')
+  const [view, setView] = useViewParam('chart', ['net', 'both'] as const, 'net')
   const wide = useMediaQuery('(min-width: 560px)', true)
   const recorded = slots.filter((slot) => slot.date != null)
   const nets = recorded.flatMap((slot) => slot.net ?? [])
@@ -90,7 +90,7 @@ export function NetWorthHistory({ slots, loading, error, onRetry, selected, onPi
               <ChartContainer config={{}} className="h-72">
                 <ComposedChart data={slots} accessibilityLayer={false} margin={{ top: 22, right: 4, bottom: 0, left: 0 }} className="cursor-pointer" onClick={(state) => pick(state?.activeLabel)}>
                   <CartesianGrid stroke="var(--ds-chart-grid)" vertical={false} />
-                  {lit && <ReferenceArea x1={lit.start_date} x2={lit.end_date} fill={NET} fillOpacity={0.1} radius={4} />}
+                  {lit && <ReferenceArea x1={lit.start_date} x2={lit.end_date} fill={NET} fillOpacity={0.1} />}
                   {axis}
                   <YAxis width={wide ? 84 : 0} hide={!wide} ticks={range} domain={[range[0], range[range.length - 1]]} axisLine={false} tickLine={false} tickFormatter={compact} />
                   {noSnapshot}
@@ -118,8 +118,8 @@ export function NetWorthHistory({ slots, loading, error, onRetry, selected, onPi
                   {noSnapshot}
                   <ReferenceLine y={0} stroke={AXIS} strokeOpacity={0.5} />
                   <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} filterNull={false} content={<SlotTip />} />
-                  <Bar dataKey="assets" stackId="totals" fill={NET} radius={3} maxBarSize={34} isAnimationActive={false} />
-                  <Bar dataKey="debts" stackId="totals" fill={DEBT} radius={3} maxBarSize={34} isAnimationActive={false} />
+                  <Bar dataKey="assets" stackId="totals" fill={NET} maxBarSize={34} isAnimationActive={false} />
+                  <Bar dataKey="debts" stackId="totals" fill={DEBT} maxBarSize={34} isAnimationActive={false} />
                 </ComposedChart>
               </ChartContainer>
             </>}

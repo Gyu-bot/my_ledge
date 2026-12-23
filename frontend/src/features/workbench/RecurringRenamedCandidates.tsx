@@ -4,7 +4,7 @@ import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { formatSignedWon } from '../../ds/format'
-import { Section } from '../../ds/layout'
+import { Gap, Section } from '../../ds/layout'
 import { ErrorState } from '../../ds/States'
 import { useEditCommitmentMembers, useRecurringRenamedCandidates, useReviewRecurringRenamedCandidate } from '../../hooks/useNature'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
@@ -69,7 +69,7 @@ export function RecurringRenamedCandidates() {
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-label font-semibold">{item.merchant}</span>
                     <ArrowRight aria-hidden="true" className="size-3.5" />
-                    <span className="text-text-secondary">대상 묶음 · {item.commitment_name}</span>
+                    <span className="text-text-secondary">대상 묶음<Gap />{item.commitment_name}</span>
                     <Badge>{item.payment_method}</Badge>
                     {dismissed && <Badge>기각됨</Badge>}
                   </div>

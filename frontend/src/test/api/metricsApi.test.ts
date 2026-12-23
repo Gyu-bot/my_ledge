@@ -41,7 +41,7 @@ describe('metricsApi — T058 화면이 읽는 지표 계약', () => {
     }
   })
 
-  it('전망과 두 비교의 선택 인자를 서버로 보내고 정확도 경로는 유지한다', async () => {
+  it('추정과 두 비교의 선택 인자를 서버로 보내고 정확도 경로는 유지한다', async () => {
     const fetchMock = stubFetch()
     await metricsApi.monthProjection({ reference_date: '2026-07-15' })
     await metricsApi.comparisonMonthlyFlow('2026-07', 'previous_month')

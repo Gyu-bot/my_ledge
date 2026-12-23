@@ -75,7 +75,7 @@ describe('RecurringRenamedCandidates', () => {
   it('shows evidence and adds all transactions via the existing atomic member writer', async () => {
     const { writes, invalidation } = setup()
     expect(await screen.findByText('검토 대기 1건')).toBeVisible()
-    expect(screen.getByText('대상 묶음 · 합성 정기 묶음')).toBeVisible()
+    expect(screen.getByText(/^대상 묶음.*합성 정기 묶음$/)).toBeVisible()
     expect(screen.getByText('합성 결제수단')).toBeVisible()
     expect(screen.getByText(candidate.evidence.summary)).toBeVisible()
     fireEvent.click(screen.getByText('후보 거래 2건 자세히'))

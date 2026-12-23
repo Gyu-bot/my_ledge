@@ -27,14 +27,13 @@ export function isNavActive(item: NavItem, pathname: string): boolean {
 export interface SectionDefinition {
   path: string
   title: string
-  lead: string
   views: ReadonlyArray<{ slug: string; label: string }>
 }
 
 /** 하위 화면이 있는 세 메뉴. 첫 화면이 그 메뉴의 기본 화면이다. */
 export const SECTIONS = {
   cleanup: {
-    path: '/cleanup', title: '정리', lead: '가져온 거래에 사람이 정해야 하는 것만 모았습니다.',
+    path: '/cleanup', title: '정리',
     views: [
       { slug: 'inbox', label: '지출 분류' }, { slug: 'defaults', label: '카테고리 기본값' },
       { slug: 'recurring', label: '정기 지급 묶음' }, { slug: 'transfers', label: '이체 목적' },
@@ -43,11 +42,11 @@ export const SECTIONS = {
     ],
   },
   records: {
-    path: '/records', title: '자료', lead: '무엇이 언제까지 기록됐는지 보고, 새 자료를 가져옵니다.',
+    path: '/records', title: '자료',
     views: [{ slug: 'status', label: '자료 현황' }, { slug: 'import', label: '가져오기' }, { slug: 'reference', label: '데이터 사전' }],
   },
   settings: {
-    path: '/settings', title: '설정', lead: '비교 기준과 규칙을 정합니다.',
+    path: '/settings', title: '설정',
     views: [
       { slug: 'limits', label: '한도와 목표' }, { slug: 'income', label: '들어올 돈' }, { slug: 'rules', label: '규칙' },
       { slug: 'basis', label: '분석 기준' }, { slug: 'investments', label: '투자 출처' },

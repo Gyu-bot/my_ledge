@@ -47,7 +47,7 @@ export function SpendingAnalysisPage() {
   }
 
   return <>
-    <PageHeader title="지출 분석" lead="어디에 썼고, 무엇이 달라졌는지 봅니다."
+    <PageHeader title="지출 분석"
       controls={basis && <MonthStepper label="분석할 달" periods={periods} inProgress={inProgress} value={basis.period} onChange={(next) => set('period', next)} />} />
     {status.isLoading || status.error ? <QueryMessage loading={status.isLoading} error={status.error} retry={() => void status.refetch()} /> : !basis ? (
       <Panel className="grid justify-items-start gap-3 p-5"><p className="text-label text-muted-foreground">아직 가져온 거래가 없습니다. BankSalad 내보내기 파일을 올리면 지출 분석이 채워집니다.</p><Button asChild><Link to="/records/import">가져오기로 가기</Link></Button></Panel>

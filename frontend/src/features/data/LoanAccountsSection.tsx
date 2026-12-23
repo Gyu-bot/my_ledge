@@ -3,7 +3,7 @@ import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Field, Select, TextInput, Toggle } from '../../ds/Field'
 import { formatNetWon, formatWon } from '../../ds/format'
-import { CellStrip, IconCircle, Panel, Section, type StripCell } from '../../ds/layout'
+import { Gap, CellStrip, IconCircle, Panel, Section, type StripCell } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
@@ -88,12 +88,12 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
 
   const cells = months.map((period): StripCell => {
     const month = record?.get(period)
-    return { key: period, tone: month ? 'on' : 'empty', text: `${formatPeriodKo(period)} · ${month ? `${formatNetWon(month.amount)} · ${month.count}건` : '연결된 상환 거래 없음'}` }
+    return { key: period, tone: month ? 'on' : 'empty', text: `${formatPeriodKo(period)}, ${month ? `${formatNetWon(month.amount)}, ${month.count}건` : '연결된 상환 거래 없음'}` }
   })
   const facts: Array<[string, string]> = [
     ['기관·상품', `${account.lender} ${account.product_name}`],
     ['마지막 자료', account.latest_snapshot_date ? formatDateKo(account.latest_snapshot_date) : '없음'],
-    [account.included_in_active_summary ? '잔액' : '마지막 관측 잔액', account.latest_balance ? formatWon(Number(account.latest_balance)) : '없음'],
+    [account.included_in_active_summary ? '잔액' : '마지막 기록 잔액', account.latest_balance ? formatWon(Number(account.latest_balance)) : '없음'],
     ['금리', account.latest_interest_rate ? `${account.latest_interest_rate}%` : '없음'],
     ['만기', account.loan_maturity_date ? formatDateKo(account.loan_maturity_date) : '없음'],
   ]
@@ -109,7 +109,7 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
               <span>{ruleCount ? `연결 규칙 ${ruleCount}개` : '연결 규칙 없음'}</span>
               {account.is_hidden ? <Badge variant="neutral">숨김</Badge> : null}
               {!account.included_in_active_summary ? <Badge variant="neutral">현재 합계 제외</Badge> : null}
-              {account.is_stale ? <Badge variant="warn">오래된 관측</Badge> : null}
+              {account.is_stale ? <Badge variant="warn">오래된 기록</Badge> : null}
               {account.is_matured ? <Badge variant="neutral">만기 경과</Badge> : null}
             </div>
           </div>
@@ -131,18 +131,18 @@ function AccountRow({ account, loan, ruleCount, months, record }: {
           </dl>
           <div className="grid gap-3 sm:grid-cols-2 [&_input]:min-w-0 [&_select]:min-w-0">
             <Field label="대출 계좌명"><TextInput disabled={locked} placeholder={account.display_name} value={draft.display_name_user} onChange={(event) => edit({ display_name_user: event.target.value })} /></Field>
-            <Field label="대출 성격"><Select disabled={locked} value={draft.loan_kind} onChange={(event) => edit({ loan_kind: event.target.value as LoanKind })}>{(Object.entries(LOAN_KIND_LABEL) as [LoanKind, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
+            <Field label="대출 구분"><Select disabled={locked} value={draft.loan_kind} onChange={(event) => edit({ loan_kind: event.target.value as LoanKind })}>{(Object.entries(LOAN_KIND_LABEL) as [LoanKind, string][]).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
             <Field label="월상환액 산정"><Select disabled={locked || loan?.id == null} value={draft.monthly_payment_mode} onChange={(event) => edit({ monthly_payment_mode: event.target.value as 'automatic' | 'manual', ...(event.target.value === 'manual' ? { monthly_payment: draft.monthly_payment } : {}) })}><option value="automatic">자동 추정</option><option value="manual">수동 입력</option></Select></Field>
             <Field label="수동 월상환액" hint={invalidPayment ? '수동 월상환액을 0원 이상 입력하세요' : undefined}><TextInput aria-invalid={invalidPayment || undefined} type="number" min={0} disabled={locked || loan?.id == null || draft.monthly_payment_mode === 'automatic'} value={draft.monthly_payment} onChange={(event) => edit({ monthly_payment: event.target.value, monthly_payment_mode: 'manual' })} /></Field>
-            <Field label="상환 방식"><Select disabled={locked || loan?.id == null} value={draft.repayment_method} onChange={(event) => edit({ repayment_method: event.target.value as LoanRepaymentMethod | 'automatic' })}><option value="automatic">자동 · 대출 성격 기준</option>{(Object.entries(REPAYMENT_METHOD_LABEL) as [LoanRepaymentMethod, string][]).map(([value, label]) => <option key={value} value={value}>수동 · {label}</option>)}</Select></Field>
+            <Field label="상환 방식"><Select disabled={locked || loan?.id == null} value={draft.repayment_method} onChange={(event) => edit({ repayment_method: event.target.value as LoanRepaymentMethod | 'automatic' })}><option value="automatic">자동<Gap />대출 구분 기준</option>{(Object.entries(REPAYMENT_METHOD_LABEL) as [LoanRepaymentMethod, string][]).map(([value, label]) => <option key={value} value={value}>수동<Gap />{label}</option>)}</Select></Field>
           </div>
           {loan ? (
             <div className="grid gap-0.5 text-caption text-muted-foreground">
-              <p className="font-medium text-foreground">월 상환액 근거 · {monthlyPaymentSourceLabel(loan)}</p>
+              <p className="font-medium text-foreground">월 상환액 근거<Gap />{monthlyPaymentSourceLabel(loan)}</p>
               {missing ? <p className="text-warn">{missing}</p> : null}
               {monthlyPaymentEvidence(loan).map((line) => <p key={line} className="tnum">{line}</p>)}
             </div>
-          ) : <p className="text-caption text-muted-foreground">현재 상환 정보가 없어 이름과 성격만 고칠 수 있습니다.</p>}
+          ) : <p className="text-caption text-muted-foreground">현재 상환 정보가 없어 이름과 구분만 고칠 수 있습니다.</p>}
           <div className="flex flex-wrap justify-between gap-2">
             <Button variant="outline" disabled={locked} onClick={() => void setHidden(!account.is_hidden)}>{account.is_hidden ? '다시 표시' : '숨김'}</Button>
             <Button disabled={locked || invalidPayment || Object.keys(changes).length === 0} onClick={() => void save()}>저장</Button>

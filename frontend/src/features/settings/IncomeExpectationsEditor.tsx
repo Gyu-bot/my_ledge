@@ -77,7 +77,7 @@ function IncomeRow({ name, sub, badge, amount, periods, source, action, children
         <ItemTitle icon={Wallet} title={<span className="inline-flex flex-wrap items-center gap-1.5">{name}{badge}</span>} sub={sub} />
         <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
           {source && periods.length > 0
-            ? <CellStrip label={`${name}: 본 ${periods.length}개월 중 ${seen.length}개월에 들어온 기록`} cells={periods.map((period) => ({ key: period, tone: seen.includes(period) ? 'on' : 'empty', text: `${formatPeriodKo(period)} · ${seen.includes(period) ? '들어온 기록 있음' : '들어온 기록 없음'}` }))} />
+            ? <CellStrip label={`${name}: 본 ${periods.length}개월 중 ${seen.length}개월에 들어온 기록`} cells={periods.map((period) => ({ key: period, tone: seen.includes(period) ? 'on' : 'empty', text: `${formatPeriodKo(period)}, ${seen.includes(period) ? '들어온 기록 있음' : '들어온 기록 없음'}` }))} />
             : <p className="text-caption text-muted-foreground">기록에서 찾은 달 없음</p>}
         </div>
         <p className="tnum col-span-2 text-right text-label font-semibold md:col-span-1">{amount}</p>
@@ -177,7 +177,7 @@ export function IncomeExpectationsEditor() {
                 const expanded = open === item.source_key
                 return (
                   <IncomeRow key={item.source_key} name={name} periods={periods} source={source}
-                    badge={item.stopped ? <Badge>중단함</Badge> : <Badge variant="accent">직접 정함</Badge>}
+                    badge={item.stopped ? <Badge>중단함</Badge> : <Badge>직접 정함</Badge>}
                     sub={item.expected_day.trim() ? `매월 ${item.expected_day}일 무렵` : '날짜를 정하지 않음'}
                     amount={item.expected_amount.trim() && Number.isFinite(Number(item.expected_amount)) ? formatWon(Number(item.expected_amount)) : '금액 미정'}
                     action={<Button size="sm" variant="outline" aria-label={`${name} 고치기`} aria-expanded={expanded} disabled={disabled} onClick={() => setOpen(expanded ? null : item.source_key)}>{expanded ? '접기' : '고치기'}</Button>}>

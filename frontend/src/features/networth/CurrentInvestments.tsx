@@ -1,6 +1,6 @@
 import { TrendingUp } from 'lucide-react'
 import { formatNetWon, formatPct } from '../../ds/format'
-import { ItemTitle, Panel } from '../../ds/layout'
+import { Gap, ItemTitle, Panel } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { useSelectedInvestments } from '../../hooks/useSourcePolicy'
@@ -34,7 +34,7 @@ export function CurrentInvestments() {
                 return (
                   <li key={`${item.instrument_key}:${index}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-ui-border px-4 py-3 first:border-t-0 md:px-[18px]">
                     {won == null
-                      ? <ItemTitle icon={TrendingUp} title={<>{item.product_name} · {item.market_value == null ? '평가액 없음' : `${item.market_value} ${item.currency}`}</>} />
+                      ? <ItemTitle icon={TrendingUp} title={<>{item.product_name}<Gap />{item.market_value == null ? '평가액 없음' : `${item.market_value} ${item.currency}`}</>} />
                       : <ItemTitle icon={TrendingUp} title={item.product_name} sub={total > 0 ? `투자 평가액의 ${formatPct(won / total * 100)}` : undefined} />}
                     {won != null ? <div className="tnum text-right">
                       <p className="text-label font-semibold">{formatNetWon(won)}</p>

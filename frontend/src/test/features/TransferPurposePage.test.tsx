@@ -107,16 +107,18 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     expect(screen.getByRole('heading', { level: 1, name: '이체 목적' })).toBeInTheDocument()
     const items = rows()
     expect(items.map((item) => within(item).getByRole('heading').textContent)).toEqual(['가상증권', '내 다른 통장', '가상저축은행', '가상증권'])
-    expect(within(items[0]).getByText('! 목적 미정')).toBeInTheDocument()
+    // 정하지 않은 줄은 아무 목적도 눌려 있지 않다.
+    expect(within(items[0]).queryByRole('button', { pressed: true })).not.toBeInTheDocument()
+    expect(within(items[2]).getByRole('button', { pressed: true })).toHaveTextContent('저축')
     expect(items[2]).toHaveTextContent('거래처 규칙')
-    expect(items[3]).toHaveTextContent('이 거래에서 정함')
-    expect(screen.getByText(/전체 기간의 이체 4건 중 목적 미정 2건, 1,300,000원 \(오간 금액의 50.0%\)/)).toBeInTheDocument()
+    expect(within(items[3]).getByRole('button', { name: /이체에서 정한 값 지우기/ })).toBeInTheDocument()
+    expect(screen.getByText('목적을 정하지 않은 이체 1,300,000원, 오간 금액의 50.0%')).toBeInTheDocument()
   })
 
   it('최근 12개월에 보낸 이체를 목적별로 나누고, 받은 이체는 세지 않는다', () => {
     renderPage()
     expect(state.listParams).toContainEqual({ start_date: '2025-08-01', end_date: '2026-07-31', purpose: undefined, limit: 2000 })
-    fireEvent.click(screen.getByText('달별 보낸 이체 · 표로 보기'))
+    fireEvent.click(screen.getByText(/^달별 보낸 이체/, { selector: 'summary' }))
     const june = within(screen.getByRole('row', { name: /2026년 6월/ })).getAllByRole('cell').map((cell) => cell.textContent)
     expect(june).toEqual(['2026년 6월', '0원', '800,000원', '0원', '1,300,000원', '2,100,000원'])
   })
@@ -184,7 +186,8 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     renderPage('/cleanup/transfers?start=2026-06-01&end=2026-06-30&undecided=1&from=2026-05-31~2026-06-30')
     expect(lastListParams()).toEqual({ start_date: '2026-06-01', end_date: '2026-06-30', purpose: 'undecided', limit: 2000 })
     expect(screen.getByRole('link', { name: /2026-05-31 → 2026-06-30 대조로 돌아가기/ })).toHaveAttribute('href', '/net-worth?start=2026-05-31&end=2026-06-30')
-    expect(screen.getByText(/2026년 6월 1일 ~ 2026년 6월 30일의 이체/)).toBeInTheDocument()
+    expect(screen.getByLabelText('기간 시작일')).toHaveValue('2026-06-01')
+    expect(screen.getByLabelText('기간 끝 날')).toHaveValue('2026-06-30')
   })
 
   it('사람이 고른 목적을 같은 거래처 이체 모두에 규칙으로 (확인 뒤 한 번에)', async () => {
@@ -235,7 +238,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
   it('규칙 고치기', async () => {
     renderPage()
     const list = screen.getByRole('list', { name: '이체 목적 규칙 목록' })
-    expect(within(list).getByText(/이 규칙으로 정해진 이체 3건/)).toBeInTheDocument()
+    expect(within(list).getByText(/이체 3건에 적용됨/)).toBeInTheDocument()
     fireEvent.click(within(list).getByRole('button', { name: /규칙 고치기/ }))
     fireEvent.change(within(list).getByLabelText('목적'), { target: { value: 'investment' } })
     fireEvent.click(within(list).getByRole('button', { name: '고친 내용 저장' }))
@@ -252,7 +255,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     const confirm = within(dialog).getByRole('button', { name: '지우기' })
     expect(confirm).toBeDisabled()
     expect(state.deleteRule).not.toHaveBeenCalled()
-    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구'), { target: { value: '지우기' } })
+    fireEvent.change(within(dialog).getByLabelText(/그대로 적어 주세요/), { target: { value: '지우기' } })
     fireEvent.click(confirm)
     await waitFor(() => expect(state.deleteRule).toHaveBeenCalledWith(7))
   })

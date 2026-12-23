@@ -38,7 +38,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'shrink-0 whitespace-nowrap rounded-sm px-2.5 py-1 text-label transition-colors duration-fast',
-              active ? 'bg-bg-surface font-semibold text-text-primary' : 'text-text-muted hover:text-text-secondary',
+              active ? 'bg-bg-surface text-text-primary' : 'text-text-muted hover:text-text-secondary',
             )}
           >
             {option.label}

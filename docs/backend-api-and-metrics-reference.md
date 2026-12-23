@@ -2418,7 +2418,7 @@ Contributions apply the same predicates in their target and baseline monthly sum
 | `loan_repayment_metadata_missing` | Visible, non-matured accounts present in the latest loan snapshot that lack a monthly payment or resolved repayment method. Recorded zero counts as a value. Amount sums known balances, not monthly payments. | Latest loan snapshot |
 | `asset_liquidity_metadata_missing` | Latest asset-side snapshot rows with missing or unsupported liquidity tiers. An automatic cash flag alone never adds a row. Amount sums their recorded asset values. | Latest asset-side snapshot |
 
-The endpoint uses fixed SQL aggregates, not the installment, loan or renamed recurring candidate detectors. Counts may overlap and have different units; no combined count or score is returned.
+`label` is the Korean screen wording (reworded in T088) and may change; identify an item by `key`. The endpoint uses fixed SQL aggregates, not the installment, loan or renamed recurring candidate detectors. Counts may overlap and have different units; no combined count or score is returned.
 
 ## T086/T087 read additions
 

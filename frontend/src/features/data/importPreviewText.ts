@@ -3,7 +3,7 @@ import { EM_DASH, formatSignedWon } from '../../ds/format'
 import type { UploadPreviewChange, UploadPreviewChangeCounts, UploadPreviewChangeType, UploadPreviewFieldDelta, UploadPreviewFieldValue } from '../../types/upload'
 
 export const CHANGE_TEXT: Record<UploadPreviewChangeType, { label: string; variant: BadgeVariant; detail: string }> = {
-  new: { label: '새 거래', variant: 'accent', detail: '' },
+  new: { label: '새 거래', variant: 'neutral', detail: '' },
   unchanged: { label: '그대로', variant: 'neutral', detail: '이미 있는 거래와 같음' },
   source_fields_changed: { label: '바뀜', variant: 'neutral', detail: '' },
   time_shifted: { label: '시각 바뀜', variant: 'neutral', detail: '' },

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Checkbox } from '../../components/ui/checkbox'
 import { BulkBar } from '../../ds/BulkBar'
 import { formatSignedWon } from '../../ds/format'
-import { Panel, Section } from '../../ds/layout'
+import { Gap, Panel, Section } from '../../ds/layout'
 import { Pagination } from '../../ds/Pagination'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -45,7 +45,7 @@ export function InstallmentCompletedTab() {
                     onCheckedChange={(checked) => setSelected(checked ? [...selected, item.transaction_id] : selected.filter((id) => id !== item.transaction_id))} />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-semibold">{item.merchant}</span>
-                    <span className="tnum block text-caption text-muted-foreground">{formatDateKo(item.date)} · {item.payment_method ?? '결제수단 기록 없음'}</span>
+                    <span className="tnum block text-caption text-muted-foreground">{formatDateKo(item.date)}<Gap />{item.payment_method ?? '결제수단 기록 없음'}</span>
                   </span>
                   <span className="tnum whitespace-nowrap font-semibold">{formatSignedWon(item.amount)}</span>
                 </label>

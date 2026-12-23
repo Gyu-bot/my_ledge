@@ -248,7 +248,7 @@ export function reviewItemsFixture(): ReadReviewItemsResponse {
 
 export function accuracyFixture(): ProjectionAccuracy {
   return {
-    definition: '지난 마감월마다 같은 전망을 다시 돌려 실제 잔여(residual)와 비교',
+    definition: '지난 마감월마다 같은 추정을 다시 돌려 실제 남은 돈(residual)와 비교',
     reference_period: '2026-08',
     evaluated_periods: ['2026-05', '2026-06', '2026-07'],
     as_of_days: [5, 10, 15, 20, 25],

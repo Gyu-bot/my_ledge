@@ -17,8 +17,8 @@ export function leftOutName(item: ProjectionLeftOutComponent): string {
 export function leftOutSizeText(item: ProjectionLeftOutComponent): string | null {
   if (!item.net_effect) return null
   const direction = item.net_effect === 'raises_net' ? '월말 값 올라감' : item.net_effect === 'lowers_net' ? '월말 값 내려감' : '변화 없음'
-  if (item.approx_amount == null) return `반영 시 ${direction} · 크기를 가늠할 근거 없음`
-  if (item.net_effect === 'no_change') return '반영해도 남은 금액 0원 · 변화 없음'
+  if (item.approx_amount == null) return `반영 시 ${direction}, 크기를 가늠할 근거 없음`
+  if (item.net_effect === 'no_change') return '반영해도 남은 금액 0원, 변화 없음'
   const sign = item.net_effect === 'raises_net' ? '+' : '−'
-  return `반영 시 약 ${sign}${formatWon(item.approx_amount)} · ${direction}`
+  return `반영 시 약 ${sign}${formatWon(item.approx_amount)}, ${direction}`
 }

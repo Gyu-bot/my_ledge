@@ -19,6 +19,7 @@ import { cn } from '../../lib/utils'
 import { QueryMessage } from './AnalysisPrimitives'
 import { DeltaText } from './CategoryRows'
 import { baselineName, categoryLabel, cubeParams, signedWon, won, type AnalysisBasis } from './analysisModel'
+import { Gap } from '../../ds/layout'
 
 const normalizedText = (value: string) => value.trim().replace(/\s+/g, ' ')
 
@@ -69,7 +70,7 @@ export function CategoryDetail({ basis, baseline, dates, category, color }: {
             <span className="flex items-baseline justify-between gap-3 text-label"><span className="min-w-0 break-words">{name || '거래처 없음'}</span><span className="tnum shrink-0 font-semibold">{won(row.amount)}</span></span>
             <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted"><i className="block h-full rounded-full" style={{ width: `${Math.max(row.amount, 0) / max * 100}%`, background: color }} /></span>
             <span className="tnum flex flex-wrap justify-between gap-x-3 text-caption text-muted-foreground">
-              <span>{base} {item?.baseline_amount == null ? '—' : won(item.baseline_amount)}{row.refund_total !== 0 && ` · 결제 ${won(row.charge_total)} · 환불 ${won(row.refund_total)}`}</span>
+              <span>{base} {item?.baseline_amount == null ? '—' : won(item.baseline_amount)}{row.refund_total !== 0 && `, 결제 ${won(row.charge_total)}, 환불 ${won(row.refund_total)}`}</span>
               <DeltaText amount={item?.change_amount} />
             </span>
           </button>
@@ -135,7 +136,7 @@ function TransactionReviewForms({ transaction }: { transaction: TransactionRespo
       <Button size="sm" variant="outline" asChild><Link to={`/cleanup/installments?${installmentQuery}`}>할부 연결</Link></Button>
       <Button size="sm" variant="outline" aria-expanded={mode === 'recurring'} disabled={!hasWrite || !tx.effective_category_major || !tx.merchant} onClick={() => setMode(mode === 'recurring' ? null : 'recurring')}>정기 등록</Button>
     </div>
-    {!hasWrite && <p className="text-caption text-muted-foreground">읽기 전용 · API 키가 필요합니다.</p>}
+    {!hasWrite && <p className="text-caption text-muted-foreground">읽기 전용<Gap />API 키가 필요합니다.</p>}
     {hasWrite && !tx.effective_category_major && <p className="text-caption text-muted-foreground">정기 지급을 등록하려면 먼저 거래의 대분류를 지정하세요.</p>}
     {mode === 'one-off' && <OneOffForm id={tx.id} onDone={() => setMode(null)} />}
     {mode === 'recurring' && <RecurringForm tx={tx} onDone={() => setMode(null)} />}
@@ -192,7 +193,7 @@ function RecurringForm({ tx, onDone }: { tx: TransactionResponse; onDone: () => 
   }
   return <form className="space-y-2 rounded-md border border-ui-border bg-card p-3" onSubmit={(event) => void submit(event)}>
     <div className="flex items-center gap-1"><h4 className="text-sm font-semibold">정기 지급</h4><InfoTooltip label="정기 지급" content="시작일 이후 거래처와 대·소분류가 모두 같은 거래에 적용합니다." /></div>
-    <p className="break-words text-caption text-muted-foreground">{tx.merchant} · {categoryLabel(tx.effective_category_major)}{tx.effective_category_minor ? ` / ${tx.effective_category_minor}` : ''}</p>
+    <p className="break-words text-caption text-muted-foreground">{tx.merchant}<Gap />{categoryLabel(tx.effective_category_major)}{tx.effective_category_minor ? ` / ${tx.effective_category_minor}` : ''}</p>
     <label className="block text-label">정기 지급 이름<Input value={label} onChange={(event) => setLabel(event.target.value)} maxLength={100} /></label>
     <label className="block text-label">시작일<Input type="date" value={start} onChange={(event) => setStart(event.target.value)} required /></label>
     <div className="flex flex-wrap gap-2">

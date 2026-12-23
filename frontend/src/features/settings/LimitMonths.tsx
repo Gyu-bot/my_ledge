@@ -1,6 +1,6 @@
 import { formatNetWon } from '../../ds/format'
 import { CellTips } from '../../ds/layout'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { ChartSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { useSpendingReferences } from '../../hooks/useSpendingLimits'
 import { cn } from '../../lib/utils'
@@ -22,7 +22,7 @@ export function LimitMonths({ target, lastClosed }: { target: LimitTarget; lastC
   const results = useSpendingReferences(periods)
   const failed = results.find((result) => result.error)
   if (failed) return <ErrorState message="달마다 나간 돈을 불러오지 못했습니다" onRetry={() => results.forEach((result) => { if (result.error) void result.refetch() })} />
-  if (results.some((result) => result.isLoading)) return <ListSkeleton rows={4} />
+  if (results.some((result) => result.isLoading)) return <ChartSkeleton height={214} />
   const months = periods.map((period, index) => ({
     period,
     item: results[index]?.data?.data.comparisons.find((row) => limitTargetKey(row.target_kind, row.target_value) === target.key),

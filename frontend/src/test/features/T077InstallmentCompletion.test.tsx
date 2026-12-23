@@ -83,7 +83,7 @@ describe('T077 과거 할부 등록 생략', () => {
     const dismiss = vi.spyOn(transactionApi, 'reviewInstallmentCandidate')
     openPage('tab=plans')
     fireEvent.click(await screen.findByRole('button', { name: skip }))
-    expect(screen.getByRole('alertdialog')).toHaveTextContent('합성후보 · 2030-01-04 ~ 2030-03-04')
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('합성후보, 2030-01-04 ~ 2030-03-04')
     expect(review).not.toHaveBeenCalled()
     candidates.mockResolvedValue({ items: [] })
     review.mockResolvedValue({ updated: 3 })

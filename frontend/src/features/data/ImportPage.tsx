@@ -6,7 +6,7 @@ import { Badge } from '../../ds/Badge'
 import { Field, TextInput } from '../../ds/Field'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
-import { IconCircle, ItemTitle, PageBody, Panel, Section } from '../../ds/layout'
+import { Gap, IconCircle, ItemTitle, PageBody, Panel, Section } from '../../ds/layout'
 import { toast } from '../../ds/toastStore'
 import { useReadDataStatus } from '../../hooks/useMetrics'
 import { useApplyUploadPreview, useUploadLogs, useUploadPreview } from '../../hooks/useUpload'
@@ -37,7 +37,7 @@ function Steps({ current }: { current: number }) {
   )
 }
 
-const STATUS_MARK: Record<string, string> = { success: '✓ ', partial: '! ', failed: '! ' }
+const STATUS_MARK: Record<string, string> = { partial: '! ', failed: '! ' }
 
 function LogRow({ log }: { log: UploadLogResponse }) {
   const status = uploadStatus(log.status)
@@ -47,7 +47,7 @@ function LogRow({ log }: { log: UploadLogResponse }) {
       <span className="text-right md:text-left"><Badge variant={status.variant}>{STATUS_MARK[log.status ?? ''] ?? ''}{status.label}</Badge></span>
       <span className="col-span-2 min-w-0 text-caption text-muted-foreground md:col-span-1">
         <span className="block break-all text-label text-foreground">{log.filename ?? '이름 없는 파일'}</span>
-        <span className="tnum">새 거래 {log.tx_new ?? 0}건 · 건너뜀 {log.tx_skipped ?? 0}건 · {log.snapshot_date ? `스냅샷 날짜 ${formatDateKo(log.snapshot_date)}` : '스냅샷 날짜 없음'}</span>
+        <span className="tnum">새 거래 {log.tx_new ?? 0}건<Gap />건너뜀 {log.tx_skipped ?? 0}건<Gap />{log.snapshot_date ? `스냅샷 날짜 ${formatDateKo(log.snapshot_date)}` : '스냅샷 날짜 없음'}</span>
       </span>
     </li>
   )
@@ -122,7 +122,7 @@ export function ImportPage() {
 
   return (
     <>
-      <PageHeader title="가져오기" lead="뱅크샐러드에서 내보낸 파일을 올립니다. 반영하기 전에 바뀌는 내용을 먼저 보여 줍니다." />
+      <PageHeader title="가져오기" help="뱅크샐러드에서 내보낸 파일을 올립니다. 반영하기 전에 바뀌는 내용을 먼저 보여 줍니다." />
       <PageBody>
         <Section level={3} title="엑셀 가져오기">
           <Panel>
@@ -157,7 +157,7 @@ export function ImportPage() {
           {!hasWrite ? <p className="text-caption text-warn">! 쓰기 권한이 없어 파일을 반영할 수 없습니다.</p> : null}
         </Section>
 
-        <Section level={3} title="가져온 기록" description={coverage ? `최근 10건 · 거래는 ${formatDateKo(coverage.first_transaction_date ?? null)}부터 ${formatDateKo(coverage.transaction_as_of ?? null)}까지` : '최근 10건'}>
+        <Section level={3} title="가져온 기록" description={coverage ? `최근 10건, 거래는 ${formatDateKo(coverage.first_transaction_date ?? null)}부터 ${formatDateKo(coverage.transaction_as_of ?? null)}까지` : '최근 10건'}>
           <Panel>
             {logs.isLoading ? <div className="p-5"><ListSkeleton rows={4} /></div>
               : logs.error ? <ErrorState message={loadErrorMessage(logs.error)} onRetry={() => void logs.refetch()} />
@@ -198,7 +198,7 @@ function Applied({ result, onAgain }: { result: UploadApplyResponse; onAgain: ()
   return (
     <div role="status" className="grid gap-4">
       <ItemTitle icon={Check} title={`고른 ${summary.selected_change_count}건을 반영했습니다`}
-        sub={`장부에 적은 변경 ${summary.applied_change_count}건 · 스냅샷 자산 ${snapshots.asset_snapshots}건 · 보험 ${snapshots.insurance_contracts}건 · 투자 ${snapshots.investments}건 · 대출 ${snapshots.loans}건`} />
+        sub={`장부에 적은 변경 ${summary.applied_change_count}건, 스냅샷 자산 ${snapshots.asset_snapshots}건, 보험 ${snapshots.insurance_contracts}건, 투자 ${snapshots.investments}건, 대출 ${snapshots.loans}건`} />
       <div className="flex flex-wrap gap-2">
         <Button asChild><Link to="/cleanup/inbox">분류하러 가기</Link></Button>
         <Button asChild variant="outline"><Link to="/">홈 보기</Link></Button>

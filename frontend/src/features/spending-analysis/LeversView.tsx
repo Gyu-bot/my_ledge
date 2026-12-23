@@ -1,7 +1,7 @@
 import { Badge } from '../../ds/Badge'
 import { CELL_CLASS, type CellTone } from '../../ds/cells'
 import { categoryIcon } from '../../ds/categoryIcon'
-import { CellTips, ItemTitle, Panel, Section } from '../../ds/layout'
+import { Gap, CellTips, ItemTitle, Panel, Section } from '../../ds/layout'
 import { useMonthlyFlow, useReadSpendCube } from '../../hooks/useMetrics'
 import { useRecurringCommitments } from '../../hooks/useNature'
 import { cn } from '../../lib/utils'
@@ -14,8 +14,8 @@ import { cubeParams, percent, won, type AnalysisBasis } from './analysisModel'
 
 const BUCKETS = [
   { id: 'protected', name: '보호', color: 'var(--ds-chart-1)', note: '대출·할부와 줄이지 않기로 정한 지출' },
-  { id: 'recurring', name: '조정 가능 · 정기', color: 'var(--ds-flow-adjustable)', note: '줄일 수 있다고 정한 구독과 정기 지급' },
-  { id: 'ad-hoc', name: '조정 가능 · 그때그때', color: 'var(--ds-flow-adjustable-recurring)', note: '줄일 수 있다고 정한 그 밖의 지출' },
+  { id: 'recurring', name: '조정 가능한 정기 지급', color: 'var(--ds-flow-adjustable)', note: '줄일 수 있다고 정한 구독과 정기 지급' },
+  { id: 'ad-hoc', name: '그때그때 쓴 조정 가능', color: 'var(--ds-flow-adjustable-recurring)', note: '줄일 수 있다고 정한 그 밖의 지출' },
   { id: 'undecided', name: '미정', color: 'var(--ds-flow-undecided)', note: '아직 정하지 않은 지출' },
 ] as const
 const CYCLE: Record<string, string> = { monthly: '매월', yearly: '매년', n_times: '횟수 약정' }
@@ -53,7 +53,7 @@ function Split({ basis, observed }: { basis: AnalysisBasis; observed: boolean })
           {parts.map((part) => <div key={part.id} className="min-w-0">
             <dt className="flex items-center gap-1.5 text-label"><i aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: part.color }} />{part.name}</dt>
             <dd className="tnum text-title font-medium">{won(part.amount)}</dd>
-            <dd className="tnum text-caption text-muted-foreground">{percent(total > 0 ? part.amount / total : null)} · {part.note}</dd>
+            <dd className="tnum text-caption text-muted-foreground">{percent(total > 0 ? part.amount / total : null)}<Gap />{part.note}</dd>
           </div>)}
         </dl>
       </>)}
@@ -81,7 +81,7 @@ function AdjustableRecurring({ basis, observed }: { basis: AnalysisBasis; observ
   return <Section title="조정 가능한 정기 지급" className="content-start" description={`${formatPeriodKo(months[0])}부터 12개월에 실제로 나간 합계입니다.`} help="등록한 정기 지급에 실제로 연결된 거래의 순액입니다. 월 예상액에 12를 곱한 값이 아닙니다.">
     <QueryMessage loading={annual.isLoading || commitments.isLoading} error={annual.error ?? commitments.error} retry={() => { void annual.refetch(); void commitments.refetch() }} />
     {truncated && <p role="note" className="text-label text-warn">서버가 일부만 돌려주어 12개월 합계를 표시하지 않습니다.</p>}
-    {annual.data && commitments.data && (items.length > 0 ? <Panel><ul aria-label="정기 지급 12개월 관측 합계">
+    {annual.data && commitments.data && (items.length > 0 ? <Panel><ul aria-label="정기 지급 12개월 기록 합계">
       {items.map(({ item, cells, total }) => {
         const name = recurringCommitmentName(item)
         const seen = months.filter((month) => (cells?.get(month) ?? 0) !== 0)
@@ -92,7 +92,7 @@ function AdjustableRecurring({ basis, observed }: { basis: AnalysisBasis; observ
               {months.map((month) => {
                 const amount = cells?.get(month) ?? 0
                 const tone: CellTone = amount !== 0 ? 'on' : observed.has(month) && !truncated ? 'empty' : 'missing'
-                return <i key={month} data-tip={`${formatPeriodKo(month)} · ${amount !== 0 ? won(amount) : tone === 'missing' ? '자료 없음' : '지출 없음'}`} className={cn('h-4 rounded-[3px]', CELL_CLASS[tone])} />
+                return <i key={month} data-tip={`${formatPeriodKo(month)}, ${amount !== 0 ? won(amount) : tone === 'missing' ? '자료 없음' : '지출 없음'}`} className={cn('h-4 rounded-[3px]', CELL_CLASS[tone])} />
               })}
             </div>
           </CellTips>

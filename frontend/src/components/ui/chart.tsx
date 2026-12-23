@@ -2,6 +2,7 @@ import { createContext, useContext, type ComponentProps, type CSSProperties } fr
 import { Legend, ResponsiveContainer, Tooltip } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 import { cn } from '../../lib/utils'
+import { Gap } from '../../ds/layout'
 
 export type ChartConfig = Record<string, { label: string; color: string }>
 const Context = createContext<ChartConfig>({})
@@ -18,7 +19,7 @@ export function ChartTooltipContent({ active, label, payload, formatValue }: Par
   if (!active || !payload?.length) return null
   return <div className="tnum rounded-md bg-foreground px-2.5 py-1.5 text-caption text-background"><p className="font-semibold">{label}</p>{payload.map((item, i) => {
     const key = String(item.dataKey ?? item.name ?? i)
-    return <p key={key}>{config[key]?.label ?? item.name} · {typeof item.value === 'number' ? (formatValue?.(item.value, key) ?? item.value.toLocaleString('ko-KR')) : '자료 없음'}</p>
+    return <p key={key}>{config[key]?.label ?? item.name}<Gap />{typeof item.value === 'number' ? (formatValue?.(item.value, key) ?? item.value.toLocaleString('ko-KR')) : '자료 없음'}</p>
   })}</div>
 }
 

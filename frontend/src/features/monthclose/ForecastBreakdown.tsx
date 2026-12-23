@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Badge } from '../../ds/Badge'
-import { Notice } from '../../ds/layout'
+import { Gap, Notice } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { formatNetWon, formatSignedWon, formatWon, formatWonCompact } from '../../ds/format'
@@ -63,9 +63,9 @@ function AccuracySection() {
   return (
     <div className="space-y-2 text-caption">
       <div className="flex flex-wrap items-center gap-x-2 text-text-muted">
-        <span>마감월 {data.evaluated_periods.join(', ')} · 기준 {data.as_of_days.join('·')}일</span>
+        <span>마감월 {data.evaluated_periods.join(', ')}<Gap />기준 {data.as_of_days.join('·')}일</span>
         <InfoTooltip label="지난 마감월로 되짚은 오차" content={<div className="space-y-1">
-          <p>같은 기준일로 전망을 되짚어 실제 그 달 잔여와 비교합니다. +는 전망이 실제보다 컸다는 뜻, −는 작았다는 뜻입니다.</p>
+          <p>같은 기준일로 추정을 되짚어 실제 그 달 남은 돈과 비교합니다. +는 추정이 실제보다 컸다는 뜻, −는 작았다는 뜻입니다.</p>
           <p>{withoutCodeNames(data.definition)}</p>
           {data.limitations.map((item) => <p key={item}>{item}</p>)}
         </div>} />
@@ -87,12 +87,12 @@ function AccuracySection() {
                 <tr key={band.band} className={current ? 'bg-bg-selected' : undefined}>
                   <th className="py-1.5 pr-2 font-normal">
                     {BAND_LABELS[band.band]}
-                    {current ? <Badge variant="accent" className="ml-1">지금 구간</Badge> : null}
+                    {current ? <Badge className="ml-1">지금 구간</Badge> : null}
                   </th>
                   <td className="py-1.5 pr-2">{band.net_median_signed_error == null ? '—' : formatSignedWon(band.net_median_signed_error)}</td>
                   <td className="py-1.5 pr-2">{band.net_median_signed_error_pct_of_income == null ? '—' : `${band.net_median_signed_error_pct_of_income > 0 ? '+' : ''}${band.net_median_signed_error_pct_of_income.toFixed(1)}%`}</td>
                   <td className="py-1.5">
-                    {band.evaluated_points}회{band.withheld_points > 0 ? ` · 보류 ${band.withheld_points}회` : ''}
+                    {band.evaluated_points}회{band.withheld_points > 0 ? `, 보류 ${band.withheld_points}회` : ''}
                   </td>
                 </tr>
               )
@@ -144,10 +144,10 @@ export function ForecastBreakdown({ projection }: { projection: MonthlyProjectio
   return (
     <div className="grid gap-3.5">
       <h3 className="text-section">월말 추정은 이렇게 냅니다</h3>
-      <section aria-label="전망의 관측 부분" className="text-label">
+      <section aria-label="추정에 쓴 기록" className="text-label">
         <dl><Line label={`${formatDateKo(projection.as_of_date).slice(6)}까지 기록`} value={formatSignedWon(projection.observed_net_cashflow)} /></dl>
       </section>
-      <section aria-label="전망의 남은 기간 가정" className="text-label">
+      <section aria-label="남은 기간 추정" className="text-label">
         <dl className="grid gap-2">
           <Line estimate label="아직 안 들어온 정기 수입" value={`+${formatWon(projection.expected_remaining_income)}`} />
           {projection.expense_components.map((component) => (
@@ -155,36 +155,36 @@ export function ForecastBreakdown({ projection }: { projection: MonthlyProjectio
           ))}
         </dl>
       </section>
-      <section aria-label="월말 전망 값" className="grid gap-2 border-t border-ui-border pt-3 text-label">
+      <section aria-label="월말 추정 값" className="grid gap-2 border-t border-ui-border pt-3 text-label">
         <div className="flex items-baseline justify-between gap-3 font-semibold">
           <span>{complete || withheld ? '월말 추정' : '반영 가능한 항목의 부분 합계'}</span>
-          <span className="tnum text-estimate">{withheld ? '전망 보류' : formatSignedWon(projection.projected_month_end_net ?? 0)}</span>
+          <span className="tnum text-estimate">{withheld ? '추정 보류' : formatSignedWon(projection.projected_month_end_net ?? 0)}</span>
         </div>
         {withheld ? (
-          <p className="text-caption text-warn">남은 지출 일부를 추정하지 못해 월말 값을 내지 않습니다. 추정한 항목만 반영하면 {formatSignedWon(projection.net_after_known_remaining_expense)}이지만, 이것은 월말 전망이 아닙니다.</p>
+          <p className="text-caption text-warn">남은 지출 일부를 추정하지 못해 월말 값을 내지 않습니다. 추정한 항목만 반영하면 {formatSignedWon(projection.net_after_known_remaining_expense)}이지만, 이것은 월말 추정이 아닙니다.</p>
         ) : null}
         {oneOff !== 0 ? (
           <div className="tnum flex flex-wrap items-center justify-between gap-2 text-caption text-text-secondary">
-            <span className="flex items-center gap-1">일회성 {formatNetWon(oneOff)} 제외 시<InfoTooltip label="일회성 제외 값" content="이번 달 관측 지출 중 일회성 이벤트로 묶은 지출(환불 차감)만 뺀 값입니다. 남은 기간 가정에는 원래 일회성이 없습니다." /></span>
+            <span className="flex items-center gap-1">일회성 {formatNetWon(oneOff)} 제외 시<InfoTooltip label="일회성 제외 값" content="이번 달에 기록된 지출 중 일회성 이벤트로 묶은 지출(환불 차감)만 뺀 값입니다. 남은 기간 가정에는 원래 일회성이 없습니다." /></span>
             <span className="font-semibold text-foreground">{withheld ? `${formatSignedWon(projection.net_after_known_remaining_expense_excluding_one_off ?? 0)} (추정한 항목만)` : formatSignedWon(projection.projected_month_end_net_excluding_one_off ?? 0)}</span>
           </div>
         ) : null}
         {!withheld && error != null ? <p className="text-caption text-muted-foreground">지난 마감월을 비슷한 날짜에서 되짚으면 실제와 {formatWonCompact(error)} 안팎 차이가 났습니다.</p> : null}
         {projection.missing_reasons.length > 0 ? (
           <div className="text-caption text-warn">
-            <p className="font-medium">{withheld ? '보류 이유' : '전망에서 빠진 것'}</p>
+            <p className="font-medium">{withheld ? '보류 이유' : '추정에서 빠진 것'}</p>
             <ul className="list-inside list-disc">{projection.missing_reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
           </div>
         ) : null}
       </section>
       {complete ? null : (
-        <Notice className="text-caption"><strong className="font-semibold">! 전체 전망 아님</strong>{leftOut.length > 0 ? <p>넣지 못한 것 {leftOut.length}개: {leftOut.map(leftOutName).join(', ')}</p> : null}</Notice>
+        <Notice className="text-caption"><strong className="font-semibold">! 전체 추정 아님</strong>{leftOut.length > 0 ? <p>넣지 못한 것 {leftOut.length}개: {leftOut.map(leftOutName).join(', ')}</p> : null}</Notice>
       )}
 
       <More summary="계산에 넣은 것과 뺀 것">
-        <section aria-label="전망에 포함된 범위" className="space-y-1.5">
-          <div className="flex items-center gap-1"><p>전망 기준일: {formatDateKo(projection.as_of_date)}</p><InfoTooltip label="관측 기준일" content={asOfBasis ? `기준일은 ${asOfBasis}로 정했습니다.` : undefined} /></div>
-          <p>금액 범위: {projection.completeness?.amount_scope === 'all_known_components' ? '알려진 모든 구성 요소' : projection.completeness?.amount_scope === 'known_components' ? '반영 가능한 구성 요소만의 부분 합계' : '전망 금액 없음'}</p>
+        <section aria-label="추정에 포함된 범위" className="space-y-1.5">
+          <div className="flex items-center gap-1"><p>추정 기준일: {formatDateKo(projection.as_of_date)}</p><InfoTooltip label="기록 기준일" content={asOfBasis ? `기준일은 ${asOfBasis}로 정했습니다.` : undefined} /></div>
+          <p>금액 범위: {projection.completeness?.amount_scope === 'all_known_components' ? '알려진 모든 구성 요소' : projection.completeness?.amount_scope === 'known_components' ? '반영 가능한 구성 요소만의 부분 합계' : '추정 금액 없음'}</p>
           {leftOut.length > 0 ? <ul className="list-inside list-disc space-y-1">
             {leftOut.map((item, index) => {
               const size = leftOutSizeText(item)
@@ -206,7 +206,7 @@ export function ForecastBreakdown({ projection }: { projection: MonthlyProjectio
         {adjustability ? (
           <div className="tnum flex flex-wrap items-center gap-x-1">
             <span>남은 지출 가정 중 조정 가능성 미정 {adjustability.undecided_share_pct == null ? '—' : `${adjustability.undecided_share_pct.toFixed(1)}%`}
-              {' '}(보호 {formatWon(adjustability.protected_amount)} · 조정 가능 {formatWon(adjustability.adjustable_amount)} · 미정 {formatWon(adjustability.undecided_amount)})</span>
+              {' '}(보호 {formatWon(adjustability.protected_amount)}<Gap />조정 가능 {formatWon(adjustability.adjustable_amount)}<Gap />미정 {formatWon(adjustability.undecided_amount)})</span>
             <InfoTooltip label="남은 지출 조정 가능성" content={withoutCodeNames(adjustability.basis)} />
           </div>
         ) : null}
@@ -221,8 +221,8 @@ export function ForecastBreakdown({ projection }: { projection: MonthlyProjectio
               <ul className="list-inside list-disc">
                 {projection.income_sources.map((source) => (
                   <li key={source.source_key}>
-                    {source.merchant} · {INCOME_STATUS_LABELS[source.status]} · 남은 {formatWon(source.remaining_amount)}
-                    {source.expected_date ? ` · 예정일 ${source.expected_date}` : ''} · {source.reason}
+                    {source.merchant}<Gap />{INCOME_STATUS_LABELS[source.status]}<Gap />남은 {formatWon(source.remaining_amount)}
+                    {source.expected_date ? `, 예정일 ${source.expected_date}` : ''}<Gap />{source.reason}
                   </li>
                 ))}
               </ul>
@@ -231,14 +231,14 @@ export function ForecastBreakdown({ projection }: { projection: MonthlyProjectio
           {projection.expense_components.map((component) => (
             <div key={component.kind}>
               <div className="flex flex-wrap items-center gap-x-1">
-                <span className="font-medium text-text-secondary">{COMPONENT_LABELS[component.kind]} · {maybeWon(component.expected_remaining)}</span>
+                <span className="font-medium text-text-secondary">{COMPONENT_LABELS[component.kind]}<Gap />{maybeWon(component.expected_remaining)}</span>
                 <InfoTooltip label={COMPONENT_LABELS[component.kind]} content={withoutCodeNames(component.basis)} />
               </div>
-              {component.missing_reasons.length > 0 ? <p className="text-warn">{component.missing_reasons.join(' · ')}</p> : null}
+              {component.missing_reasons.length > 0 ? <p className="text-warn">{component.missing_reasons.join(', ')}</p> : null}
               {(component.link_unconfirmed_count ?? 0) > 0 ? (
                 <div className="flex flex-wrap items-center gap-x-1">
-                  <span>연결 미확인 결제 {component.link_unconfirmed_count}건 · {formatWon(component.link_unconfirmed_amount ?? 0)} 제외</span>
-                  <InfoTooltip label="연결 미확인 결제" content="이미 나간 것으로 보고 전망에 다시 더하지 않았습니다." />
+                  <span>연결 미확인 결제 {component.link_unconfirmed_count}건<Gap />{formatWon(component.link_unconfirmed_amount ?? 0)} 제외</span>
+                  <InfoTooltip label="연결 미확인 결제" content="이미 나간 것으로 보고 추정에 다시 더하지 않았습니다." />
                 </div>
               ) : null}
               {(component.not_in_expense_commitments ?? []).map((item) => (
@@ -252,19 +252,19 @@ export function ForecastBreakdown({ projection }: { projection: MonthlyProjectio
               ))}
             </div>
           ))}
-          <p>가정에 쓴 달: {projection.included_periods.join(', ') || '없음'}{projection.excluded_periods.length > 0 ? ` · 뺀 달: ${projection.excluded_periods.join(', ')}` : ''}</p>
+          <p>가정에 쓴 달: {projection.included_periods.join(', ') || '없음'}{projection.excluded_periods.length > 0 ? `, 뺀 달: ${projection.excluded_periods.join(', ')}` : ''}</p>
         </div>
       </More>
       <More summary="지난 마감월로 되짚은 오차"><section aria-label="지난 오차"><AccuracySection /></section></More>
       {projection.warnings.length + projection.limitations.length > 0 ? (
-        <More summary={projection.warnings.length > 0 ? `확인할 점 ${projection.warnings.length}건과 한계` : '전망의 한계'}>
-          <div className="flex items-center gap-1"><span>신뢰도 표시: {CONFIDENCE_LABELS[projection.confidence]}</span><InfoTooltip label="전망 신뢰도" content={CONFIDENCE_HELP} /></div>
+        <More summary={projection.warnings.length > 0 ? `확인할 점 ${projection.warnings.length}건과 한계` : '추정의 한계'}>
+          <div className="flex items-center gap-1"><span>신뢰도 표시: {CONFIDENCE_LABELS[projection.confidence]}</span><InfoTooltip label="추정 신뢰도" content={CONFIDENCE_HELP} /></div>
           <ul className="list-inside list-disc space-y-1">
             {projection.warnings.map((warning) => <li key={warning} className="text-warn">{warning}</li>)}
             {projection.limitations.map((item) => <li key={item}>{item}</li>)}
           </ul>
         </More>
-      ) : <div className="flex items-center gap-1 text-caption text-muted-foreground"><span>신뢰도 표시: {CONFIDENCE_LABELS[projection.confidence]}</span><InfoTooltip label="전망 신뢰도" content={CONFIDENCE_HELP} /></div>}
+      ) : <div className="flex items-center gap-1 text-caption text-muted-foreground"><span>신뢰도 표시: {CONFIDENCE_LABELS[projection.confidence]}</span><InfoTooltip label="추정 신뢰도" content={CONFIDENCE_HELP} /></div>}
     </div>
   )
 }

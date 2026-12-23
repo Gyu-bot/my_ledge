@@ -56,7 +56,7 @@ describe('chart primitives', () => {
       { period: '2026-09', category: '보험', amount: 200 },
     ]} />)
     expect(screen.getByText('2026-09 순합계 2,200원')).toBeInTheDocument()
-    const refund = screen.getByText('2026-09 · 보험 -800원').parentElement
+    const refund = screen.getByText('2026-09, 보험 -800원').parentElement
     const zeroLine = container.querySelector('line[stroke="var(--ds-chart-axis)"]')
     expect(Number(refund?.getAttribute('y'))).toBeGreaterThanOrEqual(Number(zeroLine?.getAttribute('y1')))
     expect(Number(refund?.getAttribute('height'))).toBeGreaterThan(0)
@@ -67,7 +67,7 @@ describe('chart primitives', () => {
 
   it('트리맵은 음수 순환급을 누락하거나 양수로 바꾸지 않는다', () => {
     const { container } = render(<Treemap items={[{ name: '보험사', group: '보험', value: -1200 }, { name: '상점', group: '식비', value: 3000 }]} />)
-    expect(screen.getByText('보험 · 보험사 -1,200원')).toBeInTheDocument()
+    expect(screen.getByText('보험, 보험사 -1,200원')).toBeInTheDocument()
     expect(container.querySelectorAll('svg rect')).toHaveLength(2)
     expect(screen.getByText(/면적은 순액의 절댓값/)).toBeInTheDocument()
   })

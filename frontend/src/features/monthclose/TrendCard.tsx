@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { Badge } from '../../ds/Badge'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
@@ -7,6 +6,7 @@ import { formatNetWon, formatSignedWon, formatWon } from '../../ds/format'
 import { Panel, Section } from '../../ds/layout'
 import { axisWon } from '../../ds/ticks'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useViewParam } from '../../hooks/useViewParam'
 import { cn } from '../../lib/utils'
 import type { MonthlyFlowMonth } from '../../types/metrics'
 import type { ReadPeriodState } from '../../types/readSurface'
@@ -47,8 +47,8 @@ function TrendTip({ active, payload }: { active?: boolean; payload?: ReadonlyArr
 
 /** 자료 없는 달도 같은 x축에 남겨 두되, 금액을 0원으로 채우지 않는다. */
 export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, firstPeriod, selectedPeriod, onSelect }: TrendCardProps) {
-  const [oneOff, setOneOff] = useState<'in' | 'out'>('in')
-  const [view, setView] = useState<'chart' | 'table'>('chart')
+  const [oneOff, setOneOff] = useViewParam('one_off', ['in', 'out'] as const, 'in')
+  const [view, setView] = useViewParam('trend', ['chart', 'table'] as const, 'chart')
   const wide = useMediaQuery('(min-width: 560px)', true)
   const includeOneOff = oneOff === 'in'
   const coverageByPeriod = new Map(coveragePeriods?.map((item) => [item.period, item]))
@@ -74,10 +74,10 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
   const month = (period: string) => `${Number(period.slice(5))}${wide ? '월' : ''}`
   const yWidth = wide ? 52 : 0
   const highlight = selectedPeriod && byPeriod.has(selectedPeriod)
-    ? <ReferenceArea x1={selectedPeriod} x2={selectedPeriod} fill="var(--ds-accent-bg)" fillOpacity={1} radius={6} /> : null
+    ? <ReferenceArea x1={selectedPeriod} x2={selectedPeriod} fill="var(--ds-accent-bg)" fillOpacity={1} /> : null
 
   return (
-    <Section title="지난 12개월" description="달을 누르면 위 흐름이 그 달로 바뀝니다. 빈 달은 자료가 없는 달입니다.">
+    <Section title="지난 12개월" description="달을 누르면 위 흐름이 그 달로 바뀝니다.">
       <Panel className="grid gap-3.5 p-4 md:p-5">
         <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
           <ul aria-label="막대 색 설명" className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
@@ -99,8 +99,8 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                 <XAxis dataKey="period" hide />
                 <YAxis width={yWidth} hide={!wide} tickCount={4} axisLine={false} tickLine={false} tickFormatter={axisWon} />
                 <ChartTooltip cursor={false} filterNull={false} content={<TrendTip />} />
-                <Bar dataKey="income" fill="var(--ds-chart-in)" radius={[3, 3, 0, 0]} maxBarSize={15} isAnimationActive={false} />
-                <Bar dataKey="outflow" fill="var(--ds-chart-out)" radius={[3, 3, 0, 0]} maxBarSize={15} isAnimationActive={false} />
+                <Bar dataKey="income" fill="var(--ds-chart-in)" maxBarSize={15} isAnimationActive={false} />
+                <Bar dataKey="outflow" fill="var(--ds-chart-out)" maxBarSize={15} isAnimationActive={false} />
               </BarChart>
             </ChartContainer>
             <ChartContainer config={{}} className="h-24">
@@ -110,7 +110,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                 <YAxis width={yWidth} hide={!wide} ticks={[0]} axisLine={false} tickLine={false} tickFormatter={() => '남은 돈'} />
                 <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.5} />
                 <ChartTooltip cursor={false} content={() => null} />
-                <Bar dataKey="residual" radius={2} maxBarSize={22} isAnimationActive={false}>
+                <Bar dataKey="residual" maxBarSize={22} isAnimationActive={false}>
                   {rows.map((row) => <Cell key={row.period} fill={(row.residual ?? 0) < 0 ? 'var(--ds-warn-fg)' : 'var(--ds-flow-residual)'} />)}
                 </Bar>
               </BarChart>
@@ -136,7 +136,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                             <button type="button" onClick={() => onSelect(period)} aria-pressed={selected} aria-label={period}
                               className="rounded-sm px-1 py-0.5 font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{formatPeriodKo(period)}</button>
                           ) : <span className="px-1">{formatPeriodKo(period)}</span>}
-                          {selected ? <Badge variant="accent" className="ml-1">선택됨</Badge> : null}
+                          {selected ? <Badge className="ml-1">선택됨</Badge> : null}
                           <MonthCoverageLabel month={coverageByPeriod.get(period)} />
                         </th>
                         {item && income != null && outflow != null && residual != null ? <>
@@ -148,7 +148,7 @@ export function TrendCard({ items, coveragePeriods, coverageError, endPeriod, fi
                           <td className="py-2 pl-3 text-right text-muted-foreground">{sharePct(item.adjustability_undecided_share)}</td>
                         </> : (
                           <td colSpan={6} className="py-2 pl-3 text-right text-muted-foreground">
-                            자료 없음{firstPeriod == null || period < firstPeriod ? ' · 가져오기 전' : ''}
+                            자료 없음{firstPeriod == null || period < firstPeriod ? ', 가져오기 전' : ''}
                           </td>
                         )}
                       </tr>

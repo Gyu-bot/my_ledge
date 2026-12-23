@@ -8,7 +8,7 @@ export function ClassificationPage() {
   if (searchParams.get('tab') === 'loan') return <Navigate to="/cleanup/loans" replace />
   return (
     <>
-      <PageHeader title="지출 분류" lead="보호인지 조정 가능인지 아직 정하지 않은 지출입니다." help="카테고리 기본값과 정기 지급 묶음은 왼쪽 메뉴의 두 화면에서 확인하고 고칩니다." />
+      <PageHeader title="지출 분류" />
       <ClassificationQueue />
     </>
   )

@@ -44,3 +44,18 @@ export function ChartSkeleton({ height = 200 }: { height?: number }) {
     </div>
   )
 }
+
+/** 아이콘이 붙은 목록이 들어올 자리. 실제 줄과 같은 높이로 잡아 자료가 와도 아래가 밀리지 않게 한다. */
+export function RowsSkeleton({ rows, height = 61, gap = 0 }: { rows: number; height?: number; gap?: number }) {
+  return (
+    <div role="status" aria-label="불러오는 중" className={cn('grid', gap === 0 && 'overflow-hidden rounded-lg border border-ui-border bg-card')} style={{ gap }}>
+      {Array.from({ length: rows }, (_, index) => (
+        <div key={index} style={{ height }} className={cn('flex items-center gap-3 px-4 md:px-[18px]', gap > 0 ? 'rounded-lg border border-ui-border bg-card' : 'border-t border-ui-border first:border-t-0')}>
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="grid flex-1 gap-1.5"><Skeleton className="h-3.5 w-2/5 max-w-48" /><Skeleton className="h-3 w-1/4 max-w-32" /></div>
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ))}
+    </div>
+  )
+}

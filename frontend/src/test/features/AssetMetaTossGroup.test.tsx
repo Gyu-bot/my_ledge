@@ -50,13 +50,13 @@ describe('자산 메타의 토스증권 묶음', () => {
     data.asset_items[0] = { ...data.asset_items[0], liquidity_tier: 'immediate', cash_equivalent_effective: true, cash_equivalent_basis: 'liquidity_tier' }
     data.asset_items[1] = { ...data.asset_items[1], is_cash_equivalent: null, cash_equivalent_basis: 'liquidity_tier' }
     await setup(data)
-    expect(screen.getByText('쓸 수 있는 때 섞여 있음 · 비상금 계산 섞여 있음')).toBeVisible()
-    expect(screen.getByText('3개 자산 · 쓸 수 있는 때 미정 1개 · 비상금 계산 보류 1개')).toBeVisible()
+    expect(screen.getByText(/^쓸 수 있는 때 섞여 있음.*비상금 계산 섞여 있음$/)).toBeVisible()
+    expect(screen.getByText('3개 자산, 쓸 수 있는 때 미정 1개, 비상금 계산 보류 1개')).toBeVisible()
     expect(screen.queryByText(/미정 \d+종목/)).toBeNull()
     fireEvent.click(button('종목 펼치기'))
-    expect(screen.getByText('✓ 자동 포함 · 유동성 등급')).toBeVisible()
-    expect(screen.getByText('자동 제외 · 유동성 등급')).toBeVisible()
-    expect(screen.getByText('! 판단 보류 · 근거 부족')).toBeVisible()
+    expect(screen.getByText('자동 포함, 유동성 등급')).toBeVisible()
+    expect(screen.getByText('자동 제외, 유동성 등급')).toBeVisible()
+    expect(screen.getByText('! 판단 보류, 근거 부족')).toBeVisible()
   })
 
   it('현재 토스 평가액만 먼저 보여 주고 뱅샐 원본의 일괄 편집은 별도로 유지한다', async () => {
@@ -68,29 +68,29 @@ describe('자산 메타의 토스증권 묶음', () => {
     }
     await setup()
     expect(screen.getByText(/오래된 평가값/)).toBeVisible()
-    expect(screen.getByText('2종목 · 1,400원')).not.toBeVisible()
-    fireEvent.click(screen.getByText('현재 보유 1종목 · 120,000원'))
+    expect(screen.getByText(/^2종목.*1,400원$/)).not.toBeVisible()
+    fireEvent.click(screen.getByText(/^현재 보유 1종목.*120,000원$/))
     expect(screen.getByText('테스트 주식')).toBeVisible()
     expect(screen.getByText('다른 자산')).toBeVisible()
-    fireEvent.click(screen.getByText(/토스증권 · 뱅크샐러드 기록 설정/))
+    fireEvent.click(screen.getByText(/^토스증권.*뱅크샐러드 기록 설정/))
     expect(button('한꺼번에 정하기')).toBeEnabled()
-    expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
+    expect(screen.getByText(/^2종목.*1,400원$/)).toBeVisible()
   })
 
   it('토스 계좌 연결을 확인할 수 없으면 대체 사유와 뱅샐 묶음을 유지한다', async () => {
     state.selected = selectedInvestments
     await setup()
     expect(screen.getByText(/선택한 출처의 정상 수집 결과가 없어/)).toBeVisible()
-    expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
+    expect(screen.getByText(/^2종목.*1,400원$/)).toBeVisible()
     expect(screen.queryByText(/현재 보유/)).toBeNull()
   })
 
   it('서버가 지정한 종목만 접어 합계와 혼합 상태를 표시하고 종목별 편집을 유지한다', async () => {
     const { fetchMock } = await setup()
-    expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
-    expect(screen.getByText('쓸 수 있는 때 섞여 있음 · 비상금 계산 섞여 있음')).toBeVisible()
+    expect(screen.getByText(/^2종목.*1,400원$/)).toBeVisible()
+    expect(screen.getByText(/^쓸 수 있는 때 섞여 있음.*비상금 계산 섞여 있음$/)).toBeVisible()
     expect(screen.getByText(/쓸 수 있는 때 미정 1종목/)).toBeVisible()
-    expect(screen.getByText('3개 자산 · 쓸 수 있는 때 미정 2개 · 비상금 계산 보류 2개')).toBeVisible()
+    expect(screen.getByText('3개 자산, 쓸 수 있는 때 미정 2개, 비상금 계산 보류 2개')).toBeVisible()
     expect(screen.queryByText('종목 가')).toBeNull()
     fireEvent.click(button('종목 펼치기'))
     fireEvent.click(cash('종목 가', '넣기'))
@@ -112,8 +112,8 @@ describe('자산 메타의 토스증권 묶음', () => {
     openPreview()
     const dialog = screen.getByRole('alertdialog')
     expect(dialog).toHaveTextContent('토스증권 2종목 한꺼번에 바꾸기')
-    expect(dialog).toHaveTextContent('쓸 수 있는 때 · 그대로 두기')
-    expect(dialog).toHaveTextContent('비상금 계산 · 자동')
+    expect(dialog).toHaveTextContent('쓸 수 있는 때 그대로 두기')
+    expect(dialog).toHaveTextContent('비상금 계산 자동')
     fireEvent.click(within(dialog).getByRole('button', { name: '취소' }))
     expect(fetchMock).toHaveBeenCalledTimes(1)
     openPreview()

@@ -8,7 +8,8 @@ import { cn } from '../../lib/utils'
 import type { CommitmentItem } from '../../types/readSurface'
 import { formatPeriodKo } from '../analysis/periods'
 import { TransactionIdRows } from '../transactions/TransactionRows'
-import { adjustabilityText, burdenBasis, countText, editLink, endText, installmentRemainder, KIND_TEXT, OBSERVATION_STYLE, OBSERVATION_TEXT, SHORT_OBSERVATION_TEXT } from './commitmentText'
+import { adjustabilityText, burdenBasis, countText, editLink, endText, installmentRemainder, OBSERVATION_STYLE, OBSERVATION_TEXT, SHORT_OBSERVATION_TEXT } from './commitmentText'
+import { Gap } from '../../ds/layout'
 
 export function ObservationBadge({ item, short = false }: { item: CommitmentItem; short?: boolean }) {
   const { state } = item.observation
@@ -40,7 +41,7 @@ function ObservationBlock({ item }: { item: CommitmentItem }) {
         <InfoTooltip label={OBSERVATION_TEXT[observation.state]} content={observation.state === 'expected_not_observed'
           ? [observation.reason_label, help].filter(Boolean).join(' ') : help} />
         {observation.observed_transaction_count > 0
-          ? <span className="tnum">{formatNetWon(observation.observed_amount)} · {observation.observed_transaction_count}건</span> : null}
+          ? <span className="tnum">{formatNetWon(observation.observed_amount)}<Gap />{observation.observed_transaction_count}건</span> : null}
         {ids.length > 0 ? (
           <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="inline-flex items-center gap-1 font-medium text-transfer hover:underline">
             {unlinked ? `연결 미확인 거래 ${ids.length}건 보기` : `연결된 거래 ${ids.length}건 보기`}
@@ -64,7 +65,7 @@ export function CommitmentDetails({ item, id }: { item: CommitmentItem; id: stri
   const rows: Array<[string, string]> = [
     ['월 부담 근거', burdenBasis(item)],
     ['조정 가능성', adjustabilityText(item)],
-    ['남은 회차와 종료 시점', `${countText(item)} · ${endText(item)}`],
+    ['남은 회차와 종료 시점', `${countText(item)}, ${endText(item)}`],
     ['주기', item.cycle ? item.cycle_label : '주기 기록 없음'],
   ]
   if (item.history?.schedule) rows.push(['칸 기준', item.history.schedule.basis_label])
@@ -72,8 +73,6 @@ export function CommitmentDetails({ item, id }: { item: CommitmentItem; id: stri
   return (
     <section id={id} aria-label={`${item.name} 상세`} className="grid gap-3 border-t border-ui-border bg-bg-side px-4 py-4 md:px-[18px]">
       <div className="flex flex-wrap gap-1.5">
-        <Badge>{KIND_TEXT[item.kind]}</Badge>
-        <Badge>{item.lifecycle === 'active' ? '진행 중' : item.lifecycle === 'ended' ? '끝남' : '상태 확인 불가'}</Badge>
         {item.needs_attribute_confirmation && <Badge variant="warn">확인 필요</Badge>}
       </div>
       <dl className="grid gap-x-8 gap-y-2.5 text-label md:grid-cols-2">

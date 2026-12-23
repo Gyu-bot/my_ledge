@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { formatSignedWon } from '../../ds/format'
-import { Chips, Panel, Section } from '../../ds/layout'
+import { Gap, Chips, Panel, Section } from '../../ds/layout'
 import { Pagination } from '../../ds/Pagination'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
@@ -57,8 +57,8 @@ function Row({ item, plans, selected, locked, onSelect }: { item: InstallmentTra
       <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-hover md:px-[18px]">
         <Checkbox aria-label={`${item.merchant} 선택`} checked={selected} disabled={locked} onCheckedChange={onSelect} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-          <div className="min-w-0 flex-1 basis-44"><h4 className="break-words text-label font-semibold">{item.merchant}</h4><p className="tnum text-caption text-muted-foreground">{formatDateKo(item.date)} · {item.payment_method ?? '결제수단 기록 없음'}</p></div>
-          {item.link ? <Badge variant="accent">{item.link.installment_plan_display_name} · {item.link.installment_number} / {item.link.total_installments}회차</Badge> : <Badge>연결 안 됨</Badge>}
+          <div className="min-w-0 flex-1 basis-44"><h4 className="break-words text-label font-semibold">{item.merchant}</h4><p className="tnum text-caption text-muted-foreground">{formatDateKo(item.date)}<Gap />{item.payment_method ?? '결제수단 기록 없음'}</p></div>
+          {item.link ? <Badge>{item.link.installment_plan_display_name}<Gap />{item.link.installment_number} / {item.link.total_installments}회차</Badge> : <Badge>연결 안 됨</Badge>}
           <span className="tnum whitespace-nowrap text-label font-semibold">{formatSignedWon(item.amount)}</span>
         </div>
         <Button size="sm" variant="outline" aria-expanded={open} disabled={locked} aria-label={`${item.merchant} ${item.link ? '연결 바꾸기' : '연결하기'}`} onClick={() => setOpen(!open)}>{item.link ? '바꾸기' : '연결'}</Button>

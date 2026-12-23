@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Shield } from 'lucide-react'
-import { ItemTitle, Panel, Section } from '../../ds/layout'
+import { Gap, ItemTitle, Panel, Section } from '../../ds/layout'
 import { EM_DASH, formatNetWon, formatPct, formatWonCompact } from '../../ds/format'
 import { Provenance } from '../../ds/Provenance'
 import { SegmentedControl } from '../../ds/SegmentedControl'
@@ -34,12 +34,12 @@ function LoanRow({ loan }: { loan: LoanItem }) {
         loanRepaymentLabel(loan),
         rate != null ? `연 ${rate.toFixed(2)}%` : null,
         loan.maturity_date ? `${formatDateKo(loan.maturity_date)} 만기` : '만기 기록 없음',
-      ].filter(Boolean).join(' · ')} />
+      ].filter(Boolean).join(', ')} />
       <div className="tnum text-right">
         <p className="text-label font-semibold">{balance != null ? formatNetWon(balance) : '잔액 기록 없음'}</p>
         <p className="flex items-center justify-end gap-1 text-caption text-muted-foreground">
           {payment != null ? `월 ${formatNetWon(payment)}` : '월 상환액 기록 없음'}
-          <Provenance title="월상환액 출처" rows={[{ label: '출처', value: monthlyPaymentSourceLabel(loan) }]} note={[monthlyPaymentMissingLabel(loan), ...monthlyPaymentEvidence(loan)].filter(Boolean).join(' · ')} />
+          <Provenance title="월상환액 출처" rows={[{ label: '출처', value: monthlyPaymentSourceLabel(loan) }]} note={[monthlyPaymentMissingLabel(loan), ...monthlyPaymentEvidence(loan)].filter(Boolean).join(', ')} />
         </p>
         {repaid != null && repaid >= 0 ? <p className="text-caption text-muted-foreground">원금의 {formatPct(repaid * 100, 0)} 갚음</p> : null}
       </div>
@@ -62,7 +62,7 @@ function Loans() {
   const { principal, balance } = loans.data.totals
   return <div className="grid gap-3">
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-caption text-muted-foreground">
-      <p className="tnum">처음 빌린 돈 {formatWonCompact(decimal(principal) ?? 0)} · 남은 잔액 {formatWonCompact(decimal(balance) ?? 0)} · 정렬 {strategy === 'avalanche' ? '고금리순' : strategy === 'snowball' ? '잔액 적은 순' : '잔액순'}</p>
+      <p className="tnum">처음 빌린 돈 {formatWonCompact(decimal(principal) ?? 0)}<Gap />남은 잔액 {formatWonCompact(decimal(balance) ?? 0)}<Gap />정렬 {strategy === 'avalanche' ? '고금리순' : strategy === 'snowball' ? '잔액 적은 순' : '잔액순'}</p>
       <p className="flex gap-4"><Link to="/commitments" className={link}>달마다 갚은 기록은 약정에서</Link><Link to="/cleanup/loans" className={link}>대출 정리</Link></p>
     </div>
     <Panel><ul aria-label="대출 목록">{items.map((loan, index) => <LoanRow key={loan.id ?? index} loan={loan} />)}</ul></Panel>
@@ -85,7 +85,7 @@ function Insurance() {
     </div>
     <Panel><ul aria-label="보험 목록">
       {data.items.map((contract) => <li key={contract.id} className={ROW}>
-        <ItemTitle icon={Shield} title={contract.product_name} sub={[contract.insurer, contract.contract_status, contract.maturity_date ? `${formatDateKo(contract.maturity_date)} 만기` : null].filter(Boolean).join(' · ')} />
+        <ItemTitle icon={Shield} title={contract.product_name} sub={[contract.insurer, contract.contract_status, contract.maturity_date ? `${formatDateKo(contract.maturity_date)} 만기` : null].filter(Boolean).join(', ')} />
         <div className="tnum text-right"><p className="text-label font-semibold">{contract.total_paid != null ? formatNetWon(decimal(contract.total_paid) ?? 0) : '납입 기록 없음'}</p>{contract.total_paid != null ? <p className="text-caption text-muted-foreground">지금까지 납입</p> : null}</div>
       </li>)}
     </ul></Panel>

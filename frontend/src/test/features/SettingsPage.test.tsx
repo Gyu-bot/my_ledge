@@ -159,10 +159,12 @@ describe('SettingsPage', () => {
 
   it('저장 시 % → 비율 변환하여 PATCH한다', async () => {
     renderPage('limits')
+    expect(screen.getByRole('button', { name: '목표 저장' })).toBeDisabled()
+    changeField('비상금 목표', '5')
     fireEvent.click(screen.getByRole('button', { name: '목표 저장' }))
     await waitFor(() => {
       expect(patchMutate).toHaveBeenCalledWith({
-        financial_targets: { emergency_fund_target_months: 4, savings_rate_target: 0.5, debt_strategy_preference: 'avalanche' },
+        financial_targets: { emergency_fund_target_months: 5, savings_rate_target: 0.5, debt_strategy_preference: 'avalanche' },
       })
     })
   })

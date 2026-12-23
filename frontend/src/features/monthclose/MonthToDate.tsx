@@ -108,7 +108,8 @@ export function MonthToDate({ period, month, asOf, open, onToggle, onCollapse, d
   return (
     <Section
       title={`${number}월, 지금까지`}
-      description={`${formatDateKo(asOf)}까지 기록한 누적과 월말 추정입니다. 계좌 잔액이 아닙니다.`}
+      description={`${formatDateKo(asOf)}까지 기록했습니다.`}
+      help="들어온 돈에서 나간 돈을 뺀 누적과 월말 추정입니다. 계좌 잔액이 아닙니다."
       action={<Link to="/settings/income" className="text-label font-medium text-accent hover:underline">수입 예상 설정</Link>}
     >
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:min-w-0">
@@ -123,11 +124,11 @@ export function MonthToDate({ period, month, asOf, open, onToggle, onCollapse, d
             <div className="mt-3 border-t border-ui-border pt-1">
               <button type="button" aria-expanded={lines} aria-controls="home-progress-lines" className="flex w-full items-center justify-between gap-3 rounded-md py-2 text-left text-label font-medium hover:text-accent"
                 onClick={() => { if (lines) onCollapse(); setLines(!lines) }}>
-                <span className="flex flex-wrap items-center gap-x-2">관측 누적을 줄마다 보기 <span className="tnum font-normal text-muted-foreground">{formatSignedWon(month.residual)}</span></span>
+                <span className="flex flex-wrap items-center gap-x-2">기록 누적을 줄마다 보기 <span className="tnum font-normal text-muted-foreground">{formatSignedWon(month.residual)}</span></span>
                 {lines ? <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
               </button>
               <div id="home-progress-lines" hidden={!lines}>
-                {lines ? <FlowTable month={month} variant="compact" caption={`${month.period} 관측 누적`} openMeasure={open} onToggle={onToggle} drilldown={drilldown} /> : null}
+                {lines ? <FlowTable month={month} variant="compact" caption={`${month.period} 기록 누적`} openMeasure={open} onToggle={onToggle} drilldown={drilldown} /> : null}
               </div>
             </div>
           ) : null}

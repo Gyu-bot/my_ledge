@@ -14,7 +14,7 @@ const TYPES = { 지출: '지출', 수입: '수입', 이체: '이체', income_exp
 const SOURCES = { import: '가져오기', manual: '직접 추가' }
 const PAYMENT_FORMS = { committed: '약정', ad_hoc: '수시', not_applicable: '해당 없음' }
 const ONE_OFF_MODES = { include: '일회성 포함', only: '일회성만', exclude: '일회성 제외' }
-const SPEND_SCOPES = { total: '총지급', living: '생활지출' }
+const SPEND_SCOPES = { total: '나간 돈', living: '생활지출' }
 
 export const FILTER_OPTIONS = {
   type: TYPES,

@@ -2,7 +2,7 @@ import { Checkbox } from '../../components/ui/checkbox'
 import { useState } from 'react'
 import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
-import { Panel, Section } from '../../ds/layout'
+import { Gap, Panel, Section } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { useSyncTossIntegration, useTossIntegrationStatus } from '../../hooks/useTossIntegration'
@@ -66,7 +66,7 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
       if (result.status === 'success_complete') {
         setMessage(`토스증권 보유 항목 ${result.holdings_count}개를 받았습니다. ${result.mapping_connected ? '계좌 연결이 확인됐습니다. 출처는 위에서 바뀌는 내용을 본 뒤 적용해 주세요.' : '계좌 연결은 아직 확인되지 않아 합산에서 제외됩니다.'}${result.error_code ? ` ${errorMessage(result.error_code)}` : ''}`)
       } else {
-        setMessage(`${syncStatus(result.status)} · ${errorMessage(result.error_code)} 마지막 완전한 정상 수집 결과를 유지합니다.`)
+        setMessage(`${syncStatus(result.status)}, ${errorMessage(result.error_code)} 마지막 완전한 정상 수집 결과를 유지합니다.`)
       }
     } catch (error) {
       setMessage(requestErrorMessage(error))
@@ -85,14 +85,14 @@ export function TossIntegrationPanel({ disabled, onSyncStateChange }: Props) {
       <Panel>
         {status.isLoading ? <div className="p-5"><ListSkeleton rows={2} /></div> : status.error || !status.data ? <div className="p-5"><ErrorState message="토스증권 연결 상태를 불러오지 못했습니다" onRetry={() => void status.refetch()} /></div> : <>
           <SettingRow title="서버의 API 키" description={status.data.configured ? '토스증권에서 자료를 받을 수 있습니다.' : <span className="text-warn">서버에 토스증권 API 키를 설정한 뒤 새로 고쳐 주세요.</span>}>
-            <Badge variant={status.data.configured ? 'accent' : 'neutral'}>{status.data.configured ? '설정됨' : '설정 안 됨'}</Badge>
+            <Badge>{status.data.configured ? '설정됨' : '설정 안 됨'}</Badge>
           </SettingRow>
           <SettingRow title="계좌 연결" description={status.data.mapping_connected ? '뱅크샐러드의 토스증권 묶음과 이어져 있습니다.' : '연결을 확인하지 않아도 받을 수 있지만 합산에서는 뺍니다.'}>
-            <Badge variant={status.data.mapping_connected ? 'accent' : 'neutral'}>{status.data.mapping_connected ? '확인됨' : '확인 안 됨'}</Badge>
+            <Badge>{status.data.mapping_connected ? '확인됨' : '확인 안 됨'}</Badge>
           </SettingRow>
           {attempt ? (
-            <SettingRow title="마지막으로 받은 때" description={<><p className="tnum">조회 {sourceTime(attempt.observed_at)} · 저장 {sourceTime(attempt.ingested_at)}</p>{attempt.error_code ? <p className="text-warn">{errorMessage(attempt.error_code)}</p> : null}</>}>
-              <Badge variant={attempt.status === 'success_complete' ? 'accent' : 'warn'}>{syncStatus(attempt.status)}</Badge>
+            <SettingRow title="마지막으로 받은 때" description={<><p className="tnum">조회 {sourceTime(attempt.observed_at)}<Gap />저장 {sourceTime(attempt.ingested_at)}</p>{attempt.error_code ? <p className="text-warn">{errorMessage(attempt.error_code)}</p> : null}</>}>
+              <Badge variant={attempt.status === 'success_complete' ? 'neutral' : 'warn'}>{syncStatus(attempt.status)}</Badge>
             </SettingRow>
           ) : null}
           {!status.data.mapping_connected ? (

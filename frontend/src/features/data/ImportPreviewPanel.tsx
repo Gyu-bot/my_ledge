@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Badge } from '../../ds/Badge'
-import { CellTips, Panel } from '../../ds/layout'
+import { Gap, CellTips, Panel } from '../../ds/layout'
 import { formatSignedWon } from '../../ds/format'
 import { cn } from '../../lib/utils'
 import type { UploadPreviewChange, UploadPreviewResponse } from '../../types/upload'
@@ -41,7 +41,7 @@ export function ImportPreviewPanel({ preview, selectedKeys, pending, hasWrite, o
     <div className="grid min-w-0 gap-4">
       <div>
         <h4 className="text-label font-semibold">바뀌는 내용</h4>
-        <p className="break-all text-caption text-muted-foreground">{preview.filename} · 스냅샷 날짜 {formatDateKo(preview.snapshot_date)} · 파일의 거래 {preview.summary.parsed_transaction_count.toLocaleString('ko-KR')}건</p>
+        <p className="break-all text-caption text-muted-foreground">{preview.filename}<Gap />스냅샷 날짜 {formatDateKo(preview.snapshot_date)}<Gap />파일의 거래 {preview.summary.parsed_transaction_count.toLocaleString('ko-KR')}건</p>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-[repeat(auto-fit,minmax(130px,1fr))]">
         {parts.map((part) => (
@@ -100,7 +100,7 @@ function ChangeRow({ change, checked, onToggle }: { change: UploadPreviewChange;
         <Checkbox className="mt-0.5" checked={usable && checked} disabled={!usable} aria-label={`${name}${row ? ` ${formatDateKo(row.date)}` : ''} ${text.label.replace('! ', '')} 고르기`} onCheckedChange={() => onToggle(changeKey(change))} />
         <span className="col-start-2 md:col-start-auto"><Badge variant={text.variant}>{text.label}</Badge></span>
         <span className="col-start-2 min-w-0 break-words text-label md:col-start-auto">{name}
-          <span className="tnum block text-caption text-muted-foreground">{row ? [formatDateKo(row.date), row.payment_method].filter(Boolean).join(' · ') : null}</span>
+          <span className="tnum block text-caption text-muted-foreground">{row ? [formatDateKo(row.date), row.payment_method].filter(Boolean).join(', ') : null}</span>
           {details.map((detail) => <span key={detail} className="tnum block text-caption text-muted-foreground">{detail}</span>)}
         </span>
         <span className="tnum col-start-3 row-start-1 text-right text-label font-semibold md:col-start-auto md:row-start-auto">{row ? formatSignedWon(row.amount) : null}</span>

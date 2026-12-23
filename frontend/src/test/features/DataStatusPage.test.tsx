@@ -38,7 +38,7 @@ describe('DataStatusPage — 정리 · 자료 현황', () => {
     renderPage()
     expect(screen.getByText(/거래가 0건인 달: 2026년 5월/)).toBeInTheDocument()
     expect(screen.getByText('! 0건')).toBeInTheDocument()
-    expect(screen.getByText(/300,000원 · 42건 · 총지급의 10.0%/)).toBeInTheDocument()
+    expect(screen.getByText(/300,000원, 42건, 나간 돈의 10.0%/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '지출 분류로' })).toHaveAttribute('href', '/cleanup/inbox')
     expect(screen.getByRole('link', { name: '할부 연결로' })).toHaveAttribute('href', '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
     expect(screen.getByRole('link', { name: '정기 지급 묶음으로' })).toHaveAttribute('href', '/cleanup/recurring')

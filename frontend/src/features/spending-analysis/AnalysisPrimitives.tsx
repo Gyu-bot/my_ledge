@@ -5,6 +5,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { loadErrorMessage } from '../analysis/text'
 import { cn } from '../../lib/utils'
 import { signedWon, won } from './analysisModel'
+import { Gap } from '../../ds/layout'
 
 export function QueryMessage({ loading, error, retry }: { loading?: boolean; error?: unknown; retry: () => void }) {
   if (loading) return <div role="status" aria-label="불러오는 중"><Skeleton className="h-20 w-full" /></div>
@@ -19,7 +20,7 @@ export function DataTable({ label, headers, rows, collapsed = false }: { label: 
     <TableBody>{rows.map(({ key, cells }) => <TableRow key={key}>{cells.map((cell, index) => <TableCell key={index}>{cell}</TableCell>)}</TableRow>)}</TableBody>
   </Table>
   return collapsed ? <details>
-    <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label} · 표로 보기</summary>
+    <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{label}<Gap />표로 보기</summary>
     {table}
   </details> : table
 }

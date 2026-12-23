@@ -57,7 +57,7 @@ describe('일회성 지출 작업대', () => {
     client.setQueryData(spendCubeKey, { stale: true })
     const invalidate = vi.spyOn(client, 'invalidateQueries')
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/cleanup/one-off?event=7']}><OneOffEventsPage /></MemoryRouter></QueryClientProvider>)
-    expect(await screen.findByText('돌려받은 돈이 더 많은 달 · 2030년 2월 -80원')).toBeInTheDocument()
+    expect(await screen.findByText(/^돌려받은 돈이 더 많은 달.*2030년 2월 -80원$/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /합성 구매 묶음 달별 금액.*2030년 1월 200원, 2030년 2월 -80원/ })).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: '합성 구매 묶음 거래' })).getByText('-200원')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '귀속 거래 보기' })).toHaveAttribute('href', '/ledger?one_off_event_id=7')
@@ -84,7 +84,7 @@ describe('일회성 지출 작업대', () => {
     const dialog = within(screen.getByRole('alertdialog', { name: '일회성 묶음 삭제' }))
     fireEvent.click(dialog.getByRole('button', { name: '묶음 삭제' }))
     expect(api.delete).not.toHaveBeenCalled()
-    fireEvent.change(dialog.getByPlaceholderText('확인 문구'), { target: { value: '삭제' } })
+    fireEvent.change(dialog.getByLabelText(/그대로 적어 주세요/), { target: { value: '삭제' } })
     fireEvent.click(dialog.getByRole('button', { name: '묶음 삭제' }))
     await vi.waitFor(() => expect(api.delete.mock.calls[0]?.[0]).toBe(7))
   })
@@ -100,14 +100,14 @@ describe('일회성 지출 작업대', () => {
     )
     const full = within(screen.getByRole('list', { name: '마감월 흐름표' }))
     const compact = within(screen.getByRole('list', { name: '진행월 흐름표' }))
-    expect(full.getByRole('link', { name: /총지급 중 일회성/ })).toHaveTextContent('-80원')
-    expect(full.getByRole('link', { name: /총지급 중 일회성/ })).toHaveAttribute('href', expect.stringContaining('one_off=true'))
+    expect(full.getByRole('link', { name: /나간 돈 중 일회성/ })).toHaveTextContent('-80원')
+    expect(full.getByRole('link', { name: /나간 돈 중 일회성/ })).toHaveAttribute('href', expect.stringContaining('one_off=true'))
     expect(compact.getByRole('link', { name: /경상 지급/ })).toHaveAttribute('href', expect.stringContaining('one_off=false'))
   })
 
   it.each([false, true])('12개월 그래프와 표가 같은 기준을 쓰고, 자료 없는 달은 0원이 아니다 (일회성 포함 %s)', (includeOneOff) => {
     const closed = { ...monthFixture('2030-02', 'closed'), one_off_total: 150_000, ongoing_outflow: 400_000 }
-    render(<TrendCard items={[closed]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
+    render(<MemoryRouter><TrendCard items={[closed]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} /></MemoryRouter>)
     if (!includeOneOff) fireEvent.click(screen.getByRole('tab', { name: '제외' }))
 
     expect(captureTrend).toHaveBeenLastCalledWith(
@@ -121,7 +121,7 @@ describe('일회성 지출 작업대', () => {
     for (const name of [includeOneOff ? '나간 돈' : '나간 돈 (일회성 제외)', '남은 돈', '남은 비율']) {
       expect(screen.getByRole('columnheader', { name })).toBeInTheDocument()
     }
-    expect(screen.getByRole('row', { name: /2030년 1월/ })).toHaveTextContent('자료 없음 · 가져오기 전')
+    expect(screen.getByRole('row', { name: /2030년 1월/ })).toHaveTextContent('자료 없음, 가져오기 전')
     const month = within(screen.getByRole('row', { name: /2030년 2월/ }))
     expect(month.getByRole('cell', { name: includeOneOff ? '550,000원' : '400,000원' })).toBeInTheDocument()
     expect(month.getByRole('cell', { name: includeOneOff ? '+450,000원' : '+600,000원' })).toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('일회성 지출 작업대', () => {
 
   it('일회성 환불을 제외하면 남은 돈이 줄고 수입이 0인 달은 남은 비율이 없다', () => {
     const refund = { ...monthFixture('2030-02', 'closed'), income_total: 0, total_outflow: -80, residual: 80, residual_rate: null, one_off_total: -50, ongoing_outflow: -30 }
-    render(<TrendCard items={[refund]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} />)
+    render(<MemoryRouter><TrendCard items={[refund]} endPeriod="2030-02" firstPeriod="2030-02" selectedPeriod="2030-02" onSelect={vi.fn()} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('tab', { name: '표' }))
     fireEvent.click(screen.getByRole('tab', { name: '제외' }))
     const month = within(screen.getByRole('row', { name: /2030년 2월/ }))

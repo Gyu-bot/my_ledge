@@ -17,7 +17,7 @@ export const STATUS_TEXT: Record<ReconciliationStatus, { label: string; descript
   complete: {
     label: '대조 완료',
     description: '모든 항목을 기록에서 계산했습니다.',
-    variant: 'accent',
+    variant: 'neutral',
   },
   incomplete_classification: {
     label: '분류가 덜 됨',
@@ -167,5 +167,5 @@ export function baselineText(data: EmergencyFundResponse): string {
     else if (baseline.limited_by === 'baseline_start_date') parts.push(`설정한 기준 구간 시작일(${formatDateKo(baseline.baseline_start_date)}) 이후만 썼습니다`)
   }
   if (baseline.skipped_periods.length > 0) parts.push(`자료 없는 달 제외: ${baseline.skipped_periods.map(formatPeriodKo).join(', ')}`)
-  return parts.join(' · ')
+  return parts.join(', ')
 }

@@ -33,7 +33,7 @@ describe('AssetMetaPage', () => {
       state.tier = stored
       open()
       for (const label of ['바로', '며칠 안', '묶임']) expect(tier(label)).toHaveAttribute('aria-pressed', String(label === expected))
-      expect(screen.getByText(new RegExp('1개 자산 · 쓸 수 있는 때 미정 ' + (expected ? 0 : 1) + '개'))).toBeVisible()
+      expect(screen.getByText(new RegExp('1개 자산, 쓸 수 있는 때 미정 ' + (expected ? 0 : 1) + '개'))).toBeVisible()
       fireEvent.click(cash('빼기'))
       await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { is_cash_equivalent: false } }))
     },
@@ -42,8 +42,8 @@ describe('AssetMetaPage', () => {
   it('등급이 비어도 자동 판단 근거를 표시하고 쓸 수 있는 때만 바꾸면 비상금 계산은 보내지 않는다', async () => {
     open()
     expect(screen.getByText('2026년 6월 1일')).toBeInTheDocument()
-    expect(screen.getByText('1개 자산 · 쓸 수 있는 때 미정 1개 · 비상금 계산 보류 0개')).toBeVisible()
-    expect(screen.getByText('✓ 자동 포함 · 자산 종류')).toBeVisible()
+    expect(screen.getByText('1개 자산, 쓸 수 있는 때 미정 1개, 비상금 계산 보류 0개')).toBeVisible()
+    expect(screen.getByText('자동 포함, 자산 종류')).toBeVisible()
     expect(cash('자동')).toHaveAttribute('aria-pressed', 'true')
     expectInfoTooltip(screen.getByRole('button', { name: '자산 설명' }), '근거가 모자라면 계산에서 뺍니다')
     fireEvent.click(tier('바로'))
@@ -60,7 +60,7 @@ describe('AssetMetaPage', () => {
   it('명시적 제외를 자동으로 되돌릴 때만 null을 보낸다', async () => {
     state.cash = false
     open()
-    expect(screen.getByText('제외 · 직접 지정')).toBeVisible()
+    expect(screen.getByText('제외, 직접 지정')).toBeVisible()
     expect(cash('빼기')).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(cash('자동'))
     await waitFor(() => expect(state.patch).toHaveBeenCalledWith({ id: 1, data: { is_cash_equivalent: null } }))

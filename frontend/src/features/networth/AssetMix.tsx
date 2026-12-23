@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Panel, Section, ShareBar, type SharePart } from '../../ds/layout'
+import { Gap, Panel, Section, ShareBar, type SharePart } from '../../ds/layout'
 import { formatNetWon, formatPct, formatWonCompact } from '../../ds/format'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -10,6 +9,7 @@ import { loadErrorMessage } from '../analysis/text'
 import { displayTier } from '../assets/liquidityTier'
 import { AssetLiquidityEditor } from './AssetLiquidityEditor'
 import { TIERS } from './liquidityTiers'
+import { useViewParam } from '../../hooks/useViewParam'
 import { decimal } from './netWorthSeries'
 
 const VIEW = [{ value: 'kind', label: '종류별' }, { value: 'liquidity', label: '쓸 수 있는 때' }] as const
@@ -38,7 +38,7 @@ export function AssetMix({ breakdown, rows }: {
   breakdown: { data?: NetWorthBreakdownResponse; isLoading: boolean; error: unknown; refetch: () => unknown }
   rows: { data: AssetSnapshotItemResponse[]; date: string | null; isLoading: boolean; error: unknown; refetch: () => unknown }
 }) {
-  const [view, setView] = useState<'kind' | 'liquidity'>('kind')
+  const [view, setView] = useViewParam('mix', ['kind', 'liquidity'] as const, 'kind')
   const source = view === 'kind' ? breakdown : rows
   const items = (breakdown.data?.items ?? []).map((item) => ({ ...item, value: Math.abs(decimal(item.amount) ?? 0) })).sort((a, b) => b.value - a.value)
   const kinds = items.filter((item) => item.side === 'asset').map((item, index): Part => ({ label: item.category, amount: item.value, color: COLORS[index] ?? OTHER }))
@@ -52,8 +52,8 @@ export function AssetMix({ breakdown, rows }: {
   ]
   const total = decimal(breakdown.data?.asset_total)
   const description = view === 'kind'
-    ? (total != null && breakdown.data?.snapshot_date ? `${breakdown.data.snapshot_date} 기준 · 모두 ${formatWonCompact(total)}` : undefined)
-    : rows.date ? `자산 스냅샷 ${rows.date} · 사람이 정한 등급` : '자산 스냅샷 없음'
+    ? (total != null && breakdown.data?.snapshot_date ? `${breakdown.data.snapshot_date} 기준, 모두 ${formatWonCompact(total)}` : undefined)
+    : rows.date ? `자산 스냅샷 ${rows.date}, 사람이 정한 등급` : '자산 스냅샷 없음'
 
   return (
     <Section title="자산 구성" description={description} className="grid-rows-[auto_1fr]"
@@ -63,7 +63,7 @@ export function AssetMix({ breakdown, rows }: {
           : view === 'kind' ? (kinds.length === 0 ? <EmptyState message="구성 데이터가 없습니다" /> : <>
             <Mix parts={kinds} label="종류별 자산" />
             {debts.length > 1 ? <dl aria-label="종류별 부채" className="tnum grid gap-2 border-t border-ui-border pt-3 text-caption">
-              {debts.map((item) => <div key={item.category} className="flex justify-between gap-3"><dt className="text-muted-foreground">부채 · {item.category}</dt><dd>{formatNetWon(item.value)}</dd></div>)}
+              {debts.map((item) => <div key={item.category} className="flex justify-between gap-3"><dt className="text-muted-foreground">부채<Gap />{item.category}</dt><dd>{formatNetWon(item.value)}</dd></div>)}
             </dl> : null}
           </>)
           : rows.data.length === 0 ? <EmptyState message="유동성을 정할 자산이 없습니다." /> : <>

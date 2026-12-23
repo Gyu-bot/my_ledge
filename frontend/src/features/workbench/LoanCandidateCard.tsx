@@ -4,6 +4,7 @@ import { LoanSuggestionInfo, type LoanSuggestionFields } from './LoanSuggestionI
 import { LoanRulePrompt, type LoanRuleTarget } from './LoanRulePrompt'
 import { Button } from '../../components/ui/button'
 import { Field, Select } from '../../ds/Field'
+import { Meta } from '../../ds/layout'
 import { toast } from '../../ds/toastStore'
 import { formatSignedWon } from '../../ds/format'
 import { useBulkLinkTransactionsToLoan, useReviewLoanTransactionCandidate } from '../../hooks/useTransactions'
@@ -70,11 +71,11 @@ export function LoanCandidateCard({
 
   const account = accounts.find((candidate) => accountValue(candidate) === effectiveAccountKey)
   return (
-    <LinkCard name={item.merchant} detail={`${formatDateKo(item.date)} · ${formatSignedWon(item.amount)} · ${item.effective_category_major}`}
+    <LinkCard name={item.merchant} detail={<Meta parts={[formatDateKo(item.date), formatSignedWon(item.amount), item.effective_category_major]} />}
       icon={loanIcon(account ? `${account.display_name} ${account.product_name}` : '', account?.loan_kind)}
       actions={<>
-        <Button disabled={controlsDisabled || !effectiveAccountKey} onClick={() => void connect()}>연결</Button>
-        <Button variant="outline" disabled={controlsDisabled} onClick={() => void dismissCandidate()}>{review.isPending ? '처리 중…' : '상환 아님'}</Button>
+        <Button variant="outline" disabled={controlsDisabled || !effectiveAccountKey} onClick={() => void connect()}>연결</Button>
+        <Button variant="ghost" disabled={controlsDisabled} onClick={() => void dismissCandidate()}>{review.isPending ? '처리 중…' : '상환 아님'}</Button>
       </>}
       footer={ruleTargets.length > 0 ? <LoanRulePrompt targets={ruleTargets} onClose={() => setRuleTargets([])} /> : null}>
       <div className="flex min-w-0 flex-wrap gap-2 [&_select]:min-w-0 [&_select]:max-w-full">
@@ -84,7 +85,7 @@ export function LoanCandidateCard({
             {accounts.map((candidate) => <option key={accountValue(candidate)} value={accountValue(candidate)}>{candidate.display_name}{candidate.is_hidden ? ' (숨김)' : ''}</option>)}
           </Select>
         </Field>
-        <Field label="상환 성격">
+        <Field label="상환 구분">
           <Select disabled={controlsDisabled} value={repayment} onChange={(event) => setRepayment(event.target.value as LoanRepaymentType)}>
             {REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </Select>

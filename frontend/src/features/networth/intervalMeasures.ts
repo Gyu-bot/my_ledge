@@ -76,11 +76,11 @@ export const OUTFLOW_FLOW_ROWS: FlowRowKey[] = [
 export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> = {
   residual: {
     key: 'residual',
-    label: '잔여',
-    formula: '잔여 = 수입 − 총지급 (이 구간의 거래 기록)',
+    label: '남은 돈',
+    formula: '남은 돈 = 들어온 돈 − 나간 돈 (이 구간의 거래 기록)',
     withValues: (v) => `${formatNetWon(v.income_total)} − ${formatNetWon(v.total_outflow)} = ${formatSignedWon(v.residual)}`,
-    includes: [...RANGE_INCLUDES, '총지급 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)'],
-    excludes: ['이체는 수입과 지출에 넣지 않습니다. 잔여의 행방에서 따로 봅니다.'],
+    includes: [...RANGE_INCLUDES, '나간 돈 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)'],
+    excludes: ['이체는 수입과 지출에 넣지 않습니다. 남은 돈의 행방에서 따로 봅니다.'],
     source: { kind: 'parts', parts: ['income_total', 'total_outflow'] },
     amount: (v) => v.residual,
     signed: true,
@@ -98,8 +98,8 @@ export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> =
   },
   total_outflow: {
     key: 'total_outflow',
-    label: '총지급',
-    formula: '총지급 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)',
+    label: '나간 돈',
+    formula: '나간 돈 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)',
     withValues: () => null,
     includes: SPEND_INCLUDES,
     excludes: ['이체(내 계좌 사이 이동, 투자·저축 이체)는 지출에 넣지 않습니다.', '수입은 넣지 않습니다.'],

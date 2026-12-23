@@ -19,9 +19,9 @@
 | --- | --- | --- |
 | `AppShell` | `shell/AppShell.tsx` | 사이드바(1161px부터 이름, 711px부터 아이콘)와 좁은 화면의 위쪽 메뉴, 밝은·어두운 화면 전환, 사이드바 접기, 앱에 하나뿐인 `TransactionSheetProvider`·Sonner, 뒤로 갈 때 스크롤 되살리기 |
 | `navigation` | `shell/navigation.ts` | 메뉴 여덟 개(`MAIN_NAV`)와 정리·자료·설정의 하위 화면(`SECTIONS`) |
-| `PageHeader` | `shell/PageHeader.tsx` | 제목, 한 줄 설명, 자료 기준일, 오른쪽 조작. 정리·자료·설정 안에서는 작은 제목으로 바뀐다 |
-| `SectionLayout` | `shell/SectionLayout.tsx` | 하위 화면 메뉴와 본문. 정리에서는 `/read/hygiene-summary`의 건수를 함께 보인다 |
-| `HeaderStatus` | `shell/HeaderStatus.tsx` | 자료 기준일 단추와 팝오버(종류별 날짜, 미정 비중, 정리할 항목, 가져오기, 읽기 전용 표시) |
+| `PageHeader` | `shell/PageHeader.tsx` | 제목, 도움말, 자료 기준일, 오른쪽 조작. 정리·자료·설정 안에서는 작은 제목으로 바뀐다 |
+| `SectionLayout` | `shell/SectionLayout.tsx` | 하위 화면 메뉴와 본문. 정리에서는 `/read/hygiene-summary`의 건수를 함께 보이되, 화면 목록과 세는 것이 다른 대출 연결은 뺀다 |
+| `HeaderStatus` | `shell/HeaderStatus.tsx` | 자료 기준일 단추와 팝오버(종류별 날짜, 가져오기), 읽기 전용 표시 |
 | `legacyRoutes` | `shell/legacyRoutes.ts` | 예전 주소 표. `LegacyDataRedirect`와 `LegacySpendingRedirect`가 조건을 지키며 넘긴다 |
 
 ## 공용 부품
@@ -32,6 +32,7 @@
 | --- | --- |
 | `PageBody` | 화면 전체 묶음. 구역 사이 간격을 정한다 |
 | `Figures` | 화면 맨 위 요약 숫자 한 줄. 좁으면 이름·값 목록이 된다. `estimate` 톤은 추정 값에만 |
+| `FiguresSkeleton` | 요약 숫자를 기다리는 자리. 이름은 먼저 보이고 값과 보조 글의 높이를 잡는다. 줄 하나만 기다릴 때는 `ds/waitingFigure.tsx`의 `WAITING_FIGURE` |
 | `Section` | 제목, 설명, 도움말, 오른쪽 조작을 가진 구역 |
 | `Panel` | 테두리 있는 판 |
 | `ItemTitle` · `IconCircle` | 동그란 아이콘과 이름·보조 글. 아이콘은 장식이다 |
@@ -40,6 +41,7 @@
 | `CellStrip` · `Legend` | 달마다 한 칸인 줄과 칸 색 설명. 줄 전체에 읽기 도구용 요약 문장이 있다 |
 | `ShareBar` · `SwatchLegend` | 전체를 100%로 본 가로 막대와 색 설명. 금액은 옆의 글로도 보인다 |
 | `CellTips` | 작은 칸 여러 개가 함께 쓰는 말풍선 하나 |
+| `Meta` · `Gap` | 짧은 정보 여러 개를 구분 기호 없이 간격으로 나눈다. 빈 값은 건너뛴다 |
 
 ### 조작과 상태
 
@@ -52,10 +54,12 @@
 | `select` · `input` · `checkbox` · `switch` · `tabs` · `popover` · `tooltip` · `info-tooltip` · `sheet` · `alert-dialog` | `components/ui/` | Radix 기반 조작 |
 | `Pagination` | `ds/Pagination.tsx` | 쪽 넘기기 |
 | `BulkBar` · `DetailPanel` | `ds/` | 고른 거래 묶음 작업, 옆에서 여는 편집 틀 |
-| `ConfirmDanger` | `ds/ConfirmDanger.tsx` | 확인 문구를 입력해야 하는 되돌릴 수 없는 작업 |
-| `Badge` | `ds/Badge.tsx`, `components/ui/badge.tsx` | 상태 글자 |
+| `ConfirmDanger` | `ds/ConfirmDanger.tsx` | 확인 문구를 입력해야 하는 되돌릴 수 없는 작업. Radix `AlertDialog` 위에 있어 Esc로 닫히고 초점이 창 안에 머문다. 처리 중에는 닫히지 않는다 |
+| `Badge` | `ds/Badge.tsx`, `components/ui/badge.tsx` | 상태 글자. 바탕색은 살펴봐야 할 예외에만 쓰고, 기본값은 바탕 없는 글이다 |
+| `rowClick` | `ds/rowClick.ts` | 줄 전체를 누르면 그 줄의 이름 단추와 같은 일을 한다. 줄 안의 다른 조작과 글자 선택은 막지 않는다 |
+| `useViewParam` | `hooks/useViewParam.ts` | 보기 전환을 주소에 둔다. 기본값은 적지 않는다 |
 | `Provenance` | `ds/Provenance.tsx` | 값의 출처 팝오버 |
-| `EmptyState` · `ErrorState` · `Skeleton` 계열 | `ds/States.tsx`, `ds/Skeleton.tsx` | 빈 상태, 오류, 불러오는 중 |
+| `EmptyState` · `ErrorState` · `Skeleton` 계열 | `ds/States.tsx`, `ds/Skeleton.tsx` | 빈 상태, 오류, 불러오는 중. `RowsSkeleton`은 줄 수와 높이를 받아 목록이 들어올 자리를 그대로 잡는다 |
 | `sonner` | `components/ui/sonner.tsx` | 저장·오류 알림 |
 | `SettingRow` · `SettingField` · `SettingCheck` · `SettingFoot` | `features/settings/SettingRow.tsx` | 설정 한 줄(이름과 설명 왼쪽, 입력 오른쪽), 저장 줄 |
 
@@ -108,7 +112,7 @@
 | `SpendingReferenceCard` | `features/analysis/` | 드물게 나가는 지출과 한도 대비. 지출 합계에 더하지 않는 참고값 |
 | `TransactionSheetHost` · `TransactionEditor` · `TransactionRows` | `features/transactions/` | 어느 화면에서든 여는 거래 편집창과 거래 목록 |
 | `labels` · `membership` | `features/classification/` | 조정 가능성·근거·약정 종류·주기·이체 목적의 화면 말 |
-| `HygieneList` · `HygieneItems` | `features/data/` | 정리할 항목. 단위가 달라 건수를 더하지 않는다 |
+| `HygieneList` | `features/data/` | 홈의 정리할 것. 단위가 달라 건수를 더하지 않는다 |
 | `CashDecision` · `InvestmentSourceNotes` · `SourceSelectionDetails` | `features/assets/` | 현금성 판정 근거, 투자 값의 출처·시점·대체 사유 |
 
 ## API 와 상태

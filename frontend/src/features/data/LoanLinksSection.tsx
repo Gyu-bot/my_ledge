@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { Link2, ListChecks } from 'lucide-react'
-import { Badge } from '../../ds/Badge'
+import { ListChecks } from 'lucide-react'
 import { BulkBar } from '../../ds/BulkBar'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { Select, TextInput } from '../../ds/Field'
 import { formatSignedWon } from '../../ds/format'
-import { Chips, Panel, Section } from '../../ds/layout'
+import { Gap, Chips, Panel, Section } from '../../ds/layout'
 import { Pagination } from '../../ds/Pagination'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { useAcceptLoanSuggestions, useBulkLinkTransactionsToLoan, useLoanAccounts, useLoanTransactionMappings } from '../../hooks/useTransactions'
@@ -29,9 +28,9 @@ function LinkedRow({ item }: { item: LoanTransactionMappingItem }) {
     <Panel className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 md:px-[18px]">
       <div className="min-w-0 flex-1 basis-48">
         <h4 className="break-words text-label font-semibold">{item.merchant}</h4>
-        <p className="tnum text-caption text-muted-foreground">{formatDateKo(item.date)} · {item.effective_category_major}</p>
+        <p className="tnum text-caption text-muted-foreground">{formatDateKo(item.date)}<Gap />{item.effective_category_major}</p>
       </div>
-      <Badge variant="accent"><Link2 aria-hidden="true" className="size-3" />{item.link.display_name} · {REPAYMENT_LABEL[item.link.repayment_type]}</Badge>
+      <p className="text-label">{item.link.display_name}<Gap /><span className="text-muted-foreground">{REPAYMENT_LABEL[item.link.repayment_type]}</span></p>
       <span className="tnum whitespace-nowrap text-label font-semibold">{formatSignedWon(item.amount)}</span>
     </Panel>
   )
@@ -112,14 +111,14 @@ export function LoanLinksSection() {
   }
 
   return (
-    <Section level={3} title="연결할 거래" description={filter.linked === 'unlinked' && mappings.data ? `상환으로 보이는 거래 ${total.toLocaleString('ko-KR')}건입니다. 연결은 직접 눌러야 됩니다.` : '상환으로 보이는 거래입니다. 연결은 직접 눌러야 됩니다.'}
+    <Section level={3} title="연결할 거래" description={<span className="tnum">상환으로 보이는 거래{mappings.data ? ` ${total.toLocaleString('ko-KR')}건` : ''}</span>}
       action={<Button variant="outline" aria-pressed={selecting} disabled={!hasWrite || !items.length} onClick={() => { setSelecting(!selecting); setSelected(new Set()) }}><ListChecks aria-hidden="true" className="size-4" />{selecting ? '고르기 끝내기' : '골라서 연결'}</Button>}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Chips label="연결 상태" value={filter.linked} onChange={(linked) => narrow({ linked })}
           options={[{ value: 'unlinked', label: '연결 안 됨' }, { value: 'linked', label: '연결됨' }, { value: 'all', label: '모두' }]} />
         <div className="flex flex-wrap items-center gap-1.5">
           <Select value={filter.account} onChange={(event) => narrow({ account: event.target.value })} aria-label="대출 계좌로 거르기" className="max-w-40"><option value="">모든 대출 계좌</option>{accountItems.map((account) => <option key={accountValue(account)} value={accountValue(account)}>{account.display_name}</option>)}</Select>
-          <Select value={filter.repayment} onChange={(event) => narrow({ repayment: event.target.value as '' | LoanRepaymentType })} aria-label="상환 성격으로 거르기"><option value="">모든 상환 성격</option>{REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>
+          <Select value={filter.repayment} onChange={(event) => narrow({ repayment: event.target.value as '' | LoanRepaymentType })} aria-label="상환 구분으로 거르기"><option value="">모든 상환 구분</option>{REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>
           <form onSubmit={(event) => { event.preventDefault(); narrow({ search: search.trim() }) }}>
             <TextInput type="search" aria-label="상환 거래 찾기" placeholder="거래처·설명 검색" className="w-40" value={search} onChange={(event) => { setSearch(event.target.value); if (!event.target.value) narrow({ search: '' }) }} />
           </form>
@@ -133,7 +132,7 @@ export function LoanLinksSection() {
         </div>
       ) : null}
       {ruleTargets.length > 0 ? <LoanRulePrompt targets={ruleTargets} onClose={() => setRuleTargets([])} /> : null}
-      {mappings.isLoading ? <ListSkeleton rows={4} /> : mappings.error ? (
+      {mappings.isLoading ? <RowsSkeleton rows={PAGE_SIZE} height={112} gap={12} /> : mappings.error ? (
         <ErrorState message={loadErrorMessage(mappings.error)} onRetry={() => void mappings.refetch()} />
       ) : items.length === 0 ? <Panel className="p-5"><EmptyState message={filter.linked === 'unlinked' && !filter.search && !filter.account && !filter.repayment ? '연결을 기다리는 상환 거래가 없습니다.' : '조건에 맞는 상환 거래가 없습니다.'} /></Panel> : (
         <ul aria-label="상환 거래" className="grid gap-3">
@@ -148,7 +147,7 @@ export function LoanLinksSection() {
       <Pagination page={page} perPage={PAGE_SIZE} total={total} onPageChange={(next) => { setPage(next); setSelected(new Set()) }} />
       <BulkBar count={selected.size} onClear={() => { setSelected(new Set()); setLinkAccount('') }}>
         <Select aria-label="연결 대출 계좌" value={linkAccount} onChange={(event) => setLinkAccount(event.target.value)}><option value="">계좌 고르기</option>{accountItems.map((account) => <option key={accountValue(account)} value={accountValue(account)}>{account.display_name}</option>)}</Select>
-        <Select aria-label="한꺼번에 정할 상환 성격" value={linkRepayment} onChange={(event) => setLinkRepayment(event.target.value as LoanRepaymentType)}>{REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>
+        <Select aria-label="한꺼번에 정할 상환 구분" value={linkRepayment} onChange={(event) => setLinkRepayment(event.target.value as LoanRepaymentType)}>{REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>
         <Button disabled={!hasWrite || !linkAccount || link.isPending} onClick={() => void connect()}>대출 연결</Button>
       </BulkBar>
     </Section>

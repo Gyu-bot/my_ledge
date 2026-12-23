@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Badge } from '../../ds/Badge'
-import { Panel, Section } from '../../ds/layout'
+import { Gap, Panel, Section } from '../../ds/layout'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon } from '../../ds/format'
@@ -42,7 +42,7 @@ export function EmergencyFundCard() {
       description="지금 현금성 자산이 줄이기 어려운 지출 몇 달치인지 나눈 값입니다."
       help="비상금 개월 수 = 현금성 자산 ÷ 월 보호 지급. 기록된 값으로 계산한 비율이며, 얼마가 적당한지에 대한 조언이 아닙니다.">
       <Panel className="grid content-start gap-4 p-4 md:p-5">
-        {fund.isLoading ? <ListSkeleton rows={4} /> : fund.error || !data ? <ErrorState message={loadErrorMessage(fund.error)} onRetry={() => void fund.refetch()} /> : <>
+        {fund.isLoading ? <ListSkeleton rows={6} /> : fund.error || !data ? <ErrorState message={loadErrorMessage(fund.error)} onRetry={() => void fund.refetch()} /> : <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <p className="tnum text-kpi font-medium">{data.emergency_fund_months != null ? <>{data.emergency_fund_months.toFixed(1)}<span className="text-section">개월치</span></> : '계산 보류'}</p>
             {data.status !== 'complete' ? <Badge variant="warn">! {STATUS_LABEL[data.status]}</Badge> : null}
@@ -50,7 +50,7 @@ export function EmergencyFundCard() {
           {data.emergency_fund_months != null && data.emergency_fund_months > 0 ? <MonthCells months={data.emergency_fund_months} /> : null}
           <dl className="tnum grid gap-2.5 text-label">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted-foreground">현금성 자산<span className="block text-caption">{data.asset_snapshot_date ? `${formatDateKo(data.asset_snapshot_date)} 스냅샷` : '스냅샷 없음'}{(data.cash_like_name_rule_total ?? 0) > 0 ? ` · 그중 이름으로 판단 ${formatNetWon(data.cash_like_name_rule_total ?? 0)}` : ''}</span></dt>
+              <dt className="text-muted-foreground">현금성 자산<span className="block text-caption">{data.asset_snapshot_date ? `${formatDateKo(data.asset_snapshot_date)} 스냅샷` : '스냅샷 없음'}{(data.cash_like_name_rule_total ?? 0) > 0 ? `, 그중 이름으로 판단 ${formatNetWon(data.cash_like_name_rule_total ?? 0)}` : ''}</span></dt>
               <dd className="shrink-0 font-semibold">{data.cash_like_total != null ? formatNetWon(data.cash_like_total) : EM_DASH}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
@@ -58,7 +58,7 @@ export function EmergencyFundCard() {
               <dd className="shrink-0 font-semibold">{data.monthly_protected_outflow != null ? formatNetWon(data.monthly_protected_outflow) : EM_DASH}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted-foreground">조정 가능성 미정 비중<span className="block text-caption">한 달 중앙값 {data.monthly_adjustability_undecided_outflow != null ? formatNetWon(data.monthly_adjustability_undecided_outflow) : EM_DASH}{hasUndecidedExpenses(data) ? <>{' · '}<Link to="/cleanup/inbox" className="font-medium text-accent hover:underline">분류하러 가기</Link></> : null}</span></dt>
+              <dt className="text-muted-foreground">조정 가능성 미정 비중<span className="block text-caption">한 달 중앙값 {data.monthly_adjustability_undecided_outflow != null ? formatNetWon(data.monthly_adjustability_undecided_outflow) : EM_DASH}{hasUndecidedExpenses(data) ? <><Gap /><Link to="/cleanup/inbox" className="font-medium text-accent hover:underline">분류하러 가기</Link></> : null}</span></dt>
               <dd className="shrink-0 font-semibold">{sharePct(data.adjustability_undecided_share)}</dd>
             </div>
           </dl>

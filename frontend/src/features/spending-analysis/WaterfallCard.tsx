@@ -1,6 +1,7 @@
 import { Bar, CartesianGrid, Cell, ComposedChart, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { Panel, Section, SwatchLegend } from '../../ds/layout'
+import { ChartSkeleton } from '../../ds/Skeleton'
 import { axisWon, niceTicks } from '../../ds/ticks'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { DataTable, QueryMessage } from './AnalysisPrimitives'
@@ -37,7 +38,7 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
   return <Section title="무엇이 달라졌나" description={`카테고리마다 ${name}과 비교한 차이입니다.`}
     help={data?.comparison.baseline_method === 'median_of_recent_closed_months' ? '중앙값은 카테고리마다 따로 구하므로, 차이를 모두 더한 값은 전체 차이와 다를 수 있습니다.' : undefined}>
     <Panel className="flex flex-col gap-3.5 p-4 md:p-5">
-      {loading || error ? <QueryMessage loading={loading} error={error} retry={retry} /> : !steps.length ? (
+      {loading ? <Panel className="p-4 md:p-5"><ChartSkeleton height={288} /></Panel> : error ? <QueryMessage error={error} retry={retry} /> : !steps.length ? (
         <p role="status" className="text-label text-muted-foreground">{missing ? `${name} 자료가 없어 비교하지 않습니다.` : '비교 자료 없음'}</p>
       ) : deltas.length === 0 ? <p className="text-label text-muted-foreground">{name}과 달라진 카테고리가 없습니다.</p> : <>
         <SwatchLegend label="막대 색 설명" items={[[UP, '늘어난 지출 (+)'], [DOWN, '줄어든 지출 (-)'], [SUM, '더한 값']]} />
@@ -49,7 +50,7 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
             <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.5} />
             {steps.slice(0, -1).map((step, index) => <ReferenceLine key={step.id} stroke="var(--ds-chart-axis)" strokeOpacity={0.6} strokeDasharray="3 3" segment={[{ x: step.id, y: step.end }, { x: steps[index + 1].id, y: step.end }]} />)}
             <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<StepTip />} />
-            <Bar dataKey="range" radius={3} maxBarSize={42} isAnimationActive={false}>
+            <Bar dataKey="range" maxBarSize={42} isAnimationActive={false}>
               {steps.map((step) => <Cell key={step.id} fill={colorOf(step)} data-direction={step.kind === 'total' ? 'total' : step.amount > 0 ? 'increase' : 'decrease'} />)}
               <LabelList dataKey="amount" position="top" offset={6} className={wide ? 'fill-foreground tnum font-semibold' : 'fill-foreground tnum text-micro'} formatter={(value) => typeof value === 'number' ? signedAxis(value, wide) : ''} />
             </Bar>

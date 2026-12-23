@@ -4,8 +4,8 @@ import type { RecurringCommitment } from '../../types/nature'
 import type { TransactionResponse } from '../../types/transaction'
 
 const STATE_LABEL: Record<ObservationState, string> = {
-  observed: '관측됨',
-  expected_not_observed: '주기상 있어야 하는데 관측 안 됨',
+  observed: '기록됨',
+  expected_not_observed: '주기상 있어야 하는데 기록 안 됨',
   unlinked_transaction_present: '거래는 있으나 연결 미확인',
   not_expected: '이 기간에 예정된 회차 없음',
   not_determinable: '판단할 근거가 기록되지 않음',

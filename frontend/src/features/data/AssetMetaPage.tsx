@@ -3,9 +3,9 @@ import { toast } from 'sonner'
 import { CircleAlert } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { EM_DASH, formatNetWon } from '../../ds/format'
-import { ItemTitle, Notice, PageBody, Panel, Section } from '../../ds/layout'
+import { Gap, ItemTitle, Notice, PageBody, Panel, Section } from '../../ds/layout'
 import { Pick } from '../../ds/Pick'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { useAssetSnapshots, usePatchAssetLiquidity, usePatchTossGroupLiquidity } from '../../hooks/useAssets'
 import { useSelectedInvestments } from '../../hooks/useSourcePolicy'
@@ -46,7 +46,7 @@ function AssetRow({ asset, disabled, onSave }: { asset: AssetSnapshotItemRespons
         <span aria-hidden="true" className="text-caption text-muted-foreground lg:hidden">비상금 계산</span>
         <Pick label={`${name} 비상금 계산`} options={CASH_CHOICES} value={cash} disabled={disabled} onChange={(value) => { if (value !== cash) onSave(asset, { is_cash_equivalent: value === 'automatic' ? null : value === 'include' }) }} />
         <span className={cn('text-caption', asset.cash_equivalent_effective == null || asset.cash_equivalent_basis === 'immediate_with_manual_exclusion' ? 'text-warn' : 'text-muted-foreground')}>
-          {asset.cash_equivalent_effective == null ? '! ' : asset.cash_equivalent_effective ? '✓ ' : ''}{cashDecisionText(asset)}
+          {asset.cash_equivalent_effective == null ? '! ' : ''}{cashDecisionText(asset)}
         </span>
       </div>
     </li>
@@ -64,6 +64,8 @@ export function AssetMetaPage() {
   const bulk = usePatchTossGroupLiquidity()
   const disabled = !hasWrite || patch.isPending || bulk.isPending
   const [expanded, setExpanded] = useState(false)
+  // 지금 쓰는 투자 자료가 표 위에 끼어들지 않게 둘을 함께 기다린다.
+  const loading = snapshots.isLoading || selection.isLoading
 
   // asset_items is scoped to the latest asset-side snapshot by the server,
   // which need not coincide with the newest liability date in items.
@@ -108,7 +110,7 @@ export function AssetMetaPage() {
 
   return (
     <>
-      <PageHeader title="자산 정보" lead="얼마나 빨리 쓸 수 있는지, 비상금으로 셀지 정합니다. 누르면 바로 저장됩니다." />
+      <PageHeader title="자산 정보" help="얼마나 빨리 쓸 수 있는지, 비상금으로 셀지 정합니다. 누르면 바로 저장됩니다." />
       <PageBody>
         {noCash.length > NOTICE_LIMIT ? <Notice className="flex items-center gap-2"><CircleAlert aria-hidden="true" className="size-4 shrink-0" />자산 {noCash.length}개를 비상금 계산에 넣을지 정하지 않았습니다. 아래 표에서 정하세요.</Notice>
           : noCash.length > 0 ? <div className="grid gap-2">{noCash.map((asset) => (
@@ -118,9 +120,8 @@ export function AssetMetaPage() {
               <Button size="sm" variant="outline" disabled={disabled} aria-label={`${assetName(asset)} 비상금 계산에서 빼기`} onClick={() => void save(asset, { is_cash_equivalent: false })}>빼기</Button>
             </Notice>
           ))}</div> : null}
-        {selection.isLoading ? <ListSkeleton rows={1} /> : null}
         {selection.error ? <ErrorState message="지금 쓰는 투자 자료를 확인할 수 없어 저장된 자산 기록만 보입니다." onRetry={() => void selection.refetch()} /> : null}
-        {current && (apiAccounts.length > 0 || fallbackAccounts.length > 0) ? (
+        {!loading && current && (apiAccounts.length > 0 || fallbackAccounts.length > 0) ? (
           <Section level={3} title="지금 쓰는 투자 자료" description="토스증권은 계좌마다 고른 한 곳의 보유 종목을 씁니다.">
             <Panel className="divide-y divide-ui-border px-4 md:px-[18px]">
               {apiAccounts.map((account) => <TossCurrentHoldings key={account.account_key} account={account} data={current} />)}
@@ -128,9 +129,9 @@ export function AssetMetaPage() {
             </Panel>
           </Section>
         ) : null}
-        <Section level={3} title="자산" description={snapshots.data ? `${rows.length}개 자산 · 쓸 수 있는 때 미정 ${noTier}개 · 비상금 계산 보류 ${noCash.length}개` : undefined}
+        <Section level={3} title="자산" description={snapshots.data ? `${rows.length}개 자산, 쓸 수 있는 때 미정 ${noTier}개, 비상금 계산 보류 ${noCash.length}개` : undefined}
           help="‘쓸 수 있는 때’는 자산 구성에, ‘비상금 계산’은 현금으로 버틸 수 있는 달에 쓰입니다. ‘자동’은 쓸 수 있는 때를 먼저 보고, 없으면 자산 종류와 상품명을 봅니다. 근거가 모자라면 계산에서 뺍니다.">
-          {snapshots.isLoading ? <ListSkeleton rows={5} /> : snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} />
+          {loading ? <RowsSkeleton rows={6} height={67} /> : snapshots.error ? <ErrorState message={loadErrorMessage(snapshots.error)} onRetry={() => void snapshots.refetch()} />
             : rows.length === 0 ? <Panel className="p-5"><EmptyState message="정할 자산이 없습니다." actionLabel="가져오기" actionTo="/records/import" /></Panel> : (
               <Panel>
                 <div aria-hidden="true" className={cn(ROW, 'hidden border-b border-ui-border bg-bg-side py-2 text-caption text-muted-foreground md:hidden lg:grid')}>
@@ -139,7 +140,7 @@ export function AssetMetaPage() {
                 <ul aria-label="자산">{rows.filter((asset) => !snapshotOnly.has(asset.id)).map(render)}</ul>
                 {records.length > 0 ? (
                   <details className="border-t border-ui-border">
-                    <summary className="cursor-pointer px-4 py-3 text-label font-medium md:px-[18px]">토스증권 · 뱅크샐러드 기록 설정{missingTiers > 0 ? <span className="text-warn"> · 쓸 수 있는 때 미정 {missingTiers}개</span> : null}</summary>
+                    <summary className="cursor-pointer px-4 py-3 text-label font-medium md:px-[18px]">토스증권<Gap />뱅크샐러드 기록 설정{missingTiers > 0 ? <span className="text-warn"><Gap />쓸 수 있는 때 미정 {missingTiers}개</span> : null}</summary>
                     <p className="px-4 pb-2 text-caption text-muted-foreground md:px-[18px]">가져온 기록의 설정만 고칩니다. 지금 투자 평가액에는 더하지 않습니다.</p>
                     <ul aria-label="토스증권 뱅크샐러드 기록" className="border-t border-ui-border">{records.map(render)}</ul>
                   </details>

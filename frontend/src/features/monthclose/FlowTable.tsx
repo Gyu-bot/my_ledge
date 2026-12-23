@@ -14,7 +14,7 @@ type FlowLine =
   | { type: 'reference'; key: 'one_off_total' | 'ongoing_outflow'; label: string }
 
 const OUTLAY_REFERENCES: FlowLine[] = [
-  { type: 'reference', key: 'one_off_total', label: '총지급 중 일회성' },
+  { type: 'reference', key: 'one_off_total', label: '나간 돈 중 일회성' },
   { type: 'reference', key: 'ongoing_outflow', label: '경상 지급' },
 ]
 
@@ -29,16 +29,16 @@ const FULL_LINES: FlowLine[] = [
   { type: 'measure', key: 'ad_hoc_protected_total', indent: true, label: '보호', sign: '' },
   { type: 'measure', key: 'ad_hoc_adjustable_total', indent: true, label: '조정 가능', sign: '' },
   { type: 'measure', key: 'undecided_total', strong: true, sign: '−', label: '미정 (조정 가능성 미정인 수시 지출)' },
-  { type: 'measure', key: 'total_outflow', strong: true, sign: '=', label: '총지급 (약정 + 수시 + 미정)' },
+  { type: 'measure', key: 'total_outflow', strong: true, sign: '=', label: '나간 돈 (약정 + 수시 + 미정)' },
   ...OUTLAY_REFERENCES,
-  { type: 'measure', key: 'residual', strong: true, sign: '=', label: '잔여 (수입 − 총지급)' },
-  { type: 'heading', label: '잔여의 행방 (이체)' },
+  { type: 'measure', key: 'residual', strong: true, sign: '=', label: '남은 돈 (들어온 돈 − 나간 돈)' },
+  { type: 'heading', label: '남은 돈의 행방 (이체)' },
   { type: 'measure', key: 'transfer_investment_savings', indent: true },
   { type: 'measure', key: 'transfer_internal_move', indent: true },
   { type: 'measure', key: 'transfer_undecided', indent: true },
   { type: 'measure', key: 'transfer_net', indent: true },
   { type: 'heading', label: '함께 보는 값' },
-  { type: 'measure', key: 'living_spend', indent: true, label: '생활 지출 (총지급 − 대출 원리금)' },
+  { type: 'measure', key: 'living_spend', indent: true, label: '생활 지출 (나간 돈 − 대출 원리금)' },
   { type: 'measure', key: 'protected_spend', indent: true },
   { type: 'measure', key: 'adjustable_spend', indent: true },
 ]
@@ -52,7 +52,7 @@ const COMPACT_LINES: FlowLine[] = [
   { type: 'measure', key: 'undecided_total', sign: '−' },
   { type: 'measure', key: 'total_outflow', strong: true, sign: '=' },
   ...OUTLAY_REFERENCES,
-  { type: 'measure', key: 'residual', strong: true, sign: '=', label: '잔여 (지금까지)' },
+  { type: 'measure', key: 'residual', strong: true, sign: '=', label: '남은 돈 (지금까지)' },
 ]
 
 interface FlowTableProps {
@@ -135,7 +135,7 @@ export function FlowTable({ month, variant = 'full', openMeasure, onToggle, dril
       <dl className="tnum mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-border-subtle pt-2 text-caption text-text-muted">
         {variant === 'full' ? (
           <div>
-            <dt className="inline">현금 잔여율 (잔여 ÷ 수입) </dt>
+            <dt className="inline">남은 비율 (남은 돈 ÷ 들어온 돈) </dt>
             <dd className="inline text-text-secondary">
               {month.month_status === 'closed' ? sharePct(month.residual_rate) : '진행월에는 내지 않음'}
             </dd>
@@ -146,7 +146,7 @@ export function FlowTable({ month, variant = 'full', openMeasure, onToggle, dril
           <dd className="inline text-text-secondary">{sharePct(month.adjustability_undecided_share)}</dd>
         </div>
         <div>
-          <dt className="inline">총지급에서 뺀 환불 </dt>
+          <dt className="inline">나간 돈에서 뺀 환불 </dt>
           <dd className="inline text-text-secondary">{formatMeasure(FLOW_MEASURES.total_outflow, month.refund_total)}</dd>
         </div>
         <div>

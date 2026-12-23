@@ -70,6 +70,7 @@ from app.services.read_surface_service import (
     _reason,
     common_labels,
     load_single_period_scope,
+    missing_attributes_detail,
     period_of,
     read_as_of,
     resolve_status,
@@ -955,9 +956,9 @@ async def read_commitments(
         [
             _reason(
                 "commitment_attributes_missing",
-                detail=(
-                    f"주기 미기록 {len(missing_cycle)}건, "
-                    f"조정 가능성 미정 {len(missing_adjustability)}건"
+                detail=missing_attributes_detail(
+                    cycle=len(missing_cycle),
+                    adjustability=len(missing_adjustability),
                 ),
             )
         ]

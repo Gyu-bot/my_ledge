@@ -13,6 +13,7 @@ import type { MembershipAction, RecurringMembershipTransaction } from '../../typ
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { ADJUSTABILITY_SOURCE_TEXT, ADJUSTABILITY_TEXT, categoryText } from '../classification/labels'
 import { membershipRejections } from '../classification/membership'
+import { Gap } from '../../ds/layout'
 
 function TransactionLabel({ date, merchant, major, minor, amount }: {
   date: string; merchant: string; major: string; minor: string | null; amount: number
@@ -116,8 +117,8 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
     <div className="mt-2 flex min-w-0 flex-col gap-3 rounded-md border border-border-subtle bg-bg-inset p-3">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="neutral">소속 {member_transaction_count}건</Badge>
-        <Badge variant={overlap_count ? 'warn' : 'neutral'}>겹침 {overlap_count}건</Badge>
-        <Badge variant="neutral">제외됨 {excluded_count}건</Badge>
+        {overlap_count ? <Badge variant="warn">! 겹침 {overlap_count}건</Badge> : null}
+        {excluded_count ? <Badge>제외됨 {excluded_count}건</Badge> : null}
         <Button size="sm" variant="outline" disabled={!writable} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>거래 검색해 넣기</Button>
       </div>
       {failure ? (
@@ -159,7 +160,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
             {members.map((item) => <MemberRow key={item.transaction_id} item={item}>
               <Badge variant="neutral">{item.commitment_match === 'explicit' ? '직접 넣음' : '이름 규칙'}</Badge>
               {item.outside_period ? <Badge variant="warn">기간 밖</Badge> : null}
-              {item.adjustability_source === 'category_commitment' ? <Badge variant="neutral">{ADJUSTABILITY_TEXT[item.adjustability]} · {ADJUSTABILITY_SOURCE_TEXT.category_commitment}</Badge> : null}
+              {item.adjustability_source === 'category_commitment' ? <Badge variant="neutral">{ADJUSTABILITY_TEXT[item.adjustability]}<Gap />{ADJUSTABILITY_SOURCE_TEXT.category_commitment}</Badge> : null}
               {!item.membership_eligible ? <Badge variant="neutral">소속 변경 불가</Badge> : null}
               <Button size="sm" variant="ghost" disabled={!writable || !item.membership_eligible} onClick={() => void change('remove', single(item))}>묶음에서 빼기</Button>
             </MemberRow>)}
@@ -183,7 +184,7 @@ export function RecurringCommitmentMembersPanel({ id, hasWrite }: { id: number; 
           <p className="mt-1 text-micro text-text-muted">정확히 같음 → 이 글자로 시작 → 이 글자 포함 → 카테고리 순입니다. 같은 방식이면 더 긴 글자가 우선이고 길이도 같으면 먼저 부여된 ID를 따릅니다.</p>
           <ul className="divide-y divide-border-subtle" aria-label="규칙이 겹친 거래">
             {overlaps.map((item) => <MemberRow key={item.transaction_id} item={item}>
-              <Badge variant={item.rule_winner_id === id ? 'neutral' : 'warn'}>{item.rule_winner_id === id ? '규칙 우선 · 이 묶음' : `규칙 우선 · ${item.rule_winner_label}`}</Badge>
+              <Badge variant={item.rule_winner_id === id ? 'neutral' : 'warn'}>{item.rule_winner_id === id ? '이 묶음의 규칙이 먼저' : `먼저인 규칙: ${item.rule_winner_label}`}</Badge>
               <Badge variant="neutral">{item.resolved_commitment_id === id ? '현재 이 묶음' : item.resolved_commitment_id === null ? '현재 소속 없음' : '현재 다른 묶음'}</Badge>
             </MemberRow>)}
           </ul>

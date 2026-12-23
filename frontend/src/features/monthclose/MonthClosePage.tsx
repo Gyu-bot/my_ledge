@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Badge } from '../../ds/Badge'
 import { PageBody, Panel, Section } from '../../ds/layout'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { ChartSkeleton, RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { useDataStatus, useMonthlyFlow, useReadDataStatus, useReadHygieneSummary } from '../../hooks/useMetrics'
 import { PageHeader } from '../../shell/PageHeader'
@@ -30,10 +30,10 @@ interface DrillState {
 function CleanupSection() {
   const hygiene = useReadHygieneSummary()
   return (
-    <Section title="정리할 것" description="한 거래가 여러 항목에 들어갈 수 있어 합계를 내지 않습니다.">
+    <Section title="정리할 것" help="한 거래가 여러 항목에 들어갈 수 있어 합계를 내지 않습니다.">
       {hygiene.error ? <Panel className="p-5"><ErrorState message={loadErrorMessage(hygiene.error)} onRetry={() => void hygiene.refetch()} /></Panel>
         : hygiene.data ? <HygieneList items={hygiene.data.data.items} />
-          : <Panel className="p-5"><p role="status" className="text-label text-muted-foreground">정리 항목 조회 중</p></Panel>}
+          : <RowsSkeleton rows={3} height={67} />}
     </Section>
   )
 }
@@ -92,7 +92,7 @@ export function MonthClosePage() {
 
   return (
     <>
-      <PageHeader title="홈" lead="들어온 돈이 어디로 갔는지, 한 달씩 봅니다."
+      <PageHeader title="홈"
         controls={closedPeriods.length > 0 ? <MonthStepper label="결산할 마감월" periods={closedPeriods} value={selectedPeriod} onChange={selectMonth} /> : null}
         meta={!loading && !loadError && nonKrwCount > 0 ? <span className="flex items-center gap-1">
           <Badge variant="neutral">원화 외 {nonKrwCount}건</Badge>
@@ -100,7 +100,10 @@ export function MonthClosePage() {
         </span> : undefined}
       />
       {loading ? (
-        <Panel className="p-5"><ListSkeleton rows={8} /></Panel>
+        <PageBody>
+          <HomeFigures month={null} period={null} loading />
+          <Section title="돈의 흐름"><Panel className="p-4 md:p-5"><ChartSkeleton height={380} /></Panel></Section>
+        </PageBody>
       ) : loadError ? (
         <Panel className="p-5">
           <ErrorState message={loadErrorMessage(loadError)} onRetry={() => { void status.refetch(); void flow.refetch() }} />

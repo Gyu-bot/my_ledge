@@ -5,7 +5,7 @@ export interface ViewText { label: string; note: string; icon: LucideIcon }
 
 /** 읽기 전용 뷰의 우리말 이름. 앞에 있을수록 먼저 보인다. */
 const VIEW_TEXT: Record<string, ViewText> = {
-  vw_monthly_flow_summary: { label: '월별 흐름 합계', note: '달마다 수입, 총지급, 잔여', icon: TrendingUp },
+  vw_monthly_flow_summary: { label: '월별 흐름 합계', note: '달마다 들어온 돈, 나간 돈, 남은 돈', icon: TrendingUp },
   vw_monthly_flow: { label: '월별 흐름 항목', note: '흐름 표의 줄마다 한 행', icon: TrendingUp },
   vw_spend_cube: { label: '지출 나눠 보기', note: '달·카테고리·거래처·성격별 순지출', icon: Receipt },
   vw_metric_as_of: { label: '자료 기준일', note: '거래와 스냅샷이 덮는 마지막 날', icon: CalendarRange },

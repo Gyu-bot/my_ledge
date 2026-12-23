@@ -1,15 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Figures, PageBody, type Figure } from '../../ds/layout'
+import { Gap, Figures, FiguresSkeleton, PageBody, type Figure } from '../../ds/layout'
 import { Provenance } from '../../ds/Provenance'
 import { SegmentedControl } from '../../ds/SegmentedControl'
-import { Skeleton } from '../../components/ui/skeleton'
 import { EM_DASH, formatNetWon, formatPct, formatSignedWon, formatWonCompact } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { useAssetSnapshotCompare, useAssetSnapshots, useLoanSummary, useNetWorthBreakdown, useNetWorthHistory } from '../../hooks/useAssets'
 import { useNetWorthIntervals } from '../../hooks/useNetWorth'
 import { useProfile } from '../../hooks/useProfile'
-import type { SnapshotComparisonMode } from '../../types/asset'
 import { formatDateKo } from '../analysis/periods'
 import { AssetMix } from './AssetMix'
 import { EmergencyFundCard } from './EmergencyFundCard'
@@ -17,17 +15,18 @@ import { Holdings } from './Holdings'
 import { NetWorthHistory } from './NetWorthHistory'
 import { decimal, snapshotSlots } from './netWorthSeries'
 import type { SnapshotPair } from './pairs'
+import { useViewParam } from '../../hooks/useViewParam'
 import { ReconciliationSection } from './ReconciliationSection'
 
 const COMPARE_OPTIONS = [
-  { value: 'latest_available_vs_previous_available', label: '최신↔직전' },
-  { value: 'last_closed_month_vs_previous_closed_month', label: '마감월↔직전 마감월' },
+  { value: 'latest', label: '직전과 비교' },
+  { value: 'closed', label: '마감월끼리 비교' },
 ] as const
 
 /** 자산·부채 (Implentation-plan.md 3.1, Q5) — 스냅샷 순자산과 구성, 구간별 대조, 비상금 개월 수.
  *  기록된 스냅샷과 거래만 쓴다. 실시간 잔액·시세·이자 추정·전망은 두지 않는다. */
 export function NetWorthPage() {
-  const [compareMode, setCompareMode] = useState<SnapshotComparisonMode>('latest_available_vs_previous_available')
+  const [compareMode, setCompareMode] = useViewParam('compare', ['latest', 'closed'] as const, 'latest')
   const [searchParams, setSearchParams] = useSearchParams()
   const startParam = searchParams.get('start')
   const endParam = searchParams.get('end')
@@ -35,7 +34,7 @@ export function NetWorthPage() {
   const intervals = useNetWorthIntervals()
   const snapshots = useAssetSnapshots()
   const history = useNetWorthHistory()
-  const compare = useAssetSnapshotCompare(compareMode)
+  const compare = useAssetSnapshotCompare(compareMode === 'closed' ? 'last_closed_month_vs_previous_closed_month' : 'latest_available_vs_previous_available')
   const breakdown = useNetWorthBreakdown()
   const loans = useLoanSummary()
   const profile = useProfile()
@@ -108,12 +107,12 @@ export function NetWorthPage() {
 
   return (
     <>
-      <PageHeader title="자산·부채" lead="스냅샷으로 본 재산의 변화입니다."
+      <PageHeader title="자산·부채"
         help="이 화면은 기록된 스냅샷과 거래만 씁니다. 대출·할부·정기 지급의 월 부담과 남은 회차는 약정에서 봅니다."
-        controls={<SegmentedControl ariaLabel="스냅샷 비교 모드" options={COMPARE_OPTIONS} value={compareMode} onChange={setCompareMode} />}
-        meta={current ? <span className="tnum">스냅샷 {current.snapshot_date}{compareData?.is_stale ? <span className="text-warn"> · ! 오래됨</span> : null}</span> : undefined} />
+        controls={<SegmentedControl ariaLabel="순자산 비교 기준" options={COMPARE_OPTIONS} value={compareMode} onChange={setCompareMode} />}
+        meta={current ? <span className="tnum">스냅샷 {current.snapshot_date}{compareData?.is_stale ? <span className="text-warn"><Gap />! 오래됨</span> : null}</span> : undefined} />
       <PageBody>
-        {snapshots.isLoading ? <Skeleton className="h-24 w-full" /> : <Figures label="자산·부채 핵심 지표" items={figures} />}
+        {snapshots.isLoading ? <FiguresSkeleton labels={['순자산', '자산', '부채', '투자']} /> : <Figures label="자산·부채 핵심 지표" items={figures} />}
         <NetWorthHistory slots={slots} loading={history.isLoading} error={history.error} onRetry={() => void history.refetch()} selected={shownPair} onPick={selectPair} />
         <ReconciliationSection intervals={intervals.data} intervalsLoading={intervals.isLoading} intervalsError={intervals.error}
           onRetryIntervals={() => void intervals.refetch()} pair={pair} onSelect={selectPair} />

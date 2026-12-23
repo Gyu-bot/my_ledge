@@ -36,6 +36,9 @@ export function FinancialTargetsForm({ analytics, hasWrite, isPending, onSave }:
   }, [effective])
 
   if (!draft) return null
+  const dirty = draft.months !== String(effective.emergency_fund_target_months)
+    || draft.savings !== (effective.savings_rate_target != null ? String(Math.round(effective.savings_rate_target * 100)) : '')
+    || draft.strategy !== (effective.debt_strategy_preference ?? '')
   const edit = (values: Partial<TargetsDraft>) => setDraft({ ...draft, ...values })
 
   async function save() {
@@ -75,7 +78,7 @@ export function FinancialTargetsForm({ analytics, hasWrite, isPending, onSave }:
           </Select>
         </SettingField>
         <SettingFoot note="비상금과 저축률 목표는 저장만 하며 지금 화면에서는 쓰지 않습니다.">
-          <Button disabled={!hasWrite || isPending} onClick={() => void save()}>목표 저장</Button>
+          <Button disabled={!hasWrite || isPending || !dirty} onClick={() => void save()}>목표 저장</Button>
         </SettingFoot>
       </Panel>
     </Section>

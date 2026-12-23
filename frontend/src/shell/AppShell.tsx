@@ -34,7 +34,7 @@ function MainNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
       className={cn(
         'relative flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body transition-colors duration-fast md:justify-center',
         !collapsed && 'xl:justify-start',
-        active ? 'bg-secondary font-semibold text-foreground' : 'text-muted-foreground hover:bg-bg-hover hover:text-foreground',
+        active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-bg-hover hover:text-foreground',
       )}
     >
       <item.Icon className="size-[18px] shrink-0" aria-hidden="true" />

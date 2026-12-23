@@ -10,6 +10,7 @@ import { useReviewInstallmentCompletion } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { InstallmentCompletionReviewRequest, InstallmentTransactionMappingItem } from '../../types/transaction'
 import { writeErrorMessage } from '../analysis/text'
+import { Gap } from '../../ds/layout'
 
 export function InstallmentCompletionButton({ request, subject, rows, disabled, onReviewed }: {
   request: InstallmentCompletionReviewRequest
@@ -61,7 +62,7 @@ export function InstallmentCompletionButton({ request, subject, rows, disabled, 
             {rows.map((item) => (
               <li key={item.transaction_id} className="flex gap-2 py-1.5">
                 <span>{item.date}</span>
-                <span className="min-w-0 flex-1 break-all">{item.merchant} · {item.payment_method ?? '결제수단 미상'}</span>
+                <span className="min-w-0 flex-1 break-all">{item.merchant}<Gap />{item.payment_method ?? '결제수단 미상'}</span>
                 <span className="tnum">{formatSignedWon(item.amount)}</span>
               </li>
             ))}

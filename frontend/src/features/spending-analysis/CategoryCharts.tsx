@@ -1,12 +1,12 @@
-import { useState } from 'react'
 import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { SegmentedControl } from '../../ds/SegmentedControl'
-import { Panel, Section, SwatchLegend } from '../../ds/layout'
+import { Gap, Panel, Section, SwatchLegend } from '../../ds/layout'
 import { axisWon } from '../../ds/ticks'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { formatPeriodKo } from '../analysis/periods'
 import { DataTable } from './AnalysisPrimitives'
+import { useViewParam } from '../../hooks/useViewParam'
 import { categoryLabel, percent, won, type CategorySeries } from './analysisModel'
 
 const OTHER = 'var(--ds-chart-other)'
@@ -22,7 +22,7 @@ export function CategoryTrend({ periods, rows, observed, hasRefund, colors, onSe
   colors: Map<string, string>
   onSelect: (category: string) => void
 }) {
-  const [requested, setMode] = useState<'amount' | 'share'>('amount')
+  const [requested, setMode] = useViewParam('unit', ['amount', 'share'] as const, 'amount')
   const mode = hasRefund ? 'amount' : requested
   const wide = useMediaQuery('(min-width: 560px)', true)
   const named = [...colors.keys()].flatMap((category) => rows.find((row) => row.category === category) ?? [])
@@ -48,7 +48,7 @@ export function CategoryTrend({ periods, rows, observed, hasRefund, colors, onSe
     if (!active || !point) return null
     return <div className="tnum rounded-md bg-foreground px-2.5 py-1.5 text-caption text-background">
       <p className="font-semibold">{formatPeriodKo(point.period)}{point.observed ? ` ${won(point.total)}` : ''}</p>
-      {!point.observed ? <p>자료 없음</p> : series.map((item, index) => point.raw[index] ? <p key={item.name}>{item.name} {won(point.raw[index])}{point.shareable ? ` · ${percent((point.raw[index] ?? 0) / point.total)}` : ''}</p> : null)}
+      {!point.observed ? <p>자료 없음</p> : series.map((item, index) => point.raw[index] ? <p key={item.name}>{item.name} {won(point.raw[index])}{point.shareable ? `, ${percent((point.raw[index] ?? 0) / point.total)}` : ''}</p> : null)}
     </div>
   }
 
@@ -63,14 +63,14 @@ export function CategoryTrend({ periods, rows, observed, hasRefund, colors, onSe
           <YAxis width={wide ? 52 : 0} hide={!wide} tickCount={4} axisLine={false} tickLine={false} domain={mode === 'share' ? [0, 1] : ['auto', 'auto']} tickFormatter={(value: number) => mode === 'share' ? percent(value) : axisWon(value)} />
           <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.5} />
           <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} filterNull={false} content={<Tip />} />
-          {series.map((item, index) => <Bar key={item.name} dataKey={`c${index}`} stackId="categories" fill={item.color} stroke="var(--ds-bg-surface)" strokeWidth={1.5} radius={3} maxBarSize={58} isAnimationActive={false}
+          {series.map((item, index) => <Bar key={item.name} dataKey={`c${index}`} stackId="categories" fill={item.color} stroke="var(--ds-bg-surface)" strokeWidth={1.5} maxBarSize={58} isAnimationActive={false}
             className={item.category === null ? undefined : 'cursor-pointer'} onClick={() => { if (item.category !== null) onSelect(item.category) }} />)}
           {mode === 'amount' && <Line dataKey="top" stroke="none" dot={false} activeDot={false} isAnimationActive={false} legendType="none">
             <LabelList dataKey="total" position="top" offset={7} className="fill-muted-foreground tnum" formatter={(value) => typeof value === 'number' && value !== 0 ? axisWon(value) : ''} />
           </Line>}
         </ComposedChart>
       </ChartContainer>
-      {gaps.length > 0 && <p className="text-caption text-muted-foreground">자료 없음 · {gaps.map((point) => formatPeriodKo(point.period)).join(', ')}</p>}
+      {gaps.length > 0 && <p className="text-caption text-muted-foreground">자료 없음<Gap />{gaps.map((point) => formatPeriodKo(point.period)).join(', ')}</p>}
       {hasRefund && <p className="text-caption text-muted-foreground">돌려받은 돈이 더 많은 카테고리가 있어 비중으로는 보이지 않습니다.</p>}
       {mode === 'share' && points.some((point) => point.observed && !point.shareable) && <p className="text-caption text-muted-foreground">돌려받은 돈이 더 많은 카테고리가 있거나 합계가 0원 이하인 달은 비중을 비워 둡니다.</p>}
       <DataTable collapsed label="카테고리별 6개월 값" headers={['카테고리', ...periods.map((period) => `${Number(period.slice(5))}월`)]} rows={rows.map((row) => ({

@@ -5,7 +5,7 @@ import { Checkbox } from '../../components/ui/checkbox'
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { formatSignedWon } from '../../ds/format'
-import { IconCircle } from '../../ds/layout'
+import { Gap, IconCircle } from '../../ds/layout'
 import { cn } from '../../lib/utils'
 import type { TransactionListSummary, TransactionResponse } from '../../types/transaction'
 import { formatDateKo } from '../analysis/periods'
@@ -85,7 +85,7 @@ export function TransactionLedgerTable({
       accessorKey: 'merchant',
       header: '거래처',
       cell: ({ row: { original: tx } }) => {
-        const narrowOnly = [categoryText(tx.effective_category_major, tx.effective_category_minor), tx.payment_method].filter(Boolean).join(' · ')
+        const narrowOnly = [categoryText(tx.effective_category_major, tx.effective_category_minor), tx.payment_method].filter(Boolean).join(', ')
         const always = [
           groupByDay ? null : <time key="date" className="tnum whitespace-nowrap" dateTime={tx.date}>{tx.date}</time>,
           tx.type !== '지출' ? <span key="type">{tx.type}</span> : null,
@@ -103,12 +103,12 @@ export function TransactionLedgerTable({
                   {merchantText(tx)}
                 </button>
                 {tx.is_deleted ? <Badge variant="warn">삭제됨</Badge> : null}
-                {tx.is_edited ? <Badge variant="outline" className="text-muted-foreground">고침</Badge> : null}
-                {tx.one_off_event_id != null ? <Badge variant="outline" title={tx.one_off_event_name ?? undefined}>일회성</Badge> : null}
+                {tx.is_edited ? <Badge>고침</Badge> : null}
+                {tx.one_off_event_id != null ? <Badge title={tx.one_off_event_name ?? undefined}>일회성</Badge> : null}
               </div>
               <p className="text-caption text-muted-foreground [overflow-wrap:anywhere]">
                 <span className={cn('lg:hidden', isUncategorized(tx) && 'text-warn')}>{isUncategorized(tx) ? '! ' : ''}{narrowOnly}</span>
-                {always.map((part, index) => <Fragment key={part.key}>{<span className={cn(index === 0 && 'lg:hidden')}> · </span>}{part}</Fragment>)}
+                {always.map((part, index) => <Fragment key={part.key}>{<span className={cn(index === 0 && 'lg:hidden')}><Gap /></span>}{part}</Fragment>)}
               </p>
             </div>
           </div>
@@ -117,7 +117,7 @@ export function TransactionLedgerTable({
     },
     {
       id: 'category', header: '분류', cell: ({ row: { original: tx } }) => (
-        <Badge variant={isUncategorized(tx) ? 'warn' : 'default'} className="max-w-full whitespace-normal">
+        <Badge variant={isUncategorized(tx) ? 'warn' : 'default'} className={cn('max-w-full whitespace-normal', !isUncategorized(tx) && 'text-caption')}>
           {isUncategorized(tx) ? '! 미분류' : categoryText(tx.effective_category_major, tx.effective_category_minor)}
         </Badge>
       ),

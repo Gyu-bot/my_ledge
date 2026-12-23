@@ -17,7 +17,7 @@ export function InstallmentsPage() {
   }, { replace: true })
   return (
     <>
-      <PageHeader title="할부 연결" lead="할부로 산 것을 계획으로 만들고 달마다 나간 거래를 회차에 잇습니다." />
+      <PageHeader title="할부 연결" />
       <Tabs value={readInstallmentTab(params)} onValueChange={setTab} activationMode="manual">
         <TabsList aria-label="할부 보기" className="mb-6">
           <TabsTrigger value="plans">진행 중인 할부</TabsTrigger>

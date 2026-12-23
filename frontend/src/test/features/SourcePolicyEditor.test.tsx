@@ -39,7 +39,7 @@ describe('SourcePolicyEditor', () => {
     expect(screen.getByText(/뱅크샐러드 스냅샷 2026-09-01/)).toBeInTheDocument()
     const valuation = screen.getByText(/평가 시점.*2026.*09.*01.*수집 시점.*2026.*09.*03/)
     expect(valuation).toHaveTextContent('(날짜 기준)')
-    expect(valuation.textContent?.split(' · 수집 시점')[0]).not.toMatch(/00:00|09:00/)
+    expect(valuation.textContent?.split(', 수집 시점')[0]).not.toMatch(/00:00|09:00/)
     expect(within(screen.getByRole('list', { name: '계좌마다 쓸 출처' })).getByText('오래된 값')).toBeInTheDocument()
     expect(screen.getByText(/대신 쓴 이유: 선택한 출처의 정상 수집 결과/)).toBeInTheDocument()
   })

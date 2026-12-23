@@ -94,7 +94,7 @@ export function CommitmentsPage() {
 
   const picker = choices.length > 0 ? (
     <NativeSelect aria-label="기록을 볼 달" value={shownPeriod ?? ''} onChange={(event) => setParam('period', event.target.value)}>
-      {choices.map((choice) => <option key={choice} value={choice}>{formatPeriodKo(choice)}{choice === inProgress ? ' (진행월 · 부분 기록)' : ''}</option>)}
+      {choices.map((choice) => <option key={choice} value={choice}>{formatPeriodKo(choice)}{choice === inProgress ? ' (진행월, 부분 기록)' : ''}</option>)}
     </NativeSelect>
   ) : null
 
@@ -128,8 +128,8 @@ export function CommitmentsPage() {
           <div className="grid gap-4">
             <Figures label="약정 요약" items={[
               { label: '대출 월 상환액', value: totals.get('loan')?.included_count ? formatNetWon(totals.get('loan')!.monthly_burden) : '기록 없음', note: sectionNote(totals.get('loan')) },
-              { label: '끝이 있는 약정, 월', value: totals.get('fixed_term')?.included_count ? formatNetWon(totals.get('fixed_term')!.monthly_burden) : '기록 없음', note: sectionNote(totals.get('fixed_term')) },
-              { label: '계속되는 약정, 월', value: totals.get('open_ended')?.included_count ? formatNetWon(totals.get('open_ended')!.monthly_burden) : '기록 없음', note: sectionNote(totals.get('open_ended')) },
+              { label: '끝이 있는 약정의 월 금액', value: totals.get('fixed_term')?.included_count ? formatNetWon(totals.get('fixed_term')!.monthly_burden) : '기록 없음', note: sectionNote(totals.get('fixed_term')) },
+              { label: '계속되는 약정의 월 금액', value: totals.get('open_ended')?.included_count ? formatNetWon(totals.get('open_ended')!.monthly_burden) : '기록 없음', note: sectionNote(totals.get('open_ended')) },
               { label: `${month}에 기록된 약정 지급`, value: data.totals.observed_committed_total == null ? '기록 없음' : formatNetWon(data.totals.observed_committed_total), note: '월 흐름표의 약정 지급과 같은 거래' },
             ]} />
             <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5">

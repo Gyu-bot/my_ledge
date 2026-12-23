@@ -64,8 +64,8 @@ describe('CommitmentsPage — 약정', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['대출', '끝이 있는 약정', '계속되는 약정'])
     const summary = screen.getByLabelText('약정 요약')
     expect(summary).toHaveTextContent('대출 월 상환액450,000원1건')
-    expect(summary).toHaveTextContent('끝이 있는 약정, 월200,000원2건')
-    expect(summary).toHaveTextContent('계속되는 약정, 월기록 없음0건, 금액 없는 2건 제외')
+    expect(summary).toHaveTextContent('끝이 있는 약정의 월 금액200,000원2건')
+    expect(summary).toHaveTextContent('계속되는 약정의 월 금액기록 없음0건, 금액 없는 2건 제외')
     expect(summary).toHaveTextContent('7월에 기록된 약정 지급450,000원')
     expect(within(list('대출')).getByText('샘플 대출')).toBeInTheDocument()
     expect(within(list('끝이 있는 약정')).getAllByRole('button', { name: /약정 상세$/ })).toHaveLength(2)
@@ -80,8 +80,8 @@ describe('CommitmentsPage — 약정', () => {
     expect(grid).toHaveAccessibleName(/상환 거래 연결됨 6개월, 거래 기록 시작 전 2개월, 연결된 거래 없음 1개월, 아직 판단할 수 없음 1개월, 남은 기간 41개월/)
     expect(grid.querySelectorAll('[data-state]')).toHaveLength(51)
     expect(grid.querySelectorAll('[data-state="linked"]')).toHaveLength(6)
-    expect(grid.querySelector('[data-state="not_linked"]')).toHaveAttribute('data-tip', '2026년 5월 · 연결된 거래 없음')
-    expect(loan).toHaveTextContent('원리금균등 · 2030년 1월 만기')
+    expect(grid.querySelector('[data-state="not_linked"]')).toHaveAttribute('data-tip', '2026년 5월, 연결된 거래 없음')
+    expect(loan).toHaveTextContent('원리금균등 2030년 1월 만기')
     expect(loan).toHaveTextContent('2026년 6월 30일 잔액9,000,000원')
     expect(within(screen.getByRole('list', { name: '칸 색 설명' })).getAllByRole('listitem')).toHaveLength(5)
   })
@@ -107,8 +107,8 @@ describe('CommitmentsPage — 약정', () => {
     const yearly = within(row('샘플 연간 구독')).getByRole('img')
     expect(yearly).toHaveAccessibleName('샘플 연간 구독 최근 12개월 중 1개월 기록 있음')
     expect(yearly.querySelectorAll('i')).toHaveLength(12)
-    expect(yearly.querySelector('[data-tone="on"]')).toHaveAttribute('data-tip', '2026년 3월 · 90,000원 · 1건')
-    expect(yearly.querySelector('[data-tip="2025년 12월 · 거래 기록 시작 전"]')).not.toBeNull()
+    expect(yearly.querySelector('[data-tone="on"]')).toHaveAttribute('data-tip', '2026년 3월, 90,000원, 1건')
+    expect(yearly.querySelector('[data-tip="2025년 12월, 거래 기록 시작 전"]')).not.toBeNull()
   })
 
   it('모든 종류와 상태의 약정은 정확히 한 구역에 한 번 나온다', () => {
@@ -148,7 +148,7 @@ describe('CommitmentsPage — 약정', () => {
     expect(yearly.getByRole('link', { name: /정기 지급 고치기/ })).toHaveAttribute('href', '/cleanup/recurring?edit=7')
   })
 
-  it('저장된 대출 추정값과 월 관측액을 구별하고 재계산 근거를 보인다', () => {
+  it('저장된 대출 추정값과 월 기록액을 구별하고 재계산 근거를 보인다', () => {
     commitmentsState = query(commitmentsFixture([commitmentItem({
       monthly_burden: 80,
       monthly_burden_source: 'estimated_from_linked_transactions',
@@ -156,7 +156,7 @@ describe('CommitmentsPage — 약정', () => {
     })]))
     renderPage()
     expect(within(row('샘플 대출')).getByText('80원')).toBeInTheDocument()
-    expect(within(details('샘플 대출')).getByText(/저장된 자동 추정값 · 재계산 시 월 흐름표의 원화 대출 지급 순액 기준/)).toBeInTheDocument()
+    expect(within(details('샘플 대출')).getByText(/저장된 자동 추정값, 재계산 시 월 흐름표의 원화 대출 지급 순액 기준/)).toBeInTheDocument()
   })
 
   it('묶음 기록값의 미정과 거래별 상속 결과를 구분한다', () => {
@@ -198,7 +198,7 @@ describe('CommitmentsPage — 약정', () => {
     expect(within(installment).getByRole('link', { name: '할부 연결에서 연결하기' })).toHaveAttribute('href', '/cleanup/installments?linked=unlinked')
   })
 
-  it('관측 상태와 종류로 거르고, 끝난 약정을 따로 켤 수 있다', () => {
+  it('기록 상태와 종류로 거르고, 끝난 약정을 따로 켤 수 있다', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /^거래는 있으나 연결 미확인 1$/ }))
     expect(rowButtons()).toHaveLength(1)
@@ -265,7 +265,7 @@ it('부담이 음수로 기록되면 부호를 유지하고, 날짜·회차 누�
     commitmentItem({ commitment_key: 'installment:5', kind: 'installment', name: '샘플 날짜 미기록', end_date: null, total_count: null, remaining_count: null, monthly_burden: null, last_observed_amount: null }),
   ]))
   renderPage()
-  expect(screen.getByLabelText('약정 요약')).toHaveTextContent('계속되는 약정, 월-20,000원')
+  expect(screen.getByLabelText('약정 요약')).toHaveTextContent('계속되는 약정의 월 금액-20,000원')
   expect(row('샘플 환급')).toHaveTextContent('-20,000원')
   expect(row('샘플 날짜 미기록')).toHaveTextContent('회차 기록이 없어 칸으로 나누지 않습니다.')
   expect(row('샘플 날짜 미기록')).toHaveTextContent('기록 없음')

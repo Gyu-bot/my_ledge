@@ -7,9 +7,10 @@ import { categoryIcon } from '../../ds/categoryIcon'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { MonthBars } from '../../ds/charts/MonthBars'
 import { Field, TextInput } from '../../ds/Field'
-import { IconCircle, Notice, Panel } from '../../ds/layout'
+import { Gap, IconCircle, Notice, Panel } from '../../ds/layout'
+import { rowClick } from '../../ds/rowClick'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { ListSkeleton, RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { useDataStatus } from '../../hooks/useMetrics'
@@ -103,7 +104,7 @@ function EventBody({ event, endPeriod, hasWrite, onDeleted }: {
           <MonthBars solid className="h-[84px]" name={`${event.name} 달별 금액`}
             points={eventMonths(event.periods.map(({ period }) => period), endPeriod).map((period) => ({ period, amount: amounts.get(period) ?? 0 }))} />
         ) : <p className="text-caption text-muted-foreground">귀속된 금액이 없습니다.</p>}
-        {refunded.length ? <p className="tnum text-caption text-muted-foreground">돌려받은 돈이 더 많은 달 · {refunded.map(({ period, amount }) => `${formatPeriodKo(period)} ${formatNetWon(amount)}`).join(', ')}</p> : null}
+        {refunded.length ? <p className="tnum text-caption text-muted-foreground">돌려받은 돈이 더 많은 달<Gap />{refunded.map(({ period, amount }) => `${formatPeriodKo(period)} ${formatNetWon(amount)}`).join(', ')}</p> : null}
       </div>
       {event.members.length ? (
         <ul aria-label={`${event.name} 거래`}>
@@ -113,8 +114,8 @@ function EventBody({ event, endPeriod, hasWrite, onDeleted }: {
               <span className="min-w-0">
                 <Link to={`/ledger?transaction_id=${member.transaction_id}`} className="break-words text-label hover:text-accent hover:underline">{member.merchant}</Link>
                 <span className="block break-words text-caption text-muted-foreground">
-                  <span className="md:hidden">{formatDateKo(member.date)} · </span>{[member.category_major, member.category_minor, member.description === member.merchant ? null : member.description].filter(Boolean).join(' · ')}
-                  {member.member_status === 'counted' ? null : ` · ${MEMBER_STATUS[member.member_status]}${member.inactive_reason ? ` (${INACTIVE_REASON[member.inactive_reason]})` : ''}`}
+                  <span className="md:hidden">{formatDateKo(member.date)}<Gap /></span>{[member.category_major, member.category_minor, member.description === member.merchant ? null : member.description].filter(Boolean).join(', ')}
+                  {member.member_status === 'counted' ? null : `, ${MEMBER_STATUS[member.member_status]}${member.inactive_reason ? ` (${INACTIVE_REASON[member.inactive_reason]})` : ''}`}
                 </span>
               </span>
               <span className="tnum whitespace-nowrap text-right text-label font-semibold">{member.currency === 'KRW' ? formatSignedWon(member.amount) : `${member.amount.toLocaleString('ko-KR')} ${member.currency}`}</span>
@@ -164,7 +165,7 @@ function EventPanel({ event, open, onToggle, endPeriod, hasWrite, onDeleted }: {
   const first = detail.data?.members[0]
   return (
     <li><Panel>
-      <div className="flex items-center justify-between gap-3 px-4 py-4 md:px-[18px]">
+      <div onClick={rowClick(onToggle)} className="flex cursor-pointer items-center justify-between gap-3 px-4 py-4 md:px-[18px]">
         <div className="flex min-w-0 items-center gap-3">
           <IconCircle icon={categoryIcon(first?.category_minor || first?.category_major)} />
           <div className="min-w-0">
@@ -173,7 +174,7 @@ function EventPanel({ event, open, onToggle, endPeriod, hasWrite, onDeleted }: {
                 {event.name}<ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
               </button>
             </h3>
-            <p className="tnum text-caption text-muted-foreground">거래 {event.direct_member_count}건{event.first_date ? ` · ${formatDateKo(event.first_date)}${event.last_date && event.last_date !== event.first_date ? ` ~ ${formatDateKo(event.last_date)}` : ''}` : ''}</p>
+            <p className="tnum text-caption text-muted-foreground">거래 {event.direct_member_count}건{event.first_date ? `, ${formatDateKo(event.first_date)}${event.last_date && event.last_date !== event.first_date ? ` ~ ${formatDateKo(event.last_date)}` : ''}` : ''}</p>
           </div>
         </div>
         <span className="tnum shrink-0 whitespace-nowrap text-title font-medium md:text-kpi"><span className="sr-only">일회성 합계 </span>{formatNetWon(event.counted_total)}</span>
@@ -201,8 +202,7 @@ export function OneOffEventsPage() {
 
   return (
     <>
-      <PageHeader title="일회성 지출" lead="평소 지출과 나눠 보고 싶은 것을 묶습니다. 홈과 지출 분석에서 빼고 볼 수 있습니다."
-        help="환불을 어느 구매에 돌릴지 정했다면, 돌려받은 돈은 원래 구매가 든 묶음에서 돌려받은 달에 뺍니다."
+      <PageHeader title="일회성 지출" help="평소 지출과 나눠 보고 싶은 것을 묶습니다. 홈과 지출 분석에서 빼고 볼 수 있습니다. 환불을 어느 구매에 돌릴지 정했다면, 돌려받은 돈은 원래 구매가 든 묶음에서 돌려받은 달에 뺍니다."
         controls={creating ? null : <Button disabled={!hasWrite} onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-4" />새 묶음</Button>} />
       <div className="grid gap-3.5 [&>*]:min-w-0">
         {!hasWrite ? <Notice><Badge variant="warn">읽기 전용</Badge> API 키가 없어 묶음을 바꿀 수 없습니다.</Notice> : null}
@@ -216,7 +216,7 @@ export function OneOffEventsPage() {
             }} />
           </Panel>
         ) : null}
-        {list.isLoading ? <ListSkeleton rows={4} /> : list.error ? (
+        {list.isLoading ? <RowsSkeleton rows={4} height={69} /> : list.error ? (
           <ErrorState message={loadErrorMessage(list.error)} onRetry={() => void list.refetch()} />
         ) : sorted.length === 0 ? <Panel className="p-5"><EmptyState message="등록된 일회성 묶음이 없습니다." /></Panel> : (
           <ul aria-label="일회성 묶음" className="grid gap-3.5 [&>*]:min-w-0">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Layer, Sankey } from 'recharts'
 import { ChartContainer } from '../../components/ui/chart'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
@@ -7,6 +7,7 @@ import { formatNetWon, formatSignedWon, formatWon, formatWonCompact } from '../.
 import { Notice, Panel, Section } from '../../ds/layout'
 import { useMonthlyFlowComparison } from '../../hooks/useMetrics'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useViewParam } from '../../hooks/useViewParam'
 import type { MonthlyFlowMonth } from '../../types/metrics'
 import type { ReadPeriodState } from '../../types/readSurface'
 import { BasisNote } from '../analysis/ComparisonBasis'
@@ -85,12 +86,12 @@ function FlowPicture({ month, open, onToggle }: { month: MonthlyFlowMonth; open:
             const own = shortage > 0 ? size * income / (income + shortage) : size
             return (
               <Layer {...choose(node)}>
-                <rect x={x} y={y} width={width} height={own} rx={3} fill={node.color} />
+                <rect x={x} y={y} width={width} height={own} fill={node.color} />
                 <text x={x + width + 10} y={y + 17} className="fill-foreground text-caption font-semibold">들어온 돈</text>
                 <text x={x + width + 10} y={y + 34} className="tnum fill-muted-foreground text-caption">{formatWonCompact(income)}</text>
                 {shortage > 0 ? <>
                   <defs><pattern id="flow-shortage" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--ds-warn-bg)" /><rect width="3" height="6" fill="var(--ds-warn-fg)" /></pattern></defs>
-                  <rect x={x} y={y + own + 2} width={width} height={Math.max(size - own - 2, 2)} rx={2} fill="url(#flow-shortage)" />
+                  <rect x={x} y={y + own + 2} width={width} height={Math.max(size - own - 2, 2)} fill="url(#flow-shortage)" />
                   <text x={x + width + 10} y={y + own + 16} className="tnum fill-warn text-caption font-semibold">! {formatWonCompact(shortage)} 더 씀</text>
                 </> : null}
               </Layer>
@@ -99,7 +100,7 @@ function FlowPicture({ month, open, onToggle }: { month: MonthlyFlowMonth; open:
           if (node.role === 'mid') {
             return (
               <Layer {...choose(node)}>
-                <rect x={x} y={y} width={width} height={size} rx={3} fill={node.color} />
+                <rect x={x} y={y} width={width} height={size} fill={node.color} />
                 <text x={x - 10} y={middle - 2} textAnchor="end" className="fill-foreground text-caption font-semibold">{node.name}</text>
                 <text x={x - 10} y={middle + 14} textAnchor="end" className="tnum fill-muted-foreground text-caption">{formatWonCompact(node.amount)}</text>
               </Layer>
@@ -109,7 +110,7 @@ function FlowPicture({ month, open, onToggle }: { month: MonthlyFlowMonth; open:
           return (
             <Layer {...choose(node)}>
               {selected ? <rect x={x + width + 4} y={middle - 14} width={right - 4} height={28} rx={7} fill="var(--ds-accent-bg)" /> : null}
-              <rect x={x} y={y} width={width} height={size} rx={Math.min(3, size / 2)} fill={node.color} />
+              <rect x={x} y={y} width={width} height={size} fill={node.color} />
               <rect x={x + width} y={middle - 14} width={right} height={28} fill="transparent" />
               <text x={x + width + 12} y={middle + 5} className="fill-foreground text-label">{node.name}</text>
               {wide ? <text x={x + width + 134} y={middle + 5} textAnchor="end" className="tnum fill-muted-foreground text-caption">{sharePct(node.amount / income)}</text> : null}
@@ -144,7 +145,7 @@ export function MoneyFlow({ month, coverage, open, onToggle, drilldown }: {
   onToggle: (measure: FlowMeasureKey) => void
   drilldown: ReactNode
 }) {
-  const [view, setView] = useState<'picture' | 'lines'>('picture')
+  const [view, setView] = useViewParam('flow', ['picture', 'lines'] as const, 'picture')
   const refund = ENDS.some((end) => end.key !== 'residual' && month[end.key] < 0)
   const reason = month.income_total <= 0 ? '들어온 돈이 없어 그림 대신 모든 줄을 보입니다.'
     : refund ? '돌려받은 돈이 더 많은 줄이 있어 그림 대신 모든 줄을 보입니다.' : null

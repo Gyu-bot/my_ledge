@@ -135,7 +135,7 @@ describe('LoansPage', () => {
       })
     })
   })
-  it('계좌명만 저장하면 상환 메타와 대출 성격을 보내지 않는다', async () => {
+  it('계좌명만 저장하면 상환 메타와 대출 구분을 보내지 않는다', async () => {
     renderPage()
     openAccount()
     fireEvent.change(screen.getByLabelText('대출 계좌명'), { target: { value: '새 이름' } })
@@ -145,10 +145,10 @@ describe('LoansPage', () => {
     expect(document.body.textContent).not.toContain('원원')
   })
 
-  it('대출 성격만 저장해도 빈 수동 금액을 전송하지 않는다', async () => {
+  it('대출 구분만 저장해도 빈 수동 금액을 전송하지 않는다', async () => {
     renderPage()
     openAccount()
-    fireEvent.change(screen.getByLabelText('대출 성격'), { target: { value: 'overdraft' } })
+    fireEvent.change(screen.getByLabelText('대출 구분'), { target: { value: 'overdraft' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(mutationMocks.updateLoanAccount).toHaveBeenCalledWith({ loan_account_id: 1, lender: null, product_name: null, loan_kind: 'overdraft' }))
     expect(mutationMocks.patchRepayment).not.toHaveBeenCalled()
@@ -195,13 +195,13 @@ describe('LoansPage', () => {
     expect(mutationMocks.patchRepayment).not.toHaveBeenCalled()
   })
 
-  it('추정값 없음의 원인과 관측 월 근거를 표시한다', () => {
+  it('추정값 없음의 원인과 기록 월 근거를 표시한다', () => {
     state.loans[0] = { ...state.loans[0], monthly_payment: null, monthly_payment_missing_reason: 'insufficient_observations', monthly_payment_estimate_basis: 'median_closed_month_linked_repayments', monthly_payment_observation_months: ['2026-05'], monthly_payment_min_observations: 2, monthly_payment_estimate_window_start: '2026-01-01', monthly_payment_estimate_window_end: '2026-05-31' }
     renderPage()
     openAccount()
-    expect(screen.getByText('완료월 관측이 부족합니다')).toBeInTheDocument()
-    expect(screen.getByText('관측 1개월 / 최소 2개월 (2026-05)')).toBeInTheDocument()
-    expect(screen.getByText('완료월별 순상환액 중앙값')).toBeInTheDocument()
+    expect(screen.getByText('끝난 달의 상환 기록이 부족합니다')).toBeInTheDocument()
+    expect(screen.getByText('기록 1개월 / 최소 2개월 (2026-05)')).toBeInTheDocument()
+    expect(screen.getByText('끝난 달마다 낸 순상환액의 중앙값')).toBeInTheDocument()
   })
 
   it('자동 설정으로 원복하면 저장을 끄고 되돌린 필드는 다른 메타 저장에서도 제외한다', async () => {

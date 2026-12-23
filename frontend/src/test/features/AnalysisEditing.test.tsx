@@ -76,7 +76,7 @@ function openCellTransactions() {
   fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
   const panel = screen.getByRole('region', { name: '미정 근거' })
   // 칸이 하나뿐이면 저절로 펼쳐져 있다
-  expect(within(panel).getByRole('list', { name: '샘플 식비 · 샘플 마트 거래' })).toBeInTheDocument()
+  expect(within(panel).getByRole('list', { name: '샘플 식비, 샘플 마트 거래' })).toBeInTheDocument()
   return panel
 }
 

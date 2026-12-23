@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
-import { Panel } from '../../ds/layout'
+import { Gap, Panel } from '../../ds/layout'
 import { toast } from '../../ds/toastStore'
 import { useResetData, useRollbackPoints, useRollbackUpload } from '../../hooks/useUpload'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
@@ -79,7 +79,7 @@ export function ImportDangerZone() {
           <div className="grid items-center gap-3 px-4 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:px-[18px]">
             <div className="min-w-0">
               <h3 className="text-label font-semibold">가장 최근 가져오기 되돌리기</h3>
-              {available ? <p className="tnum break-words text-caption text-muted-foreground">{available.filename ?? '이름 없는 파일'} · 스냅샷 날짜 {formatDateKo(available.snapshot_date)} · {available.created_at?.slice(0, 16).replace('T', ' ') ?? '반영 시각 기록 없음'}에 반영</p>
+              {available ? <p className="tnum break-words text-caption text-muted-foreground">{available.filename ?? '이름 없는 파일'}<Gap />스냅샷 날짜 {formatDateKo(available.snapshot_date)}<Gap />{available.created_at?.slice(0, 16).replace('T', ' ') ?? '반영 시각 기록 없음'}에 반영</p>
                 : <p className="text-caption text-muted-foreground">지금 되돌릴 수 있는 가져오기가 없습니다.</p>}
               <p className="text-caption text-muted-foreground">마지막에 반영한 파일 하나만, 그 뒤에 다른 파일을 가져오지 않았을 때 되돌립니다.</p>
             </div>

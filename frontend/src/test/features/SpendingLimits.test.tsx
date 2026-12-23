@@ -38,17 +38,17 @@ beforeEach(() => {
 function card(period = '2030-12') { return render(<MemoryRouter><SpendingReferenceCard period={period} /></MemoryRouter>) }
 
 describe('T062 참고 표시와 한도 대비', () => {
-  it('연 1회 기록은 12개월 합계와 월 환산을 따로 보이고 총지급을 더하지 않는다', () => {
+  it('연 1회 기록은 12개월 합계와 월 환산을 따로 보이고 나간 돈을 더하지 않는다', () => {
     card()
     expect(screen.getByRole('heading', { name: '12월 한도' })).toBeInTheDocument()
     expect(screen.getByText(/나간 돈 120원/)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: '연간성 지출 월 환산' })).toHaveTextContent('12개월 합계 12,000원한 달로 나누면 1,000원')
-    expectInfoTooltip(screen.getByRole('button', { name: '드물게 나가는 지출 설명' }), '총지급이나 한도 대비 실적에 다시 더하지 않습니다')
+    expectInfoTooltip(screen.getByRole('button', { name: '드물게 나가는 지출 설명' }), '나간 돈이나 한도 대비 실적에 다시 더하지 않습니다')
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('20원 초과')
     expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('그중 일회성 30원')
     expect(periods).toContain('2030-12')
   })
-  it('대분류·소분류, 등록 연간 약정 출처와 실제 관측월을 구분한다', () => {
+  it('대분류·소분류, 등록 연간 약정 출처와 실제 기록월을 구분한다', () => {
     reference.data.annual_items.push({
       category: '합성 대분류', category_minor: null,
       source: 'registered_yearly_commitment', commitment_id: 7, commitment_label: '합성 약정',
@@ -57,10 +57,10 @@ describe('T062 참고 표시와 한도 대비', () => {
     })
     card()
     const list = screen.getByRole('list', { name: '연간성 지출 월 환산' })
-    expect(list).toHaveTextContent('합성 대분류 › 합성 연간 항목 · 거래 기록')
-    expect(within(list).getByRole('img', { name: '1개월 관측 (2030-03)' })).toBeInTheDocument()
-    expect(list).toHaveTextContent('합성 약정합성 대분류 › 소분류 없음 · 사람이 등록한 연간 약정')
-    expect(within(list).getByRole('img', { name: '2개월 관측 (2030-02, 2030-09)' })).toBeInTheDocument()
+    expect(list).toHaveTextContent('합성 연간 항목합성 대분류12개월 합계')
+    expect(within(list).getByRole('img', { name: '1개월 기록 (2030-03)' })).toBeInTheDocument()
+    expect(list).toHaveTextContent('합성 약정합성 대분류 등록한 연간 약정')
+    expect(within(list).getByRole('img', { name: '2개월 기록 (2030-02, 2030-09)' })).toBeInTheDocument()
     expect(list).toHaveTextContent('12개월 합계 2,400원한 달로 나누면 200원')
     expectInfoTooltip(screen.getByRole('button', { name: '드물게 나가는 지출 설명' }), '지출 합계에 포함하지 않는 참고값')
   })
@@ -75,7 +75,7 @@ describe('T062 참고 표시와 한도 대비', () => {
     const view = card()
     expect(screen.getByText('아직 설정된 월 한도가 없습니다')).toBeVisible()
     expect(screen.getByRole('link', { name: '설정에서 한도 추가' })).toHaveAttribute('href', '/settings/limits#spending-limits')
-    const toggle = screen.getByText('한도 미설정 1개 항목 보기')
+    const toggle = screen.getByText('한도를 정하지 않은 항목 1개')
     expect(toggle.closest('details')).not.toHaveAttribute('open')
     fireEvent.click(toggle)
     expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('이 달에 적용할 한도가 없습니다.')
@@ -89,10 +89,10 @@ describe('T062 참고 표시와 한도 대비', () => {
     reference.data.comparisons[0] = { ...reference.data.comparisons[0], target_value: '미분류', target_label: '미분류' }
     reference.data.comparisons.push({ ...reference.data.comparisons[0], target_value: '', limit_amount: null, difference_amount: null })
     card()
-    expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('대분류 · 미분류')
-    expect(screen.getByText('대분류 · 미분류(빈 값)')).not.toBeVisible()
-    fireEvent.click(screen.getByText('한도 미설정 1개 항목 보기'))
-    expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('대분류 · 미분류(빈 값)')
+    expect(screen.getByRole('list', { name: '월 한도 대비' })).toHaveTextContent('미분류! 20원 초과')
+    expect(screen.getByText('미분류(빈 값)')).not.toBeVisible()
+    fireEvent.click(screen.getByText('한도를 정하지 않은 항목 1개'))
+    expect(screen.getByRole('list', { name: '한도 미설정 실적' })).toHaveTextContent('미분류(빈 값)')
   })
 
   it('불완전한 12개월 창, 오류와 대기 상태를 처리한다', () => {

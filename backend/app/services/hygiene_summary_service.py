@@ -70,7 +70,7 @@ async def _expense_issues(
     return [
         HygieneItem(
             key="adjustability_undecided",
-            label="조정 가능성 미정 지출",
+            label="조정 가능성을 정하지 않은 지출",
             unit="transaction",
             unit_label="건",
             count=int(row.undecided_count),
@@ -83,7 +83,7 @@ async def _expense_issues(
         ),
         HygieneItem(
             key="uncategorized_major",
-            label="미분류 대분류",
+            label="대분류가 없는 지출",
             unit="transaction",
             unit_label="건",
             count=int(row.uncategorized_count),
@@ -119,7 +119,7 @@ async def _installment_issue(
     ).one()
     return HygieneItem(
         key="installment_link_unconfirmed",
-        label="할부 연결 미확인",
+        label="할부 연결을 확인하지 않은 거래",
         unit="transaction",
         unit_label="건",
         count=int(count),
@@ -146,7 +146,7 @@ async def _recurring_issue(db_session: AsyncSession) -> HygieneItem:
     ).one()
     return HygieneItem(
         key="recurring_confirmation_pending",
-        label="이행 정기 결제 확인 대기 (종료 포함)",
+        label="확인하지 않은 정기 지급 묶음",
         unit="commitment",
         unit_label="개",
         count=int(count),
@@ -175,7 +175,7 @@ async def _transfer_issue(db_session: AsyncSession, as_of: date | None) -> Hygie
     ).one()
     return HygieneItem(
         key="transfer_purpose_undecided",
-        label="이체 목적 미정",
+        label="목적을 정하지 않은 이체",
         unit="transaction",
         unit_label="건",
         count=int(count),
@@ -227,7 +227,7 @@ async def _loan_issue(db_session: AsyncSession, as_of: date | None) -> HygieneIt
         ).one()
     return HygieneItem(
         key="loan_repayment_metadata_missing",
-        label="월 상환액/방식이 빈 활성 대출",
+        label="상환 정보가 빈 대출",
         unit="loan",
         unit_label="개",
         count=int(count),
@@ -259,7 +259,7 @@ async def _asset_issue(db_session: AsyncSession) -> HygieneItem:
         ).one()
     return HygieneItem(
         key="asset_liquidity_metadata_missing",
-        label="유동성 등급 미지정 자산",
+        label="쓸 수 있는 때를 정하지 않은 자산",
         unit="asset",
         unit_label="개",
         count=int(count),

@@ -3,10 +3,10 @@ import { SlidersHorizontal } from 'lucide-react'
 import { Badge } from '../../ds/Badge'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { CELL_CLASS } from '../../ds/cells'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { RowsSkeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { formatNetWon } from '../../ds/format'
-import { CellTips, ItemTitle, Panel, Section } from '../../ds/layout'
+import { CellTips, ItemTitle, Meta, Panel, Section } from '../../ds/layout'
 import { useSpendingReference } from '../../hooks/useSpendingLimits'
 import type { LimitComparison, SpendingReference } from '../../types/spendingLimits'
 import { cn } from '../../lib/utils'
@@ -33,15 +33,15 @@ function RareSpending({ data }: { data: SpendingReference['data'] }) {
           const registered = item.source === 'registered_yearly_commitment'
           const title = registered ? item.commitment_label || `등록 약정 #${item.commitment_id}` : item.category_minor || item.category || '대분류 없음'
           const category = item.category || '대분류 없음'
-          const path = title === category ? '소분류 없음' : `${category} › ${item.category_minor || '소분류 없음'}`
+          const path = title === category ? null : category
           return (
             <li key={JSON.stringify([item.source, item.category, item.category_minor, item.commitment_id])} className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 border-t border-ui-border px-4 py-3 first:border-t-0', RARE_GRID)}>
-              <ItemTitle icon={categoryIcon(`${item.category} ${item.category_minor ?? ''}`)} title={title} sub={`${path} · ${registered ? '사람이 등록한 연간 약정' : '거래 기록'}`} />
+              <ItemTitle icon={categoryIcon(`${item.category} ${item.category_minor ?? ''}`)} title={title} sub={path || registered ? <Meta parts={[path, registered ? '등록한 연간 약정' : null]} /> : undefined} />
               <CellTips className="col-span-2 row-start-2 md:col-span-1 md:row-start-auto">
-                <div role="img" aria-label={`${item.active_months_in_window}개월 관측 (${item.observed_periods.join(', ')})`} className="grid grid-cols-12 gap-[3px]">
+                <div role="img" aria-label={`${item.active_months_in_window}개월 기록 (${item.observed_periods.join(', ')})`} className="grid grid-cols-12 gap-[3px]">
                   {months.map((month) => {
                     const seen = item.observed_periods.includes(month)
-                    return <i key={month} data-tip={`${formatPeriodKo(month)} · ${seen ? '나간 달' : '지출 없음'}`} className={cn('h-4 rounded-[3px]', CELL_CLASS[seen ? 'on' : 'empty'])} />
+                    return <i key={month} data-tip={`${formatPeriodKo(month)}, ${seen ? '나간 달' : '지출 없음'}`} className={cn('h-4 rounded-[3px]', CELL_CLASS[seen ? 'on' : 'empty'])} />
                   })}
                 </div>
               </CellTips>
@@ -57,11 +57,11 @@ function RareSpending({ data }: { data: SpendingReference['data'] }) {
 
 function limitName(item: LimitComparison) {
   const name = item.target_kind === 'category' && item.target_value === '' ? categoryLabel(item.target_value) : item.target_label
-  return `${item.target_kind === 'category' ? '대분류' : '조정 가능성'} · ${name}`
+  return item.target_kind === 'category' ? name : `${name} 지출`
 }
 const limitKey = (item: LimitComparison) => `${item.target_kind}:${item.target_value}`
 function actualText(item: LimitComparison) {
-  return `실적 ${item.actual_amount == null ? '자료 없음' : formatNetWon(item.actual_amount)}${item.one_off_amount != null ? ` · 그중 일회성 ${formatNetWon(item.one_off_amount)}` : ''}`
+  return `나간 돈 ${item.actual_amount == null ? '자료 없음' : formatNetWon(item.actual_amount)}${item.one_off_amount ? `, 그중 일회성 ${formatNetWon(item.one_off_amount)}` : ''}`
 }
 
 function LimitRow({ item }: { item: LimitComparison }) {
@@ -75,7 +75,8 @@ function LimitRow({ item }: { item: LimitComparison }) {
     <li className="grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="flex min-w-0 items-center gap-2 text-label font-medium"><Icon className="size-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />{limitName(item)}</p>
-        <Badge variant={over ? 'warn' : 'neutral'}>{item.missing_reason_label ?? (difference == null ? '비교 자료 없음' : difference === 0 ? '한도와 같음' : over ? `! ${formatNetWon(difference)} 초과` : `${formatNetWon(-difference)} 남기고 한도 미만`)}</Badge>
+        {over ? <Badge variant="warn">! {formatNetWon(difference)} 초과</Badge>
+          : <span className="tnum text-caption text-muted-foreground">{item.missing_reason_label ?? (difference == null ? '비교 자료 없음' : difference === 0 ? '한도와 같음' : `${formatNetWon(-difference)} 남음`)}</span>}
       </div>
       {actual != null ? (
         <div aria-hidden="true" className="relative h-3 rounded-full bg-muted">
@@ -84,7 +85,6 @@ function LimitRow({ item }: { item: LimitComparison }) {
         </div>
       ) : null}
       <div className="tnum flex flex-wrap justify-between gap-x-3 text-caption text-muted-foreground"><span>{actualText(item)}</span><span>한도 {formatNetWon(limit)}</span></div>
-      {item.effective_from_period ? <p className="text-micro text-muted-foreground">적용 시작 {item.effective_from_period} · 이력 #{item.limit_revision_id}</p> : null}
     </li>
   )
 }
@@ -102,7 +102,7 @@ function LimitBars({ comparisons }: { comparisons: LimitComparison[] }) {
       )}
       {unset.length > 0 ? (
         <details className="border-t border-ui-border pt-3">
-          <summary className="cursor-pointer text-label font-medium">한도 미설정 {unset.length}개 항목 보기</summary>
+          <summary className="cursor-pointer text-label font-medium">한도를 정하지 않은 항목 {unset.length}개</summary>
           <ul aria-label="한도 미설정 실적" className="mt-2 divide-y divide-ui-border text-caption">
             {unset.map((item) => (
               <li key={limitKey(item)} className="tnum py-2">
@@ -122,14 +122,13 @@ function LimitBars({ comparisons }: { comparisons: LimitComparison[] }) {
 export function SpendingReferenceCard({ period }: { period: string }) {
   const query = useSpendingReference(period)
   const data = query.data?.data
-  if (query.isLoading) return <Panel className="p-5"><ListSkeleton rows={4} /></Panel>
+  if (query.isLoading) return <RowsSkeleton rows={4} height={64} />
   if (query.error || !data) return <Panel className="p-5"><ErrorState message={`드물게 나가는 지출과 한도: ${loadErrorMessage(query.error)}`} onRetry={() => void query.refetch()} /></Panel>
   const rules = query.data?.basis.rules
   return (
     <div className="grid min-w-0 gap-7 md:gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4 [&>*]:min-w-0">
       <Section title="드물게 나가는 지출" className="content-start"
-        description="1년에 한두 달만 나간 돈입니다. 위 지출에 이미 들어 있습니다."
-        help="완전한 12개월 중 순지출이 양수인 달이 1~2개인 분류 쌍과 사람이 등록한 연간 약정입니다. 중복 약정 지출을 뺀 순액을 12로 나눠 원 단위로 반올림합니다. 지출 합계에 포함하지 않는 참고값이며, 총지급이나 한도 대비 실적에 다시 더하지 않습니다.">
+        help="1년에 한두 달만 나간 돈이며 위 지출에 이미 들어 있습니다. 완전한 12개월 중 순지출이 양수인 달이 1~2개인 분류 쌍과 사람이 등록한 연간 약정입니다. 중복 약정 지출을 뺀 순액을 12로 나눠 원 단위로 반올림합니다. 지출 합계에 포함하지 않는 참고값이며, 나간 돈이나 한도 대비 실적에 다시 더하지 않습니다.">
         <RareSpending data={data} />
         <details className="text-caption text-muted-foreground"><summary className="cursor-pointer">계산 근거와 이력 규칙</summary>
           {data.window_start_period ? <p className="tnum mt-1">본 기간 {data.window_start_period} ~ {data.window_end_period}</p> : null}
@@ -137,7 +136,6 @@ export function SpendingReferenceCard({ period }: { period: string }) {
         </details>
       </Section>
       <Section title={`${Number(period.slice(5))}월 한도`} className="content-start"
-        description={<span className="tnum">직접 정한 한도와 비교합니다. 나간 돈 {data.total_outflow == null ? '자료 없음' : formatNetWon(data.total_outflow)}</span>}
         help="완전한 마감월에만 비교합니다. 카테고리와 조정 가능성은 겹치는 보기이므로 서로 더하지 않습니다."
         action={<Link to={SETTINGS_LINK} className="text-label font-medium text-accent hover:underline">한도 바꾸기</Link>}>
         <LimitBars comparisons={data.comparisons} />

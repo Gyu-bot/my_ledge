@@ -59,8 +59,8 @@ function ReviewRow({ item }: { item: ReviewItem }) {
             <Badge variant="neutral">{item.subject_label}</Badge>{status ? <Badge variant="neutral">{status}</Badge> : null}
           </p>
           <p className="tnum text-caption text-muted-foreground">
-            {isTransaction ? `${formatDateKo(item.date)} · ${item.category}` : `${formatPeriodKo(item.period)} · 기준 ${item.baseline_amount == null ? '없음' : formatNetWon(item.baseline_amount)}`}
-            {item.change_amount != null ? ` · 기준 대비 ${formatSignedWon(item.change_amount)}` : ''}
+            {isTransaction ? `${formatDateKo(item.date)}, ${item.category}` : `${formatPeriodKo(item.period)}, 기준 ${item.baseline_amount == null ? '없음' : formatNetWon(item.baseline_amount)}`}
+            {item.change_amount != null ? `, 기준 대비 ${formatSignedWon(item.change_amount)}` : ''}
           </p>
           <ul className="text-caption text-text-secondary">
             {item.listed_because.map((reason) => <li key={`${reason.source}-${reason.code}`}>{reason.code_label}{reason.detail ? `. ${reason.detail}` : ''}</li>)}

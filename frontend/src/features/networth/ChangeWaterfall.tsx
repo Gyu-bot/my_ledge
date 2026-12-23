@@ -4,6 +4,7 @@ import { formatSignedWon } from '../../ds/format'
 import { axisWon, niceTicks } from '../../ds/ticks'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import type { ReconciliationItems } from '../../types/netWorth'
+import { Gap } from '../../ds/layout'
 
 interface Step { id: string; label: string; short: string; amount: number | null; start: number; end: number; color: string; range: [number, number] | null }
 
@@ -13,7 +14,7 @@ const DOWN = 'var(--ds-chart-expense)'
 function steps(items: ReconciliationItems): Step[] {
   let sum = 0
   const parts: Array<[string, string, string, number | null]> = [
-    ['residual', '남은 돈 (수입 − 총지급)', '남은 돈', items.residual],
+    ['residual', '남은 돈 (들어온 돈 − 나간 돈)', '남은 돈', items.residual],
     ['loans', '대출 잔액 감소', '대출 감소', items.loan_balance_decrease],
     ['investments', items.investment_valuation_change_provisional ? '투자 평가 변동 (잠정)' : '투자 평가 변동', '투자 평가', items.investment_valuation_change],
     ['unexplained', '설명되지 않는 차이', '설명 안 됨', items.unexplained_difference],
@@ -53,12 +54,12 @@ export function ChangeWaterfall({ items }: { items: ReconciliationItems }) {
           ? <ReferenceLine key={step.id} stroke="var(--ds-chart-axis)" strokeOpacity={0.6} strokeDasharray="3 3" segment={[{ x: step.short, y: step.end }, { x: data[index + 1].short, y: step.end }]} /> : null)}
         {withheld.map((step) => <ReferenceLine key={step.id} x={step.short} stroke="none" label={{ value: '보류', position: 'insideBottom', className: 'fill-warn font-semibold' }} />)}
         <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} filterNull={false} content={<StepTip />} />
-        <Bar dataKey="range" radius={3} maxBarSize={54} minPointSize={3} isAnimationActive={false}>
+        <Bar dataKey="range" maxBarSize={54} minPointSize={3} isAnimationActive={false}>
           {data.map((step) => <Cell key={step.id} fill={step.color} />)}
           <LabelList dataKey="amount" position="top" offset={7} className={wide ? 'fill-foreground tnum font-semibold' : 'fill-foreground tnum text-micro font-semibold'} formatter={(value) => typeof value === 'number' ? label(value) : ''} />
         </Bar>
       </ComposedChart>
     </ChartContainer>
-    {withheld.length > 0 && <p className="text-caption text-warn">! {withheld.map((step) => step.label).join(', ')} · 계산을 보류해 막대를 그리지 않았습니다.</p>}
+    {withheld.length > 0 && <p className="text-caption text-warn">! {withheld.map((step) => step.label).join(', ')}<Gap />계산을 보류해 막대를 그리지 않았습니다.</p>}
   </>
 }

@@ -805,7 +805,7 @@ Status vocabulary:
 | `query_failed` | The database read failed; body `ReadErrorResponse` (`surface`, `status`, `status_label`, `detail`), no values. | 503 |
 | auth failure | Missing or wrong `X-API-Key`; existing body `{"detail": "Invalid API key."}`. | 401 |
 
-Precedence: `not_imported` > `no_transactions` > `classification_incomplete` > `ok`. Every applicable reason is listed (`periods_not_imported`, `periods_without_transactions`, `in_progress_month_included`, `adjustability_undecided`, `commitment_attributes_missing`, `non_krw_excluded`). Invalid parameters return `422` in FastAPI's `HTTPValidationError` shape (see *Read surface consumer review* below); unknown query parameters are rejected.
+Precedence: `not_imported` > `no_transactions` > `classification_incomplete` > `ok`. Every applicable reason is listed (`periods_not_imported`, `periods_without_transactions`, `in_progress_month_included`, `adjustability_undecided`, `commitment_attributes_missing`, `non_krw_excluded`). `commitment_attributes_missing.detail` names only the attributes with a non-zero count. Invalid parameters return `422` in FastAPI's `HTTPValidationError` shape (see *Read surface consumer review* below); unknown query parameters are rejected.
 
 Format rules: amounts are integer won; shares/rates are 0–1 floats (4 dp); dates ISO `YYYY-MM-DD`; periods `YYYY-MM`; stable English keys with Korean labels (sibling `*_label` on new item models, envelope `labels` for screen payloads whose shape is shared with `/metrics/*`); one basis block with assumptions as a list of Korean sentences; snapshot dates per kind, never merged.
 

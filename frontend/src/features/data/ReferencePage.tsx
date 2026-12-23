@@ -27,9 +27,9 @@ function Values({ month }: { month: MonthlyFlowMonth | undefined }) {
   const running = month?.month_status === 'in_progress'
   const items = month ? [
     { label: '수입', value: won(month.income_total), note: '수입 거래 합계' },
-    { label: '순지출', value: won(month.total_outflow), note: `환불을 뺀 지출 · 대출 상환 ${won(month.committed_loan_total)} 포함` },
+    { label: '순지출', value: won(month.total_outflow), note: `환불을 뺀 지출, 대출 상환 ${won(month.committed_loan_total)} 포함` },
     { label: '순현금흐름', value: month.residual == null ? EM_DASH : formatSignedWon(month.residual), note: '수입 − 순지출' },
-    { label: '잔여율', value: formatPct(month.residual_rate == null ? null : month.residual_rate * 100), note: running ? '진행 중인 달에는 내지 않음' : '잔여 ÷ 수입' },
+    { label: '남은 비율', value: formatPct(month.residual_rate == null ? null : month.residual_rate * 100), note: running ? '진행 중인 달에는 내지 않음' : '남은 돈 ÷ 들어온 돈' },
   ] : []
   return (
     <Section level={3} title="외부에서 읽는 값" description={month
@@ -52,7 +52,7 @@ function Months({ flow, periods }: { flow: MonthlyFlowMonth[]; periods: ReadPeri
   return (
     <Section level={3} title="월별 현금흐름" help="달이 끝났는지와 자료가 다 있는지는 다릅니다. 달 전체를 덮는 자료도 빠진 거래가 없다는 뜻은 아닙니다.">
       <Panel className="px-1 py-2 md:px-2">
-        {shown.length ? <DataTable label="월별 현금흐름" headers={['달', '수입', '총지급', '대출 원리금', '조정 가능 지출', '잔여']} rows={shown.map((item) => ({
+        {shown.length ? <DataTable label="월별 현금흐름" headers={['달', '들어온 돈', '나간 돈', '대출 원리금', '조정 가능 지출', '남은 돈']} rows={shown.map((item) => ({
           key: item.period,
           cells: [
             <span key="month">{formatPeriodKo(item.period)}{item.month_status === 'in_progress' ? <Badge className="ml-1.5">진행 중</Badge> : <MonthCoverageLabel month={periods.find((month) => month.period === item.period)} />}</span>,
@@ -79,7 +79,7 @@ function Views({ views }: { views: SchemaRelation[] }) {
             const text = viewText(view)
             return (
               <li key={view.name} className="grid min-w-0 content-start gap-2 bg-card px-4 py-3 md:px-[18px]">
-                <div className="flex items-center justify-between gap-3"><ItemTitle icon={text.icon} title={text.label} sub={text.note} /><Badge variant={view.recommended_for_ai ? 'accent' : 'neutral'}>{view.recommended_for_ai ? '권장' : '일반'}</Badge></div>
+                <div className="flex items-center justify-between gap-3"><ItemTitle icon={text.icon} title={text.label} sub={text.note} />{view.recommended_for_ai ? <Badge>먼저 읽기</Badge> : null}</div>
                 <details className="min-w-0 pl-12 text-caption text-muted-foreground">
                   <summary className="cursor-pointer break-all">{text.label === view.name ? null : <code>{view.name}</code>} 열 {view.columns.length}개</summary>
                   <p className="mt-1 break-words font-mono text-micro">{view.columns.map((column) => column.name).join(', ')}</p>
@@ -126,7 +126,7 @@ export function ReferencePage() {
 
   return (
     <>
-      <PageHeader title="데이터 사전" lead="이 장부를 밖에서 읽을 때 쓰는 값과 이름의 뜻입니다." />
+      <PageHeader title="데이터 사전" help="이 장부를 밖에서 읽을 때 쓰는 값과 이름의 뜻입니다." />
       {queries.some((query) => query.isLoading) ? <Panel className="p-5"><ListSkeleton rows={6} /></Panel>
         : failed ? <Panel className="p-5"><ErrorState message={loadErrorMessage(failed.error)} onRetry={() => queries.forEach((query) => void query.refetch())} /></Panel>
           : (

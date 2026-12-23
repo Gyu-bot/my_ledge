@@ -36,7 +36,7 @@ function reasonPeriods(periods: string[]): string {
 
 function Snapshots({ items }: { items: SnapshotKindStatus[] }) {
   return (
-    <Section level={3} title="스냅샷 기준일" description="잔액을 찍은 날입니다. 종류마다 날짜가 다를 수 있어 하나로 합치지 않습니다.">
+    <Section level={3} title="스냅샷 기준일" help="잔액을 찍은 날입니다. 종류마다 날짜가 다를 수 있습니다.">
       <Panel><ul>
         {items.map((item) => {
           const kind = SNAPSHOT[item.kind]
@@ -60,12 +60,12 @@ function Classification({ data }: { data: StatusData }) {
   const rows: Array<{ label: string; value: string; to: string; action: string; left: boolean }> = [
     {
       label: '조정 가능성을 정하지 않은 지출',
-      value: `${formatNetWon(c.adjustability_undecided_total)} · ${c.adjustability_undecided_transaction_count}건 · 총지급의 ${sharePct(c.adjustability_undecided_share)}`,
+      value: `${formatNetWon(c.adjustability_undecided_total)}, ${c.adjustability_undecided_transaction_count}건, 나간 돈의 ${sharePct(c.adjustability_undecided_share)}`,
       to: '/cleanup/inbox', action: '지출 분류로', left: c.adjustability_undecided_transaction_count > 0 || c.adjustability_undecided_total !== 0,
     },
     {
       label: '대분류가 없는 지출',
-      value: `${formatNetWon(c.uncategorized_expense_total)} · ${c.uncategorized_expense_transaction_count}건`,
+      value: `${formatNetWon(c.uncategorized_expense_total)}, ${c.uncategorized_expense_transaction_count}건`,
       to: '/ledger?uncategorized_major=1', action: '거래 원장으로', left: c.uncategorized_expense_transaction_count > 0,
     },
     {
@@ -83,11 +83,11 @@ function Classification({ data }: { data: StatusData }) {
     },
   ]
   return (
-    <Section level={3} title="분류 상태" description="정하지 않은 만큼 분석 값도 불완전합니다. 단위가 달라 서로 더하지 않습니다.">
+    <Section level={3} title="분류 상태" help="정하지 않은 만큼 분석 값도 불완전합니다. 단위가 달라 서로 더하지 않습니다.">
       <Panel><ul>
         {rows.map((row) => (
           <li key={row.label} className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-t border-ui-border px-4 py-3 text-label first:border-t-0 md:grid-cols-[52px_minmax(0,1fr)_auto_140px] md:px-[18px]">
-            <span>{row.left ? <Badge variant="warn">! 남음</Badge> : <Badge>✓ 없음</Badge>}</span>
+            <span>{row.left ? <Badge variant="warn">남음</Badge> : <span className="text-caption text-muted-foreground">없음</span>}</span>
             <span className="min-w-0">{row.label}</span>
             <span className="tnum col-start-2 text-muted-foreground md:col-start-auto md:text-right">{row.value}</span>
             <span className="col-start-2 md:col-start-auto md:text-right">{row.left ? <Link to={row.to} className="text-accent hover:underline">{row.action}</Link> : null}</span>
@@ -103,7 +103,7 @@ function Periods({ data }: { data: StatusData }) {
   const periods = [...data.periods].reverse()
   const shown = all ? periods : periods.slice(0, RECENT_MONTHS)
   return (
-    <Section level={3} title="달별 분류 상태" description="가져온 달마다 거래 건수와 정하지 않은 지출의 비중입니다."
+    <Section level={3} title="달별 분류 상태"
       action={<Button asChild size="sm" variant="outline"><Link to="/cleanup/inbox">미정 정리하기</Link></Button>}>
       <Panel className="px-1 py-2 md:px-2">
         <DataTable label="달별 자료 상태" headers={['달', '거래', '나간 돈', '미정 비중']} rows={shown.map((period) => ({
@@ -128,7 +128,7 @@ function Status({ status }: { status: ReadDataStatusResponse }) {
     <PageBody>
       <Figures label="자료 범위" items={[
         { label: '거래', value: `${formatDateKo(coverage.transaction_as_of ?? null)}까지`, note: `${formatDateKo(coverage.first_transaction_date ?? null)}부터`, help: '반영된 거래가 덮는 첫날과 마지막 날입니다. 화면의 값은 모두 이 날까지의 기록입니다.' },
-        { label: '가져온 달', value: `${coverage.imported_period_count ?? 0}개월`, note: `${data.closed_periods.length}개월 마감${data.in_progress_period ? ` · ${formatPeriodKo(data.in_progress_period)} 진행 중` : ''}` },
+        { label: '가져온 달', value: `${coverage.imported_period_count ?? 0}개월`, note: `${data.closed_periods.length}개월 마감${data.in_progress_period ? `, ${formatPeriodKo(data.in_progress_period)} 진행 중` : ''}` },
         { label: '원화 외 거래', value: `${data.non_krw_transaction_count}건`, note: '모든 합계에서 빠짐', help: '원화가 아닌 거래는 환율로 바꾸지 않고 모든 합계에서 뺍니다.' },
       ]} />
       {status.status !== 'ok' ? (
@@ -155,7 +155,7 @@ export function DataStatusPage() {
   const status = useReadDataStatus()
   return (
     <>
-      <PageHeader title="자료 현황" lead="무엇이 언제까지 기록됐고 어디가 비었는지 봅니다." />
+      <PageHeader title="자료 현황" />
       {status.isLoading ? <Panel className="p-5"><ListSkeleton rows={6} /></Panel>
         : status.error || !status.data ? <Panel className="p-5"><ErrorState message={loadErrorMessage(status.error)} onRetry={() => void status.refetch()} /></Panel>
           : !status.data.data.transaction_coverage.transaction_as_of

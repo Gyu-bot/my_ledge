@@ -200,7 +200,7 @@ function ReconciliationSummary({ data, assetSnapshotCount, pair }: {
     <div className="grid content-start gap-4">
       <div className="grid gap-2">
         <div role="group" aria-label="대조 상태" className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={status.variant}>{data.status === 'complete' ? '✓ ' : '! '}{status.label}</Badge>
+          <Badge variant={status.variant}>{data.status === 'complete' ? '' : '! '}{status.label}</Badge>
           {mismatch && <Badge variant="warn">기준일 불일치</Badge>}
           <InfoTooltip label={status.label} content={status.description} />
         </div>
@@ -209,10 +209,10 @@ function ReconciliationSummary({ data, assetSnapshotCount, pair }: {
             <p><span className="sr-only">순자산 변동 </span><span className="tnum text-kpi font-medium">{formatSignedWon(items.net_worth_change)}</span></p>
             <p className="tnum text-caption text-muted-foreground">설명되지 않는 차이{' '}
               {items.unexplained_difference == null ? <Badge variant="warn">계산 보류</Badge> : <strong className="font-semibold text-foreground">{formatSignedWon(items.unexplained_difference)}</strong>}
-              {items.unexplained_share_of_change != null ? ` · 순자산 변동의 ${sharePct(Math.abs(items.unexplained_share_of_change))}` : null}
+              {items.unexplained_share_of_change != null ? `, 순자산 변동의 ${sharePct(Math.abs(items.unexplained_share_of_change))}` : null}
             </p>
             {items.investment_valuation_change_provisional && (
-              <p className="text-caption text-warn"><Badge variant="warn">잠정</Badge> 투자 평가 변동{items.investment_valuation_change_provisional_reason ? ` · ${groupWonInText(items.investment_valuation_change_provisional_reason)}` : ''}</p>
+              <p className="text-caption text-warn"><Badge variant="warn">잠정</Badge> 투자 평가 변동{items.investment_valuation_change_provisional_reason ? `, ${groupWonInText(items.investment_valuation_change_provisional_reason)}` : ''}</p>
             )}
           </div>
         )}
@@ -292,7 +292,7 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
       </div>
 
       <section aria-label="순자산 변동 대조식">
-        <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-foreground">순자산 변동 = 잔여 + 대출 잔액 감소 + 투자 평가 변동 + 설명되지 않는 차이</h3><InfoTooltip label="순자산 변동 대조식" content={addsUp ? "네 항목을 더하면 순자산 변동과 같습니다." : undefined} /></div>
+        <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-foreground">순자산 변동 = 남은 돈 + 대출 잔액 감소 + 투자 평가 변동 + 설명되지 않는 차이</h3><InfoTooltip label="순자산 변동 대조식" content={addsUp ? "네 항목을 더하면 순자산 변동과 같습니다." : undefined} /></div>
         <ul className="divide-y divide-ui-border rounded-md border border-ui-border">
           <EquationRow
             sign=""
@@ -306,9 +306,9 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
           />
           <EquationRow
             sign="="
-            label="잔여 (수입 − 총지급)"
-            description="구간 거래의 수입에서 총지급을 뺍니다. 대출 원리금은 총지급에 들어 있습니다."
-            evidence={flow ? `수입 ${formatNetWon(flow.income_total)} − 총지급 ${formatNetWon(flow.total_outflow)} (원리금 ${formatNetWon(flow.committed_loan_total)} 포함)` : undefined}
+            label="남은 돈 (들어온 돈 − 나간 돈)"
+            description="구간 거래의 들어온 돈에서 나간 돈을 뺍니다. 대출 원리금은 나간 돈에 들어 있습니다."
+            evidence={flow ? `들어온 돈 ${formatNetWon(flow.income_total)} − 나간 돈 ${formatNetWon(flow.total_outflow)} (원리금 ${formatNetWon(flow.committed_loan_total)} 포함)` : undefined}
             value={items.residual}
             withheldReason="구간의 거래 기록이 없어 계산하지 않았습니다."
             onOpen={values ? () => toggle('residual') : undefined}
@@ -325,7 +325,7 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
           />
           <EquationRow
             sign="+"
-            label={items.investment_valuation_change_provisional ? '투자 평가 변동 · 잠정' : '투자 평가 변동'}
+            label={items.investment_valuation_change_provisional ? '투자 평가 변동, 잠정' : '투자 평가 변동'}
             description="투자 스냅샷 평가액 변화에서 투자 이체로 들어간 돈을 뺍니다. 시세를 따로 조회하지 않고 스냅샷 값만 씁니다."
             evidence={items.investment_value_change != null
               ? `평가액 변화 ${formatSignedWon(items.investment_value_change)} − 투자 이체 ${formatSignedWon(items.investment_net_transfer_in)}` : undefined}
@@ -342,8 +342,8 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
         </ul>
         <p className="mt-2 text-caption text-muted-foreground">
           설명되지 않는 차이의 비중 (순자산 변동 절댓값 대비): {sharePct(items.unexplained_share_of_change)}
-          {items.unexplained_share_withheld_reason === 'net_worth_change_zero' ? ' · 순자산 변동이 0원이어서 비중을 내지 않습니다.' : null}
-          {items.unexplained_share_withheld_reason === 'unexplained_not_computable' ? ' · 설명되지 않는 차이를 계산할 수 없어 비중을 내지 않습니다.' : null}
+          {items.unexplained_share_withheld_reason === 'net_worth_change_zero' ? ', 순자산 변동이 0원이어서 비중을 내지 않습니다.' : null}
+          {items.unexplained_share_withheld_reason === 'unexplained_not_computable' ? ', 설명되지 않는 차이를 계산할 수 없어 비중을 내지 않습니다.' : null}
         </p>
         {allPresent && !addsUp ? (
           <p role="status" className="mt-1.5 text-caption text-warn">네 항목의 합이 순자산 변동과 다릅니다. 응답 값을 그대로 보이고 있으니 알려 주세요.</p>
@@ -352,11 +352,11 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
       </section>
 
       {transfers ? (
-        <section aria-label="잔여의 행방">
-<div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-foreground">잔여의 행방 (이체)</h3><InfoTooltip label="잔여의 행방 (이체)" content={"이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 ‘그 밖의 계좌 간 이동’으로 정하면 서로 지워져 두 번 세지 않습니다."} /></div>
+        <section aria-label="남은 돈의 행방">
+<div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-foreground">남은 돈의 행방 (이체)</h3><InfoTooltip label="남은 돈의 행방 (이체)" content={"이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 ‘그 밖의 계좌 간 이동’으로 정하면 서로 지워져 두 번 세지 않습니다."} /></div>
           <ul className="divide-y divide-ui-border rounded-md border border-ui-border">
             {([
-              ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)} · 저축 ${formatSignedWon(transfers.savings_net)}`],
+              ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)}, 저축 ${formatSignedWon(transfers.savings_net)}`],
               ['transfer_internal_move', '그 밖의 계좌 간 이동', transfers.internal_move_net, '내 계좌 사이에서 오간 돈'],
               ['transfer_undecided', '목적 미정 이체', transfers.undecided_net, '아직 목적을 정하지 않은 이체'],
             ] as const).map(([measure, label, value, description]) => (

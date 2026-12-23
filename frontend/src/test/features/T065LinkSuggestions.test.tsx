@@ -40,7 +40,7 @@ describe('T065 사람이 확인하는 연결 제안', () => {
     wrap(<LoanCandidateCard item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggested_loan_account_id: 9, suggestion_basis: 'history', suggestion_confidence: 'high', suggestion_reasons: ['same_payment_method', 'within_day_window', 'merchant_seen'] }} accounts={[{ ...account, is_hidden: true }]} onLinked={onLinked} />)
     expect(screen.getByLabelText('대출 계좌')).toHaveValue('id:9')
     expect(screen.getByRole('option', { name: '합성계좌 (숨김)' })).toBeInTheDocument()
-    expect(screen.getByText(/이력 제안/)).toBeVisible()
+    expect(screen.getByText(/이전 연결과 같음/)).toBeVisible()
     expect(screen.getByText(/출금 수단 일치/)).toBeVisible()
     expect(link).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '연결' }))
@@ -51,7 +51,7 @@ describe('T065 사람이 확인하는 연결 제안', () => {
   it('leaves ambiguous accounts empty and disables writes without a key', () => {
     access.write = false
     wrap(<LoanCandidateCard item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggestion_basis: 'history', suggestion_ambiguous: true, suggestion_confidence: 'low' }} accounts={[account]} />)
-    expect(screen.getByText(/여러 계좌 일치/)).toBeVisible()
+    expect(screen.getByText(/맞는 계좌가 여러 개입니다/)).toBeVisible()
     expect(screen.getByLabelText('대출 계좌')).toHaveValue('')
     expect(screen.getByRole('button', { name: '연결' })).toBeDisabled()
   })

@@ -40,6 +40,7 @@ import {
   TRANSFER_PURPOSE_TEXT,
   categoryText,
 } from '../classification/labels'
+import { Gap } from '../../ds/layout'
 
 type AdjustabilityChoice = 'inherit' | AdjustabilityValue
 type PurposeChoice = 'inherit' | TransferPurposeValue
@@ -59,10 +60,10 @@ function RecurringMembershipFields({ nature, value, onChange, disabled }: {
     <fieldset className="flex flex-col gap-2 rounded-md border border-border px-3 py-2.5" disabled={disabled}>
       <legend className="px-1 text-micro text-text-muted">정기 지급 소속</legend>
       <p className="flex flex-wrap items-center gap-1.5 text-caption text-text-secondary">
-        현재 소속 · {nature.commitment ? recurringCommitmentName(nature.commitment) : '없음'}
+        현재 소속<Gap />{nature.commitment ? recurringCommitmentName(nature.commitment) : '없음'}
         {nature.outside_period ? <Badge variant="warn">기간 밖</Badge> : null}
       </p>
-      <Field label="소속 방식" hint={ruleWinner ? `현재 거래의 우선 규칙 · ${recurringCommitmentName(ruleWinner)}${nature.matching_rule_commitments.length > 1 ? ` 외 ${nature.matching_rule_commitments.length - 1}개 겹침` : ''}` : '현재 거래에 맞는 규칙이 없습니다.'}>
+      <Field label="소속 방식" hint={ruleWinner ? `현재 거래의 우선 규칙, ${recurringCommitmentName(ruleWinner)}${nature.matching_rule_commitments.length > 1 ? ` 외 ${nature.matching_rule_commitments.length - 1}개 겹침` : ''}` : '현재 거래에 맞는 규칙이 없습니다.'}>
         <Select value={value.mode} onChange={(event) => onChange({ mode: event.target.value as MembershipMode, commitmentId: null })}>
           <option value="rule">규칙대로</option>
           <option value="explicit">이 묶음에 직접</option>
@@ -113,7 +114,7 @@ function inheritedAdjustability(nature: TransactionNature): string {
   if (commitment) return `${ADJUSTABILITY_TEXT[commitment]} (정기 지급 묶음)`
   if (inherited) {
     const label = nature.inherited_category_commitment?.label
-    return `${ADJUSTABILITY_TEXT[inherited]} (${ADJUSTABILITY_SOURCE_TEXT.category_commitment}${label ? ` · ${label}` : ''})`
+    return `${ADJUSTABILITY_TEXT[inherited]} (${ADJUSTABILITY_SOURCE_TEXT.category_commitment}${label ? `, ${label}` : ''})`
   }
   return categoryDefault ? `${ADJUSTABILITY_TEXT[categoryDefault]} (카테고리 기본값)` : '미정'
 }
@@ -121,7 +122,7 @@ function inheritedAdjustability(nature: TransactionNature): string {
 function paymentFormText(nature: TransactionNature): string {
   if (nature.payment_form === 'committed' && nature.commitment_kind) {
     const name = nature.commitment?.label ?? nature.commitment?.merchant ?? null
-    return `약정 · ${COMMITMENT_KIND_TEXT[nature.commitment_kind]}${name ? ` (${name})` : ''}`
+    return `약정, ${COMMITMENT_KIND_TEXT[nature.commitment_kind]}${name ? ` (${name})` : ''}`
   }
   if (nature.payment_form === 'ad_hoc') return '수시 지출'
   return '해당 없음'
@@ -152,7 +153,7 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
       <div className="rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption text-text-muted">
         <div>결제수단: <span className="text-text-secondary">{tx.payment_method || '기록 없음'}</span></div>
         <div>원본 설명: <span className="text-text-secondary">{tx.description}</span></div>
-        <div>유형: <span className="text-text-secondary">{tx.type}</span> · 출처: {tx.source === 'manual' ? '직접 추가' : '가져오기'}{tx.is_edited ? ' → 고친 적 있음' : ''}</div>
+        <div>유형: <span className="text-text-secondary">{tx.type}</span><Gap />출처: {tx.source === 'manual' ? '직접 추가' : '가져오기'}{tx.is_edited ? ' → 고친 적 있음' : ''}</div>
         {tx.is_deleted ? <div className="mt-1 text-warn">삭제된 거래입니다. 분석에는 들어가지 않습니다.</div> : null}
       </div>
 
@@ -184,7 +185,7 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
             <div className="flex flex-col gap-1.5 text-caption text-text-secondary">
               <p className="text-micro text-text-muted">
                 지급 형태: <span className="text-text-secondary">{paymentFormText(nature)}</span>
-                {' · '}지금 값: <span className="font-semibold text-text-primary">{nature.adjustability ? ADJUSTABILITY_TEXT[nature.adjustability] : '—'}</span>
+                <Gap />지금 값: <span className="font-semibold text-text-primary">{nature.adjustability ? ADJUSTABILITY_TEXT[nature.adjustability] : '—'}</span>
                 {nature.adjustability_source ? ` (${ADJUSTABILITY_SOURCE_TEXT[nature.adjustability_source]})` : ''}
               </p>
               {locked ? (
@@ -211,7 +212,7 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
       {isTransfer ? (
         <Field
           label="이체 목적"
-          hint={purpose && !purposeIsOwn ? `지금 값: ${TRANSFER_PURPOSE_TEXT[purpose]} (규칙에서 정함)` : '수입·지출에는 들어가지 않고 잔여의 행방에서 따로 봅니다.'}
+          hint={purpose && !purposeIsOwn ? `지금 값: ${TRANSFER_PURPOSE_TEXT[purpose]} (규칙에서 정함)` : '수입·지출에는 들어가지 않고 남은 돈의 행방에서 따로 봅니다.'}
         >
           <Select value={draft.purpose} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, purpose: event.target.value as PurposeChoice }))}>
             <option value="inherit">이 거래에서 따로 정하지 않음</option>
@@ -261,7 +262,7 @@ export function TransactionEditor({ transactionId, onClose, allowDelete = false,
       >
         <SheetTitle className="break-words pr-8 text-lg font-semibold">{tx ? tx.merchant : '거래 고치기'}</SheetTitle>
         <SheetDescription className="mb-4 text-sm text-muted-foreground">
-          {tx ? `${tx.date} ${tx.time ?? ''} · ${formatSignedWon(tx.amount)} · ${categoryText(tx.effective_category_major, tx.effective_category_minor)}` : '거래 정보를 불러오는 중입니다.'}
+          {tx ? `${tx.date} ${tx.time ?? ''}, ${formatSignedWon(tx.amount)}, ${categoryText(tx.effective_category_major, tx.effective_category_minor)}` : '거래 정보를 불러오는 중입니다.'}
         </SheetDescription>
         {detail.isLoading || (!tx && !detail.error) ? (
           <ListSkeleton rows={5} />
@@ -435,7 +436,7 @@ function OneOffMembership({ id, name, transactionId, hasWrite }: { id: number; n
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border-subtle p-2">
       <div className="flex min-w-0 items-center gap-2">
-        <Badge variant="accent">일회성</Badge>
+        <Badge>일회성</Badge>
         <Link to={oneOffEventLink(id)} className="break-words text-caption text-transfer hover:underline">{name}</Link>
       </div>
       <Button size="sm" variant="ghost" disabled={!hasWrite || editMembers.isPending} onClick={() => void detach()}>묶음에서 빼기</Button>

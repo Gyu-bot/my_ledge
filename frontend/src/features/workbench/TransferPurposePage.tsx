@@ -1,14 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowDownLeft, ArrowLeft, ArrowLeftRight, ListChecks, Plus } from 'lucide-react'
-import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { ConfirmDanger } from '../../ds/ConfirmDanger'
 import { Field, Select, TextInput } from '../../ds/Field'
-import { Chips, IconCircle, Notice, PageBody, Panel, Section } from '../../ds/layout'
+import { Chips, IconCircle, Meta, Notice, PageBody, Panel, Section } from '../../ds/layout'
 import { Pick as PickOne } from '../../ds/Pick'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { ListSkeleton, RowsSkeleton, Skeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
@@ -56,7 +55,7 @@ const SOURCE_TEXT: Record<NonNullable<TransferPurposeItem['purpose_source']>, st
   none: '정하지 않음',
 }
 
-const PAGE = 50
+const PAGE = 20
 const LINK = 'text-accent hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline'
 const LIST_LIMIT = 2000
 
@@ -177,7 +176,7 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
           <div className="min-w-0">
             <h4 className="break-words text-label font-semibold">{item.merchant || '거래처 없음'}</h4>
             <p className="tnum text-caption text-muted-foreground">
-              {formatDateKo(item.date)}{category === '이체' ? '' : ` · ${category}`} · {decided ? SOURCE_TEXT[source] : <span className="text-warn">! 목적 미정</span>}
+              <Meta parts={[formatDateKo(item.date), category === '이체' ? null : category, decided && !own ? SOURCE_TEXT[source] : null]} />
             </p>
             {own ? (
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-caption">
@@ -429,10 +428,10 @@ function RuleRow({ rule, merchants }: { rule: TransferPurposeRule; merchants: st
         <div className="min-w-0 flex-1">
           <h4 className="break-words text-label font-medium">{ruleTarget(rule)}</h4>
           <p className="tnum text-caption text-muted-foreground">
-            {rule.label ? `${rule.label} · ` : ''}이 규칙으로 정해진 이체 {rule.matched_transfer_count}건
+            <Meta parts={[rule.label, `이체 ${rule.matched_transfer_count}건에 적용됨`]} />
           </p>
         </div>
-        <Badge variant="neutral">{TRANSFER_PURPOSE_TEXT[rule.purpose]}</Badge>
+        <span className="text-label">{TRANSFER_PURPOSE_TEXT[rule.purpose]}</span>
         <Button size="sm" variant="outline" disabled={!hasWrite} aria-expanded={editing} aria-label={`${ruleTarget(rule)} 규칙 고치기`} onClick={() => setEditing((open) => !open)}>고치기</Button>
       </div>
       {editing ? (
@@ -476,7 +475,7 @@ function RulesSection({ merchants }: { merchants: string[] }) {
 
   const items = rules.data?.items ?? []
   return (
-    <Section level={3} title="이체 목적 규칙" description="이 거래에서 정한 값이 규칙보다 먼저입니다."
+    <Section level={3} title="이체 목적 규칙"
       help="거래처나 카테고리 단위로 목적을 한 번에 정합니다. 사람이 만든 규칙만 적용되며, 앞으로 가져올 이체에도 적용됩니다. 적용 순서는 이 거래에서 정한 값, 거래처 규칙, 카테고리 규칙입니다."
       action={creating ? null : <Button variant="outline" disabled={!hasWrite} onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-4" />새 규칙</Button>}>
       {creating ? <Panel className="p-4 md:p-5"><RuleForm initial={EMPTY_DRAFT} merchants={merchants} submitLabel="규칙 만들기" pending={create.isPending} onSubmit={add} onCancel={() => setCreating(false)} /></Panel> : null}
@@ -542,7 +541,7 @@ export function TransferPurposePage() {
 
   return (
     <>
-      <PageHeader title="이체 목적" lead="내 계좌에서 나간 이체의 목적을 정하면 남은 돈의 행방을 알 수 있습니다." />
+      <PageHeader title="이체 목적" />
       <PageBody>
         {back ? (
           <Link to={netWorthPairLink(back)} className="inline-flex items-center gap-1 justify-self-start text-label text-accent hover:underline">
@@ -552,12 +551,10 @@ export function TransferPurposePage() {
         ) : null}
         {!hasWrite ? <Notice>API 키가 없어 목적과 규칙을 바꿀 수 없습니다.</Notice> : null}
 
-        {endPeriod ? <TransferChart months={lastMonths(endPeriod, 12)} /> : null}
+        {endPeriod || status.isLoading ? <TransferChart months={endPeriod ? lastMonths(endPeriod, 12) : null} /> : null}
 
         <Section level={3} title="이체 목록"
-          description={data ? <span className="tnum">
-            {start || end ? `${start ? formatDateKo(start) : '처음'} ~ ${end ? formatDateKo(end) : '거래 기준일'}` : '전체 기간'}의 이체 {data.total_count}건 중 목적 미정 {data.undecided_count}건, {formatNetWon(data.undecided_activity_total)} (오간 금액의 {sharePct(share)})
-          </span> : '목적 미정이 먼저, 금액이 큰 순서입니다.'}
+          description={data ? <span className="tnum">목적을 정하지 않은 이체 {formatNetWon(data.undecided_activity_total)}, 오간 금액의 {sharePct(share)}</span> : <Skeleton className="my-1 h-3 w-56" />}
           help={<dl className="grid gap-2">
             {PURPOSES.map((purpose) => <div key={purpose}><dt className="font-semibold">{TRANSFER_PURPOSE_TEXT[purpose]}</dt><dd>{TRANSFER_PURPOSE_HELP[purpose]}</dd></div>)}
             <div><dt className="font-semibold">오간 금액</dt><dd>보낸 돈과 받은 돈을 부호 없이 더한 값입니다.</dd></div>
@@ -576,7 +573,7 @@ export function TransferPurposePage() {
             </div>
           </div>
           {list.isLoading ? (
-            <ListSkeleton rows={6} />
+            <RowsSkeleton rows={PAGE} height={63} />
           ) : list.error || !data ? (
             <ErrorState message={loadErrorMessage(list.error)} onRetry={() => void list.refetch()} />
           ) : items.length === 0 ? (

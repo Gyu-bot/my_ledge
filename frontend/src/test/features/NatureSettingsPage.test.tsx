@@ -178,7 +178,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
 
   it('고치기, 끝내기(날짜), 지우기(확인 문구)를 한다', async () => {
     renderPage('/cleanup/recurring')
-    const row = screen.getByText('샘플 구독 · 샘플 구독료').closest('li') as HTMLElement
+    const row = screen.getByText('샘플 구독, 샘플 구독료').closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: '고치기' }))
     const form = within(row).getByRole('form', { name: '고친 내용 저장' })
     fireEvent.change(within(form).getByLabelText('조정 가능성'), { target: { value: 'protected' } })
@@ -196,7 +196,7 @@ describe('NatureSettingsPage — 정기 지급 묶음', () => {
     const dialog = screen.getByRole('alertdialog', { name: '정기 지급 지우기' })
     expect(within(dialog).getByText(/속했던 거래 7건은 약정이 아닌 수시 지출로 돌아가고/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: '지우기' })).toBeDisabled()
-    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구'), { target: { value: '지우기' } })
+    fireEvent.change(within(dialog).getByLabelText(/그대로 적어 주세요/), { target: { value: '지우기' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '지우기' }))
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith(7))
   })
@@ -233,7 +233,7 @@ it('빈 주기를 저장해도 다른 주기를 미리 고르지 않는다', asy
 
 
 describe('T066 정기 지급 정리', () => {
-  it('낮은 관측 필터와 관측 기간을 표시하고 확인 뒤 일괄 삭제한다', async () => {
+  it('낮은 기록 필터와 기록 기간을 표시하고 확인 뒤 일괄 삭제한다', async () => {
     commitments = [recurringFixture({ origin: 'migration', low_observation: true, observed_transaction_count: 1 }), recurringFixture({ id: 8, merchant: '샘플 다른 구독' })]
     renderPage('/cleanup/recurring?observation=low')
     expect(within(screen.getByRole('list', { name: '정기 지급 묶음' })).getAllByRole('listitem')).toHaveLength(1)
@@ -245,7 +245,7 @@ describe('T066 정기 지급 정리', () => {
     const dialog = screen.getByRole('alertdialog', { name: '정기 지급 1개 일괄 삭제' })
     expect(within(dialog).getByText(/명시적 묶음 연결을 해제/)).toBeInTheDocument()
     expect(mocks.bulkRemove).not.toHaveBeenCalled()
-    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구'), { target: { value: '지우기' } })
+    fireEvent.change(within(dialog).getByLabelText(/그대로 적어 주세요/), { target: { value: '지우기' } })
     fireEvent.click(within(dialog).getByRole('button', { name: '1개 삭제' }))
     await waitFor(() => expect(mocks.bulkRemove).toHaveBeenCalledWith([7]))
   })
@@ -260,7 +260,7 @@ describe('T066 정기 지급 정리', () => {
     expect(within(dialog).getByLabelText('합친 뒤 거래처 규칙')).toHaveValue('샘플구독')
     expect(within(dialog).getByLabelText('합친 뒤 일치 방식')).toHaveValue('prefix')
     fireEvent.change(within(dialog).getByLabelText('합친 뒤 거래처 규칙'), { target: { value: 'a' } })
-    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구'), { target: { value: '합치기' } })
+    fireEvent.change(within(dialog).getByLabelText(/그대로 적어 주세요/), { target: { value: '합치기' } })
     expect(within(dialog).getByRole('button', { name: '확인하고 합치기' })).toBeDisabled()
     fireEvent.change(within(dialog).getByLabelText('남길 대상'), { target: { value: '8' } })
     fireEvent.change(within(dialog).getByLabelText('합친 뒤 일치 방식'), { target: { value: mode } })

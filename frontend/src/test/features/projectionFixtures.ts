@@ -41,7 +41,7 @@ export function projectionFixture(): MonthlyProjection {
     }],
     expense_components: [
       { kind: 'loan', expected_remaining: 400_000, known_expected_remaining: 400_000, basis: '연결 거래 제외 후 예정 대출', confidence: 'medium', missing_reasons: [], warnings: [], sources: [] },
-      { kind: 'installment', expected_remaining: 100_000, known_expected_remaining: 100_000, basis: '이번 달 관측 할부 차감 후', confidence: 'medium', missing_reasons: [], warnings: [], sources: [] },
+      { kind: 'installment', expected_remaining: 100_000, known_expected_remaining: 100_000, basis: '이번 달 기록 할부 차감 후', confidence: 'medium', missing_reasons: [], warnings: [], sources: [] },
       { kind: 'recurring', expected_remaining: 100_000, known_expected_remaining: 100_000, basis: '남은 날짜의 과거 결제와 이번 달 납부를 대조', confidence: 'medium', missing_reasons: [], warnings: [], sources: [] },
       { kind: 'variable', expected_remaining: 300_000, known_expected_remaining: 300_000, basis: '충분히 수집된 완료월 변동 지출', confidence: 'medium', missing_reasons: [], warnings: [], sources: [] },
     ],
@@ -88,7 +88,7 @@ export function lowConfidenceProjectionFixture(): MonthlyProjection {
           observed_refund_amount: 0, observed_net_expense: 20_000,
           expected_remaining: 100_000, additional_observed_amount: 0,
           confidence: 'medium', status: 'expected',
-          basis: '월 중간 일부 납부 후 남은 날짜에 관측된 과거 결제를 반영',
+          basis: '월 중간 일부 납부 후 남은 날짜에 기록된 과거 결제를 반영',
           history_periods: ['2026-03', '2026-04', '2026-05'], excluded_periods: [], warnings: [],
         },
         {
@@ -97,7 +97,7 @@ export function lowConfidenceProjectionFixture(): MonthlyProjection {
           observed_refund_amount: 0, observed_net_expense: 45_000,
           expected_remaining: 0, additional_observed_amount: 15_000,
           confidence: 'low', status: 'review',
-          basis: '월 지출 기준을 넘은 관측 납부는 실적에만 반영',
+          basis: '월 지출 기준을 넘은 기록 납부는 실적에만 반영',
           history_periods: ['2026-03', '2026-04', '2026-05'], excluded_periods: [],
           warnings: ['이번 달 납부가 월 지출 기준을 초과했습니다.'],
         },

@@ -31,7 +31,7 @@ describe('현재 투자 내역', () => {
     render(<CurrentInvestments />)
     expect(screen.getByText(/확인된 평가액 소계/)).toBeVisible()
     expect(screen.getByText(/최근 수집이 실패/)).toBeVisible()
-    expect(screen.getByText('미평가 · 평가액 없음')).toBeVisible()
+    expect(screen.getByText(/평가액 없음$/)).toBeVisible()
     expect(screen.getByText(/순자산 추정을 보류/)).toBeVisible()
     expect(screen.queryByText('0원')).toBeNull()
   })

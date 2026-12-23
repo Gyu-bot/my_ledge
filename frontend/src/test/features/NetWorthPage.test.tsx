@@ -214,7 +214,7 @@ describe('NetWorthPage (재무상태)', () => {
     renderPage()
     const trend = screen.getByRole('region', { name: '순자산' })
     expect(trend.querySelector('.recharts-surface')).not.toBeNull()
-    fireEvent.click(within(trend).getByText('스냅샷별 금액 · 표로 보기'))
+    fireEvent.click(within(trend).getByText(/^스냅샷별 금액/, { selector: 'summary' }))
     expect(within(trend).getByRole('table', { name: '스냅샷별 금액' })).toHaveTextContent('2026-05-01394,000,000원')
     expect(trend.compareDocumentPosition(screen.getByRole('heading', { name: '왜 달라졌나' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -229,7 +229,7 @@ describe('NetWorthPage (재무상태)', () => {
     const keys = [['assets', 'snapshots'], ['metrics', 'net-worth', 'emergency-fund'], ['read', 'hygiene-summary'], ['read', 'data-status']]
     for (const key of keys) client.setQueryData(key, { synthetic: true })
     fireEvent.click(screen.getByRole('tab', { name: '쓸 수 있는 때' }))
-    fireEvent.click(screen.getByText('자산별 유동성 편집 · 2건'))
+    fireEvent.click(screen.getByText(/^자산별 유동성 편집/))
     const save = screen.getByRole('button', { name: '아파트 유동성 저장' })
     expect(save).toBeDisabled()
     fireEvent.change(screen.getByRole('combobox', { name: '아파트 유동성 등급' }), { target: { value: 'illiquid' } })
@@ -245,7 +245,7 @@ describe('NetWorthPage (재무상태)', () => {
     const patch = vi.spyOn(assetApi, 'patchAssetLiquidity')
     renderPage()
     fireEvent.click(screen.getByRole('tab', { name: '쓸 수 있는 때' }))
-    fireEvent.click(screen.getByText('자산별 유동성 보기 · 2건'))
+    fireEvent.click(screen.getByText(/^자산별 유동성 보기/))
     expect(screen.getByRole('combobox', { name: '아파트 유동성 등급' })).toBeDisabled()
     expect(screen.getByRole('combobox', { name: '아파트 현금성 자산' })).toBeDisabled()
     const save = screen.getByRole('button', { name: '아파트 유동성 저장' })
@@ -272,7 +272,7 @@ describe('NetWorthPage (재무상태)', () => {
 
   it('비교 모드 선택과 비교 메타를 보여준다', () => {
     renderPage()
-    expect(screen.getByRole('tablist', { name: '스냅샷 비교 모드' })).toBeInTheDocument()
+    expect(screen.getByRole('tablist', { name: '순자산 비교 기준' })).toBeInTheDocument()
     expect(screen.getByText(/2026-05-01 대비/)).toBeInTheDocument()
   })
 
@@ -304,11 +304,11 @@ describe('NetWorthPage (재무상태)', () => {
     expect(screen.getByLabelText('월 보험료 추정 근거 보기')).toBeInTheDocument()
   })
 
-  it('이자 추정·할부 전망·현재 추정 순자산 같은 기록 밖 값은 두지 않는다', () => {
+  it('이자 추정·할부 추정·현재 추정 순자산 같은 기록 밖 값은 두지 않는다', () => {
     renderPage()
     expect(screen.getByText(/정렬 고금리순/)).toBeInTheDocument()
     expect(screen.queryByText(/월 이자 추정/)).not.toBeInTheDocument()
-    expect(screen.queryByText('할부 잔여')).not.toBeInTheDocument()
+    expect(screen.queryByText('할부 남은 돈')).not.toBeInTheDocument()
     expect(screen.queryByText(/현재 추정 순자산/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '달마다 갚은 기록은 약정에서' })).toHaveAttribute('href', '/commitments')
   })
@@ -367,7 +367,7 @@ describe('NetWorthPage (재무상태)', () => {
     const eq = equation()
     expect(within(eq).getByText('계산 보류')).toBeInTheDocument()
     expect(within(eq).getByText(/거래 기록이 구간을 덮지 않아 계산하지 않았습니다/)).toBeInTheDocument()
-    expect(within(eq).getByText('+2,000,000원')).toBeInTheDocument() // 잔여는 부분 근거로 보인다
+    expect(within(eq).getByText('+2,000,000원')).toBeInTheDocument() // 남은 돈은 부분 근거로 보인다
     expect(within(eq).queryByText(/네 항목을 더하면/)).not.toBeInTheDocument()
   })
 
@@ -444,11 +444,11 @@ describe('NetWorthPage (재무상태)', () => {
     expect(screen.getByText('데이터베이스 조회가 실패했습니다. 잠시 뒤 다시 시도해 주세요.')).toBeInTheDocument()
   })
 
-  it('잔여를 누르면 같은 자리에서 산식과 구간 거래가 열린다', () => {
+  it('남은 돈을 누르면 같은 자리에서 산식과 구간 거래가 열린다', () => {
     renderPage()
     expandReconciliation()
-    fireEvent.click(screen.getByRole('button', { name: '잔여 (수입 − 총지급) 근거와 거래 열기' }))
-    const panel = screen.getByRole('region', { name: '잔여 근거' })
+    fireEvent.click(screen.getByRole('button', { name: '남은 돈 (들어온 돈 − 나간 돈) 근거와 거래 열기' }))
+    const panel = screen.getByRole('region', { name: '남은 돈 근거' })
     expect(within(panel).getByText('5,000,000원 − 3,000,000원 = +2,000,000원')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: /수입 내역 열기/ }))
     const income = screen.getByRole('region', { name: '수입 근거' })
@@ -456,13 +456,13 @@ describe('NetWorthPage (재무상태)', () => {
     expect(state.txParams).toContainEqual(expect.objectContaining({ flow_row: 'income_undetermined', start_date: '2026-06-01', end_date: '2026-06-30' }))
   })
 
-  it('총지급은 흐름표 줄을 골라 구간 거래를 연다', () => {
+  it('나간 돈은 흐름표 줄을 골라 구간 거래를 연다', () => {
     renderPage()
     expandReconciliation()
-    fireEvent.click(screen.getByRole('button', { name: '잔여 (수입 − 총지급) 근거와 거래 열기' }))
-    fireEvent.click(screen.getByRole('button', { name: /총지급 내역 열기/ }))
-    const panel = screen.getByRole('region', { name: '총지급 근거' })
-    fireEvent.click(within(panel).getByRole('button', { name: '약정 지급 · 대출 원리금' }))
+    fireEvent.click(screen.getByRole('button', { name: '남은 돈 (들어온 돈 − 나간 돈) 근거와 거래 열기' }))
+    fireEvent.click(screen.getByRole('button', { name: /나간 돈 내역 열기/ }))
+    const panel = screen.getByRole('region', { name: '나간 돈 근거' })
+    fireEvent.click(within(panel).getByRole('button', { name: '약정 지급, 대출 원리금' }))
     expect(state.txParams).toContainEqual(expect.objectContaining({ flow_row: 'committed_loan', start_date: '2026-06-01', end_date: '2026-06-30' }))
   })
 
@@ -507,7 +507,7 @@ it('투자 평가 변동의 잠정 사유·서버 비중·대조 완료의 한�
   } }
   renderPage()
   expandReconciliation()
-  expect(screen.getByText('투자 평가 변동 · 잠정')).toBeInTheDocument()
+  expect(screen.getByText('투자 평가 변동, 잠정')).toBeInTheDocument()
   expect(screen.getByText('잠정')).toBeInTheDocument()
   expect(screen.getByText(/목적 미정 이체의 분류 후/)).toBeInTheDocument()
   expect(screen.getByText(/순자산 변동 절댓값 대비.*-123.4%/)).toBeInTheDocument()
@@ -550,7 +550,7 @@ describe('새 그림의 규칙', () => {
   it('보류된 항목은 폭포 그래프에서 0원이 아니라 보류로 적는다', () => {
     state.reconciliation = reconciliationFixture('snapshot_dates_mismatched')
     renderPage()
-    expect(screen.getByText(/대출 잔액 감소, 설명되지 않는 차이 · 계산을 보류해 막대를 그리지 않았습니다/)).toBeVisible()
+    expect(screen.getByText(/대출 잔액 감소, 설명되지 않는 차이계산을 보류해 막대를 그리지 않았습니다/)).toBeVisible()
   })
 
   it('쓸 수 있는 때로 묶으면 등급 미지정 자산을 따로 세어 보인다', () => {

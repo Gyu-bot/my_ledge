@@ -100,9 +100,9 @@ export function TransactionLedgerFilters({
 
         {isLedgerFlagOn(applied.uncategorized_major) && (
           <div className="flex flex-wrap items-center gap-1">
-            <Badge variant="warn">미분류 대분류 · 원화 지출</Badge>
-            <InfoTooltip label="미분류 대분류" content="대분류가 비었거나 ‘미분류’인 지출입니다. 정산된 환불은 원거래의 분류를 따르므로 원장에 표시된 환불의 대분류와 다를 수 있습니다." />
-            <Button size="sm" variant="ghost" aria-label="미분류 대분류 필터 해제" onClick={() => onApply({ ...applied, uncategorized_major: undefined })}>필터 해제</Button>
+            <Badge>대분류가 없는 지출만</Badge>
+            <InfoTooltip label="대분류가 없는 지출" content="대분류가 비었거나 ‘미분류’인 지출입니다. 정산된 환불은 원거래의 분류를 따르므로 원장에 표시된 환불의 대분류와 다를 수 있습니다." />
+            <Button size="sm" variant="ghost" aria-label="대분류가 없는 지출 필터 해제" onClick={() => onApply({ ...applied, uncategorized_major: undefined })}>필터 해제</Button>
           </div>
         )}
         {eventId > 0 && Number.isSafeInteger(eventId) && (

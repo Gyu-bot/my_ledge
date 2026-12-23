@@ -6,7 +6,7 @@ import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Skeleton } from '../../components/ui/skeleton'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { formatNetWon, formatSignedWon, formatWon } from '../../ds/format'
-import { Chips, Figures, PageBody, Panel, type Figure } from '../../ds/layout'
+import { Chips, Figures, FiguresSkeleton, PageBody, Panel, type Figure } from '../../ds/layout'
 import { useTransactionFilterOptions, useTransactionList } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import { cn } from '../../lib/utils'
@@ -150,10 +150,11 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
   return (
     <PageBody className="gap-5 md:gap-6 xl:gap-6">
       <div className="grid gap-3">
-        {list.data?.summary ? <CategoryChips counts={list.data.summary.category_counts} applied={applied} onApply={applyFilters} /> : null}
+        {list.isLoading ? <div aria-hidden="true" className="flex h-[34px] gap-2 overflow-hidden sm:h-[76px] sm:flex-wrap">{Array.from({ length: 14 }, (_, index) => <Skeleton key={index} className="h-[34px] w-24 shrink-0 rounded-full" />)}</div>
+          : list.data?.summary ? <CategoryChips counts={list.data.summary.category_counts} applied={applied} onApply={applyFilters} /> : null}
         <TransactionLedgerFilters applied={applied} options={filterOptions.data} onApply={applyFilters} disabled={bulkBusy} />
       </div>
-      {list.data ? <LedgerFigures summary={list.data.summary} total={total} selected={selectedRows} /> : null}
+      {list.isLoading ? <FiguresSkeleton labels={['지출 합계', '수입 합계', '이체', '거래']} /> : list.data ? <LedgerFigures summary={list.data.summary} total={total} selected={selectedRows} /> : null}
       <section aria-label="거래 목록" aria-busy={list.isLoading || stale} className={cn('grid min-w-0 gap-3', stale && 'opacity-60')}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-center gap-1">
@@ -164,7 +165,7 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
         </div>
         {list.isLoading ? (
           <Panel aria-label="거래 불러오는 중" className="grid gap-3 p-4">
-            {Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-9" />)}
+            {Array.from({ length: 12 }, (_, index) => <Skeleton key={index} className="h-9" />)}
           </Panel>
         ) : list.error ? (
           <div role="alert" className="grid justify-items-start gap-2 py-3 text-label">

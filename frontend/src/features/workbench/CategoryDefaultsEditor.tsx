@@ -6,7 +6,8 @@ import { Input } from '../../components/ui/input'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { IconCircle, PageBody, Panel, Section, ShareBar, SwatchLegend } from '../../ds/layout'
 import { Pick } from '../../ds/Pick'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { rowClick } from '../../ds/rowClick'
+import { RowsSkeleton, Skeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { EM_DASH, formatNetWon, formatPct } from '../../ds/format'
@@ -70,7 +71,7 @@ function DefaultRow({ major, minor, current, inherited, undecided, spent, minorG
   }
 
   return (
-    <div className={cn(ROW, minor ? 'bg-bg-side' : 'hover:bg-bg-hover')}>
+    <div className={cn(ROW, minor ? 'bg-bg-side' : 'hover:bg-bg-hover', minorGroup?.count && 'cursor-pointer')} onClick={minorGroup?.count ? rowClick(minorGroup.toggle) : undefined}>
       <div className={cn('flex min-w-0 items-center gap-3', minor && 'pl-12')}>
         {minor ? null : <IconCircle icon={categoryIcon(major)} />}
         <div className="min-w-0">
@@ -78,10 +79,10 @@ function DefaultRow({ major, minor, current, inherited, undecided, spent, minorG
           <p className="tnum flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
             {minorGroup && minorGroup.count > 0 ? (
               <button type="button" aria-expanded={minorGroup.open} onClick={minorGroup.toggle} className="inline-flex items-center gap-0.5 rounded-sm hover:text-foreground hover:underline">
-                소분류 {minorGroup.count}개{minorGroup.overridden > 0 ? ` · 따로 정한 것 ${minorGroup.overridden}개` : ''}
+                소분류 {minorGroup.count}개{minorGroup.overridden > 0 ? `, 따로 정한 것 ${minorGroup.overridden}개` : ''}
                 <ChevronDown aria-hidden="true" className={cn('size-3 transition-transform duration-fast', minorGroup.open && 'rotate-180')} />
               </button>
-            ) : minor ? null : '소분류 없음'}
+            ) : null}
             {undecided !== 0 ? <span className="text-warn">미정 {formatNetWon(undecided)}</span> : null}
           </p>
         </div>
@@ -98,11 +99,24 @@ function DefaultRow({ major, minor, current, inherited, undecided, spent, minorG
   )
 }
 
+const DESCRIPTION = `보호: ${ADJUSTABILITY_HELP.protected}, 조정 가능: ${ADJUSTABILITY_HELP.adjustable}`
+
 const SHARES = [
   { key: 'protected', label: '보호', color: 'var(--ds-chart-1)' },
   { key: 'adjustable', label: '조정 가능', color: 'var(--ds-flow-adjustable)' },
   { key: 'undecided', label: '정하지 않음', color: 'var(--ds-flow-undecided)' },
 ] as const
+
+function DefaultsSkeleton() {
+  return (
+    <PageBody>
+      <Section level={3} title="최근 12개월 지출의 구분">
+        <Panel className="grid gap-3.5 p-4 md:p-5"><Skeleton className="h-8 w-full rounded-md" /><Skeleton className="h-[18px] w-3/4" /></Panel>
+      </Section>
+      <Section level={3} title="카테고리마다 정한 값" description={DESCRIPTION}><RowsSkeleton rows={10} height={65} /></Section>
+    </PageBody>
+  )
+}
 
 /** 카테고리 단위 조정 가능성 기본값 — 거래 지정·정기 지급 값이 없을 때 적용된다(2.2). */
 export function CategoryDefaultsEditor() {
@@ -118,7 +132,8 @@ export function CategoryDefaultsEditor() {
   const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
-  if (options.isLoading || defaults.isLoading) return <ListSkeleton rows={6} />
+  // 금액이 늦게 오면 줄 순서가 바뀐다. 모두 온 뒤에 한 번만 그린다.
+  if (options.isLoading || defaults.isLoading || undecided.isLoading || status.isLoading || recent.isLoading) return <DefaultsSkeleton />
   if (options.error || defaults.error) {
     return <ErrorState message={loadErrorMessage(options.error ?? defaults.error)} onRetry={() => { void options.refetch(); void defaults.refetch() }} />
   }
@@ -164,14 +179,14 @@ export function CategoryDefaultsEditor() {
   return (
     <PageBody>
       {allSpent > 0 && parts.every((part) => part.amount >= 0) ? (
-        <Section level={3} title="지금 이렇게 나뉘어 있습니다" description="최근 12개월 지출에 적용된 값입니다. 거래나 정기 지급에서 따로 정한 값도 들어 있습니다.">
+        <Section level={3} title="최근 12개월 지출의 구분" help="거래나 정기 지급에서 따로 정한 값도 들어 있습니다.">
           <Panel className="grid gap-3.5 p-4 md:p-5">
             <ShareBar parts={parts} />
-            <SwatchLegend label="조정 가능성별 비중" items={parts.map((part) => [part.color, `${part.label} ${formatPct(part.amount / allSpent * 100)} · ${formatNetWon(part.amount)}`])} />
+            <SwatchLegend label="조정 가능성별 비중" items={parts.map((part) => [part.color, `${part.label} ${formatPct(part.amount / allSpent * 100)}, ${formatNetWon(part.amount)}`])} />
           </Panel>
         </Section>
       ) : null}
-      <Section level={3} title="카테고리마다 정한 값" description={`보호: ${ADJUSTABILITY_HELP.protected} · 조정 가능: ${ADJUSTABILITY_HELP.adjustable}`}
+      <Section level={3} title="카테고리마다 정한 값" description={DESCRIPTION}
         help="거래에서 직접 정한 값과 정기 지급 묶음의 값이 있으면 그 값이 먼저입니다. 지난 거래와 앞으로 가져올 거래에 모두 적용됩니다. 카테고리 이름은 바꾸지 않습니다."
         action={<Input aria-label="카테고리 찾기" placeholder="카테고리 찾기" value={filter} onChange={(event) => setFilter(event.target.value)} className="w-40" />}>
         {majors.length === 0 ? <Panel className="p-5"><EmptyState message={filter ? '맞는 카테고리가 없습니다.' : '카테고리가 없습니다. 거래를 가져오면 카테고리가 생깁니다.'} /></Panel> : (

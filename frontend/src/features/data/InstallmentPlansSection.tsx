@@ -5,8 +5,8 @@ import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { formatNetWon, formatWon } from '../../ds/format'
-import { IconCircle, Panel, Section } from '../../ds/layout'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { Gap, IconCircle, Panel, Section } from '../../ds/layout'
+import { RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import { useCommitments, useReadDataStatus } from '../../hooks/useMetrics'
@@ -71,18 +71,18 @@ function monthState(item: CommitmentItem): { label: string; warn: boolean; over:
   const before = observation.period !== '' && start != null && observation.period < start.slice(0, 7)
   const status = cancelled ? '중단' : over ? '종료' : before ? '시작 전' : null
   const label = observation.state === 'not_expected' ? '예정 없음' : OBSERVATION_TEXT[observation.state]
-  return { label: status ? `${status} · ${label}` : label, warn: observation.state === 'expected_not_observed' || observation.state === 'unlinked_transaction_present', over }
+  return { label: status ? `${status}, ${label}` : label, warn: observation.state === 'expected_not_observed' || observation.state === 'unlinked_transaction_present', over }
 }
 
 function MonthRecord({ item }: { item: CommitmentItem }) {
   const { observation, start_date: start, end_date: end } = item
-  const dates = `첫 결제일 ${start ? formatDateKo(start) : '기록 없음'} · 마지막 회차 예정일 ${end ? formatDateKo(end) : '기록 없음'}`
+  const dates = `첫 결제일 ${start ? formatDateKo(start) : '기록 없음'}, 마지막 회차 예정일 ${end ? formatDateKo(end) : '기록 없음'}`
   const none = observation.state === 'not_expected'
   return (
     <div className="tnum grid gap-0.5 text-caption text-muted-foreground">
       <p>{dates}</p>
-      {none || monthState(item).over ? null : <p>한 달 금액 {item.monthly_burden == null ? '기록 없음' : formatWon(item.monthly_burden)} · 남은 회차 {item.remaining_count == null ? '기록 없음' : `${item.remaining_count}회`}</p>}
-      {observation.observed_transaction_count > 0 ? <p>{formatPeriodKo(observation.period)}에 연결된 결제 {formatNetWon(observation.observed_amount)} · {observation.reason_label}</p>
+      {none || monthState(item).over ? null : <p>한 달 금액 {item.monthly_burden == null ? '기록 없음' : formatWon(item.monthly_burden)}<Gap />남은 회차 {item.remaining_count == null ? '기록 없음' : `${item.remaining_count}회`}</p>}
+      {observation.observed_transaction_count > 0 ? <p>{formatPeriodKo(observation.period)}에 연결된 결제 {formatNetWon(observation.observed_amount)}<Gap />{observation.reason_label}</p>
         : observation.state === 'observed' ? <p>이 달 회차에 다른 달의 거래가 연결되어 있습니다.</p>
           : none ? null : <p>{observation.reason_label}</p>}
     </div>
@@ -130,7 +130,7 @@ function PlanRow({ plan, item }: { plan: InstallmentPlanResponse; item: Commitme
       {open ? (
         <div className="grid gap-4 border-t border-ui-border bg-bg-side px-4 py-4 md:px-[18px]">
           <div className="grid gap-1">
-            <p className="text-label">{[plan.merchant, plan.payment_method ?? '결제수단 기록 없음', `총 ${plan.total_installments}회`].join(' · ')}</p>
+            <p className="text-label">{[plan.merchant, plan.payment_method ?? '결제수단 기록 없음', `총 ${plan.total_installments}회`].join(', ')}</p>
             {item ? <MonthRecord item={item} /> : null}
           </div>
           <div className="grid gap-3 sm:grid-cols-3 [&_input]:min-w-0">
@@ -170,7 +170,7 @@ export function InstallmentPlansSection() {
   }
 
   return (
-    <Section level={3} title="할부 계획" description={plans.data ? `진행 중 ${active}개 · 전체 ${items.length}개. 한 칸이 한 회차입니다.` : '한 칸이 한 회차입니다.'}
+    <Section level={3} title="할부 계획" description={plans.data ? `진행 중 ${active}개, 전체 ${items.length}개. 한 칸이 한 회차입니다.` : '한 칸이 한 회차입니다.'}
       help="고른 달의 상태는 이 달에 연결된 기록이 있는지를 말합니다. 앞으로의 출금 예측이나 미납 판정이 아닙니다."
       action={<>
         <Select aria-label="할부 기록을 볼 달" value={period ?? commitments.data?.data.period ?? ''} onChange={(event) => setMonth(event.target.value)}>
@@ -180,7 +180,7 @@ export function InstallmentPlansSection() {
       </>}>
       {creating ? <NewPlanForm merchant={merchant} amount={amount} onDone={() => setCreating(false)} /> : null}
       {commitments.error ? <ErrorState message="회차 기록을 불러오지 못했습니다." onRetry={() => void commitments.refetch()} /> : null}
-      {plans.isLoading ? <ListSkeleton rows={3} /> : plans.error ? <ErrorState message={loadErrorMessage(plans.error)} onRetry={() => void plans.refetch()} />
+      {plans.isLoading ? <RowsSkeleton rows={4} height={92} /> : plans.error ? <ErrorState message={loadErrorMessage(plans.error)} onRetry={() => void plans.refetch()} />
         : items.length === 0 ? <Panel className="p-5"><EmptyState message="아직 만든 할부 계획이 없습니다." /></Panel>
           : <Panel><ul aria-label="할부 계획">{items.map((plan) => <PlanRow key={plan.id} plan={plan} item={records.get(plan.id)} />)}</ul></Panel>}
     </Section>

@@ -1,5 +1,5 @@
-import { Figures, Panel, Section } from '../../ds/layout'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { Gap, Figures, FiguresSkeleton, Panel, Section } from '../../ds/layout'
+import { Skeleton } from '../../ds/Skeleton'
 import { ErrorState } from '../../ds/States'
 import { useSelectedInvestments } from '../../hooks/useSourcePolicy'
 import { SourceSelectionDetails } from '../assets/SourceSelectionDetails'
@@ -14,7 +14,7 @@ export function SelectedInvestmentsPanel() {
   return (
     <Section title="고른 출처로 본 투자" description="지난 스냅샷과 따로 보는 참고값입니다. 지난 스냅샷 그래프는 바뀌지 않습니다."
       help="스냅샷과 투자 평가 시점은 다를 수 있습니다. 시점 사이의 이체로 중복·누락이 생길 수 있어 투자 성과나 수익률로 해석하지 않습니다. 연결이나 예수금 범위를 확인할 수 없으면 추정 총액을 내지 않습니다.">
-      {selected.isLoading ? <Panel className="p-5"><ListSkeleton rows={3} /></Panel> : selected.error || !data ? <Panel className="p-5"><ErrorState message="고른 출처의 투자를 불러오지 못했습니다" onRetry={() => void selected.refetch()} /></Panel> : (
+      {selected.isLoading ? <div className="grid gap-3.5"><FiguresSkeleton labels={['투자 평가액', '기준 시각', '스냅샷 순자산', '지금 순자산 추정']} /><Skeleton className="h-5 w-52" /><Skeleton className="h-5 w-24" /></div> : selected.error || !data ? <Panel className="p-5"><ErrorState message="고른 출처의 투자를 불러오지 못했습니다" onRetry={() => void selected.refetch()} /></Panel> : (
         <>
           <Figures label="고른 출처로 본 투자" items={[
             { label: data.investment_total_complete ? '투자 평가액' : '확인된 평가액만 더한 값', value: sourceMoney(data.investment_total), note: data.investment_total_complete ? '고른 출처 기준' : '전체 합계가 아님' },
@@ -31,7 +31,7 @@ export function SelectedInvestmentsPanel() {
               <summary className="cursor-pointer font-medium">보유 항목 {data.items.length}개</summary>
               <Panel className="mt-2.5"><ul aria-label="보유 항목">{data.items.map((item, index) => (
                 <li key={`${item.account_key}:${item.instrument_key}:${index}`} className="flex flex-wrap items-center justify-between gap-2 border-t border-ui-border px-4 py-2.5 first:border-t-0 md:px-[18px]">
-                  <div className="min-w-0"><p className="break-words font-semibold">{item.product_name}</p><p className="text-caption text-muted-foreground">{names.get(item.account_key) ?? '투자 계좌'} · {SOURCE_LABEL[item.source]}</p></div>
+                  <div className="min-w-0"><p className="break-words font-semibold">{item.product_name}</p><p className="text-caption text-muted-foreground">{names.get(item.account_key) ?? '투자 계좌'}<Gap />{SOURCE_LABEL[item.source]}</p></div>
                   <span className="tnum font-semibold">{item.currency === 'KRW' ? sourceMoney(item.market_value) : `${item.market_value ?? '정보 없음'} ${item.currency}`}</span>
                 </li>
               ))}</ul></Panel>

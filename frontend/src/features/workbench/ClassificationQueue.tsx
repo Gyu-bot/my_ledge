@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { MonthBars } from '../../ds/charts/MonthBars'
-import { Figures, IconCircle, PageBody, Panel, Section } from '../../ds/layout'
+import { Gap, Figures, IconCircle, PageBody, Panel, Section } from '../../ds/layout'
+import { rowClick } from '../../ds/rowClick'
 import { Pagination } from '../../ds/Pagination'
 import { Pick } from '../../ds/Pick'
 import { SegmentedControl } from '../../ds/SegmentedControl'
@@ -161,7 +162,7 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
               <span className="tnum w-[5.5rem] shrink-0 text-micro text-text-muted">{tx.date}</span>
               <span className="min-w-0 flex-1 basis-32">
                 <span className="block truncate text-label text-text-primary">{tx.merchant}</span>
-                <span className="block truncate text-micro text-text-muted">{[tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(' · ')}</span>
+                <span className="block truncate text-micro text-text-muted">{[tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(', ')}</span>
               </span>
               <span className="tnum shrink-0 text-label font-semibold text-text-primary">{formatSignedWon(tx.amount)}</span>
               <Button size="sm" variant="ghost" onClick={(event) => sheet.open({ id: tx.id, trigger: event.currentTarget })} aria-label={`${tx.merchant} ${tx.date} 거래 ${hasWrite ? '고치기' : '상세'}`}>{hasWrite ? '고치기' : '상세'}</Button>
@@ -171,7 +172,7 @@ function GroupTransactions({ group, scope }: { group: Group; scope: DateScope })
       )}
       {(list.data?.total ?? 0) > PREVIEW_LIMIT ? (
         <div className="flex flex-wrap items-center gap-1 text-caption text-text-muted">
-          <span>최근 {PREVIEW_LIMIT}건 표시 · 한 번에 최대 {BULK_TRANSACTION_LIMIT}건 저장</span>
+          <span>최근 {PREVIEW_LIMIT}건 표시<Gap />한 번에 최대 {BULK_TRANSACTION_LIMIT}건 저장</span>
           <InfoTooltip label="미정 거래 미리보기" content="더 많은 거래는 기간을 좁히거나 거래 원장에서 선택하세요." />
         </div>
       ) : null}
@@ -254,7 +255,7 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
                 const rejected = parseBulkRejections(error)
                 toast.error('되돌리지 못했습니다', {
                   description: rejected.length
-                    ? `아무 거래도 바꾸지 않았습니다. ${rejected.map(({ id, message }) => `거래 #${id}: ${message}`).join(' · ')}`
+                    ? `아무 거래도 바꾸지 않았습니다. ${rejected.map(({ id, message }) => `거래 #${id}: ${message}`).join(', ')}`
                     : writeErrorMessage(error),
                 })
               },
@@ -281,7 +282,7 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
 
   return (
     <li className="border-t border-ui-border first:border-t-0">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 hover:bg-bg-hover md:grid-cols-[minmax(0,1.2fr)_minmax(80px,1fr)_auto_auto] md:px-[18px]">
+      <div onClick={rowClick(() => setOpen((value) => !value))} className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3 hover:bg-bg-hover md:grid-cols-[minmax(0,1.2fr)_minmax(80px,1fr)_auto_auto] md:px-[18px]">
         <div className="flex min-w-0 items-center gap-3">
           <IconCircle icon={categoryIcon(group.minor || category)} />
           <div className="min-w-0">
@@ -291,7 +292,7 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
                 <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
               </button>
             </h4>
-            <p className="tnum text-caption text-muted-foreground">{byCategory ? '카테고리 전체' : categoryText(category, group.minor)} · {row.transaction_count.toLocaleString('ko-KR')}건{share != null ? ` · 미정의 ${sharePct(share)}` : ''}</p>
+            <p className="tnum text-caption text-muted-foreground">{byCategory ? '카테고리 전체' : categoryText(category, group.minor)}<Gap />{row.transaction_count.toLocaleString('ko-KR')}건{share != null ? `, 미정의 ${sharePct(share)}` : ''}</p>
           </div>
         </div>
         <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted md:block"><i className="block h-full rounded-full bg-cell-past" style={{ width: `${Math.max(0, row.amount) / largest * 100}%` }} /></span>

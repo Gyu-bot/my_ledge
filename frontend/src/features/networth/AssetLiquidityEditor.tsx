@@ -10,6 +10,7 @@ import type { AssetLiquidityPatchRequest, AssetSnapshotItemResponse } from '../.
 import { CashDecision } from '../assets/CashDecision'
 import { writeErrorMessage } from '../analysis/text'
 import { TIERS } from './liquidityTiers'
+import { Gap } from '../../ds/layout'
 
 function cashValue(value: boolean | null) {
   return value == null ? 'automatic' : value ? 'include' : 'exclude'
@@ -45,7 +46,7 @@ function AssetRow({ asset, hasWrite }: { asset: AssetSnapshotItemResponse; hasWr
     <li className="grid min-w-0 gap-2 py-2 first:pt-0">
       <div className="min-w-0">
         <p className="break-words text-label font-medium">{name}</p>
-        <p className="break-words text-caption text-muted-foreground">{asset.category} · {formatNetWon(Number(asset.amount))}</p>
+        <p className="break-words text-caption text-muted-foreground">{asset.category}<Gap />{formatNetWon(Number(asset.amount))}</p>
         <CashDecision asset={asset} editing={changed} />
       </div>
       <div className="grid min-w-0 grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -84,7 +85,7 @@ export function AssetLiquidityEditor({ rows }: { rows: AssetSnapshotItemResponse
   if (rows.length === 0) return null
   return (
     <details className="border-t border-ui-border pt-3">
-      <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground">자산별 유동성 {hasWrite ? '편집' : '보기'} · {rows.length}건</summary>
+      <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground">자산별 유동성 {hasWrite ? '편집' : '보기'}<Gap />{rows.length}건</summary>
       {!hasWrite ? <p className="mt-2 text-caption text-muted-foreground">읽기 전용 모드입니다. 자산 설정을 변경할 수 없습니다.</p> : null}
       <ul className="mt-3 divide-y divide-ui-border" aria-label="자산별 유동성">
         {rows.map((asset) => <AssetRow key={asset.id} asset={asset} hasWrite={hasWrite} />)}

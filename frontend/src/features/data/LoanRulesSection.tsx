@@ -64,7 +64,7 @@ export function LoanRulesSection() {
             <Field label="맞춰 볼 곳"><Select value={matchField} onChange={(event) => setMatchField(event.target.value as LoanMerchantRuleMatchField)}><option value="merchant">거래처</option><option value="description">원본 설명</option></Select></Field>
             <Field label="똑같아야 하는 글자"><TextInput value={matchValue} onChange={(event) => setMatchValue(event.target.value)} /></Field>
             <Field label="대출 계좌"><Select value={accountId} onChange={(event) => setAccountId(event.target.value)}><option value="">고르세요</option>{accounts.data?.items.map((account) => account.loan_account_id === null ? null : <option key={account.loan_account_id} value={account.loan_account_id}>{account.display_name}</option>)}</Select></Field>
-            <Field label="상환 성격"><Select value={repayment} onChange={(event) => setRepayment(event.target.value as LoanRepaymentType)}>{REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
+            <Field label="상환 구분"><Select value={repayment} onChange={(event) => setRepayment(event.target.value as LoanRepaymentType)}>{REPAYMENT_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
             <div className="flex justify-end gap-2 sm:col-span-2">
               <Button variant="ghost" onClick={() => setCreating(false)}>취소</Button>
               <Button type="submit" disabled={!hasWrite || !matchValue.trim() || !accountId || upsert.isPending}>규칙 저장</Button>

@@ -166,7 +166,7 @@ export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-ui-border bg-card px-4 py-3 md:px-[18px]">
         <p className="mr-auto text-caption text-muted-foreground">{!hasWrite ? '읽기만 할 수 있습니다. 바꾸려면 쓰기 권한이 필요합니다.' : isDirty ? '아직 저장하지 않은 변경이 있습니다.' : '바꾼 값이 없습니다.'}</p>
-        <Button disabled={!hasWrite || isPending} onClick={() => void saveAnalytics()}>기준 저장</Button>
+        <Button disabled={!hasWrite || isPending || !isDirty} onClick={() => void saveAnalytics()}>기준 저장</Button>
       </div>
 
       <Section title="바꿀 수 없는 기준">

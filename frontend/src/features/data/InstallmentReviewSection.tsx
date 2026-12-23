@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { CreditCard } from 'lucide-react'
-import { Badge } from '../../ds/Badge'
 import { Button } from '../../components/ui/button'
 import { Field, TextInput, Toggle } from '../../ds/Field'
 import { formatWon } from '../../ds/format'
-import { Notice, Panel, Section } from '../../ds/layout'
+import { Meta, Notice, Panel, Section } from '../../ds/layout'
 import { Pagination } from '../../ds/Pagination'
-import { ListSkeleton } from '../../ds/Skeleton'
+import { RowsSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import {
@@ -63,8 +62,8 @@ function SuggestionCard({ item, number, onNumberChange }: { item: InstallmentTra
   }
 
   return (
-    <LinkCard name={tx.merchant} detail={[formatDateKo(tx.date), formatWon(Math.abs(tx.amount)), tx.payment_method].filter(Boolean).join(' · ')} icon={CreditCard}
-      actions={<Button aria-label={`${tx.merchant} 추천 연결`} disabled={busy || conflict || !valid} onClick={() => void connect()}>연결</Button>}
+    <LinkCard name={tx.merchant} detail={<Meta parts={[formatDateKo(tx.date), formatWon(Math.abs(tx.amount)), tx.payment_method]} />} icon={CreditCard}
+      actions={<Button variant="outline" aria-label={`${tx.merchant} 추천 연결`} disabled={busy || conflict || !valid} onClick={() => void connect()}>연결</Button>}
       footer={conflict ? (
         <Notice className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span>! {item.conflict_reason ? CONFLICT_TEXT[item.conflict_reason] : '지금은 연결할 수 없습니다'}
@@ -73,14 +72,14 @@ function SuggestionCard({ item, number, onNumberChange }: { item: InstallmentTra
         </Notice>
       ) : null}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0"><p className="text-caption text-muted-foreground">할부 계획</p><p className="break-words text-label font-semibold">{item.installment_plan_display_name}</p></div>
+        <p className="min-w-0 break-words text-label font-semibold">{item.installment_plan_display_name}</p>
         <label className="flex items-center gap-1.5 text-label"><TextInput type="number" min={1} max={item.total_installments} aria-label={`${tx.merchant} 회차`} className="w-16" disabled={busy || conflict} value={number} onChange={(event) => onNumberChange(event.target.value)} />/ {item.total_installments}회차</label>
       </div>
-      <div className="flex flex-wrap gap-1">
-        {item.amount_delta !== 0 ? <Badge>금액 {formatWon(Math.abs(item.amount_delta))} 차이</Badge> : null}
-        {item.billing_day_delta !== 0 ? <Badge>결제일 {Math.abs(item.billing_day_delta)}일 차이</Badge> : null}
-        {item.reason_labels.map((reason) => <Badge key={reason}>{REASON_TEXT[reason] ?? '다른 근거 일치'}</Badge>)}
-      </div>
+      <p className="text-caption text-muted-foreground">{[
+        item.amount_delta !== 0 ? `금액 ${formatWon(Math.abs(item.amount_delta))} 차이` : null,
+        item.billing_day_delta !== 0 ? `결제일 ${Math.abs(item.billing_day_delta)}일 차이` : null,
+        ...item.reason_labels.map((reason) => REASON_TEXT[reason] ?? '다른 근거 일치'),
+      ].filter(Boolean).join(', ')}</p>
     </LinkCard>
   )
 }
@@ -103,7 +102,7 @@ function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
     if (!valid || !confirmed) return
     try {
       const result = await create.mutateAsync({ key: item.series_key, data: { display_name: name.trim(), first_payment_date: first, total_installments: count, transaction_ids: item.transaction_ids } })
-      toast.success('할부 계획을 만들고 거래를 연결했습니다', { description: `${result.linked_installment_count}건 · 총 ${result.total_installments}회` })
+      toast.success('할부 계획을 만들고 거래를 연결했습니다', { description: `${result.linked_installment_count}건, 총 ${result.total_installments}회` })
     } catch (error) { toast.error('할부 계획을 만들지 못했습니다', { description: writeErrorMessage(error) }) }
   }
   async function setReview(status: 'pending' | 'not_installment') {
@@ -114,14 +113,14 @@ function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
   }
 
   return (
-    <LinkCard kind={`거래 ${item.observed_count}건`} name={item.merchant} icon={CreditCard}
-      detail={`${formatDateKo(item.first_observed_date)} – ${formatDateKo(item.last_observed_date)} · ${formatWon(item.monthly_amount)} · ${item.payment_method}`}
+    <LinkCard name={item.merchant} icon={CreditCard}
+      detail={<Meta parts={[`${formatDateKo(item.first_observed_date)} – ${formatDateKo(item.last_observed_date)}`, formatWon(item.monthly_amount), item.payment_method]} />}
       actions={dismissed ? <Button variant="outline" disabled={disabled} onClick={() => void setReview('pending')}>되돌리기</Button> : <>
-        <Button variant={open ? 'outline' : 'default'} aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>계획 만들기</Button>
-        <Button variant="outline" disabled={disabled} onClick={() => void setReview('not_installment')}>할부 아님</Button>
+        <Button variant="outline" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)}>계획 만들기</Button>
+        <Button variant="ghost" disabled={disabled} onClick={() => void setReview('not_installment')}>할부 아님</Button>
         <InstallmentCompletionButton disabled={disabled}
           request={{ action: 'complete', series_key: item.series_key, transaction_ids: item.transaction_ids }}
-          subject={`${item.merchant} · ${item.first_observed_date} ~ ${item.last_observed_date}`} />
+          subject={`${item.merchant}, ${item.first_observed_date} ~ ${item.last_observed_date}`} />
       </>}
       footer={open && !dismissed ? (
         <div className="mt-4 grid gap-3 border-t border-ui-border pt-4">
@@ -134,11 +133,7 @@ function CandidateCard({ item }: { item: InstallmentPlanCandidate }) {
           <Button className="justify-self-end" disabled={disabled || !valid || !confirmed} onClick={() => void save()}>계획 만들고 {item.observed_count}건 연결</Button>
         </div>
       ) : null}>
-      <div><p className="text-caption text-muted-foreground">총 횟수를 직접 넣어야 만들 수 있음</p><p className="text-label font-semibold">계획 없음</p></div>
-      <div className="flex flex-wrap gap-1">
-        <Badge>{item.observed_count}개월 이어진 결제</Badge>
-        {dismissed ? <Badge>할부 아님</Badge> : null}
-      </div>
+      <div><p className="text-label font-semibold">{dismissed ? '할부 아님' : '할부 계획 없음'}</p><p className="text-caption text-muted-foreground">{item.observed_count}개월 이어진 결제</p></div>
       {item.starts_at_data_window_edge ? <p className="text-caption text-warn">! 가져온 자료의 첫 달부터 이어진 결제입니다. 앞 회차가 더 있을 수 있으니 첫 결제일을 확인하세요.</p> : null}
     </LinkCard>
   )
@@ -176,7 +171,7 @@ export function InstallmentReviewSection() {
       ) : null}
       {suggestions.error ? <ErrorState message={loadErrorMessage(suggestions.error)} onRetry={() => void suggestions.refetch()} /> : null}
       {candidates.error ? <ErrorState message={loadErrorMessage(candidates.error)} onRetry={() => void candidates.refetch()} /> : null}
-      {loading ? <ListSkeleton rows={2} /> : suggested.length + planless.length > 0 ? (
+      {loading ? <RowsSkeleton rows={1} height={112} gap={12} /> : suggested.length + planless.length > 0 ? (
         <ul aria-label="확인할 할부 거래" className="grid gap-3">
           {suggested.map((item) => {
             const key = suggestionKey(item)

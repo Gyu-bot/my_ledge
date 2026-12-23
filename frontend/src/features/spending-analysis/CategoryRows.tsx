@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { formatWon } from '../../ds/format'
 import { IconCircle, Panel, Section } from '../../ds/layout'
 import { cn } from '../../lib/utils'
+import { useViewParam } from '../../hooks/useViewParam'
 import { categoryLabel, percent, won, type CategorySeries } from './analysisModel'
 
 export interface CategoryRow extends CategorySeries {
@@ -48,7 +49,7 @@ export function CategoryRows({ rows, periods, colors, baseName, selected, onTogg
   detail: ReactNode
   topNote?: string | null
 }) {
-  const [sort, setSort] = useState<Sort>('amount')
+  const [sort, setSort] = useViewParam<Sort>('sort', ['amount', 'delta', 'name'], 'amount')
   const maxShare = Math.max(0.0001, ...rows.map((row) => row.share ?? 0))
   const month = `${Number(periods[periods.length - 1].slice(5))}월`
   return <Section title="카테고리와 거래처" description={`누르면 거래처와 거래가 열립니다.${topNote ? ` ${topNote}` : ''}`}
