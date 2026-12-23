@@ -1,12 +1,12 @@
 import { expectInfoTooltip } from '../expectInfoTooltip'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { CommitmentsPage } from '../../features/commitments/CommitmentsPage'
 import { TransactionSheetContext } from '../../features/transactions/transactionSheetContext'
 import { dataStatusFixture, failed, loading, query } from './metricsFixtures'
-import { commitmentItem, commitmentsFixture, txFixture } from './workbenchFixtures'
+import { commitmentItem, commitmentsFixture, scheduleFixture, txFixture } from './workbenchFixtures'
 
 let commitmentsState: ReturnType<typeof query> | ReturnType<typeof failed> | ReturnType<typeof loading>
 const periodsAsked: Array<string | null> = []
@@ -41,53 +41,90 @@ function renderPage(path = '/commitments') {
   )
 }
 
-// jsdom has no layout; render the actual Recharts SVG against a measured host.
-afterEach(() => vi.restoreAllMocks())
-
 beforeEach(() => {
-  const measure = HTMLElement.prototype.getBoundingClientRect
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return this.classList.contains('recharts-responsive-container') ? new DOMRect(0, 0, 400, 40) : measure.call(this)
-  })
   commitmentsState = query(commitmentsFixture())
   periodsAsked.length = 0
   detailIds.length = 0
   openTransaction.mockClear()
 })
 
-function commitmentTable() {
-  return screen.getByRole('table', { name: '약정' })
-}
-
-function rowButtons() {
-  return within(commitmentTable()).getAllByRole('button', { name: /약정 상세$/ })
-}
+const list = (name: string) => screen.getByRole('list', { name })
+const rowButtons = () => screen.queryAllByRole('button', { name: /약정 상세$/ })
+const row = (name: string) => screen.getByRole('button', { name: `${name} 약정 상세` }).closest('li') as HTMLElement
 
 function details(name: string) {
-  fireEvent.click(within(commitmentTable()).getByRole('button', { name: `${name} 약정 상세` }))
-  return within(commitmentTable()).getByRole('region', { name: `${name} 상세` })
+  fireEvent.click(screen.getByRole('button', { name: `${name} 약정 상세` }))
+  return screen.getByRole('region', { name: `${name} 상세` })
 }
 
-describe('CommitmentsPage — 약정 현황', () => {
-  it('기록된 월 부담 구성과 할부 로드맵을 40px 통합 표보다 먼저 보인다', () => {
+describe('CommitmentsPage — 약정', () => {
+  it('대출·끝이 있는 약정·계속되는 약정을 나눠 보이고 구역별 월 금액을 서버 값으로 보인다', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: '약정' })).toBeInTheDocument()
-    const table = commitmentTable()
-    const composition = screen.getByLabelText('기록된 월 부담 구성')
-    expect(composition.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(composition).toHaveTextContent('대출450,000원')
-    expect(composition).toHaveTextContent('할부200,000원')
-    expect(composition).toHaveTextContent('정기 결제기록 없음월 금액 미기록 2개')
-    expect(screen.getByText('650,000원')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['대출', '끝이 있는 약정', '계속되는 약정'])
+    const summary = screen.getByLabelText('약정 요약')
+    expect(summary).toHaveTextContent('대출 월 상환액450,000원1건')
+    expect(summary).toHaveTextContent('끝이 있는 약정, 월200,000원2건')
+    expect(summary).toHaveTextContent('계속되는 약정, 월기록 없음0건, 금액 없는 2건 제외')
+    expect(summary).toHaveTextContent('7월에 기록된 약정 지급450,000원')
+    expect(within(list('대출')).getByText('샘플 대출')).toBeInTheDocument()
+    expect(within(list('끝이 있는 약정')).getAllByRole('button', { name: /약정 상세$/ })).toHaveLength(2)
+    expect(within(list('계속되는 약정')).getAllByRole('button', { name: /약정 상세$/ })).toHaveLength(2)
+    expect(document.body).not.toHaveTextContent(/앞으로 생길 여유자금|예상 지급|다음 결제/)
+  })
 
-    const roadmap = screen.getByRole('list', { name: '할부 진행 로드맵' })
-    expect(roadmap.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(roadmap).getByText('기록 기준 진행률 83%')).toBeInTheDocument()
-    expect(within(roadmap).getByText('마지막 회차 예정일 2026년 8월 15일')).toBeInTheDocument()
-    expect(roadmap).not.toHaveTextContent(/전망|앞으로 생길 여유자금|예상 지급/)
-    expect(rowButtons()).toHaveLength(5)
-    expect(rowButtons()[0].closest('tr')).toHaveClass('h-10')
-    expect(within(table).getByText('450,000원')).toBeInTheDocument()
+  it('대출 기간을 달마다 한 칸으로 나누고 칸의 뜻과 개월 수를 글로도 알린다', () => {
+    renderPage()
+    const loan = row('샘플 대출')
+    const grid = within(loan).getByRole('img', { name: /샘플 대출 전체 51개월 중 10개월 지남/ })
+    expect(grid).toHaveAccessibleName(/상환 거래 연결됨 6개월, 거래 기록 시작 전 2개월, 연결된 거래 없음 1개월, 아직 판단할 수 없음 1개월, 남은 기간 41개월/)
+    expect(grid.querySelectorAll('[data-state]')).toHaveLength(51)
+    expect(grid.querySelectorAll('[data-state="linked"]')).toHaveLength(6)
+    expect(grid.querySelector('[data-state="not_linked"]')).toHaveAttribute('data-tip', '2026년 5월 · 연결된 거래 없음')
+    expect(loan).toHaveTextContent('원리금균등 · 2030년 1월 만기')
+    expect(loan).toHaveTextContent('2026년 6월 30일 잔액9,000,000원')
+    expect(within(screen.getByRole('list', { name: '칸 색 설명' })).getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('한도 대출과 기간 기록이 없는 대출은 칸 대신 이유와 잔액을 보인다', () => {
+    const none = (unavailable_reason: 'revolving_loan' | 'loan_dates_not_recorded') => ({ months: [], schedule: { basis: 'none' as const, basis_label: '', unavailable_reason, first_period: null, last_period: null, total_count: null, elapsed_count: null, remaining_count: null, counts_by_state: {}, slots: [] } })
+    commitmentsState = query(commitmentsFixture([
+      commitmentItem({ name: '샘플 한도', loan_kind: 'overdraft', monthly_burden: null, loan_balance: 700_000, loan_balance_as_of: '2026-07-31', history: none('revolving_loan') }),
+      commitmentItem({ commitment_key: 'loan:2', name: '샘플 날짜 없는 대출', end_date: null, monthly_burden: null, history: none('loan_dates_not_recorded') }),
+    ]))
+    renderPage()
+    expect(row('샘플 한도')).toHaveTextContent('월 상환 회차가 없어 칸으로 나누지 않습니다.700,000원2026년 7월 31일 잔액')
+    expect(row('샘플 날짜 없는 대출')).toHaveTextContent('시작일이나 만기일 기록이 없어 칸으로 나누지 않습니다.')
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('할부 회차와 정기 지급 12개월을 칸으로 보이고 연결이 없는 회차를 글로 알린다', () => {
+    renderPage()
+    const installment = row('샘플 할부')
+    expect(within(installment).getByRole('img')).toHaveAccessibleName('샘플 할부 6회 중 5회 지남, 3·5회차 연결된 거래 없음')
+    expect(installment).toHaveTextContent('! 3·5회차 연결된 거래 없음')
+    expect(installment).toHaveTextContent('5 / 6회1회 남음')
+    const yearly = within(row('샘플 연간 구독')).getByRole('img')
+    expect(yearly).toHaveAccessibleName('샘플 연간 구독 최근 12개월 중 1개월 기록 있음')
+    expect(yearly.querySelectorAll('i')).toHaveLength(12)
+    expect(yearly.querySelector('[data-tone="on"]')).toHaveAttribute('data-tip', '2026년 3월 · 90,000원 · 1건')
+    expect(yearly.querySelector('[data-tip="2025년 12월 · 거래 기록 시작 전"]')).not.toBeNull()
+  })
+
+  it('모든 종류와 상태의 약정은 정확히 한 구역에 한 번 나온다', () => {
+    const states = ['observed', 'expected_not_observed', 'unlinked_transaction_present', 'not_expected', 'not_determinable'] as const
+    const items = states.flatMap((state, index) => [
+      commitmentItem({ commitment_key: `loan:${index}`, name: `대출 ${state}`, state }),
+      commitmentItem({ commitment_key: `installment:${index}`, kind: 'installment', name: `할부 ${state}`, state, history: { months: [], schedule: scheduleFixture('installment_plan', '2026-06', 'lr') } }),
+      commitmentItem({ commitment_key: `recurring:${index}`, kind: 'recurring', name: `기한 ${state}`, state }),
+      commitmentItem({ commitment_key: `recurring:1${index}`, kind: 'recurring', name: `계속 ${state}`, state, end_date: null }),
+    ])
+    commitmentsState = query(commitmentsFixture(items))
+    renderPage()
+    for (const item of items) expect(screen.getAllByRole('button', { name: `${item.name} 약정 상세` })).toHaveLength(1)
+    expect(within(list('대출')).getAllByRole('button', { name: /상세$/ })).toHaveLength(5)
+    expect(within(list('끝이 있는 약정')).getAllByRole('button', { name: /상세$/ })).toHaveLength(10)
+    expect(within(list('계속되는 약정')).getAllByRole('button', { name: /상세$/ })).toHaveLength(5)
   })
 
   it('월 부담 근거, 주기, 남은 회차·종료, 조정 가능성은 행을 펼쳐 확인한다', () => {
@@ -97,13 +134,14 @@ describe('CommitmentsPage — 약정 현황', () => {
     expect(loan.getByText('매월')).toBeInTheDocument()
     expect(loan.getByText(/만기 2030년 1월 10일/)).toBeInTheDocument()
     expect(loan.getByText(/보호 \(대출·할부는 끝날 때까지 고정\)/)).toBeInTheDocument()
-    expect(loan.getByRole('link', { name: /대출 화면에서 열기/ })).toHaveAttribute('href', '/cleanup/loans')
+    expect(loan.getByRole('link', { name: /대출 연결에서 열기/ })).toHaveAttribute('href', '/cleanup/loans')
 
     const installment = within(details('샘플 할부'))
     expect(installment.getByText(/남은 회차 1회 \/ 전체 6회/)).toBeInTheDocument()
     expect(installment.getByText(/마지막 회차 예정일 2026년 8월 15일/)).toBeInTheDocument()
     expect(installment.getByText('할부 계획의 월 금액')).toBeInTheDocument()
-    expect(installment.getByRole('link', { name: /할부 화면에서 열기/ })).toHaveAttribute('href', '/cleanup/installments')
+    expect(installment.getByText('남은 금액 (계산값)').nextSibling).toHaveTextContent('120,000원 × 남은 1회 = 120,000원')
+    expect(installment.getByRole('link', { name: /할부 연결에서 열기/ })).toHaveAttribute('href', '/cleanup/installments')
 
     const yearly = within(details('샘플 연간 구독'))
     expect(yearly.getByText(/매달 나가는 약정이 아니라 월 부담을 내지 않습니다/)).toBeInTheDocument()
@@ -117,34 +155,33 @@ describe('CommitmentsPage — 약정 현황', () => {
       last_observed_amount: -60,
     })]))
     renderPage()
-    expect(within(commitmentTable()).getByText('80원')).toBeInTheDocument()
+    expect(within(row('샘플 대출')).getByText('80원')).toBeInTheDocument()
     expect(within(details('샘플 대출')).getByText(/저장된 자동 추정값 · 재계산 시 월 흐름표의 원화 대출 지급 순액 기준/)).toBeInTheDocument()
   })
 
   it('묶음 기록값의 미정과 거래별 상속 결과를 구분한다', () => {
     commitmentsState = query(commitmentsFixture([commitmentItem({
-      kind: 'recurring', name: '합성 거래처 묶음', adjustability: 'undecided',
+      kind: 'recurring', name: '합성 거래처 묶음', end_date: null, adjustability: 'undecided',
       category_commitment_member_counts: { protected: 2, adjustable: 1 },
     })]))
     renderPage()
-    expect(within(commitmentTable()).getByText(/카테고리 묶음에서 상속 보호 2건, 조정 가능 1건/)).toBeInTheDocument()
-    const row = details('합성 거래처 묶음')
-    expect(row).toHaveTextContent('미정 (묶음에 기록된 값 없음)')
-    expect(row).toHaveTextContent('카테고리 묶음에서 상속 보호 2건, 조정 가능 1건 (전체 기간)')
+    expect(within(row('합성 거래처 묶음')).getByText(/카테고리 묶음에서 상속 보호 2건, 조정 가능 1건/)).toBeInTheDocument()
+    const opened = details('합성 거래처 묶음')
+    expect(opened).toHaveTextContent('미정 (묶음에 기록된 값 없음)')
+    expect(opened).toHaveTextContent('카테고리 묶음에서 상속 보호 2건, 조정 가능 1건 (전체 기간)')
   })
 
-  it('관측 상태를 세 상태와 두 보조 상태로 쉬운 말로 보이고 "미납"이라는 말을 쓰지 않는다', () => {
+  it('기록 상태를 세 상태와 두 보조 상태로 쉬운 말로 보이고 "미납"이라는 말을 쓰지 않는다', () => {
     renderPage()
-    const list = commitmentTable()
-    expect(within(list).getAllByText('관측됨')).toHaveLength(2)
-    expect(within(list).getByText('주기상 있어야 하는데 관측 안 됨')).toBeInTheDocument()
-    expect(within(list).getByText('거래는 있으나 연결 미확인')).toBeInTheDocument()
-    expect(within(list).getByText('이 달에는 예정 없음')).toBeInTheDocument()
-    expect(within(list).getByText('판단할 기록 없음')).toBeInTheDocument()
+    const states = screen.getByRole('group', { name: '기록 상태로 거르기' })
+    expect(within(states).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
+      '모든 상태5', '기록 있음 1', '주기상 있어야 하는데 기록 없음 1', '거래는 있으나 연결 미확인 1', '이 달에는 예정 없음 1', '판단할 기록 없음 1'])
+    expect(within(list('계속되는 약정')).getByText('이 달에는 예정 없음')).toBeInTheDocument()
+    expect(within(list('계속되는 약정')).getByText('판단할 기록 없음')).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('미납')
     expect(screen.queryByText(/지급하지 않았다는 뜻은 아닙니다/)).not.toBeInTheDocument()
     expectInfoTooltip(screen.getByRole('button', { name: '약정 설명' }), '지급하지 않았다는 뜻이 아닙니다')
-    expectInfoTooltip(within(details('샘플 할부 둘')).getByRole('button', { name: '주기상 있어야 하는데 관측 안 됨 설명' }), '지급하지 않았다는 뜻은 아닙니다')
+    expectInfoTooltip(within(details('샘플 할부 둘')).getByRole('button', { name: '주기상 있어야 하는데 기록 없음 설명' }), '지급하지 않았다는 뜻은 아닙니다')
   })
 
   it('"연결 미확인"에서 해당 거래 목록을 열고 그 자리에서 고치거나 할부 화면으로 갈 수 있다', async () => {
@@ -158,25 +195,25 @@ describe('CommitmentsPage — 약정 현황', () => {
     const trigger = within(rows).getByRole('button', { name: /샘플 할부처 601.*거래 고치기/ })
     fireEvent.click(trigger)
     expect(openTransaction).toHaveBeenCalledWith({ id: 601, trigger })
-    expect(within(installment).getByRole('link', { name: '할부 화면에서 연결' })).toHaveAttribute('href', '/cleanup/installments?linked=unlinked')
+    expect(within(installment).getByRole('link', { name: '할부 연결에서 연결하기' })).toHaveAttribute('href', '/cleanup/installments?linked=unlinked')
   })
 
   it('관측 상태와 종류로 거르고, 끝난 약정을 따로 켤 수 있다', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /^거래는 있으나 연결 미확인 1$/ }))
     expect(rowButtons()).toHaveLength(1)
-    fireEvent.click(screen.getByRole('button', { name: '모든 상태' }))
-    fireEvent.click(screen.getByRole('button', { name: '정기 결제' }))
+    fireEvent.click(screen.getByRole('button', { name: /^모든 상태/ }))
+    fireEvent.change(screen.getByLabelText('종류로 거르기'), { target: { value: 'recurring' } })
     expect(rowButtons()).toHaveLength(2)
     fireEvent.click(screen.getByLabelText('끝난 약정도 보기 (1)'))
     expect(rowButtons()).toHaveLength(3)
-    expect(rowButtons()[2]).toHaveTextContent('끝남')
+    expect(row('샘플 끝난 구독')).toHaveTextContent('끝남')
   })
 
-  it('달을 바꾸면 그 달의 관측을 다시 묻는다', () => {
+  it('달을 바꾸면 그 달의 기록을 다시 묻는다', () => {
     renderPage('/commitments?period=2026-06')
     expect(periodsAsked[periodsAsked.length - 1]).toBe('2026-06')
-    fireEvent.change(screen.getByLabelText('관측을 볼 달'), { target: { value: '2026-04' } })
+    fireEvent.change(screen.getByLabelText('기록을 볼 달'), { target: { value: '2026-04' } })
     expect(periodsAsked[periodsAsked.length - 1]).toBe('2026-04')
   })
 
@@ -203,8 +240,8 @@ describe('CommitmentsPage — 약정 현황', () => {
   it('불러오는 동안 자리표시를 보인다', () => {
     commitmentsState = loading()
     renderPage()
-    expect(screen.getByText('약정 목록')).toBeInTheDocument()
-    expect(screen.queryByRole('table', { name: '약정' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: '약정을 불러오는 중' })).toBeInTheDocument()
+    expect(rowButtons()).toHaveLength(0)
   })
 })
 
@@ -215,24 +252,22 @@ it('확인 대기 필터는 끝난 약정도 포함하고 기존 편집 화면�
   data.data.pending_confirmation_count = 1
   commitmentsState = query(data)
   renderPage()
-  fireEvent.click(screen.getByLabelText('확인 필요한 약정만 보기 (1)'))
+  fireEvent.click(screen.getByLabelText('확인 필요한 약정만 (1)'))
   expect(rowButtons()).toHaveLength(1)
-  const list = details('샘플 끝난 구독')
-  expect(within(list).getByText('확인 필요')).toBeInTheDocument()
-  expect(within(list).getByRole('link', { name: '주기·금액 확인하기' })).toHaveAttribute('href', '/cleanup/recurring?edit=9')
+  const opened = details('샘플 끝난 구독')
+  expect(within(opened).getByText('확인 필요')).toBeInTheDocument()
+  expect(within(opened).getByRole('link', { name: '주기·금액 확인하기' })).toHaveAttribute('href', '/cleanup/recurring?edit=9')
 })
 
-it('부담이 음수로 기록되면 막대 설명과 표에 부호를 유지하고, 날짜·회차 누락은 추정하지 않는다', () => {
-  const data = commitmentsFixture([
-    commitmentItem({ kind: 'recurring', name: '샘플 환급', monthly_burden: -20_000, monthly_burden_basis: 'last_observed_closed_month' }),
-    commitmentItem({ commitment_key: 'installment:5', kind: 'installment', name: '샘플 날짜 미기록', end_date: null, total_count: null, remaining_count: null, monthly_burden: null }),
-  ])
-  data.data.totals.monthly_burden_recorded = -20_000
-  commitmentsState = query(data)
+it('부담이 음수로 기록되면 부호를 유지하고, 날짜·회차 누락은 추정하지 않는다', () => {
+  commitmentsState = query(commitmentsFixture([
+    commitmentItem({ kind: 'recurring', name: '샘플 환급', end_date: null, monthly_burden: -20_000, monthly_burden_basis: 'last_observed_closed_month' }),
+    commitmentItem({ commitment_key: 'installment:5', kind: 'installment', name: '샘플 날짜 미기록', end_date: null, total_count: null, remaining_count: null, monthly_burden: null, last_observed_amount: null }),
+  ]))
   renderPage()
-  expect(screen.getByLabelText('기록된 월 부담 구성')).toHaveTextContent('정기 결제-20,000원')
-  expect(within(commitmentTable()).getByText('-20,000원')).toBeInTheDocument()
-  const roadmap = within(screen.getByRole('list', { name: '할부 진행 로드맵' }))
-  expect(roadmap.getByText('마지막 회차 예정일 기록 없음')).toBeInTheDocument()
-  expect(roadmap.getByText('진행률 계산 보류')).toBeInTheDocument()
+  expect(screen.getByLabelText('약정 요약')).toHaveTextContent('계속되는 약정, 월-20,000원')
+  expect(row('샘플 환급')).toHaveTextContent('-20,000원')
+  expect(row('샘플 날짜 미기록')).toHaveTextContent('회차 기록이 없어 칸으로 나누지 않습니다.')
+  expect(row('샘플 날짜 미기록')).toHaveTextContent('기록 없음')
+  expect(details('샘플 날짜 미기록')).not.toHaveTextContent('계산값')
 })

@@ -1,0 +1,162 @@
+// 화면 뼈대 — docs/frontend-design-tokens.md "화면 뼈대"
+import { useId, useRef, useState, type HTMLAttributes, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import type { LucideIcon } from 'lucide-react'
+import { InfoTooltip } from '../components/ui/info-tooltip'
+import { cn } from '../lib/utils'
+
+/** 화면 전체 묶음. 구역 사이 간격을 한곳에서 정한다. */
+export function PageBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('grid min-w-0 gap-7 md:gap-8 xl:gap-9 [&>*]:min-w-0', className)} {...props} />
+}
+
+export interface Figure {
+  label: string
+  value: ReactNode
+  note?: ReactNode
+  help?: ReactNode
+  tone?: 'default' | 'estimate' | 'warn'
+}
+
+/** 화면 맨 위 요약 숫자 한 줄. 카드로 감싸지 않는다. */
+export function Figures({ items, label, className }: { items: Figure[]; label?: string; className?: string }) {
+  return (
+    <dl aria-label={label} className={cn('flex flex-col gap-3 border-y border-ui-border py-4 md:flex-row md:flex-wrap md:gap-x-11 md:gap-y-4', className)}>
+      {items.map((item) => (
+        <div key={item.label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:block">
+          <dt className="flex items-center gap-0.5 text-caption text-muted-foreground">{item.label}<InfoTooltip label={item.label} content={item.help} /></dt>
+          <dd className={cn('tnum col-start-2 row-span-2 row-start-1 text-right text-title font-medium md:text-left md:text-kpi',
+            item.tone === 'estimate' && 'text-estimate', item.tone === 'warn' && 'text-warn')}>{item.value}</dd>
+          {item.note ? <dd className="tnum text-caption text-muted-foreground">{item.note}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** 제목·한 줄 설명·오른쪽 조작을 가진 구역. */
+export function Section({ title, description, action, help, level = 2, children, className }: {
+  title: string
+  description?: ReactNode
+  action?: ReactNode
+  help?: ReactNode
+  level?: 2 | 3
+  children: ReactNode
+  className?: string
+}) {
+  const id = useId()
+  const Heading = level === 2 ? 'h2' : 'h3'
+  return (
+    <section aria-labelledby={id} className={cn('grid min-w-0 gap-3.5 [&>*]:min-w-0', className)}>
+      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1"><Heading id={id} className={level === 2 ? 'text-title' : 'text-section'}>{title}</Heading><InfoTooltip label={title} content={help} /></div>
+          {description ? <div className="text-caption text-muted-foreground">{description}</div> : null}
+        </div>
+        {action ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{action}</div> : null}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('min-w-0 overflow-hidden rounded-lg border border-ui-border bg-card', className)} {...props} />
+}
+
+export function IconCircle({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
+  return <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full bg-muted', className)}><Icon className="size-[17px]" strokeWidth={1.7} /></span>
+}
+
+export interface ChipOption<T extends string> { value: T; label: string; count?: number; ariaLabel?: string; icon?: LucideIcon }
+
+/** 하나만 고르는 칩 줄. 건수를 함께 보인다. */
+export function Chips<T extends string>({ options, value, onChange, label, className }: {
+  options: Array<ChipOption<T>>
+  value: T
+  onChange: (value: T) => void
+  label: string
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn('flex flex-wrap gap-1.5', className)}>
+      {options.map((option) => {
+        const active = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            aria-label={option.ariaLabel}
+            onClick={() => onChange(option.value)}
+            className={cn('inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-label transition-colors duration-fast',
+              active ? 'border-transparent bg-accent-bg font-semibold text-accent' : 'border-ui-border bg-card hover:bg-bg-hover')}
+          >
+            {option.icon ? <option.icon className="size-3.5" aria-hidden="true" /> : null}
+            {option.label}
+            {option.count != null ? <span className={cn('tnum text-micro font-normal', active ? 'text-accent' : 'text-muted-foreground')}>{option.count}</span> : null}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Notice({ tone = 'warn', className, ...props }: HTMLAttributes<HTMLDivElement> & { tone?: 'warn' | 'plain' }) {
+  return <div className={cn('rounded-md px-3.5 py-2.5 text-label', tone === 'warn' ? 'bg-warn-bg text-warn' : 'bg-muted text-text-secondary', className)} {...props} />
+}
+
+export type CellTone = 'on' | 'past' | 'missing' | 'rest' | 'empty'
+export const CELL_CLASS: Record<CellTone, string> = {
+  on: 'bg-accent',
+  past: 'bg-cell-past',
+  missing: 'cell-missing',
+  rest: 'bg-cell-rest',
+  empty: 'cell-empty',
+}
+
+export function Legend({ items, className }: { items: Array<{ tone: CellTone; label: string }>; className?: string }) {
+  return (
+    <ul aria-label="칸 색 설명" className={cn('flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground', className)}>
+      {items.map((item) => <li key={item.tone} className="inline-flex items-center gap-1.5"><i aria-hidden="true" className={cn('h-3 w-3.5 rounded-[3px]', CELL_CLASS[item.tone])} />{item.label}</li>)}
+    </ul>
+  )
+}
+
+/** 작은 칸 여러 개에 하나의 말풍선을 쓴다. 안쪽 요소의 data-tip 글을 보인다. */
+export function CellTips({ children, className }: { children: ReactNode; className?: string }) {
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)
+  const last = useRef<Element | null>(null)
+  const show = (event: PointerEvent<HTMLDivElement>) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-tip]') : null
+    if (target === last.current) return
+    last.current = target
+    const text = target?.getAttribute('data-tip')
+    if (!target || !text) return setTip(null)
+    const box = target.getBoundingClientRect()
+    setTip({ text, x: Math.min(Math.max(box.left + box.width / 2, 96), window.innerWidth - 96), y: box.top - 7 })
+  }
+  const hide = () => { last.current = null; setTip(null) }
+  return (
+    <div className={className} onPointerOver={show} onPointerLeave={hide}>
+      {children}
+      {tip ? createPortal(
+        <div aria-hidden="true" className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-caption text-background" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>,
+        document.body,
+      ) : null}
+    </div>
+  )
+}
+
+/** 이름 앞에 동그란 아이콘을 둔 항목 머리. */
+export function ItemTitle({ icon, title, sub, className }: { icon: LucideIcon; title: ReactNode; sub?: ReactNode; className?: string }) {
+  return (
+    <div className={cn('flex min-w-0 items-center gap-3', className)}>
+      <IconCircle icon={icon} />
+      <div className="min-w-0">
+        <div className="break-words text-label font-semibold">{title}</div>
+        {sub ? <div className="text-caption text-muted-foreground">{sub}</div> : null}
+      </div>
+    </div>
+  )
+}

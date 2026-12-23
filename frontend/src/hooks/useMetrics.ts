@@ -67,6 +67,14 @@ export function useCommitments(period: string | null) {
   })
 }
 
+export function useDailyFlow(period: string | null) {
+  return useQuery({
+    queryKey: ['read', 'daily-flow', period],
+    queryFn: () => metricsApi.dailyFlow(period ?? undefined),
+    enabled: period !== null,
+  })
+}
+
 export function useReadDataStatus() {
   return useQuery({
     queryKey: ['read', 'data-status'],
