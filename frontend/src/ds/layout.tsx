@@ -115,6 +115,13 @@ export function Legend({ items, className }: { items: Array<{ tone: CellTone; la
   )
 }
 
+/** 그래프 색 설명. 항목은 [색, 이름]. */
+export function SwatchLegend({ items, label }: { items: Array<[string, string]>; label: string }) {
+  return <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
+    {items.map(([color, name]) => <li key={name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />{name}</li>)}
+  </ul>
+}
+
 /** 작은 칸 여러 개에 하나의 말풍선을 쓴다. 안쪽 요소의 data-tip 글을 보인다. */
 export function CellTips({ children, className }: { children: ReactNode; className?: string }) {
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null)

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Bar, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
 import { SegmentedControl } from '../../ds/SegmentedControl'
-import { Panel, Section } from '../../ds/layout'
+import { Panel, Section, SwatchLegend } from '../../ds/layout'
 import { axisWon } from '../../ds/ticks'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { formatPeriodKo } from '../analysis/periods'
@@ -11,12 +11,6 @@ import { categoryLabel, percent, won, type CategorySeries } from './analysisMode
 
 const OTHER = 'var(--ds-chart-other)'
 const UNIT = [{ value: 'amount', label: '금액' }, { value: 'share', label: '비중' }] as const
-
-export function SwatchLegend({ items, label }: { items: Array<[string, string]>; label: string }) {
-  return <ul aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
-    {items.map(([color, name]) => <li key={name} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />{name}</li>)}
-  </ul>
-}
 
 interface StackPoint { period: string; observed: boolean; total: number; top: number; shareable: boolean; raw: Array<number | null>; [key: `c${number}`]: number | null }
 

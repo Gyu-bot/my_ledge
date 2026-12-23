@@ -68,14 +68,16 @@ export function repaymentText(item: CommitmentItem): string {
   return REPAYMENT_TEXT[item.repayment_method ?? ''] ?? REPAYMENT_TEXT[item.loan_kind ?? ''] ?? '상환 방식 기록 없음'
 }
 
+export function loanIcon(name: string, kind: string | null | undefined): LucideIcon {
+  if (kind === 'overdraft') return Wallet
+  if (/주택|주거|전세|담보/.test(name)) return House
+  if (/자동차|차량|오토/.test(name)) return Car
+  return Landmark
+}
+
 export function commitmentIcon(item: CommitmentItem): LucideIcon {
   if (item.kind === 'installment') return CreditCard
-  if (item.kind === 'loan') {
-    if (item.loan_kind === 'overdraft') return Wallet
-    if (/주택|주거|전세|담보/.test(item.name)) return House
-    if (/자동차|차량|오토/.test(item.name)) return Car
-    return Landmark
-  }
+  if (item.kind === 'loan') return loanIcon(item.name, item.loan_kind)
   const icon = categoryIcon(item.category_minor ?? item.category_major)
   return icon === Tag ? Repeat : icon
 }

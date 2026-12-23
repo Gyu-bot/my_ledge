@@ -1,4 +1,4 @@
-import type { LoanItem } from '../../types/asset'
+import type { LoanItem, LoanKind, LoanRepaymentMethod } from '../../types/asset'
 
 const MISSING_REASON_LABELS: Record<string, string> = {
   recalculation_required: '추정값을 다시 계산해야 합니다. 자동 추정으로 전환해 갱신하세요',
@@ -31,4 +31,25 @@ export function monthlyPaymentEvidence(loan: LoanItem): string[] {
   if (loan.monthly_payment_estimate_window_start && loan.monthly_payment_estimate_window_end) evidence.push(`산정 기간 ${loan.monthly_payment_estimate_window_start} ~ ${loan.monthly_payment_estimate_window_end}`)
   if (loan.monthly_payment_observation_months) evidence.push(`관측 ${loan.monthly_payment_observation_months.length}개월${loan.monthly_payment_min_observations != null ? ` / 최소 ${loan.monthly_payment_min_observations}개월` : ''}${loan.monthly_payment_observation_months.length ? ` (${loan.monthly_payment_observation_months.join(', ')})` : ''}`)
   return evidence
+}
+
+const REPAYMENT_LABEL: Record<LoanRepaymentMethod, string> = {
+  principal_interest: '원리금균등',
+  principal_equal: '원금균등',
+  interest_only: '이자만',
+  unknown: '상환 방식 미정',
+}
+
+const LOAN_KIND_LABEL: Partial<Record<LoanKind, string>> = {
+  overdraft: '마이너스 통장',
+  equal_principal_interest: '원리금균등',
+  equal_principal: '원금균등',
+  bullet: '일시 원금 상환',
+  other: '기타',
+}
+
+export function loanRepaymentLabel(loan: LoanItem): string {
+  if (loan.loan_kind === 'overdraft') return '마이너스 통장'
+  if (loan.repayment_method && loan.repayment_method !== 'unknown') return REPAYMENT_LABEL[loan.repayment_method]
+  return (loan.loan_kind && LOAN_KIND_LABEL[loan.loan_kind]) || REPAYMENT_LABEL.unknown
 }

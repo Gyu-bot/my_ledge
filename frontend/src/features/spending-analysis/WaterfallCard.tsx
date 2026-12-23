@@ -1,10 +1,9 @@
 import { Bar, CartesianGrid, Cell, ComposedChart, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
 import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
-import { Panel, Section } from '../../ds/layout'
+import { Panel, Section, SwatchLegend } from '../../ds/layout'
 import { axisWon, niceTicks } from '../../ds/ticks'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { DataTable, QueryMessage } from './AnalysisPrimitives'
-import { SwatchLegend } from './CategoryCharts'
 import { baselineName, signedWon, waterfallSteps, type ContributionData, type WaterfallStep } from './analysisModel'
 
 const UP = 'var(--ds-chart-2)'
