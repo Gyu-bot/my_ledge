@@ -185,6 +185,7 @@ async def test_flow_filters_combine_with_existing_filters_and_keep_the_shape(
             "page",
             "per_page",
             "items",
+            "summary",
         }
     )
     assert set(filtered.json()["items"][0]) == set(plain.json()["items"][0])

@@ -31,6 +31,7 @@ from read_surface_ledger import build_read_surface_ledger  # noqa: E402
 READ_PATHS = [
     "/api/v1/read/index",
     "/api/v1/read/monthly-flow",
+    "/api/v1/read/daily-flow",
     "/api/v1/read/spend-cube",
     "/api/v1/read/comparison/monthly-flow",
     "/api/v1/read/comparison/contributions",

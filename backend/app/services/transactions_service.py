@@ -2,7 +2,19 @@ from collections import defaultdict
 from datetime import date
 
 from fastapi import HTTPException, status
-from sqlalchemy import BigInteger, Select, cast, exists, func, literal, or_, select
+from sqlalchemy import (
+    BigInteger,
+    Select,
+    and_,
+    case,
+    cast,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
@@ -13,7 +25,13 @@ from app.models.one_off_event import OneOffEvent, OneOffEventMember
 from app.models.transaction import Transaction
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.services.canonical_views import build_transactions_effective_select
-from app.services.metric_views import FLOW_LINES_VIEW
+from app.services.metric_views import (
+    EXPENSE,
+    FLOW_LINES_VIEW,
+    INCOME,
+    TRANSFER,
+    _is_metric_currency,
+)
 from app.services.metrics_service import (
     spend_flow_conditions,
     uncategorized_expense_line,
@@ -33,11 +51,15 @@ from app.schemas.transaction import (
     TransactionBulkMutationPreview,
     TransactionBulkMutationRequest,
     TransactionBulkMutationResponse,
+    TransactionCategoryCount,
     TransactionCommitmentKindFilter,
     TransactionCreateRequest,
+    TransactionDayTotal,
     TransactionFilterOptionsResponse,
     TransactionGroupBy,
     TransactionListResponse,
+    TransactionListSummary,
+    TransactionListTotals,
     TransactionOneOffFilter,
     TransactionResponse,
     TransactionSort,
@@ -77,6 +99,7 @@ async def list_transactions(
     one_off: TransactionOneOffFilter | None = None,
     spend_scope: SpendScope | None = None,
     uncategorized_major: bool = False,
+    include_summary: bool = False,
 ) -> TransactionListResponse:
     base_query, canonical = _build_transaction_query(
         source=source,
@@ -100,22 +123,33 @@ async def list_transactions(
         or spend_scope is not None
         or any(value is not None for value in flow_filters.values())
     )
+    # Category conditions are kept apart: the category counts of the summary
+    # drop them and keep every other filter.
     conditions = _transaction_field_conditions(
         lines if use_flow_lines else canonical,
         start_date=start_date,
         end_date=end_date,
         tx_type=tx_type,
-        category_major=category_major,
-        category_minor=category_minor,
+        category_major=None,
         merchant=merchant,
         payment_method=payment_method,
     )
+    category_conditions = _transaction_field_conditions(
+        lines if use_flow_lines else canonical,
+        start_date=None,
+        end_date=None,
+        tx_type="all",
+        category_major=category_major,
+        category_minor=category_minor,
+        payment_method=None,
+    )
+    unfiltered_query = base_query
     if use_flow_lines:
         # Every predicate must match the same line. In particular, allocated
         # refund parts have the category and axes of the original purchase
         # but keep the refund's posting date and transaction ID.
         if uncategorized_major:
-            conditions.append(uncategorized_expense_line(lines))
+            category_conditions.append(uncategorized_expense_line(lines))
         one_off_mode: OneOffMode
         if isinstance(one_off, bool):
             one_off_mode = "only" if one_off else "exclude"
@@ -136,11 +170,15 @@ async def list_transactions(
         matching_line = (
             select(literal(1))
             .select_from(lines)
-            .where(lines.c.transaction_id == canonical.c.id, *conditions)
+            .where(
+                lines.c.transaction_id == canonical.c.id,
+                *conditions,
+                *category_conditions,
+            )
         )
         base_query = base_query.where(exists(matching_line))
     else:
-        base_query = base_query.where(*conditions)
+        base_query = base_query.where(*conditions, *category_conditions)
     total = (
         await db_session.scalar(select(func.count()).select_from(base_query.subquery()))
         or 0
@@ -150,14 +188,160 @@ async def list_transactions(
         .offset((page - 1) * per_page)
         .limit(per_page)
     )
-    return TransactionListResponse(
-        total=total,
-        page=page,
-        per_page=per_page,
-        items=await _with_axes(
+    items = await _with_axes(
+        db_session,
+        [_serialize_transaction_row(row) for row in result.mappings().all()],
+    )
+    summary = None
+    if include_summary:
+        summary = await _list_summary(
             db_session,
-            [_serialize_transaction_row(row) for row in result.mappings().all()],
+            unfiltered_query=unfiltered_query,
+            lines=lines if use_flow_lines else None,
+            conditions=conditions,
+            category_conditions=category_conditions,
+            canonical=canonical,
+            total=total,
+            dates=sorted({item.date for item in items}, reverse=True),
+        )
+    return TransactionListResponse(
+        total=total, page=page, per_page=per_page, items=items, summary=summary
+    )
+
+
+async def _list_summary(
+    db_session: AsyncSession,
+    *,
+    unfiltered_query: Select,
+    lines: FromClause | None,
+    conditions: list[ColumnElement[bool]],
+    category_conditions: list[ColumnElement[bool]],
+    canonical: FromClause,
+    total: int,
+    dates: list[date],
+) -> TransactionListSummary:
+    """Totals, day totals and category counts over every page of a list.
+
+    With flow-line filters the amounts are those of the matching lines, so
+    they equal the drill-down amount the filters came from. Otherwise they are
+    the listed transactions' own amounts.
+    """
+    if lines is not None:
+        # Flow lines hold effective KRW transactions only.
+        source = (
+            select(
+                lines.c.transaction_id.label("id"),
+                lines.c.date,
+                lines.c.type,
+                lines.c.amount,
+                lines.c.effective_category_major.label("category"),
+                *[
+                    condition.label(f"category_{index}")
+                    for index, condition in enumerate(category_conditions)
+                ],
+            )
+            .where(
+                *conditions,
+                lines.c.transaction_id.in_(
+                    unfiltered_query.with_only_columns(canonical.c.id)
+                ),
+            )
+            .subquery("summary_rows")
+        )
+        countable = true()
+    else:
+        source = (
+            unfiltered_query.with_only_columns(
+                canonical.c.id,
+                canonical.c.date,
+                canonical.c.type,
+                canonical.c.amount,
+                canonical.c.effective_category_major.label("category"),
+                canonical.c.currency,
+                canonical.c.is_deleted,
+                canonical.c.merged_into_id,
+                *[
+                    condition.label(f"category_{index}")
+                    for index, condition in enumerate(category_conditions)
+                ],
+            )
+            .where(*conditions)
+            .subquery("summary_rows")
+        )
+        countable = and_(
+            _is_metric_currency(source.c.currency),
+            source.c.is_deleted.is_(False),
+            source.c.merged_into_id.is_(None),
+        )
+    in_category = [
+        source.c[f"category_{index}"] for index in range(len(category_conditions))
+    ]
+
+    def amount(condition: ColumnElement[bool], value: ColumnElement) -> ColumnElement:
+        return func.coalesce(
+            func.sum(case((and_(countable, condition), value), else_=0)), 0
+        )
+
+    expense = amount(source.c.type == EXPENSE, -source.c.amount).label("expense_net")
+    income = amount(source.c.type == INCOME, source.c.amount).label("income")
+    transfer = source.c.type == TRANSFER
+    counted = func.count(source.c.id.distinct()).filter(countable).label("counted")
+    row = (
+        await db_session.execute(
+            select(
+                expense,
+                income,
+                amount(and_(transfer, source.c.amount > 0), source.c.amount).label(
+                    "transfer_in"
+                ),
+                amount(and_(transfer, source.c.amount < 0), -source.c.amount).label(
+                    "transfer_out"
+                ),
+                counted,
+            ).where(*in_category)
+        )
+    ).one()
+    day_rows = (
+        (
+            await db_session.execute(
+                select(source.c.date, expense, income, counted)
+                .where(*in_category, source.c.date.in_(dates))
+                .group_by(source.c.date)
+                .order_by(source.c.date.desc())
+            )
+        ).all()
+        if dates
+        else []
+    )
+    category = func.coalesce(source.c.category, "")
+    category_rows = await db_session.execute(
+        select(category.label("category"), func.count(source.c.id.distinct()))
+        .group_by(category)
+        .order_by(func.count(source.c.id.distinct()).desc(), category.asc())
+    )
+    return TransactionListSummary(
+        amount_basis="transactions" if lines is None else "matching_flow_lines",
+        totals=TransactionListTotals(
+            expense_net=int(row.expense_net),
+            income=int(row.income),
+            transfer_in=int(row.transfer_in),
+            transfer_out=int(row.transfer_out),
+            transaction_count=int(row.counted),
+            excluded_transaction_count=total - int(row.counted),
         ),
+        day_totals=[
+            TransactionDayTotal(
+                date=day.date,
+                expense_net=int(day.expense_net),
+                income=int(day.income),
+                transaction_count=int(day.counted),
+            )
+            for day in day_rows
+        ],
+        category_counts=[
+            TransactionCategoryCount(category_major=name, transaction_count=int(count))
+            for name, count in category_rows
+        ],
     )
 
 
