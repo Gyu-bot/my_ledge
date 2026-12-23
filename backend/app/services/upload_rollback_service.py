@@ -195,7 +195,15 @@ async def list_points(db: AsyncSession, limit: int = 20) -> list[dict]:
     )
     rows = (
         await db.execute(
-            select(UploadRollbackPoint, UploadLog)
+            # Never the snapshots: each kept point holds a whole ledger.
+            select(
+                UploadRollbackPoint.id,
+                UploadRollbackPoint.created_at,
+                UploadRollbackPoint.status,
+                UploadLog.id.label("upload_id"),
+                UploadLog.snapshot_date,
+                UploadLog.filename,
+            )
             .join(UploadLog, UploadLog.id == UploadRollbackPoint.upload_log_id)
             .order_by(UploadRollbackPoint.id.desc())
             .limit(limit)
@@ -203,17 +211,17 @@ async def list_points(db: AsyncSession, limit: int = 20) -> list[dict]:
     ).all()
     return [
         {
-            "upload_id": log.id,
-            "created_at": point.created_at,
-            "status": point.status,
-            "snapshot_date": log.snapshot_date,
-            "filename": log.filename,
-            "can_rollback": candidate is not None and point.id == candidate.id,
+            "upload_id": row.upload_id,
+            "created_at": row.created_at,
+            "status": row.status,
+            "snapshot_date": row.snapshot_date,
+            "filename": row.filename,
+            "can_rollback": candidate is not None and row.id == candidate.id,
             "changed_tables": changed
-            if candidate is not None and point.id == candidate.id
+            if candidate is not None and row.id == candidate.id
             else [],
         }
-        for point, log in rows
+        for row in rows
     ]
 
 
