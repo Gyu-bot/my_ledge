@@ -864,16 +864,16 @@ async def _derive_liquidity_health_defaults(
     # Same effective KRW basis as the metric views (T055).
     lines = FLOW_LINES_VIEW
     valid_transactions = (lines.c.date <= as_of_date,)
-    latest_transaction_date = await db_session.scalar(
-        select(func.max(lines.c.date)).where(*valid_transactions)
+    has_transactions = await db_session.scalar(
+        select(select(1).select_from(lines).where(*valid_transactions).exists())
     )
     provenance = {
         "input_as_of_date": as_of_date,
-        "required_spend_period": closed_period if latest_transaction_date else None,
+        "required_spend_period": closed_period if has_transactions else None,
         "required_spend_essential_total": Decimal("0.00"),
         "required_spend_additional_debt_total": Decimal("0.00"),
     }
-    if latest_transaction_date is None:
+    if not has_transactions:
         return {
             "monthly_income": Decimal("0"),
             "monthly_income_source": "missing_transaction_history",

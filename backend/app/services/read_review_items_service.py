@@ -46,7 +46,6 @@ from app.services.read_surface_service import (
 from app.services.transaction_axes_service import load_transaction_axes
 from app.services.settings_service import (
     get_analytics_settings,
-    resolve_spending_anomalies_settings,
 )
 
 ALL_ITEMS = 100_000
@@ -180,15 +179,11 @@ async def read_review_items(
             comparison_window=window,
             per_page=ALL_ITEMS,
         )
-        anomaly_settings = await resolve_spending_anomalies_settings(
-            db_session,
-            baseline_months=None,
-            anomaly_threshold=None,
-            min_delta_amount=None,
-        )
+        anomaly_settings = settings.effective.spending_anomalies
         anomalies = await get_spending_anomalies(
             db_session,
             end_date=end_date,
+            comparison_window=window,
             baseline_months=window.baseline_months_requested,
             anomaly_threshold=anomaly_settings.anomaly_threshold,
             min_delta_amount=anomaly_settings.min_delta_amount,

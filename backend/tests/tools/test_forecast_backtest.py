@@ -375,3 +375,61 @@ async def test_one_off_observed_once_and_excluded_from_matching_and_replay(db_se
         == point["actual"]["variable_ongoing_actual"]
     )
     assert any("현재 일회성 묶음 소속" in item for item in accuracy.limitations)
+
+
+async def test_accuracy_reads_once_and_replays_each_cutoff_like_a_single_forecast(
+    db_session, monkeypatch
+):
+    from sqlalchemy import event
+    from app.models import Loan, UploadLog
+    from app.models.nature_axes import RecurringCommitment
+    from app.services import projection_accuracy_service as accuracy
+
+    await build_backtest_ledger(db_session)
+    commitment = await db_session.scalar(select(RecurringCommitment))
+    commitment.cycle = "n_times"
+    commitment.total_count = 9
+    db_session.add_all(
+        [
+            UploadLog(snapshot_date=date(2031, 9, 8), status="success"),
+            Loan(
+                snapshot_date=date(2031, 9, 16),
+                lender="Synthetic Bank",
+                product_name="Synthetic Loan",
+                balance=0,
+            ),
+        ]
+    )
+    await db_session.commit()
+    statements = []
+    engine = db_session.bind.sync_engine
+
+    def record_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    replays = {}
+    project = accuracy.project_month
+
+    def record_projection(inputs, reference_date):
+        result = project(inputs, reference_date)
+        replays[reference_date] = result
+        return result
+
+    monkeypatch.setattr(accuracy, "project_month", record_projection)
+    event.listen(engine, "before_cursor_execute", record_sql)
+    try:
+        reference = date(2031, 11, 2)
+        await get_projection_accuracy(
+            db_session, reference_date=reference, months=1, days=(5,)
+        )
+        single_count = len(statements)
+        statements.clear()
+        replays.clear()
+        result = await get_projection_accuracy(db_session, reference_date=reference)
+        assert len(statements) == single_count
+    finally:
+        event.remove(engine, "before_cursor_execute", record_sql)
+
+    assert len(replays) == sum(band.points for band in result.bands) == 15
+    for day, replay in replays.items():
+        assert replay == await get_monthly_projection(db_session, reference_date=day)

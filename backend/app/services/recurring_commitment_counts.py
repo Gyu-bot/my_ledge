@@ -1,6 +1,7 @@
 """Payment counts shared by the recurring commitment list and forecast."""
 
 from datetime import date
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,30 +26,50 @@ def remaining_recurring_count(
     return None
 
 
-async def exhausted_recurring_commitments(
+async def recurring_exhaustion_dates(
     db_session: AsyncSession,
     commitments: dict[int, RecurringCommitment],
-    reference_date: date,
-) -> set[int]:
+    start: date,
+    expense_lines: list[dict[str, Any]],
+) -> dict[int, date]:
     finite = {
         item.id: item
         for item in commitments.values()
         if item.cycle == "n_times" and item.total_count is not None
     }
     if not finite:
-        return set()
+        return {}
     lines = FLOW_LINES_VIEW
+    # Continue lifetime counts from before the loaded window. Its lines are
+    # already in posting order, including refunds which never count as payments.
     counts = await db_session.execute(
         select(lines.c.recurring_commitment_id, recurring_payment_count())
         .where(
             lines.c.type == EXPENSE,
             lines.c.recurring_commitment_id.in_(finite),
-            lines.c.date <= reference_date,
+            lines.c.date < start,
         )
         .group_by(lines.c.recurring_commitment_id)
     )
-    return {
-        commitment_id
-        for commitment_id, count in counts
-        if remaining_recurring_count(finite[commitment_id], count) == 0
+    paid = dict(counts.all())
+    exhausted = {
+        key: start
+        for key, count in paid.items()
+        if remaining_recurring_count(finite[key], count) == 0
     }
+    seen: set[tuple[int, int]] = set()
+    for row in expense_lines:
+        key = row["recurring_commitment_id"]
+        if key not in finite or key in exhausted:
+            continue
+        payment = (key, row["transaction_id"])
+        if (
+            row["commitment_kind"] == "recurring"
+            and row["amount"] < 0
+            and payment not in seen
+        ):
+            seen.add(payment)
+            paid[key] = paid.get(key, 0) + 1
+        if remaining_recurring_count(finite[key], paid.get(key, 0)) == 0:
+            exhausted[key] = row["date"]
+    return exhausted
