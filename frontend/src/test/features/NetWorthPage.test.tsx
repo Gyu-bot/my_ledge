@@ -297,7 +297,7 @@ describe('NetWorthPage (재무상태)', () => {
     expect(within(tabs).getByRole('tab', { name: '대출' })).toHaveAttribute('aria-selected', 'true')
     fireEvent.click(within(tabs).getByRole('tab', { name: '투자' }))
     expect(screen.getByText('테스트 주식')).toBeInTheDocument()
-    expect(screen.getByText(/선택한 소스의 정상 수집 결과가 없어/)).toBeVisible()
+    expect(screen.getByText(/선택한 출처의 정상 수집 결과가 없어/)).toBeVisible()
     expect(screen.getByTestId('location')).toHaveTextContent('/net-worth?start=2026-05-31&end=2026-06-30&tab=investments')
     fireEvent.click(within(tabs).getByRole('tab', { name: '보험' }))
     expect(screen.getByText('종신보험')).toBeInTheDocument()

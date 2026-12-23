@@ -298,7 +298,7 @@ describe('TransactionsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '적용' }))
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toEqual(expect.objectContaining({ adjustability: 'undecided', type: '지출', page: 1 }))
     // 다른 화면으로 갔다가 같은 주소로 돌아오면 조건이 다시 채워진다
-    fireEvent.click(screen.getByRole('link', { name: '분류 큐로' }))
+    fireEvent.click(screen.getByRole('link', { name: '분류하러 가기' }))
     expect(screen.getByText('분류 화면')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: '돌아가기' }))
     expect(screen.getByLabelText('조정 가능성')).toHaveValue('undecided')

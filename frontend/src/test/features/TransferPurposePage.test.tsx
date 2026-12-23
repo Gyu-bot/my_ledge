@@ -252,7 +252,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     const confirm = within(dialog).getByRole('button', { name: '지우기' })
     expect(confirm).toBeDisabled()
     expect(state.deleteRule).not.toHaveBeenCalled()
-    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구 입력'), { target: { value: '지우기' } })
+    fireEvent.change(within(dialog).getByPlaceholderText('확인 문구'), { target: { value: '지우기' } })
     fireEvent.click(confirm)
     await waitFor(() => expect(state.deleteRule).toHaveBeenCalledWith(7))
   })

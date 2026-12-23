@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Button } from '../../ds/Button'
+import { Button } from '../../components/ui/button'
 import { DetailPanel } from '../../ds/DetailPanel'
 import { Field, Select, TextInput } from '../../ds/Field'
 import { toast } from '../../ds/toastStore'
@@ -75,8 +75,8 @@ export function OneOffBulkPanel({ transactionIds, rows, onClose, onSaved }: Prop
           </div>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link className="text-caption text-transfer hover:underline" to={choice === 'new' ? '/cleanup/one-off' : oneOffEventLink(Number(choice))}>묶음 작업대</Link>
-          <Button type="submit" variant="primary" disabled={pending || (choice === 'new' && !name.trim())}>
+          <Link className="text-caption text-accent hover:underline" to={choice === 'new' ? '/cleanup/one-off' : oneOffEventLink(Number(choice))}>일회성 정리로 가기</Link>
+          <Button type="submit" disabled={pending || (choice === 'new' && !name.trim())}>
             {pending ? '추가 중…' : choice === 'new' ? '묶음 만들고 추가' : '선택 거래 추가'}
           </Button>
         </div>

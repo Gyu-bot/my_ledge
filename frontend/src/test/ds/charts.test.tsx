@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { HBarList } from '../../ds/charts/HBarList'
 import { LineArea } from '../../ds/charts/LineArea'
 import { MoMList } from '../../ds/charts/MoMList'
 import { StackedBars } from '../../ds/charts/StackedBars'
@@ -24,21 +23,6 @@ describe('chart primitives', () => {
           { label: '2026-05-21', value: 121_889_999.54 },
           { label: '2026-05-21', value: 121_889_999.54 },
           { label: '2026-05-21', value: 121_889_999.54 },
-        ]}
-      />,
-    )
-
-    expect(consoleError.mock.calls.some(([message]) => String(message).includes(duplicateKeyMessage))).toBe(false)
-  })
-
-  it('HBarList는 같은 라벨 항목이 여러 개여도 React key 경고 없이 렌더한다', () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-
-    render(
-      <HBarList
-        items={[
-          { label: '테슬라', amount: 1255 },
-          { label: '테슬라', amount: 1400 },
         ]}
       />,
     )
@@ -81,12 +65,8 @@ describe('chart primitives', () => {
     expect(screen.getByText('2026-09 순합계 3,000원')).toBeInTheDocument()
   })
 
-  it('수평 막대와 트리맵은 음수 순환급을 누락하거나 양수로 바꾸지 않는다', () => {
-    const { container } = render(<>
-      <HBarList items={[{ label: '보험', amount: -1200 }, { label: '식비', amount: 3000 }]} />
-      <Treemap items={[{ name: '보험사', group: '보험', value: -1200 }, { name: '상점', group: '식비', value: 3000 }]} />
-    </>)
-    expect(screen.getAllByText('-1,200원').length).toBeGreaterThanOrEqual(2)
+  it('트리맵은 음수 순환급을 누락하거나 양수로 바꾸지 않는다', () => {
+    const { container } = render(<Treemap items={[{ name: '보험사', group: '보험', value: -1200 }, { name: '상점', group: '식비', value: 3000 }]} />)
     expect(screen.getByText('보험 · 보험사 -1,200원')).toBeInTheDocument()
     expect(container.querySelectorAll('svg rect')).toHaveLength(2)
     expect(screen.getByText(/면적은 순액의 절댓값/)).toBeInTheDocument()

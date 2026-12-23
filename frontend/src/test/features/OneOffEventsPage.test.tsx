@@ -84,7 +84,7 @@ describe('일회성 지출 작업대', () => {
     const dialog = within(screen.getByRole('alertdialog', { name: '일회성 묶음 삭제' }))
     fireEvent.click(dialog.getByRole('button', { name: '묶음 삭제' }))
     expect(api.delete).not.toHaveBeenCalled()
-    fireEvent.change(dialog.getByPlaceholderText('확인 문구 입력'), { target: { value: '삭제' } })
+    fireEvent.change(dialog.getByPlaceholderText('확인 문구'), { target: { value: '삭제' } })
     fireEvent.click(dialog.getByRole('button', { name: '묶음 삭제' }))
     await vi.waitFor(() => expect(api.delete.mock.calls[0]?.[0]).toBe(7))
   })

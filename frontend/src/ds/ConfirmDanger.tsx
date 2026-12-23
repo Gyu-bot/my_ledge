@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Button } from './Button'
+import { Button } from '../components/ui/button'
 
 interface ConfirmDangerProps {
   open: boolean
@@ -33,22 +33,22 @@ export function ConfirmDanger({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button type="button" aria-label="닫기" className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div role="alertdialog" aria-label={title} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg border border-expense-border bg-bg-surface p-5 shadow-raised">
-        <h2 className="text-section text-expense">{title}</h2>
-        {description ? <div className="mt-2 text-caption text-text-muted">{description}</div> : null}
-        <div className="mt-3 text-caption text-text-secondary">
-          확인을 위해 <code className="rounded-sm bg-bg-inset px-1.5 py-0.5 font-mono text-text-primary">{confirmPhrase}</code> 를 입력하세요
+      <div role="alertdialog" aria-label={title} className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg border border-ui-border bg-card p-5 shadow-raised">
+        <h2 className="text-section">{title}</h2>
+        {description ? <div className="mt-2 text-label text-muted-foreground">{description}</div> : null}
+        <div className="mt-3 text-label">
+          확인을 위해 <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono">{confirmPhrase}</code>을(를) 그대로 적어 주세요
         </div>
         <input
           autoFocus
-          className="mt-2 w-full rounded-md border border-border bg-bg-inset px-3 py-2 text-caption text-text-secondary focus-visible:border-expense"
-          placeholder="확인 문구 입력"
+          className="mt-2 w-full rounded-md border min-h-9 border-border bg-card px-3 py-1.5 text-label focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="확인 문구"
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />
         <div className="mt-4 flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>취소</Button>
-          <Button variant="danger" disabled={!matched || pending || confirmDisabled} onClick={onConfirm}>
+          <Button variant="outline" onClick={onClose}>닫기</Button>
+          <Button variant="destructive" disabled={!matched || pending || confirmDisabled} onClick={onConfirm}>
             {pending ? '처리 중…' : confirmLabel}
           </Button>
         </div>

@@ -47,10 +47,10 @@ export type AnalyticsDraft = {
 
 export const CANDIDATE_TYPES = ['large_oneoff', 'new_merchant', 'merchant_spike', 'discretionary_spike'] as const
 export const CANDIDATE_LABELS: Record<PurchaseGateCandidateType, string> = {
-  large_oneoff: '대형 단발 구매',
-  new_merchant: '신규 가맹점',
-  merchant_spike: '가맹점 급증',
-  discretionary_spike: '재량 지출 급증',
+  large_oneoff: '큰 구매',
+  new_merchant: '처음 보는 거래처',
+  merchant_spike: '늘어난 거래처',
+  discretionary_spike: '늘어난 조정 가능 지출',
 }
 
 export function toAnalyticsDraft(effective: AnalyticsSettingsSection): AnalyticsDraft {
@@ -88,18 +88,18 @@ export function toAnalyticsDraft(effective: AnalyticsSettingsSection): Analytics
 }
 
 export function buildAnalyticsPatch(draft: AnalyticsDraft, effective: AnalyticsSettingsSection, errors: string[]): AnalyticsSettingsPatchRequest {
-  const largeThreshold = parseDraftNumber(draft.purchase_gate.large_purchase_threshold, { label: '대형 구매 기준', min: 0, integer: true, unit: 'won' }, errors)
-  const minCandidate = parseDraftNumber(draft.purchase_gate.min_candidate_amount, { label: '최소 후보 금액', min: 0, integer: true, unit: 'won' }, errors)
-  const lookback = parseDraftNumber(draft.purchase_gate.new_merchant_lookback_months, { label: '신규 가맹점 조회 기간', min: 1, max: 24, integer: true }, errors)
-  const merchantSpike = parseDraftNumber(draft.purchase_gate.merchant_spike_ratio, { label: '가맹점 급증 기준', min: 0, unit: 'percent' }, errors)
-  const discretionarySpike = parseDraftNumber(draft.purchase_gate.discretionary_spike_ratio, { label: '재량 지출 급증 기준', min: 0, unit: 'percent' }, errors)
-  const cooldown = parseDraftNumber(draft.purchase_gate.review_cooldown_days, { label: '리뷰 재검토 간격', min: 0, max: 365, integer: true }, errors)
-  const velocityMonths = parseDraftNumber(draft.discretionary_velocity.baseline_months, { label: '재량 기준 기간', min: 1, max: 12, integer: true }, errors)
-  const warningVelocity = parseDraftNumber(draft.discretionary_velocity.warning_velocity_ratio, { label: '재량 속도 경고', min: 0, unit: 'percent' }, errors)
-  const highVelocity = parseDraftNumber(draft.discretionary_velocity.high_velocity_ratio, { label: '재량 속도 높음', min: 0, unit: 'percent' }, errors)
-  const coverage = parseDraftNumber(draft.discretionary_velocity.minimum_classification_coverage, { label: '분류 커버리지 최소값', min: 0, max: 100, unit: 'percent' }, errors)
-  const paymentLookback = parseDraftNumber(draft.asset_liability_health.monthly_payment_estimate_lookback_months, { label: '월상환 추정 조회 기간', min: 1, max: 24, integer: true }, errors)
-  const paymentObservations = parseDraftNumber(draft.asset_liability_health.monthly_payment_min_observations, { label: '월상환 최소 관측', min: 1, integer: true }, errors)
+  const largeThreshold = parseDraftNumber(draft.purchase_gate.large_purchase_threshold, { label: '큰 구매로 볼 금액', min: 0, integer: true, unit: 'won' }, errors)
+  const minCandidate = parseDraftNumber(draft.purchase_gate.min_candidate_amount, { label: '다시 볼 가장 적은 금액', min: 0, integer: true, unit: 'won' }, errors)
+  const lookback = parseDraftNumber(draft.purchase_gate.new_merchant_lookback_months, { label: '처음 보는 거래처로 볼 기간', min: 1, max: 24, integer: true }, errors)
+  const merchantSpike = parseDraftNumber(draft.purchase_gate.merchant_spike_ratio, { label: '거래처 지출이 늘었다고 볼 비율', min: 0, unit: 'percent' }, errors)
+  const discretionarySpike = parseDraftNumber(draft.purchase_gate.discretionary_spike_ratio, { label: '조정 가능 지출이 늘었다고 볼 비율', min: 0, unit: 'percent' }, errors)
+  const cooldown = parseDraftNumber(draft.purchase_gate.review_cooldown_days, { label: '다시 보여 줄 간격', min: 0, max: 365, integer: true }, errors)
+  const velocityMonths = parseDraftNumber(draft.discretionary_velocity.baseline_months, { label: '속도를 비교할 기간', min: 1, max: 12, integer: true }, errors)
+  const warningVelocity = parseDraftNumber(draft.discretionary_velocity.warning_velocity_ratio, { label: '빠르다고 볼 비율', min: 0, unit: 'percent' }, errors)
+  const highVelocity = parseDraftNumber(draft.discretionary_velocity.high_velocity_ratio, { label: '매우 빠르다고 볼 비율', min: 0, unit: 'percent' }, errors)
+  const coverage = parseDraftNumber(draft.discretionary_velocity.minimum_classification_coverage, { label: '분류된 지출의 최소 비율', min: 0, max: 100, unit: 'percent' }, errors)
+  const paymentLookback = parseDraftNumber(draft.asset_liability_health.monthly_payment_estimate_lookback_months, { label: '월 상환액을 낼 기간', min: 1, max: 24, integer: true }, errors)
+  const paymentObservations = parseDraftNumber(draft.asset_liability_health.monthly_payment_min_observations, { label: '월 상환액에 필요한 기록', min: 1, integer: true }, errors)
   if (errors.length > 0) return {}
 
   const purchaseGate = {
@@ -158,27 +158,6 @@ export function formatRatio(value: number): string {
   return `${toPercentString(value)}%`
 }
 
-export function formatText(value: string): string {
-  const labels: Record<string, string> = {
-    all_matching: '미리보기 전체', reviewed_only: '직접 검토한 거래만',
-    watch: '관찰', warning: '주의', high: '높음',
-    median_30pct_exclusion: '중앙값에서 크게 벗어난 월 제외', none: '제외하지 않음',
-    prorated_closed_month_baseline: '마감월 기준을 진행일수로 보정', closed_month: '마감월 기준',
-    immediate: '즉시 현금화', near_liquid: '단기 현금화', illiquid: '현금화 어려움', restricted: '사용 제한',
-  }
-  return labels[value] ?? (value || '미설정')
-}
-
 export function formatList(values: readonly string[]): string {
   return values.join(', ')
-}
-
-export function formatListDisplay(values: readonly string[]): string {
-  return values.length === 0 ? '없음' : values.map(formatText).join(', ')
-}
-
-type TripleValue<T> = { readonly defaults: T; readonly saved: T | null; readonly effective: T; readonly format: (value: T) => string }
-
-export function triple<T>({ defaults, saved, effective, format }: TripleValue<T>): string {
-  return `기본 ${format(defaults)} · 저장 ${saved == null ? '미설정' : format(saved)} · 적용 ${format(effective)}`
 }

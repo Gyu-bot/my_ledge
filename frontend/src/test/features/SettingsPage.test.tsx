@@ -1,4 +1,3 @@
-import { expectInfoTooltip } from '../expectInfoTooltip'
 vi.mock('../../features/settings/SpendingLimitsEditor', () => ({ SpendingLimitsEditor: () => null }))
 vi.mock('../../features/networth/SelectedInvestmentsPanel', () => ({ SelectedInvestmentsPanel: () => null }))
 vi.mock('../../features/data/SourcePolicyEditor', () => ({ SourcePolicyEditor: () => null }))
@@ -47,8 +46,9 @@ function section(name: string): HTMLElement {
   return screen.getByRole('region', { name })
 }
 
-function openHelp(name: string) {
-  fireEvent.click(screen.getByRole('button', { name }))
+/** 접어 둔 "지금 화면에서 쓰지 않는 기준"까지 펼친다. */
+function openStored() {
+  fireEvent.click(screen.getByText('지금 화면에서 쓰지 않는 기준 보기'))
 }
 
 describe('SettingsPage', () => {
@@ -72,80 +72,71 @@ describe('SettingsPage', () => {
     renderPage()
     expect(screen.getByText('최근 6개 마감월의 중앙값')).toBeInTheDocument()
     expect(screen.getByText('같은 경과일까지의 누적끼리 비교')).toBeInTheDocument()
-    expectInfoTooltip(screen.getByRole('button', { name: '비교 기준 설명' }), '마감월과 같은 경과일로 비교합니다.')
-    expectInfoTooltip(screen.getByRole('button', { name: '기준 기간 설명' }), '자료 있는 달만 비교')
+    expect(within(section('비교 기준')).getByText('마감월과 같은 경과일로 비교합니다.')).toBeVisible()
+    expect(within(section('비교 기준')).getByText('자료 있는 달만 비교')).toBeVisible()
     expect(screen.queryByDisplayValue(analyticsSettingsResponse.effective.discretionary_velocity.outlier_policy)).not.toBeInTheDocument()
     expect(screen.queryByDisplayValue(analyticsSettingsResponse.effective.discretionary_velocity.baseline_mode)).not.toBeInTheDocument()
     changeField('기준 구간 시작일', '2026-03-01')
-    fireEvent.click(screen.getByRole('button', { name: '분석 설정 저장' }))
+    fireEvent.click(screen.getByRole('button', { name: '기준 저장' }))
     await waitFor(() => expect(patchMutate).toHaveBeenCalledWith({ comparison: { baseline_start_date: '2026-03-01' } }))
   })
 
   it('effective 값으로 폼을 초기화한다 (4개월 / 50% / avalanche)', () => {
     renderPage('limits')
-    expect(getByLabelPrefix('비상금 목표 (개월)')).toHaveValue(4)
-    expect(getByLabelPrefix('저축률 목표 (%)')).toHaveValue(50)
-    expect(getByLabelPrefix('부채 상환 전략')).toHaveValue('avalanche')
+    expect(getByLabelPrefix('비상금 목표')).toHaveValue(4)
+    expect(getByLabelPrefix('저축률 목표')).toHaveValue(50)
+    expect(getByLabelPrefix('대출 상환 방식')).toHaveValue('avalanche')
   })
 
-  it('backend가 반환하는 분석 설정 contract 섹션을 모두 렌더링한다', () => {
+  it('backend가 반환하는 분석 설정을 쓰는 곳에 따라 나눠 모두 보여 준다', () => {
     renderPage()
-    for (const name of ['이상 지출', '재량 지출 속도', '구매 검토 후보', '자산·부채 분석', '일괄 작업 확인']) {
-      expect(section(name)).toBeInTheDocument()
-    }
-    expect(within(section('이상 지출')).queryByText('기본 100,000 · 저장 미설정 · 적용 100,000')).not.toBeInTheDocument()
-    openHelp('설명: 최소 변동 금액')
-    expect(screen.getByText('이상 지출로 볼 수 있는 최소 월간 변동 금액입니다.')).toBeInTheDocument()
-    expect(screen.getByText('기본 100,000 · 저장 미설정 · 적용 100,000')).toBeInTheDocument()
-    openHelp('설명: 추가 확인 없는 최대 행 수')
-    expect(screen.getByText('이 행 수를 넘는 일괄 작업은 추가 확인을 요구합니다.')).toBeInTheDocument()
-    expect(screen.getByText('기본 100 · 저장 미설정 · 적용 100')).toBeInTheDocument()
-    expect(within(section('일괄 작업 확인')).getByRole('button', { name: '설명: 추가 확인 없는 최대 행 수' })).toBeInTheDocument()
-    expect(within(section('일괄 작업 확인')).queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(within(section('일괄 작업 확인')).queryByRole('spinbutton')).not.toBeInTheDocument()
+    openStored()
+    for (const name of ['다시 볼 거래', '대출 상환 계산', '저장만 하는 기준', '바꿀 수 없는 기준']) expect(section(name)).toBeInTheDocument()
+    const fixed = section('바꿀 수 없는 기준')
+    expect(fixed).toHaveTextContent('눈에 띄는 지출')
+    expect(fixed).toHaveTextContent('100,000원 이상 차이')
+    expect(fixed).toHaveTextContent('100건이 넘으면 언제나 확인')
+    expect(within(fixed).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(within(fixed).queryByRole('spinbutton')).not.toBeInTheDocument()
   })
 
   it('T013 남은 분석 설정 섹션마다 편집 컨트롤을 제공한다', () => {
     renderPage()
-    expect(getByLabelPrefix('대형 구매 기준 (원)')).toHaveValue(100000)
-    expect(getByLabelPrefix('최소 후보 금액 (원)')).toHaveValue(100000)
-    expect(getByLabelPrefix('신규 가맹점 조회 기간 (개월)')).toHaveValue(6)
-    expect(getByLabelPrefix('가맹점 급증 기준 (%)')).toHaveValue(200)
-    expect(getByLabelPrefix('재량 지출 급증 기준 (%)')).toHaveValue(150)
-    expect(getByLabelPrefix('리뷰 재검토 간격 (일)')).toHaveValue(14)
-    expect(getByLabelPrefix('후보 위험 임계값')).toHaveValue('warning')
-    expect(getByLabelPrefix('대형 단발 구매')).toBeChecked()
+    expect(getByLabelPrefix('큰 구매로 볼 금액')).toHaveValue(100000)
+    expect(getByLabelPrefix('다시 볼 가장 적은 금액')).toHaveValue(100000)
+    expect(getByLabelPrefix('처음 보는 거래처로 볼 기간')).toHaveValue(6)
+    expect(getByLabelPrefix('거래처 지출이 늘었다고 볼 비율')).toHaveValue(200)
+    expect(getByLabelPrefix('조정 가능 지출이 늘었다고 볼 비율')).toHaveValue(150)
+    expect(getByLabelPrefix('다시 보여 줄 간격')).toHaveValue(14)
+    expect(getByLabelPrefix('올리기 시작할 단계')).toHaveValue('warning')
+    expect(screen.getByRole('checkbox', { name: '큰 구매' })).toBeChecked()
 
-    expect(getByLabelPrefix('재량 기준 기간 (개월)')).toHaveValue(6)
-    expect(getByLabelPrefix('재량 속도 경고 (%)')).toHaveValue(120)
-    expect(getByLabelPrefix('재량 속도 높음 (%)')).toHaveValue(150)
-    expect(getByLabelPrefix('분류 커버리지 최소 (%)')).toHaveValue(70)
-    expect(screen.getAllByLabelText((content) => content.startsWith('제외 카테고리'))).toHaveLength(2)
-    expect(screen.getAllByLabelText((content) => content.startsWith('제외 가맹점'))).toHaveLength(2)
+    expect(getByLabelPrefix('속도를 비교할 기간')).toHaveValue(6)
+    expect(getByLabelPrefix('빠르다고 볼 비율')).toHaveValue(120)
+    expect(getByLabelPrefix('매우 빠르다고 볼 비율')).toHaveValue(150)
+    expect(getByLabelPrefix('분류된 지출의 최소 비율')).toHaveValue(70)
+    for (const label of ['올리지 않을 카테고리', '올리지 않을 거래처', '속도에서 뺄 카테고리', '속도에서 뺄 거래처']) expect(getByLabelPrefix(label)).toBeInTheDocument()
 
-
-    expect(getByLabelPrefix('비상금 포함 유동성 등급')).toHaveValue('immediate')
-    expect(getByLabelPrefix('단기 현금화 자산 보조 표시')).toBeChecked()
-    expect(getByLabelPrefix('월상환 추정 조회 기간 (개월)')).toHaveValue(6)
-    expect(getByLabelPrefix('월상환 최소 관측')).toHaveValue(2)
-    expect(getByLabelPrefix('부채 상환 확인 필요')).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '바로 쓸 수 있음' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '며칠이면 됨' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '현금에 가까운 자산 함께 보기' })).toBeChecked()
+    expect(getByLabelPrefix('월 상환액을 낼 기간')).toHaveValue(6)
+    expect(getByLabelPrefix('월 상환액에 필요한 기록')).toHaveValue(2)
+    expect(screen.getByRole('checkbox', { name: '월 상환액은 사람이 확인' })).toBeChecked()
   })
 
-  it('토글과 리스트 분석 설정에도 기본/저장/적용 helper 값을 표시한다', () => {
+  it('설명과 기본값을 항목마다 바로 보여 주고, 사람이 정한 값이면 그렇게 적는다', () => {
+    settingsMock.analyticsSettingsResponse = {
+      ...analyticsSettingsResponse,
+      saved: { ...analyticsSettingsResponse.saved, purchase_gate: { ...analyticsSettingsResponse.saved.purchase_gate, large_purchase_threshold: 100000 } },
+    }
     renderPage()
-
-    openHelp('설명: 활성 후보 유형')
-    expect(screen.getByText('대형 단발, 신규 가맹점, 거래처 급증, 재량 지출 급증 중 어떤 신호를 후보로 만들지 정합니다.')).toBeInTheDocument()
-    expect(screen.getByText('기본 대형 단발 구매, 신규 가맹점, 가맹점 급증, 재량 지출 급증 · 저장 미설정 · 적용 대형 단발 구매, 신규 가맹점, 가맹점 급증, 재량 지출 급증')).toBeInTheDocument()
-
-
-    openHelp('설명: 비상금 포함 유동성 등급')
-    expect(screen.getByText('비상금 계산에 포함할 자산 유동성 등급 목록입니다.')).toBeInTheDocument()
-    expect(screen.getByText('기본 즉시 현금화 · 저장 미설정 · 적용 즉시 현금화')).toBeInTheDocument()
-
-    openHelp('설명: 단기 현금화 자산 보조 표시')
-    expect(screen.getByText('즉시 현금화 자산 외 near-liquid 자산을 보조 지표로 함께 보여줄지 정합니다.')).toBeInTheDocument()
-    expect(screen.getByText('기본 켬 · 저장 미설정 · 적용 켬')).toBeInTheDocument()
+    openStored()
+    expect(getByLabelPrefix('큰 구매로 볼 금액')).toHaveAccessibleDescription('한 번에 이만큼 쓰면 올립니다. 기본값 100,000원, 직접 정함 원')
+    expect(getByLabelPrefix('다시 볼 가장 적은 금액')).toHaveAccessibleDescription('이보다 적은 거래는 다른 이유가 있어도 올리지 않습니다. 기본값 100,000원 원')
+    expect(screen.getByText('고른 이유에 맞는 거래만 올립니다. 기본값 모두')).toBeVisible()
+    expect(screen.getByText('자산마다 정한 값이 실제 계산에 쓰입니다. 기본값 바로 쓸 수 있음')).toBeInTheDocument()
+    expect(screen.getByText('비상금 옆에 따로 보여 줄지. 기본값 켬')).toBeInTheDocument()
   })
 
   it('소수 퍼센트 표시값을 그대로 저장하면 spurious analytics PATCH를 만들지 않는다', async () => {
@@ -156,10 +147,10 @@ describe('SettingsPage', () => {
     })
     renderPage()
 
-    expect(getByLabelPrefix('가맹점 급증 기준 (%)')).toHaveValue(123.45)
-    expect(getByLabelPrefix('재량 지출 급증 기준 (%)')).toHaveValue(155.55)
+    expect(getByLabelPrefix('거래처 지출이 늘었다고 볼 비율')).toHaveValue(123.45)
+    expect(getByLabelPrefix('조정 가능 지출이 늘었다고 볼 비율')).toHaveValue(155.55)
 
-    fireEvent.click(screen.getByRole('button', { name: '분석 설정 저장' }))
+    fireEvent.click(screen.getByRole('button', { name: '기준 저장' }))
 
     await waitFor(() => {
       expect(patchMutate).not.toHaveBeenCalled()
@@ -178,28 +169,28 @@ describe('SettingsPage', () => {
 
   it('T013 분석 설정 저장 payload가 모든 편집 섹션과 퍼센트 변환을 포함한다', async () => {
     renderPage()
-    changeField('대형 구매 기준 (원)', '250000')
-    changeField('최소 후보 금액 (원)', '30000')
-    changeField('신규 가맹점 조회 기간 (개월)', '8')
-    changeField('가맹점 급증 기준 (%)', '250')
-    changeField('재량 지출 급증 기준 (%)', '175')
-    changeField('리뷰 재검토 간격 (일)', '30')
-    changeField('후보 위험 임계값', 'high')
-    fireEvent.click(within(section('구매 검토 후보')).getByLabelText('신규 가맹점'))
-    fireEvent.change(within(section('구매 검토 후보')).getByLabelText((content) => content.startsWith('제외 카테고리')), { target: { value: '여행, 쇼핑' } })
-    fireEvent.change(within(section('구매 검토 후보')).getByLabelText((content) => content.startsWith('제외 가맹점')), { target: { value: '면세점, 백화점' } })
-    changeField('재량 기준 기간 (개월)', '4')
-    changeField('재량 속도 경고 (%)', '130')
-    changeField('재량 속도 높음 (%)', '180')
-    changeField('분류 커버리지 최소 (%)', '80')
-    fireEvent.change(within(section('재량 지출 속도')).getByLabelText((content) => content.startsWith('제외 카테고리')), { target: { value: '식비, 여가' } })
-    fireEvent.change(within(section('재량 지출 속도')).getByLabelText((content) => content.startsWith('제외 가맹점')), { target: { value: '쿠팡' } })
-    changeField('비상금 포함 유동성 등급', 'immediate, near_liquid')
-    fireEvent.click(getByLabelPrefix('단기 현금화 자산 보조 표시'))
-    changeField('월상환 추정 조회 기간 (개월)', '12')
-    changeField('월상환 최소 관측', '4')
-    fireEvent.click(getByLabelPrefix('부채 상환 확인 필요'))
-    fireEvent.click(screen.getByRole('button', { name: '분석 설정 저장' }))
+    changeField('큰 구매로 볼 금액', '250000')
+    changeField('다시 볼 가장 적은 금액', '30000')
+    changeField('처음 보는 거래처로 볼 기간', '8')
+    changeField('거래처 지출이 늘었다고 볼 비율', '250')
+    changeField('조정 가능 지출이 늘었다고 볼 비율', '175')
+    changeField('다시 보여 줄 간격', '30')
+    changeField('올리기 시작할 단계', 'high')
+    fireEvent.click(screen.getByRole('checkbox', { name: '처음 보는 거래처' }))
+    changeField('올리지 않을 카테고리', '여행, 쇼핑')
+    changeField('올리지 않을 거래처', '면세점, 백화점')
+    changeField('속도를 비교할 기간', '4')
+    changeField('빠르다고 볼 비율', '130')
+    changeField('매우 빠르다고 볼 비율', '180')
+    changeField('분류된 지출의 최소 비율', '80')
+    changeField('속도에서 뺄 카테고리', '식비, 여가')
+    changeField('속도에서 뺄 거래처', '쿠팡')
+    fireEvent.click(screen.getByRole('checkbox', { name: '며칠이면 됨' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '현금에 가까운 자산 함께 보기' }))
+    changeField('월 상환액을 낼 기간', '12')
+    changeField('월 상환액에 필요한 기록', '4')
+    fireEvent.click(screen.getByRole('checkbox', { name: '월 상환액은 사람이 확인' }))
+    fireEvent.click(screen.getByRole('button', { name: '기준 저장' }))
 
     await waitFor(() => {
       expect(patchMutate).toHaveBeenCalledWith({
@@ -236,31 +227,31 @@ describe('SettingsPage', () => {
 
   it('잘못된 퍼센트와 음수 금액은 검증 오류를 보이고 PATCH하지 않는다', async () => {
     renderPage()
-    fireEvent.change(getByLabelPrefix('분류 커버리지 최소 (%)'), { target: { value: '101' } })
-    fireEvent.change(getByLabelPrefix('최소 후보 금액 (원)'), { target: { value: '-1' } })
-    fireEvent.click(screen.getByRole('button', { name: '분석 설정 저장' }))
+    fireEvent.change(getByLabelPrefix('분류된 지출의 최소 비율'), { target: { value: '101' } })
+    fireEvent.change(getByLabelPrefix('다시 볼 가장 적은 금액'), { target: { value: '-1' } })
+    fireEvent.click(screen.getByRole('button', { name: '기준 저장' }))
 
     await waitFor(() => {
-      expect(screen.getByText('분류 커버리지 최소값은 0~100% 사이여야 합니다')).toBeInTheDocument()
-      expect(screen.getByText('최소 후보 금액은 0원 이상이어야 합니다')).toBeInTheDocument()
+      expect(screen.getByText('분류된 지출의 최소 비율은 0~100% 사이여야 합니다')).toBeInTheDocument()
+      expect(screen.getByText('다시 볼 가장 적은 금액은 0원 이상이어야 합니다')).toBeInTheDocument()
     })
     expect(patchMutate).not.toHaveBeenCalled()
   })
 
   it('빈 필수 숫자 분석 설정은 검증 오류를 보이고 PATCH하지 않는다', async () => {
     renderPage()
-    fireEvent.change(getByLabelPrefix('리뷰 재검토 간격 (일)'), { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: '분석 설정 저장' }))
+    fireEvent.change(getByLabelPrefix('다시 보여 줄 간격'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: '기준 저장' }))
 
     await waitFor(() => {
-      expect(screen.getByText('리뷰 재검토 간격은 숫자여야 합니다')).toBeInTheDocument()
+      expect(screen.getByText('다시 보여 줄 간격은 숫자여야 합니다')).toBeInTheDocument()
     })
     expect(patchMutate).not.toHaveBeenCalled()
   })
 
   it('분석 설정 편집 중 background refetch가 들어와도 dirty draft를 덮어쓰지 않는다', () => {
     const view = render(settingsPage())
-    fireEvent.change(getByLabelPrefix('대형 구매 기준 (원)'), { target: { value: '250000' } })
+    fireEvent.change(getByLabelPrefix('큰 구매로 볼 금액'), { target: { value: '250000' } })
 
     settingsMock.analyticsSettingsResponse = {
       ...analyticsSettingsResponse,
@@ -274,6 +265,6 @@ describe('SettingsPage', () => {
     }
     view.rerender(settingsPage())
 
-    expect(getByLabelPrefix('대형 구매 기준 (원)')).toHaveValue(250000)
+    expect(getByLabelPrefix('큰 구매로 볼 금액')).toHaveValue(250000)
   })
 })

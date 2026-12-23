@@ -80,7 +80,7 @@ describe('자산 메타의 토스증권 묶음', () => {
   it('토스 계좌 연결을 확인할 수 없으면 대체 사유와 뱅샐 묶음을 유지한다', async () => {
     state.selected = selectedInvestments
     await setup()
-    expect(screen.getByText(/선택한 소스의 정상 수집 결과가 없어/)).toBeVisible()
+    expect(screen.getByText(/선택한 출처의 정상 수집 결과가 없어/)).toBeVisible()
     expect(screen.getByText('2종목 · 1,400원')).toBeVisible()
     expect(screen.queryByText(/현재 보유/)).toBeNull()
   })

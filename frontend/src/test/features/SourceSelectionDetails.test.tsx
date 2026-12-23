@@ -18,7 +18,7 @@ describe('SourceSelectionDetails', () => {
     render(<SourceSelectionDetails data={{ ...selectedInvestments, accounts: selectedInvestments.accounts.map((account) => ({
       ...account, fallback_reason: 'unsupported_holdings_scope', conflicts: [],
     })) }} />)
-    expect(screen.getByText(/국내·미국 주식\(ETF 포함\) 외의 자산이 있어 토스 API로 대체하지 않고 뱅샐을 유지/)).toBeInTheDocument()
+    expect(screen.getByText(/국내·미국 주식\(ETF 포함\) 외의 자산이 있어 토스 API로 대체하지 않고 뱅크샐러드를 유지/)).toBeInTheDocument()
     expect(screen.queryByText(/unsupported_holdings_scope/)).not.toBeInTheDocument()
   })
 })

@@ -16,6 +16,7 @@ const periods: string[] = []
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => writable }))
 vi.mock('../../hooks/useSpendingLimits', () => ({
   useSpendingReference: (period: string) => { periods.push(period); return state === 'error' ? failed() : state === 'loading' ? loading() : query(reference) },
+  useSpendingReferences: (list: string[]) => list.map(() => query(reference)),
   useSpendingLimitHistory: () => query(history),
   useCreateSpendingLimit: () => ({ mutateAsync: create, isPending: false }),
 }))
@@ -108,18 +109,20 @@ describe('T062 참고 표시와 한도 대비', () => {
 describe('T062 사람이 입력하는 한도와 이력', () => {
   it('어떤 값도 미리 선택하지 않고 카테고리 한도를 직접 입력해 저장한다', async () => {
     render(<SpendingLimitsEditor />)
+    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '한도 더하기' }))
     expect(screen.getByLabelText('한도 단위')).toHaveValue('')
     expect(screen.getByLabelText('적용 시작월')).toHaveValue('')
     expect(screen.getByLabelText('월 한도 (원)')).toHaveValue(null)
-    expect(screen.getByRole('button', { name: '새 한도 이력 저장' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '한도 저장' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('한도 단위'), { target: { value: 'category' } })
-    expect(screen.getByRole('button', { name: '새 한도 이력 저장' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '한도 저장' })).toBeDisabled()
     fireEvent.change(screen.getByLabelText('카테고리 대분류'), { target: { value: '합성 항목' } })
     fireEvent.change(screen.getByLabelText('적용 시작월'), { target: { value: '2031-01' } })
     fireEvent.change(screen.getByLabelText('월 한도 (원)'), { target: { value: '100' } })
-    fireEvent.click(screen.getByRole('button', { name: '새 한도 이력 저장' }))
+    fireEvent.click(screen.getByRole('button', { name: '한도 저장' }))
     await waitFor(() => expect(create).toHaveBeenCalledWith({ target_kind: 'category', target_value: '합성 항목', effective_from_period: '2031-01', amount: 100 }))
-    expect(await screen.findByRole('status')).toHaveTextContent('이전 이력은 유지됩니다')
+    expect(await screen.findByRole('status')).toHaveTextContent('이전 한도 기록은 그대로 남습니다')
   })
   it('이력을 보존하고 선택한 대상에 새 버전을 입력하며 조정 가능성도 자동 선택하지 않는다', async () => {
     history.revisions = [
@@ -128,31 +131,43 @@ describe('T062 사람이 입력하는 한도와 이력', () => {
     ]
     render(<SpendingLimitsEditor />)
     const list = screen.getByRole('list', { name: '한도 변경 이력' })
-    expect(list).toHaveTextContent('2030-01부터 · 100원')
-    expect(list).toHaveTextContent('2030-07부터 · 200원')
+    expect(list).toHaveTextContent('조정 가능 지출 전체, 2030년 1월부터 100원')
+    expect(list).toHaveTextContent('조정 가능 지출 전체, 2030년 7월부터 200원')
+    fireEvent.click(screen.getByRole('button', { name: '한도 더하기' }))
     fireEvent.change(screen.getByLabelText('한도 단위'), { target: { value: 'adjustability' } })
     expect(screen.getByLabelText('한도 대상')).toHaveValue('')
-    fireEvent.click(within(list).getAllByRole('button')[1])
-    expect(screen.getByLabelText('한도 대상')).toHaveValue('adjustable')
+    expect(screen.getByRole('list', { name: '정한 한도' })).toHaveTextContent('2030년 7월부터, 그 전 100원200원')
+    fireEvent.click(screen.getByRole('button', { name: '조정 가능 지출 전체 한도 바꾸기' }))
+    expect(screen.getByRole('form', { name: '조정 가능 지출 전체 한도 바꾸기' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('한도 대상')).not.toBeInTheDocument()
     expect(screen.getByLabelText('월 한도 (원)')).toHaveValue(null)
     fireEvent.change(screen.getByLabelText('적용 시작월'), { target: { value: '2031-01' } })
-    fireEvent.click(screen.getByLabelText('이 달부터 한도 해제'))
-    fireEvent.click(screen.getByRole('button', { name: '새 한도 이력 저장' }))
+    fireEvent.click(screen.getByLabelText('이 달부터 한도 없애기'))
+    fireEvent.click(screen.getByRole('button', { name: '한도 저장' }))
     await waitFor(() => expect(create).toHaveBeenCalledWith({ target_kind: 'adjustability', target_value: 'adjustable', effective_from_period: '2031-01', amount: null }))
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
   })
   it('읽기 전용에서는 저장할 수 없고 저장 실패는 초안을 보존한다', async () => {
     writable = false
     const view = render(<SpendingLimitsEditor />)
-    expect(screen.getByLabelText('한도 단위')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '한도 더하기' })).toBeDisabled()
+    expect(screen.getByText(/쓰기 권한이 필요합니다/)).toBeInTheDocument()
     view.unmount(); writable = true; create.mockRejectedValueOnce(new Error('422: invalid period'))
     render(<SpendingLimitsEditor />)
+    fireEvent.click(screen.getByRole('button', { name: '한도 더하기' }))
     fireEvent.change(screen.getByLabelText('한도 단위'), { target: { value: 'category' } })
-    fireEvent.click(screen.getByLabelText('미분류 카테고리를 대상으로 지정'))
+    fireEvent.click(screen.getByLabelText('미분류를 대상으로 정하기'))
     fireEvent.change(screen.getByLabelText('적용 시작월'), { target: { value: '2030-12' } })
     fireEvent.change(screen.getByLabelText('월 한도 (원)'), { target: { value: '0' } })
-    fireEvent.click(screen.getByRole('button', { name: '새 한도 이력 저장' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('마감된 달은 바꿀 수 없습니다')
+    fireEvent.click(screen.getByRole('button', { name: '한도 저장' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('마감된 달은 바꿀 수 없습니다')
     expect(screen.getByLabelText('적용 시작월')).toHaveValue('2030-12')
+  })
+  it('그래프는 달마다 그 달의 한도와 견주고 초과를 글자로도 적는다', () => {
+    history.revisions = [{ id: 1, target_kind: 'category', target_value: '합성 항목', effective_from_period: '2030-01', amount: 100, created_at: '2030-01-01' }]
+    render(<SpendingLimitsEditor />)
+    expect(screen.getByRole('heading', { name: '합성 항목, 최근 6개월' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /12월/ })).toBeInTheDocument()
+    expect(screen.getAllByText(/초과/).length).toBeGreaterThan(0)
   })
 })

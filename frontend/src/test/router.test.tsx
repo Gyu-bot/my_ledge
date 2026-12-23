@@ -29,26 +29,27 @@ describe('router — 새 IA + 레거시 redirect', () => {
   })
 
   it.each([
-    ['/cleanup/inbox', '정리', '지출 분류'],
-    ['/cleanup/defaults', '정리', '카테고리 기본값'],
-    ['/cleanup/recurring', '정리', '정기 지급 묶음'],
-    ['/cleanup/transfers', '정리', '이체 목적'],
-    ['/cleanup/one-off', '정리', '일회성 지출'],
-    ['/cleanup/loans', '정리', '대출 연결'],
-    ['/cleanup/installments', '정리', '할부 연결'],
-    ['/cleanup/assets', '정리', '자산 정보'],
-    ['/records/status', '자료', '자료 현황'],
-    ['/records/import', '자료', '가져오기'],
-    ['/records/reference', '자료', '데이터 사전'],
-    ['/settings/limits', '설정', '한도와 목표'],
-    ['/settings/income', '설정', '들어올 돈'],
-    ['/settings/rules', '설정', '규칙'],
-    ['/settings/basis', '설정', '분석 기준'],
-    ['/settings/investments', '설정', '투자 출처'],
-  ])('%s → 메뉴 "%s" 아래 화면 "%s"', (path, menu, title) => {
+    ['/cleanup/inbox', '정리', '지출 분류', '지출 분류'],
+    ['/cleanup/defaults', '정리', '카테고리 기본값', '카테고리 기본값'],
+    ['/cleanup/recurring', '정리', '정기 지급 묶음', '정기 지급 묶음'],
+    ['/cleanup/transfers', '정리', '이체 목적', '이체 목적'],
+    ['/cleanup/one-off', '정리', '일회성 지출', '일회성 지출'],
+    ['/cleanup/loans', '정리', '대출 연결', '대출 연결'],
+    ['/cleanup/installments', '정리', '할부 연결', '할부 연결'],
+    ['/cleanup/assets', '정리', '자산 정보', '자산 정보'],
+    ['/records/status', '자료', '자료 현황', '자료 현황'],
+    ['/records/import', '자료', '가져오기', '가져오기'],
+    ['/records/reference', '자료', '데이터 사전', '데이터 사전'],
+    ['/settings/limits', '설정', '한도와 목표', '지출 한도'],
+    ['/settings/income', '설정', '들어올 돈', '들어올 돈'],
+    ['/settings/rules', '설정', '규칙', '거래처 이름 정리'],
+    ['/settings/basis', '설정', '분석 기준', null],
+    ['/settings/investments', '설정', '투자 출처', '고른 출처로 본 투자'],
+  ])('%s → 메뉴 "%s" 아래 화면 "%s"', (path, menu, title, heading) => {
     renderAt(path)
     expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual([menu])
-    expect(screen.getByRole('heading', { level: 2, name: title })).toBeInTheDocument()
+    // 분석 기준의 첫 제목은 서버가 준 기준 설명에서 오므로 자료 없이는 그리지 않는다.
+    if (heading) expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: `${menu} 하위 화면` })
     expect(within(nav).getByRole('link', { name: new RegExp(`^${title}`) })).toHaveAttribute('aria-current', 'page')
   })

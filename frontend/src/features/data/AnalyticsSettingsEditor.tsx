@@ -1,23 +1,20 @@
-import { InfoTooltip } from '../../components/ui/info-tooltip'
-import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Button } from '../../ds/Button'
-import { Card } from '../../ds/Card'
-import { Field, Select, TextInput, Toggle } from '../../ds/Field'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { Button } from '../../components/ui/button'
+import { Select, TextInput } from '../../ds/Field'
+import { Notice, PageBody, Panel, Section } from '../../ds/layout'
 import { toast } from '../../ds/toastStore'
 import type { AnalyticsSettingsPatchRequest, AnalyticsSettingsResponse, PurchaseGateCandidateType } from '../../types/settings'
+import { SettingCheck, SettingField, SettingRow } from '../settings/SettingRow'
 import {
   CANDIDATE_LABELS,
   CANDIDATE_TYPES,
   buildAnalyticsPatch,
-  formatListDisplay,
+  formatList,
   formatNumber,
   formatRatio,
-  formatText,
   toAnalyticsDraft,
-  triple,
   type AnalyticsDraft,
 } from './analyticsSettingsDraft'
-import { SETTING_HELP, SettingHelpBubble, type SettingHelpKey } from './analyticsSettingsHelp'
 
 type AnalyticsSettingsEditorProps = {
   readonly analytics: AnalyticsSettingsResponse
@@ -25,6 +22,16 @@ type AnalyticsSettingsEditorProps = {
   readonly isPending: boolean
   readonly onSave: (payload: AnalyticsSettingsPatchRequest) => Promise<void>
 }
+
+const STAGES: Record<string, string> = { watch: '관찰', warning: '주의', high: '높음' }
+const TIERS: Record<string, string> = { immediate: '바로 쓸 수 있음', near_liquid: '며칠이면 됨', illiquid: '오래 걸림' }
+
+/** 설명 뒤에 기본값과, 사람이 정한 값인지를 붙인다. */
+function described<T>(text: string, defaults: T, saved: T | null, format: (value: T) => string): string {
+  return `${text} 기본값 ${format(defaults)}${saved == null ? '' : ', 직접 정함'}`
+}
+const listText = (values: readonly string[]) => (values.length === 0 ? '없음' : values.join(', '))
+const onText = (value: boolean) => (value ? '켬' : '끔')
 
 export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave }: AnalyticsSettingsEditorProps) {
   const [draft, setDraft] = useState<AnalyticsDraft>(() => toAnalyticsDraft(analytics.effective))
@@ -51,12 +58,12 @@ export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave
       : basePayload
     setValidationErrors(errors)
     if (errors.length > 0) {
-      toast.error('분석 설정 입력값을 확인하세요')
+      toast.error('입력한 값을 확인해 주세요')
       return
     }
     if (Object.keys(payload).length === 0) {
       setIsDirty(false)
-      toast.success('변경된 분석 설정이 없습니다')
+      toast.success('바뀐 값이 없습니다')
       return
     }
     try {
@@ -68,152 +75,108 @@ export function AnalyticsSettingsEditor({ analytics, hasWrite, isPending, onSave
     setIsDirty(false)
   }
 
+  const { defaults, saved, effective } = analytics
+  const purchase = draft.purchase_gate
+  const velocity = draft.discretionary_velocity
+  const asset = draft.asset_liability_health
+  const guide = analytics.comparison_guide
+  const anomalies = effective.spending_anomalies
+  const bulk = effective.bulk_operations
+  const tiers = asset.emergency_fund_included_tiers.split(',').map((tier) => tier.trim()).filter(Boolean)
+  const won = (value: number) => `${formatNumber(value)}원`
+  const months = (value: number) => `${formatNumber(value)}개월`
+
+  function toggleTier(tier: string, checked: boolean) {
+    const known = Object.keys(TIERS)
+    const next = checked ? [...tiers, tier] : tiers.filter((value) => value !== tier)
+    updateAsset(setDirtyDraft, { emergency_fund_included_tiers: formatList([...known.filter((value) => next.includes(value)), ...next.filter((value) => !known.includes(value))]) })
+  }
+
   return (
-    <Card
-      title="분석 파라미터"
-      meta="기본값 · 저장값 · 적용값을 확인하고 사용자 설정만 저장합니다"
-      action={<Button variant="primary" disabled={!hasWrite || isPending} onClick={() => void saveAnalytics()}>분석 설정 저장</Button>}
-    >
-      {validationErrors.length > 0 ? (
-        <div role="alert" className="mb-4 rounded-md border border-warn-border bg-warn-bg px-3 py-2 text-caption text-warn">
-          {validationErrors.map((message) => <div key={message}>{message}</div>)}
-        </div>
+    <PageBody>
+      {validationErrors.length > 0 ? <Notice role="alert">{validationErrors.map((message) => <div key={message}>{message}</div>)}</Notice> : null}
+      {guide ? (
+        <Section title={guide.title} description={guide.summary}>
+          <Panel>
+            {guide.options.map((option) => (option.key === 'baseline_start_date' && option.editable ? (
+              <SettingField key={option.key} label={option.label} description={option.description}>
+                <TextInput className="sm:w-44" type="date" disabled={!hasWrite} value={baselineStart} onChange={(event) => { setBaselineStart(event.target.value); setIsDirty(true) }} />
+              </SettingField>
+            ) : (
+              <SettingRow key={option.key} title={option.label} description={option.description}><p className="text-label sm:max-w-60 sm:text-right">{option.value_label}</p></SettingRow>
+            )))}
+          </Panel>
+        </Section>
       ) : null}
-      <div className="grid gap-4">
-        {analytics.comparison_guide ? (
-          <section aria-labelledby="analytics-comparison" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-            <div className="flex items-center gap-1">
-              <h3 id="analytics-comparison" className="text-label text-text-secondary">{analytics.comparison_guide.title}</h3>
-              <InfoTooltip label={analytics.comparison_guide.title} content={analytics.comparison_guide.summary} />
+
+      <Section title="다시 볼 거래" description="지출 분석의 ‘다시 볼 거래’에 올리는 기준입니다.">
+        <Panel>
+          <SettingField label="큰 구매로 볼 금액" unit="원" description={described('한 번에 이만큼 쓰면 올립니다.', defaults.purchase_gate.large_purchase_threshold, saved.purchase_gate.large_purchase_threshold, won)}><TextInput className="text-right sm:w-36" type="number" min={0} disabled={!hasWrite} value={purchase.large_purchase_threshold} onChange={(event) => updatePurchase(setDirtyDraft, { large_purchase_threshold: event.target.value })} /></SettingField>
+          <SettingField label="다시 볼 가장 적은 금액" unit="원" description={described('이보다 적은 거래는 다른 이유가 있어도 올리지 않습니다.', defaults.purchase_gate.min_candidate_amount, saved.purchase_gate.min_candidate_amount, won)}><TextInput className="text-right sm:w-36" type="number" min={0} disabled={!hasWrite} value={purchase.min_candidate_amount} onChange={(event) => updatePurchase(setDirtyDraft, { min_candidate_amount: event.target.value })} /></SettingField>
+          <SettingField label="거래처 지출이 늘었다고 볼 비율" unit="%" description={described('같은 거래처의 평소 지출을 100%로 봅니다.', defaults.purchase_gate.merchant_spike_ratio, saved.purchase_gate.merchant_spike_ratio, formatRatio)}><TextInput className="text-right sm:w-36" type="number" min={0} disabled={!hasWrite} value={purchase.merchant_spike_ratio} onChange={(event) => updatePurchase(setDirtyDraft, { merchant_spike_ratio: event.target.value })} /></SettingField>
+          <SettingField label="조정 가능 지출이 늘었다고 볼 비율" unit="%" description={described('같은 카테고리의 평소 조정 가능 지출을 100%로 봅니다.', defaults.purchase_gate.discretionary_spike_ratio, saved.purchase_gate.discretionary_spike_ratio, formatRatio)}><TextInput className="text-right sm:w-36" type="number" min={0} disabled={!hasWrite} value={purchase.discretionary_spike_ratio} onChange={(event) => updatePurchase(setDirtyDraft, { discretionary_spike_ratio: event.target.value })} /></SettingField>
+          <SettingRow title="올릴 이유" description={described('고른 이유에 맞는 거래만 올립니다.', defaults.purchase_gate.enabled_candidate_types, saved.purchase_gate.enabled_candidate_types, (values) => (values.length === CANDIDATE_TYPES.length ? '모두' : listText(values.map((value) => CANDIDATE_LABELS[value]))))}>
+            <div role="group" aria-label="올릴 이유" className="grid gap-x-4 sm:grid-cols-2">
+              {CANDIDATE_TYPES.map((candidate) => <SettingCheck key={candidate} disabled={!hasWrite} checked={purchase.enabled_candidate_types.includes(candidate)} label={CANDIDATE_LABELS[candidate]} onChange={(checked) => toggleCandidate(setDirtyDraft, candidate, checked)} />)}
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {analytics.comparison_guide.options.map((option) => (
-                <Field key={option.key} label={option.label} help={<InfoTooltip label={option.label} content={option.description} />}>
-                  {option.key === 'baseline_start_date' && option.editable ? (
-                    <TextInput type="date" disabled={!hasWrite} value={baselineStart} onChange={(event) => { setBaselineStart(event.target.value); setIsDirty(true) }} />
-                  ) : <div className="text-caption text-text-secondary">{option.value_label}</div>}
-                </Field>
-              ))}
-            </div>
-          </section>
-        ) : null}
-        <section aria-labelledby="analytics-purchase-gate" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <h3 id="analytics-purchase-gate" className="text-label text-text-secondary">구매 검토 후보</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Field label="대형 구매 기준 (원)" help={settingHelp('purchaseLargeThreshold', triple({ defaults: analytics.defaults.purchase_gate.large_purchase_threshold, saved: analytics.saved.purchase_gate.large_purchase_threshold, effective: analytics.effective.purchase_gate.large_purchase_threshold, format: formatNumber }))}><TextInput type="number" min={0} disabled={!hasWrite} value={draft.purchase_gate.large_purchase_threshold} onChange={(event) => updatePurchase(setDirtyDraft, { large_purchase_threshold: event.target.value })} /></Field>
-            <Field label="최소 후보 금액 (원)" help={settingHelp('purchaseMinCandidate', triple({ defaults: analytics.defaults.purchase_gate.min_candidate_amount, saved: analytics.saved.purchase_gate.min_candidate_amount, effective: analytics.effective.purchase_gate.min_candidate_amount, format: formatNumber }))}><TextInput type="number" min={0} disabled={!hasWrite} value={draft.purchase_gate.min_candidate_amount} onChange={(event) => updatePurchase(setDirtyDraft, { min_candidate_amount: event.target.value })} /></Field>
-            <Field label="신규 가맹점 조회 기간 (개월)" help={settingHelp('purchaseNewMerchantLookback', triple({ defaults: analytics.defaults.purchase_gate.new_merchant_lookback_months, saved: analytics.saved.purchase_gate.new_merchant_lookback_months, effective: analytics.effective.purchase_gate.new_merchant_lookback_months, format: formatNumber }))}><TextInput type="number" min={1} max={24} disabled={!hasWrite} value={draft.purchase_gate.new_merchant_lookback_months} onChange={(event) => updatePurchase(setDirtyDraft, { new_merchant_lookback_months: event.target.value })} /></Field>
-            <Field label="가맹점 급증 기준 (%)" help={settingHelp('purchaseMerchantSpike', triple({ defaults: analytics.defaults.purchase_gate.merchant_spike_ratio, saved: analytics.saved.purchase_gate.merchant_spike_ratio, effective: analytics.effective.purchase_gate.merchant_spike_ratio, format: formatRatio }))}><TextInput type="number" min={0} disabled={!hasWrite} value={draft.purchase_gate.merchant_spike_ratio} onChange={(event) => updatePurchase(setDirtyDraft, { merchant_spike_ratio: event.target.value })} /></Field>
-            <Field label="재량 지출 급증 기준 (%)" help={settingHelp('purchaseDiscretionarySpike', triple({ defaults: analytics.defaults.purchase_gate.discretionary_spike_ratio, saved: analytics.saved.purchase_gate.discretionary_spike_ratio, effective: analytics.effective.purchase_gate.discretionary_spike_ratio, format: formatRatio }))}><TextInput type="number" min={0} disabled={!hasWrite} value={draft.purchase_gate.discretionary_spike_ratio} onChange={(event) => updatePurchase(setDirtyDraft, { discretionary_spike_ratio: event.target.value })} /></Field>
-            <Field label="리뷰 재검토 간격 (일)" help={settingHelp('purchaseReviewCooldown', triple({ defaults: analytics.defaults.purchase_gate.review_cooldown_days, saved: analytics.saved.purchase_gate.review_cooldown_days, effective: analytics.effective.purchase_gate.review_cooldown_days, format: formatNumber }))}><TextInput type="number" min={0} max={365} disabled={!hasWrite} value={draft.purchase_gate.review_cooldown_days} onChange={(event) => updatePurchase(setDirtyDraft, { review_cooldown_days: event.target.value })} /></Field>
-            <Field label="후보 위험 임계값" help={settingHelp('purchaseRiskThreshold', triple({ defaults: analytics.defaults.purchase_gate.candidate_risk_threshold, saved: analytics.saved.purchase_gate.candidate_risk_threshold, effective: analytics.effective.purchase_gate.candidate_risk_threshold, format: formatText }))}>
-              <Select disabled={!hasWrite} value={draft.purchase_gate.candidate_risk_threshold} onChange={(event) => updatePurchase(setDirtyDraft, { candidate_risk_threshold: event.target.value })}>
-                <option value="watch">관찰</option>
-                <option value="warning">주의</option>
-                <option value="high">높음</option>
+          </SettingRow>
+          <SettingField label="올리지 않을 카테고리" description={described('쉼표로 나눠 적습니다.', defaults.purchase_gate.excluded_category_names, saved.purchase_gate.excluded_category_names, listText)}><TextInput className="sm:w-64" disabled={!hasWrite} value={purchase.excluded_category_names} onChange={(event) => updatePurchase(setDirtyDraft, { excluded_category_names: event.target.value })} /></SettingField>
+          <SettingField label="올리지 않을 거래처" description={described('쉼표로 나눠 적습니다.', defaults.purchase_gate.excluded_merchants, saved.purchase_gate.excluded_merchants, listText)}><TextInput className="sm:w-64" disabled={!hasWrite} value={purchase.excluded_merchants} onChange={(event) => updatePurchase(setDirtyDraft, { excluded_merchants: event.target.value })} /></SettingField>
+        </Panel>
+      </Section>
+
+      <Section title="대출 상환 계산" description="대출 연결에서 기록으로 월 상환액을 낼 때 씁니다.">
+        <Panel>
+          <SettingField label="월 상환액을 낼 기간" unit="개월" description={described('최근 몇 달의 상환 거래를 볼지.', defaults.asset_liability_health.monthly_payment_estimate_lookback_months, saved.asset_liability_health.monthly_payment_estimate_lookback_months, months)}><TextInput className="text-right sm:w-36" type="number" min={1} max={24} disabled={!hasWrite} value={asset.monthly_payment_estimate_lookback_months} onChange={(event) => updateAsset(setDirtyDraft, { monthly_payment_estimate_lookback_months: event.target.value })} /></SettingField>
+          <SettingField label="월 상환액에 필요한 기록" unit="개월" description={described('상환 기록이 이만큼 있어야 금액을 냅니다.', defaults.asset_liability_health.monthly_payment_min_observations, saved.asset_liability_health.monthly_payment_min_observations, months)}><TextInput className="text-right sm:w-36" type="number" min={1} disabled={!hasWrite} value={asset.monthly_payment_min_observations} onChange={(event) => updateAsset(setDirtyDraft, { monthly_payment_min_observations: event.target.value })} /></SettingField>
+        </Panel>
+      </Section>
+
+      <details className="min-w-0">
+        <summary className="cursor-pointer text-label font-medium">지금 화면에서 쓰지 않는 기준 보기</summary>
+        <div className="mt-3.5"><Section title="저장만 하는 기준" description="저장해 두지만 지금은 어느 화면의 계산에도 쓰지 않습니다.">
+          <Panel>
+            <SettingField label="처음 보는 거래처로 볼 기간" unit="개월" description={described('화면은 이 값 대신 위의 비교 기준 기간을 씁니다.', defaults.purchase_gate.new_merchant_lookback_months, saved.purchase_gate.new_merchant_lookback_months, months)}><TextInput className="text-right sm:w-36" type="number" min={1} max={24} disabled={!hasWrite} value={purchase.new_merchant_lookback_months} onChange={(event) => updatePurchase(setDirtyDraft, { new_merchant_lookback_months: event.target.value })} /></SettingField>
+            <SettingField label="다시 보여 줄 간격" unit="일" description={described('이미 본 거래를 다시 보여 주기까지의 날 수.', defaults.purchase_gate.review_cooldown_days, saved.purchase_gate.review_cooldown_days, (value) => `${value}일`)}><TextInput className="text-right sm:w-36" type="number" min={0} max={365} disabled={!hasWrite} value={purchase.review_cooldown_days} onChange={(event) => updatePurchase(setDirtyDraft, { review_cooldown_days: event.target.value })} /></SettingField>
+            <SettingField label="올리기 시작할 단계" description={described('어느 단계부터 다시 볼지.', defaults.purchase_gate.candidate_risk_threshold, saved.purchase_gate.candidate_risk_threshold, (value) => STAGES[value] ?? value)}>
+              <Select className="sm:w-36" disabled={!hasWrite} value={purchase.candidate_risk_threshold} onChange={(event) => updatePurchase(setDirtyDraft, { candidate_risk_threshold: event.target.value })}>
+                {Object.entries(STAGES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
-            </Field>
-            <Field label="제외 카테고리" help={settingHelp('purchaseExcludedCategories', triple({ defaults: analytics.defaults.purchase_gate.excluded_category_names, saved: analytics.saved.purchase_gate.excluded_category_names, effective: analytics.effective.purchase_gate.excluded_category_names, format: formatListDisplay }))}><TextInput disabled={!hasWrite} value={draft.purchase_gate.excluded_category_names} onChange={(event) => updatePurchase(setDirtyDraft, { excluded_category_names: event.target.value })} /></Field>
-            <Field label="제외 가맹점" help={settingHelp('purchaseExcludedMerchants', triple({ defaults: analytics.defaults.purchase_gate.excluded_merchants, saved: analytics.saved.purchase_gate.excluded_merchants, effective: analytics.effective.purchase_gate.excluded_merchants, format: formatListDisplay }))}><TextInput disabled={!hasWrite} value={draft.purchase_gate.excluded_merchants} onChange={(event) => updatePurchase(setDirtyDraft, { excluded_merchants: event.target.value })} /></Field>
-          </div>
-          <div className="mt-3 flex items-center gap-1.5 text-micro text-text-muted">
-            <span>활성 후보 유형</span>
-            {settingHelp('purchaseCandidateTypes', triple({ defaults: analytics.defaults.purchase_gate.enabled_candidate_types, saved: analytics.saved.purchase_gate.enabled_candidate_types, effective: analytics.effective.purchase_gate.enabled_candidate_types, format: formatCandidateTypes }))}
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-4">
-            {CANDIDATE_TYPES.map((candidate) => (
-              <Toggle key={candidate} disabled={!hasWrite} checked={draft.purchase_gate.enabled_candidate_types.includes(candidate)} label={CANDIDATE_LABELS[candidate]} onChange={(checked) => toggleCandidate(setDirtyDraft, candidate, checked)} />
-            ))}
-          </div>
-        </section>
+            </SettingField>
+            <SettingField label="속도를 비교할 기간" unit="개월" description={described('조정 가능 지출의 속도를 견줄 지난 달 수.', defaults.discretionary_velocity.baseline_months, saved.discretionary_velocity.baseline_months, months)}><TextInput className="text-right sm:w-36" type="number" min={1} max={12} disabled={!hasWrite} value={velocity.baseline_months} onChange={(event) => updateVelocity(setDirtyDraft, { baseline_months: event.target.value })} /></SettingField>
+            <SettingField label="빠르다고 볼 비율" unit="%" description={described('평소 속도를 100%로 봅니다.', defaults.discretionary_velocity.warning_velocity_ratio, saved.discretionary_velocity.warning_velocity_ratio, formatRatio)}><TextInput className="text-right sm:w-36" type="number" min={0} disabled={!hasWrite} value={velocity.warning_velocity_ratio} onChange={(event) => updateVelocity(setDirtyDraft, { warning_velocity_ratio: event.target.value })} /></SettingField>
+            <SettingField label="매우 빠르다고 볼 비율" unit="%" description={described('평소 속도를 100%로 봅니다.', defaults.discretionary_velocity.high_velocity_ratio, saved.discretionary_velocity.high_velocity_ratio, formatRatio)}><TextInput className="text-right sm:w-36" type="number" min={0} disabled={!hasWrite} value={velocity.high_velocity_ratio} onChange={(event) => updateVelocity(setDirtyDraft, { high_velocity_ratio: event.target.value })} /></SettingField>
+            <SettingField label="분류된 지출의 최소 비율" unit="%" description={described('분류가 이보다 적은 달은 속도를 믿기 어렵다고 봅니다.', defaults.discretionary_velocity.minimum_classification_coverage, saved.discretionary_velocity.minimum_classification_coverage, formatRatio)}><TextInput className="text-right sm:w-36" type="number" min={0} max={100} disabled={!hasWrite} value={velocity.minimum_classification_coverage} onChange={(event) => updateVelocity(setDirtyDraft, { minimum_classification_coverage: event.target.value })} /></SettingField>
+            <SettingField label="속도에서 뺄 카테고리" description={described('쉼표로 나눠 적습니다.', defaults.discretionary_velocity.excluded_category_names, saved.discretionary_velocity.excluded_category_names, listText)}><TextInput className="sm:w-64" disabled={!hasWrite} value={velocity.excluded_category_names} onChange={(event) => updateVelocity(setDirtyDraft, { excluded_category_names: event.target.value })} /></SettingField>
+            <SettingField label="속도에서 뺄 거래처" description={described('쉼표로 나눠 적습니다.', defaults.discretionary_velocity.excluded_merchants, saved.discretionary_velocity.excluded_merchants, listText)}><TextInput className="sm:w-64" disabled={!hasWrite} value={velocity.excluded_merchants} onChange={(event) => updateVelocity(setDirtyDraft, { excluded_merchants: event.target.value })} /></SettingField>
+            <SettingRow title="비상금으로 셀 자산" description={described('자산마다 정한 값이 실제 계산에 쓰입니다.', defaults.asset_liability_health.emergency_fund_included_tiers, saved.asset_liability_health.emergency_fund_included_tiers, (values) => listText(values.map((value) => TIERS[value] ?? value)))}>
+              <div role="group" aria-label="비상금으로 셀 자산" className="flex flex-wrap gap-x-4">
+                {[...Object.keys(TIERS), ...tiers.filter((tier) => !TIERS[tier])].map((tier) => <SettingCheck key={tier} disabled={!hasWrite} label={TIERS[tier] ?? tier} checked={tiers.includes(tier)} onChange={(checked) => toggleTier(tier, checked)} />)}
+              </div>
+            </SettingRow>
+            <SettingRow title="현금에 가까운 자산 함께 보기" description={described('비상금 옆에 따로 보여 줄지.', defaults.asset_liability_health.show_near_liquid_as_secondary, saved.asset_liability_health.show_near_liquid_as_secondary, onText)}>
+              <SettingCheck label="보여 줌" name="현금에 가까운 자산 함께 보기" disabled={!hasWrite} checked={asset.show_near_liquid_as_secondary} onChange={(checked) => updateAsset(setDirtyDraft, { show_near_liquid_as_secondary: checked })} />
+            </SettingRow>
+            <SettingRow title="월 상환액은 사람이 확인" description={described('기록으로 낸 상환액을 사람이 확인해야 확정으로 볼지.', defaults.asset_liability_health.debt_payment_confidence_requires_user_confirmation, saved.asset_liability_health.debt_payment_confidence_requires_user_confirmation, onText)}>
+              <SettingCheck label="확인 필요" name="월 상환액은 사람이 확인" disabled={!hasWrite} checked={asset.debt_payment_confidence_requires_user_confirmation} onChange={(checked) => updateAsset(setDirtyDraft, { debt_payment_confidence_requires_user_confirmation: checked })} />
+            </SettingRow>
+          </Panel>
+        </Section></div>
+      </details>
 
-        <section aria-labelledby="analytics-discretionary-velocity" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <h3 id="analytics-discretionary-velocity" className="text-label text-text-secondary">재량 지출 속도</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Field label="재량 기준 기간 (개월)" help={settingHelp('velocityBaselineMonths', triple({ defaults: analytics.defaults.discretionary_velocity.baseline_months, saved: analytics.saved.discretionary_velocity.baseline_months, effective: analytics.effective.discretionary_velocity.baseline_months, format: formatNumber }))}><TextInput type="number" min={1} max={12} disabled={!hasWrite} value={draft.discretionary_velocity.baseline_months} onChange={(event) => updateVelocity(setDirtyDraft, { baseline_months: event.target.value })} /></Field>
-            <Field label="재량 속도 경고 (%)" help={settingHelp('velocityWarningRatio', triple({ defaults: analytics.defaults.discretionary_velocity.warning_velocity_ratio, saved: analytics.saved.discretionary_velocity.warning_velocity_ratio, effective: analytics.effective.discretionary_velocity.warning_velocity_ratio, format: formatRatio }))}><TextInput type="number" min={0} disabled={!hasWrite} value={draft.discretionary_velocity.warning_velocity_ratio} onChange={(event) => updateVelocity(setDirtyDraft, { warning_velocity_ratio: event.target.value })} /></Field>
-            <Field label="재량 속도 높음 (%)" help={settingHelp('velocityHighRatio', triple({ defaults: analytics.defaults.discretionary_velocity.high_velocity_ratio, saved: analytics.saved.discretionary_velocity.high_velocity_ratio, effective: analytics.effective.discretionary_velocity.high_velocity_ratio, format: formatRatio }))}><TextInput type="number" min={0} disabled={!hasWrite} value={draft.discretionary_velocity.high_velocity_ratio} onChange={(event) => updateVelocity(setDirtyDraft, { high_velocity_ratio: event.target.value })} /></Field>
-            <Field label="분류 커버리지 최소 (%)" help={settingHelp('velocityCoverage', triple({ defaults: analytics.defaults.discretionary_velocity.minimum_classification_coverage, saved: analytics.saved.discretionary_velocity.minimum_classification_coverage, effective: analytics.effective.discretionary_velocity.minimum_classification_coverage, format: formatRatio }))}><TextInput type="number" min={0} max={100} disabled={!hasWrite} value={draft.discretionary_velocity.minimum_classification_coverage} onChange={(event) => updateVelocity(setDirtyDraft, { minimum_classification_coverage: event.target.value })} /></Field>
-            <Field label="제외 카테고리" help={settingHelp('velocityExcludedCategories', triple({ defaults: analytics.defaults.discretionary_velocity.excluded_category_names, saved: analytics.saved.discretionary_velocity.excluded_category_names, effective: analytics.effective.discretionary_velocity.excluded_category_names, format: formatListDisplay }))}><TextInput disabled={!hasWrite} value={draft.discretionary_velocity.excluded_category_names} onChange={(event) => updateVelocity(setDirtyDraft, { excluded_category_names: event.target.value })} /></Field>
-            <Field label="제외 가맹점" help={settingHelp('velocityExcludedMerchants', triple({ defaults: analytics.defaults.discretionary_velocity.excluded_merchants, saved: analytics.saved.discretionary_velocity.excluded_merchants, effective: analytics.effective.discretionary_velocity.excluded_merchants, format: formatListDisplay }))}><TextInput disabled={!hasWrite} value={draft.discretionary_velocity.excluded_merchants} onChange={(event) => updateVelocity(setDirtyDraft, { excluded_merchants: event.target.value })} /></Field>
-          </div>
-        </section>
-
-        <section aria-labelledby="analytics-asset-liability-health" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <h3 id="analytics-asset-liability-health" className="text-label text-text-secondary">자산·부채 분석</h3>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Field label="비상금 포함 유동성 등급" help={settingHelp('assetEmergencyTiers', triple({ defaults: analytics.defaults.asset_liability_health.emergency_fund_included_tiers, saved: analytics.saved.asset_liability_health.emergency_fund_included_tiers, effective: analytics.effective.asset_liability_health.emergency_fund_included_tiers, format: formatListDisplay }))}><TextInput disabled={!hasWrite} value={draft.asset_liability_health.emergency_fund_included_tiers} onChange={(event) => updateAsset(setDirtyDraft, { emergency_fund_included_tiers: event.target.value })} /></Field>
-            <Field label="월상환 추정 조회 기간 (개월)" help={settingHelp('assetPaymentLookback', triple({ defaults: analytics.defaults.asset_liability_health.monthly_payment_estimate_lookback_months, saved: analytics.saved.asset_liability_health.monthly_payment_estimate_lookback_months, effective: analytics.effective.asset_liability_health.monthly_payment_estimate_lookback_months, format: formatNumber }))}><TextInput type="number" min={1} max={24} disabled={!hasWrite} value={draft.asset_liability_health.monthly_payment_estimate_lookback_months} onChange={(event) => updateAsset(setDirtyDraft, { monthly_payment_estimate_lookback_months: event.target.value })} /></Field>
-            <Field label="월상환 최소 관측" help={settingHelp('assetPaymentObservations', triple({ defaults: analytics.defaults.asset_liability_health.monthly_payment_min_observations, saved: analytics.saved.asset_liability_health.monthly_payment_min_observations, effective: analytics.effective.asset_liability_health.monthly_payment_min_observations, format: formatNumber }))}><TextInput type="number" min={1} disabled={!hasWrite} value={draft.asset_liability_health.monthly_payment_min_observations} onChange={(event) => updateAsset(setDirtyDraft, { monthly_payment_min_observations: event.target.value })} /></Field>
-            <div className="flex flex-col gap-1">
-              <Toggle disabled={!hasWrite} checked={draft.asset_liability_health.show_near_liquid_as_secondary} label={<ToggleLabel label="단기 현금화 자산 보조 표시" help={settingHelp('assetNearLiquidSecondary', triple({ defaults: analytics.defaults.asset_liability_health.show_near_liquid_as_secondary, saved: analytics.saved.asset_liability_health.show_near_liquid_as_secondary, effective: analytics.effective.asset_liability_health.show_near_liquid_as_secondary, format: formatBoolean }))} />} onChange={(checked) => updateAsset(setDirtyDraft, { show_near_liquid_as_secondary: checked })} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Toggle disabled={!hasWrite} checked={draft.asset_liability_health.debt_payment_confidence_requires_user_confirmation} label={<ToggleLabel label="부채 상환 확인 필요" help={settingHelp('assetPaymentConfirmation', triple({ defaults: analytics.defaults.asset_liability_health.debt_payment_confidence_requires_user_confirmation, saved: analytics.saved.asset_liability_health.debt_payment_confidence_requires_user_confirmation, effective: analytics.effective.asset_liability_health.debt_payment_confidence_requires_user_confirmation, format: formatBoolean }))} />} onChange={(checked) => updateAsset(setDirtyDraft, { debt_payment_confidence_requires_user_confirmation: checked })} />
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="analytics-spending-anomalies" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 id="analytics-spending-anomalies" className="text-label text-text-secondary">이상 지출</h3>
-            <span className="text-micro text-text-muted">읽기 전용</span>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <ReadOnlyValue label="최소 변동 금액" value={formatNumber(analytics.effective.spending_anomalies.min_delta_amount)} help={settingHelp('anomalyMinDelta', triple({ defaults: analytics.defaults.spending_anomalies.min_delta_amount, saved: analytics.saved.spending_anomalies.min_delta_amount, effective: analytics.effective.spending_anomalies.min_delta_amount, format: formatNumber }))} />
-            <ReadOnlyValue label="이상 기준 (%)" value={formatRatio(analytics.effective.spending_anomalies.anomaly_threshold)} help={settingHelp('anomalyThreshold', triple({ defaults: analytics.defaults.spending_anomalies.anomaly_threshold, saved: analytics.saved.spending_anomalies.anomaly_threshold, effective: analytics.effective.spending_anomalies.anomaly_threshold, format: formatRatio }))} />
-            <ReadOnlyValue label="기준 기간 (개월)" value={formatNumber(analytics.effective.spending_anomalies.baseline_months)} help={settingHelp('anomalyBaselineMonths', triple({ defaults: analytics.defaults.spending_anomalies.baseline_months, saved: analytics.saved.spending_anomalies.baseline_months, effective: analytics.effective.spending_anomalies.baseline_months, format: formatNumber }))} />
-          </div>
-        </section>
-
-        <section aria-labelledby="analytics-bulk-operations" className="rounded-md border border-border-subtle bg-bg-inset p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 id="analytics-bulk-operations" className="text-label text-text-secondary">일괄 작업 확인</h3>
-            <span className="text-micro text-text-muted">읽기 전용</span>
-          </div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <ReadOnlyValue label="미리보기 필수" value={formatBoolean(analytics.effective.bulk_operations.require_preview)} help={settingHelp('bulkPreview', triple({ defaults: analytics.defaults.bulk_operations.require_preview, saved: analytics.saved.bulk_operations.require_preview, effective: analytics.effective.bulk_operations.require_preview, format: formatBoolean }))} />
-            <ReadOnlyValue label="확인 입력 필수" value={formatBoolean(analytics.effective.bulk_operations.require_confirmation)} help={settingHelp('bulkConfirmation', triple({ defaults: analytics.defaults.bulk_operations.require_confirmation, saved: analytics.saved.bulk_operations.require_confirmation, effective: analytics.effective.bulk_operations.require_confirmation, format: formatBoolean }))} />
-            <ReadOnlyValue label="삭제 후 되돌리기 표시" value={formatBoolean(analytics.effective.bulk_operations.show_undo_after_delete)} help={settingHelp('bulkUndo', triple({ defaults: analytics.defaults.bulk_operations.show_undo_after_delete, saved: analytics.saved.bulk_operations.show_undo_after_delete, effective: analytics.effective.bulk_operations.show_undo_after_delete, format: formatBoolean }))} />
-            <ReadOnlyValue label="추가 확인 없는 최대 행 수" value={formatNumber(analytics.effective.bulk_operations.max_bulk_rows_without_extra_confirmation)} help={settingHelp('bulkMaxRows', triple({ defaults: analytics.defaults.bulk_operations.max_bulk_rows_without_extra_confirmation, saved: analytics.saved.bulk_operations.max_bulk_rows_without_extra_confirmation, effective: analytics.effective.bulk_operations.max_bulk_rows_without_extra_confirmation, format: formatNumber }))} />
-          </div>
-        </section>
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-ui-border bg-card px-4 py-3 md:px-[18px]">
+        <p className="mr-auto text-caption text-muted-foreground">{!hasWrite ? '읽기만 할 수 있습니다. 바꾸려면 쓰기 권한이 필요합니다.' : isDirty ? '아직 저장하지 않은 변경이 있습니다.' : '바꾼 값이 없습니다.'}</p>
+        <Button disabled={!hasWrite || isPending} onClick={() => void saveAnalytics()}>기준 저장</Button>
       </div>
-    </Card>
+
+      <Section title="바꿀 수 없는 기준">
+        <Panel>
+          <SettingRow title="눈에 띄는 지출" description="카테고리의 한 달 지출을 평소와 견줍니다."><p className="tnum text-label text-muted-foreground sm:text-right">비교 기준보다 {formatRatio(anomalies.anomaly_threshold)} 이상, {won(anomalies.min_delta_amount)} 이상 차이</p></SettingRow>
+          <SettingRow title="거래 여러 건 고치기" description="거래 원장에서 여러 건을 한꺼번에 고칠 때입니다."><p className="tnum text-label text-muted-foreground sm:text-right">미리보기 {onText(bulk.require_preview)}, 확인 {onText(bulk.require_confirmation)}, 지운 뒤 되돌리기 {onText(bulk.show_undo_after_delete)}, {formatNumber(bulk.max_bulk_rows_without_extra_confirmation)}건이 넘으면 언제나 확인</p></SettingRow>
+        </Panel>
+      </Section>
+    </PageBody>
   )
-}
-
-function ReadOnlyValue({ label, value, help }: { readonly label: string; readonly value: string; readonly help: ReactNode }) {
-  return (
-    <div className="rounded-sm border border-border-subtle bg-bg-surface px-2 py-1.5">
-      <div className="flex items-center gap-1.5 text-micro text-text-muted">
-        <span>{label}</span>
-        {help}
-      </div>
-      <div className="mt-1 text-caption text-text-secondary">{value}</div>
-    </div>
-  )
-}
-
-function ToggleLabel({ label, help }: { readonly label: string; readonly help: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span>{label}</span>
-      {help}
-    </span>
-  )
-}
-
-function settingHelp(key: SettingHelpKey, values: string) {
-  return <SettingHelpBubble help={SETTING_HELP[key]} values={values} />
-}
-
-function formatBoolean(value: boolean): string {
-  return value ? '켬' : '끔'
-}
-
-function formatCandidateTypes(values: readonly PurchaseGateCandidateType[]): string {
-  return values.length === 0 ? '없음' : values.map((value) => CANDIDATE_LABELS[value]).join(', ')
 }
 
 function updatePurchase(setter: Dispatch<SetStateAction<AnalyticsDraft>>, patch: Partial<AnalyticsDraft['purchase_gate']>) {
@@ -223,7 +186,6 @@ function updatePurchase(setter: Dispatch<SetStateAction<AnalyticsDraft>>, patch:
 function updateVelocity(setter: Dispatch<SetStateAction<AnalyticsDraft>>, patch: Partial<AnalyticsDraft['discretionary_velocity']>) {
   setter((current) => ({ ...current, discretionary_velocity: { ...current.discretionary_velocity, ...patch } }))
 }
-
 
 function updateAsset(setter: Dispatch<SetStateAction<AnalyticsDraft>>, patch: Partial<AnalyticsDraft['asset_liability_health']>) {
   setter((current) => ({ ...current, asset_liability_health: { ...current.asset_liability_health, ...patch } }))

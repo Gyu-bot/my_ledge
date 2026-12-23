@@ -208,7 +208,7 @@ export function TransactionsPage() {
 
   return (
     <>
-      <PageHeader title="거래 원장" lead={periodText(applied)} meta={<Link to="/cleanup/inbox" className="text-label text-transfer hover:underline">분류 큐로</Link>} />
+      <PageHeader title="거래 원장" lead={periodText(applied)} meta={<Link to="/cleanup/inbox" className="text-label text-accent hover:underline">분류하러 가기</Link>} />
       <RowsView applied={applied} page={page} />
     </>
   )
