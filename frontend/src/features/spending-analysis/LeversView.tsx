@@ -46,8 +46,8 @@ function Split({ basis, observed }: { basis: AnalysisBasis; observed: boolean })
         <p className="text-label text-warn">돌려받은 돈이 더 많은 구간이 있어 비중 대신 부호 있는 금액으로 표시합니다.</p>
         <SignedBars items={parts.map((part) => ({ ...part, signed: true }))} />
       </> : <>
-        <div aria-hidden="true" className="flex h-8 gap-0.5 overflow-hidden rounded-md bg-muted">
-          {total > 0 && parts.map((part) => part.amount > 0 && <i key={part.id} className="h-full rounded-[3px]" style={{ width: `${part.amount / total * 100}%`, background: part.color }} />)}
+        <div aria-hidden="true" className="flex h-8 gap-0.5 overflow-hidden bg-muted">
+          {total > 0 && parts.map((part) => part.amount > 0 && <i key={part.id} className="h-full" style={{ width: `${part.amount / total * 100}%`, background: part.color }} />)}
         </div>
         <dl aria-label="조정 가능성 합계" className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
           {parts.map((part) => <div key={part.id} className="min-w-0">

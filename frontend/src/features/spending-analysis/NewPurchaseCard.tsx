@@ -60,7 +60,7 @@ export function NewPurchaseCard({ month }: { month: MonthlyFlowMonth | null }) {
           <p className="tnum text-caption text-muted-foreground">나간 돈 {formatNetWon(month.total_outflow)}에서 할부 {formatNetWon(month.committed_installment_total)}을 뺐습니다.</p>
         </div>
         {cube.isLoading ? <ListSkeleton rows={4} /> : cube.error ? <ErrorState message={loadErrorMessage(cube.error)} onRetry={() => void cube.refetch()} /> : <>
-          <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
+          <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden">
             {barTotal > 0 && rows.map((row) => row.amount > 0 && <i key={row.commitment_kind ?? 'ad_hoc'} className="h-full" style={{ width: `${row.amount / barTotal * 100}%`, background: colorOf(row.commitment_kind) }} />)}
           </div>
           <ul aria-label="지급 형태별 구성" className="-mx-2 grid gap-0.5">

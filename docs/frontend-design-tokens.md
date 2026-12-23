@@ -169,11 +169,11 @@ Rules:
 - Tailwind config should only expose aliases.
 - Shared visual behavior belongs in `frontend/src/ds/**` or `frontend/src/components/ui/**`, not feature pages.
 - Use `format.ts` helpers for money, percent, dates, and em dash display.
-- 짧은 정보를 `·`, `|`, `/` 같은 기호로 잇지 않는다. `Meta`·`Gap`의 간격이나 줄로 나눈다. 날짜와 회차(`3 / 12`)는 예외다.
+- 짧은 정보를 `·`, `|`, `/` 같은 기호로 잇지 않는다. `Meta`·`Gap`의 간격이나 줄로 나눈다. 날짜와 회차(`3 / 12`), 한 카테고리의 위아래 이름(`대분류 / 소분류`)은 예외다.
 - 배지 바탕색은 사람이 살펴봐야 할 예외에만 쓴다. 보통 상태는 글로 적는다.
 - 고른 상태는 바탕색으로 보인다. 글자 굵기를 바꾸면 폭이 달라져 옆이 밀리므로 바꾸지 않는다.
 - 한 화면에 채운 단추(`default`)는 하나까지다. 바뀐 것이 없으면 저장 단추를 끈다.
-- 막대 끝은 모두 각지게 그린다. 값이 하나뿐인 달도 점으로 보인다.
+- 막대 끝은 모두 각지게 그린다. 달·회차를 나타내는 칸과 범례 표시는 모서리를 2~5px 둥글린다. 값이 하나뿐인 달도 점으로 보인다.
 - 불러오는 자리(`FiguresSkeleton`, `RowsSkeleton`)는 완성된 화면과 높이를 맞춘다. 화면마다 1440×800에서 누적 레이아웃 이동(CLS)이 0.1을 넘지 않아야 한다.
 - 화면 말은 하나로 쓴다: 남은 돈(잔여), 나간 돈(총지급), 들어온 돈, 추정(전망), 기록(관측), 조정 가능성.
 

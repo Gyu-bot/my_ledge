@@ -24,7 +24,7 @@ export function SegmentedBar({ segments }: SegmentedBarProps) {
   return (
     <div>
       {canShowShares ? (
-        <div className="flex h-3.5 gap-0.5 overflow-hidden rounded-md">
+        <div className="flex h-3.5 gap-0.5 overflow-hidden">
           {segments.map((segment, index) => (
             <div
               key={segment.label}

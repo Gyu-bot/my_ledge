@@ -204,7 +204,7 @@ function CubeBreakdown({ period, filters }: { period: string; filters: SpendCube
                     <span className="block truncate text-caption text-text-muted">{row.effective_category_major ?? '미분류'}</span>
                   </span>
                 </span>
-                <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted md:block"><i className="block h-full rounded-full bg-accent" style={{ width: `${largest > 0 ? Math.max(row.amount, 0) / largest * 100 : 0}%` }} /></span>
+                <span aria-hidden="true" className="hidden h-2 overflow-hidden bg-muted md:block"><i className="block h-full bg-accent" style={{ width: `${largest > 0 ? Math.max(row.amount, 0) / largest * 100 : 0}%` }} /></span>
                 <span className="tnum min-w-28 text-right"><span className="block text-label font-semibold text-text-primary">{formatNetWon(row.amount)}</span><span className="block text-caption text-text-muted">{row.transaction_count}건</span></span>
               </button>
               {open ? <CellTransactions period={period} cell={row} filters={filters} /> : null}

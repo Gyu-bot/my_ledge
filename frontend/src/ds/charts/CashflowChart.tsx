@@ -107,7 +107,6 @@ export function CashflowChart({ items, height = 200, incompletePeriods, labels =
                 y={yOf(item.income)}
                 width={barWidth}
                 height={Math.max(0, incomeHeight)}
-                rx={2}
                 fill="var(--ds-chart-income)"
               />}
               <rect
@@ -115,7 +114,6 @@ export function CashflowChart({ items, height = 200, incompletePeriods, labels =
                 y={Math.min(zeroY, expenseY)}
                 width={barWidth}
                 height={Math.abs(zeroY - expenseY)}
-                rx={2}
                 fill="var(--ds-chart-expense)"
               />
               {index % labelEvery === 0 && (

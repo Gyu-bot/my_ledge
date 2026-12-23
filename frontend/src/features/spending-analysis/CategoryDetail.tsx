@@ -68,7 +68,7 @@ export function CategoryDetail({ basis, baseline, dates, category, color }: {
           <button type="button" aria-pressed={on} aria-label={name || '거래처 없음'} onClick={() => setMerchant(on ? null : name)}
             className={cn('grid w-full gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', on && 'bg-accent-bg hover:bg-accent-bg')}>
             <span className="flex items-baseline justify-between gap-3 text-label"><span className="min-w-0 break-words">{name || '거래처 없음'}</span><span className="tnum shrink-0 font-semibold">{won(row.amount)}</span></span>
-            <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted"><i className="block h-full rounded-full" style={{ width: `${Math.max(row.amount, 0) / max * 100}%`, background: color }} /></span>
+            <span aria-hidden="true" className="h-2 overflow-hidden bg-muted"><i className="block h-full" style={{ width: `${Math.max(row.amount, 0) / max * 100}%`, background: color }} /></span>
             <span className="tnum flex flex-wrap justify-between gap-x-3 text-caption text-muted-foreground">
               <span>{base} {item?.baseline_amount == null ? '—' : won(item.baseline_amount)}{row.refund_total !== 0 && `, 결제 ${won(row.charge_total)}, 환불 ${won(row.refund_total)}`}</span>
               <DeltaText amount={item?.change_amount} />

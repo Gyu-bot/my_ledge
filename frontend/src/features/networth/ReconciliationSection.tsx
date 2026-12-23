@@ -171,8 +171,8 @@ function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResp
     <div className="grid gap-2.5 border-t border-ui-border pt-4">
       <div className="flex items-center gap-1"><h3 className="text-label font-semibold">남은 돈은 어디로 갔나</h3><InfoTooltip label="남은 돈은 어디로 갔나" content="이 기간의 이체를 보낸 쪽을 +로 적었습니다. ‘옮기지 않고 남음’은 남은 돈에서 나머지 이체를 뺀 값입니다. −는 남은 돈보다 더 많이 옮겼거나 다른 계좌에서 받은 돈입니다." /></div>
       {residual <= 0 ? <p className="text-caption text-muted-foreground">이 기간에는 들어온 돈보다 나간 돈이 많거나 같았습니다.</p> : null}
-      {drawable ? <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-full">
-        {rows.map((row) => <i key={row.label} className="min-w-1 rounded-[2px]" style={{ flex: `${row.amount} 0 0`, background: row.color }} />)}
+      {drawable ? <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden">
+        {rows.map((row) => <i key={row.label} className="min-w-1" style={{ flex: `${row.amount} 0 0`, background: row.color }} />)}
       </div> : null}
       <dl className="tnum grid gap-1.5 text-caption">
         {rows.map((row) => <div key={row.label} className="flex items-center justify-between gap-3">

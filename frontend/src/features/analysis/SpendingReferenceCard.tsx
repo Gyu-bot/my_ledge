@@ -79,9 +79,9 @@ function LimitRow({ item }: { item: LimitComparison }) {
           : <span className="tnum text-caption text-muted-foreground">{item.missing_reason_label ?? (difference == null ? '비교 자료 없음' : difference === 0 ? '한도와 같음' : `${formatNetWon(-difference)} 남음`)}</span>}
       </div>
       {actual != null ? (
-        <div aria-hidden="true" className="relative h-3 rounded-full bg-muted">
-          <i className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${Math.max(actual, 0) / scale * 100}%` }} />
-          <b className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${limit / scale * 100}%` }} />
+        <div aria-hidden="true" className="relative h-3 bg-muted">
+          <i className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${Math.max(actual, 0) / scale * 100}%` }} />
+          <b className="absolute -inset-y-1 w-0.5 bg-foreground" style={{ left: `${limit / scale * 100}%` }} />
         </div>
       ) : null}
       <div className="tnum flex flex-wrap justify-between gap-x-3 text-caption text-muted-foreground"><span>{actualText(item)}</span><span>한도 {formatNetWon(limit)}</span></div>

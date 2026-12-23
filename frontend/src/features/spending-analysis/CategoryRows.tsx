@@ -69,7 +69,7 @@ export function CategoryRows({ rows, periods, colors, baseName, selected, onTogg
               <span className="row-span-2 flex min-w-0 items-center gap-3 lg:row-span-1"><IconCircle icon={categoryIcon(row.category)} /><span className="min-w-0 break-words text-label font-semibold">{label}</span></span>
               <span className="hidden lg:block"><MiniBars periods={periods} amounts={row.amounts} color={color} /></span>
               <span className="hidden grid-cols-[minmax(0,1fr)_44px] items-center gap-2.5 lg:grid">
-                <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">{row.share != null && <i className="block h-full rounded-full bg-cell-past" style={{ width: `${Math.max(row.share, 0) / maxShare * 100}%` }} />}</span>
+                <span aria-hidden="true" className="h-2 overflow-hidden bg-muted">{row.share != null && <i className="block h-full bg-cell-past" style={{ width: `${Math.max(row.share, 0) / maxShare * 100}%` }} />}</span>
                 <span className="tnum text-right text-caption text-muted-foreground">{percent(row.share)}</span>
               </span>
               <span className="tnum text-right text-label font-semibold">{won(row.amount)}</span>

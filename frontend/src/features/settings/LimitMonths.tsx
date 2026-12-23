@@ -38,7 +38,7 @@ export function LimitMonths({ target, lastClosed }: { target: LimitTarget; lastC
             return (
               <div key={period} data-tip={monthText(period, item)} className="relative min-w-0 flex-1">
                 {item?.actual_amount == null ? <i className="cell-empty absolute bottom-1 left-1/2 h-3 w-[56%] max-w-11 -translate-x-1/2 rounded-[3px]" /> : (
-                  <i data-period={period} data-over={over || undefined} className={cn('absolute bottom-0 left-1/2 w-[56%] max-w-11 -translate-x-1/2 rounded-t-[4px]', over ? 'bg-accent' : 'bg-cell-past')} style={{ height: share(item.actual_amount) }}>
+                  <i data-period={period} data-over={over || undefined} className={cn('absolute bottom-0 left-1/2 w-[56%] max-w-11 -translate-x-1/2', over ? 'bg-accent' : 'bg-cell-past')} style={{ height: share(item.actual_amount) }}>
                     {over ? <span className="absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap font-medium not-italic text-warn">초과</span> : null}
                   </i>
                 )}

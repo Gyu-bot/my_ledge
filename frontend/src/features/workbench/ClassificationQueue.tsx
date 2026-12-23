@@ -295,7 +295,7 @@ function QueueRow({ row, view, undecidedTotal, largest, scope }: QueueRowProps) 
             <p className="tnum text-caption text-muted-foreground">{byCategory ? '카테고리 전체' : categoryText(category, group.minor)}<Gap />{row.transaction_count.toLocaleString('ko-KR')}건{share != null ? `, 미정의 ${sharePct(share)}` : ''}</p>
           </div>
         </div>
-        <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted md:block"><i className="block h-full rounded-full bg-cell-past" style={{ width: `${Math.max(0, row.amount) / largest * 100}%` }} /></span>
+        <span aria-hidden="true" className="hidden h-2 overflow-hidden bg-muted md:block"><i className="block h-full bg-cell-past" style={{ width: `${Math.max(0, row.amount) / largest * 100}%` }} /></span>
         <p className="tnum text-right text-label font-semibold md:min-w-24">{formatNetWon(row.amount)}</p>
         <div className="col-span-2 flex items-center justify-end gap-1.5 md:col-span-1">
           <Pick label={byCategory ? `카테고리 ${category} 기본값` : `${merchant} 미정 거래`} value={null} disabled={!hasWrite || busy || (byCategory && !category)} onChange={pick}

@@ -51,8 +51,8 @@ export function ImportPreviewPanel({ preview, selectedKeys, pending, hasWrite, o
           </div>
         ))}
       </dl>
-      <CellTips><div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden rounded-md">
-        {parts.filter((part) => part.value > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${part.value}건`} className="min-w-1.5 rounded-[3px]" style={{ flex: `${part.value} 0 0`, background: part.color }} />)}
+      <CellTips><div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden">
+        {parts.filter((part) => part.value > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${part.value}건`} className="min-w-1.5" style={{ flex: `${part.value} 0 0`, background: part.color }} />)}
       </div></CellTips>
 
       <ChangeList title="바로 넣어도 되는 변경" note="미리 골라 두었습니다. 넣지 않을 것은 표시를 지우세요." changes={safe} selectedKeys={selectedKeys} onToggle={onToggle} />

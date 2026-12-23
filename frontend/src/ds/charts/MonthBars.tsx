@@ -30,7 +30,7 @@ export function MonthBars({ points, name, highlight, solid = false, className }:
             <div key={point.period} data-tip={`${monthText(point.period)} ${point.amount == null ? '자료 없음' : formatNetWon(point.amount)}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               {point.amount ? <span className={cn('whitespace-nowrap pb-0.5', points.length > 6 && 'hidden sm:block')}>{axisWon(point.amount)}</span> : null}
               {point.amount == null ? <i className="cell-empty mb-1 h-3 w-[56%] max-w-9 rounded-[3px]" />
-                : <i data-period={point.period} className={cn('w-[56%] max-w-9 rounded-t-[4px]', solid || point.period === highlight ? 'bg-accent' : 'bg-cell-past')} style={{ height: point.amount > 0 ? `max(2px, calc((100% - 20px) * ${point.amount / max}))` : 0 }} />}
+                : <i data-period={point.period} className={cn('w-[56%] max-w-9', solid || point.period === highlight ? 'bg-accent' : 'bg-cell-past')} style={{ height: point.amount > 0 ? `max(2px, calc((100% - 20px) * ${point.amount / max}))` : 0 }} />}
             </div>
           ))}
         </div>

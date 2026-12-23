@@ -159,8 +159,8 @@ export interface SharePart { label: string; amount: number; color: string }
 /** 전체를 100%로 본 가로 막대. 비율과 금액은 옆이나 아래의 글로 함께 보인다. */
 export function ShareBar({ parts, className }: { parts: SharePart[]; className?: string }) {
   return (
-    <CellTips><div aria-hidden="true" className={cn('flex h-8 gap-0.5 overflow-hidden rounded-md', className)}>
-      {parts.filter((part) => part.amount > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${formatNetWon(part.amount)}`} className="min-w-1 rounded-[3px]" style={{ flex: `${part.amount} 0 0`, background: part.color }} />)}
+    <CellTips><div aria-hidden="true" className={cn('flex h-8 gap-0.5 overflow-hidden', className)}>
+      {parts.filter((part) => part.amount > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${formatNetWon(part.amount)}`} className="min-w-1" style={{ flex: `${part.amount} 0 0`, background: part.color }} />)}
     </div></CellTips>
   )
 }
