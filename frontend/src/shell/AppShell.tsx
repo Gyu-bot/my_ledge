@@ -32,7 +32,7 @@ function MainNavLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
       to={item.path}
       title={item.label}
       className={cn(
-        'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body transition-colors duration-fast md:justify-center',
+        'relative flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body transition-colors duration-fast md:justify-center',
         !collapsed && 'xl:justify-start',
         active ? 'bg-secondary font-semibold text-foreground' : 'text-muted-foreground hover:bg-bg-hover hover:text-foreground',
       )}
@@ -123,7 +123,7 @@ export function AppShell() {
   }, [pathname])
 
   const footerButton = cn(
-    'flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body text-muted-foreground hover:bg-bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:justify-center',
+    'relative flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-2 text-body text-muted-foreground hover:bg-bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:justify-center',
     !sidebarCollapsed && 'xl:justify-start',
   )
   const wideOnly = cn('sr-only', !sidebarCollapsed && 'xl:not-sr-only')

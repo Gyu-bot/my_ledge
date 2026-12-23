@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { InfoTooltip } from '../components/ui/info-tooltip'
 import { cn } from '../lib/utils'
+import { CELL_CLASS, type CellTone } from './cells'
 
 /** 화면 전체 묶음. 구역 사이 간격을 한곳에서 정한다. */
 export function PageBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -24,7 +25,7 @@ export function Figures({ items, label, className }: { items: Figure[]; label?: 
     <dl aria-label={label} className={cn('flex flex-col gap-3 border-y border-ui-border py-4 md:flex-row md:flex-wrap md:gap-x-11 md:gap-y-4', className)}>
       {items.map((item) => (
         <div key={item.label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 md:block">
-          <dt className="flex items-center gap-0.5 text-caption text-muted-foreground">{item.label}<InfoTooltip label={item.label} content={item.help} /></dt>
+          <dt className="flex min-h-6 items-center gap-0.5 text-caption text-muted-foreground">{item.label}<InfoTooltip label={item.label} content={item.help} /></dt>
           <dd className={cn('tnum col-start-2 row-span-2 row-start-1 text-right text-title font-medium md:text-left md:text-kpi',
             item.tone === 'estimate' && 'text-estimate', item.tone === 'warn' && 'text-warn')}>{item.value}</dd>
           {item.note ? <dd className="tnum text-caption text-muted-foreground">{item.note}</dd> : null}
@@ -94,7 +95,7 @@ export function Chips<T extends string>({ options, value, onChange, label, class
           >
             {option.icon ? <option.icon className="size-3.5" aria-hidden="true" /> : null}
             {option.label}
-            {option.count != null ? <span className={cn('tnum text-micro font-normal', active ? 'text-accent' : 'text-muted-foreground')}>{option.count}</span> : null}
+            {option.count != null ? <span className={cn('tnum text-micro font-normal', active ? 'text-accent' : 'text-muted-foreground')}>{option.count.toLocaleString('ko-KR')}</span> : null}
           </button>
         )
       })}
@@ -104,15 +105,6 @@ export function Chips<T extends string>({ options, value, onChange, label, class
 
 export function Notice({ tone = 'warn', className, ...props }: HTMLAttributes<HTMLDivElement> & { tone?: 'warn' | 'plain' }) {
   return <div className={cn('rounded-md px-3.5 py-2.5 text-label', tone === 'warn' ? 'bg-warn-bg text-warn' : 'bg-muted text-text-secondary', className)} {...props} />
-}
-
-export type CellTone = 'on' | 'past' | 'missing' | 'rest' | 'empty'
-export const CELL_CLASS: Record<CellTone, string> = {
-  on: 'bg-accent',
-  past: 'bg-cell-past',
-  missing: 'cell-missing',
-  rest: 'bg-cell-rest',
-  empty: 'cell-empty',
 }
 
 export function Legend({ items, className }: { items: Array<{ tone: CellTone; label: string }>; className?: string }) {

@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom
 import { TransactionsPage } from '../../features/data/TransactionsPage'
 import { TransactionSheetProvider } from '../../features/transactions/TransactionSheetHost'
 import type { TransactionNature } from '../../types/nature'
-import type { TransactionListParams, TransactionResponse } from '../../types/transaction'
+import type { TransactionListParams, TransactionListSummary, TransactionResponse } from '../../types/transaction'
 
 const mocks = vi.hoisted(() => ({
   bulkUpdate: vi.fn(),
@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   setAdjustability: vi.fn(),
   listCalls: [] as unknown[],
   rows: [] as TransactionResponse[],
+  summary: undefined as TransactionListSummary | undefined,
   createEvent: vi.fn(),
   editMembers: vi.fn(),
 }))
@@ -51,7 +52,7 @@ vi.mock('../../hooks/useTransactions', () => {
   return {
     useTransactionList: (params: TransactionListParams) => {
       mocks.listCalls.push(params)
-      return { ...wrap({ total: mocks.rows.length, page: 1, per_page: 40, items: mocks.rows }), error: mocks.listError }
+      return { ...wrap({ total: mocks.rows.length, page: 1, per_page: 40, items: mocks.rows, summary: mocks.summary }), error: mocks.listError }
     },
     useTransactionFilterOptions: () => wrap({ category_options: ['식비', '구독'], category_minor_options: ['배달'], category_minor_options_by_major: { 식비: ['배달'] }, payment_method_options: ['카드 A'] }),
     useTransactionDetail: (id: number | null) =>
@@ -133,6 +134,7 @@ describe('TransactionsPage', () => {
     mocks.bulkDelete.mockResolvedValue({ updated: 1 })
     mocks.listCalls.length = 0
     mocks.rows = [tx()]
+    mocks.summary = undefined
     mocks.createEvent.mockReset()
     mocks.editMembers.mockReset()
     mocks.listError = null
@@ -321,11 +323,57 @@ describe('TransactionsPage', () => {
 
   it.each(['date_desc', 'date_asc', 'abs_amount_desc', 'abs_amount_asc'])('서버 정렬 %s를 주소와 API에 적용한다', (sort) => {
     renderPage('/ledger?page=2')
-    fireEvent.change(screen.getByLabelText('정렬'), { target: { value: sort } })
-    fireEvent.click(screen.getByRole('button', { name: '적용' }))
+    const label = { date_desc: '최근순', date_asc: '오래된순', abs_amount_desc: '큰 금액순', abs_amount_asc: '작은 금액순' }[sort]
+    fireEvent.click(within(screen.getByRole('tablist', { name: '정렬' })).getByRole('tab', { name: label }))
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ sort, page: 1 })
     expect(renderPath().get('sort')).toBe(sort)
     expect(renderPath().has('page')).toBe(false)
+  })
+
+  it('조건 전체 합계와 하루 합계는 서버 값으로 보이고, 고른 거래의 합은 따로 보인다', () => {
+    mocks.rows = [tx(), tx({ id: 2, merchant: '합성 외화', currency: 'USD', amount: -10 }), tx({ id: 3, date: '2026-06-08', merchant: '합성 카페', amount: -4000 })]
+    mocks.summary = {
+      amount_basis: 'transactions', excluded: ['non_krw_currency'],
+      totals: { expense_net: 91000, income: 0, transfer_in: 0, transfer_out: 0, transaction_count: 7, excluded_transaction_count: 1 },
+      day_totals: [{ date: '2026-06-09', expense_net: 23000, income: 0, transaction_count: 1 }, { date: '2026-06-08', expense_net: 68000, income: 5000, transaction_count: 6 }],
+      category_counts: [{ category_major: '식비', transaction_count: 5 }, { category_major: '', transaction_count: 2 }],
+    }
+    renderPage('/ledger?start_date=2026-06-01&end_date=2026-06-30&page=2')
+    expect(screen.getByText('2026년 6월 1일 ~ 2026년 6월 30일')).toBeInTheDocument()
+    const figures = within(screen.getByLabelText('조건 합계'))
+    expect(figures.getByText('91,000원')).toBeInTheDocument()
+    expect(figures.getByText('합계에서 뺀 거래 1건')).toBeInTheDocument()
+    const day = within(screen.getByRole('row', { name: /2026년 6월 8일 월요일/ }))
+    expect(day.getByText('지출 -68,000원')).toBeInTheDocument()
+    expect(day.getByText('수입 +5,000원')).toBeInTheDocument()
+    expect(day.getByText('하루 6건 중 1건')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('페이지 전체 선택'))
+    expect(figures.getByText('-27,000원')).toBeInTheDocument()
+    expect(figures.getByText('3건 중 원화·미삭제 2건의 합')).toBeInTheDocument()
+  })
+
+  it('카테고리 칩은 건수와 함께 바로 좁히고 다른 조건은 남긴다', () => {
+    mocks.summary = {
+      amount_basis: 'transactions', excluded: [],
+      totals: { expense_net: 0, income: 0, transfer_in: 0, transfer_out: 0, transaction_count: 7, excluded_transaction_count: 0 },
+      day_totals: [], category_counts: [{ category_major: '식비', transaction_count: 5 }, { category_major: '', transaction_count: 2 }],
+    }
+    renderPage('/ledger?type=지출&category_minor=배달&page=3')
+    const chips = within(screen.getByRole('group', { name: '카테고리로 좁히기' }))
+    expect(chips.getByRole('button', { name: '전체 7' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(chips.getByRole('button', { name: '대분류 없음 2' }))
+    expect(renderPath().get('category_major')).toBe('')
+    expect(renderPath().get('type')).toBe('지출')
+    expect(renderPath().has('category_minor')).toBe(false)
+    expect(renderPath().has('page')).toBe(false)
+    fireEvent.click(chips.getByRole('button', { name: '전체 7' }))
+    expect(renderPath().has('category_major')).toBe(false)
+  })
+
+  it('금액순이면 날짜로 묶지 않고 줄마다 날짜를 적는다', () => {
+    renderPage('/ledger?sort=abs_amount_desc')
+    expect(screen.queryByRole('rowheader')).not.toBeInTheDocument()
+    expect(screen.getByText('2026-06-09')).toBeInTheDocument()
   })
 
   it('딥링크의 빈 정확 일치 값과 흐름 조건을 누락하지 않고 적용한다', () => {

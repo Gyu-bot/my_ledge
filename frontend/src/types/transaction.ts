@@ -33,6 +33,24 @@ export interface TransactionListResponse {
   page: number
   per_page: number
   items: TransactionResponse[]
+  /** include_summary=true일 때만 온다. */
+  summary?: TransactionListSummary | null
+}
+
+/** 조건 전체의 합계 — 페이지에 보이는 거래만의 합이 아니다. */
+export interface TransactionListSummary {
+  amount_basis: 'transactions' | 'matching_flow_lines'
+  excluded: string[]
+  totals: {
+    expense_net: number
+    income: number
+    transfer_in: number
+    transfer_out: number
+    transaction_count: number
+    excluded_transaction_count: number
+  }
+  day_totals: Array<{ date: string; expense_net: number; income: number; transaction_count: number }>
+  category_counts: Array<{ category_major: string; transaction_count: number }>
 }
 
 export interface TransactionFilterOptionsResponse {
@@ -43,6 +61,7 @@ export interface TransactionFilterOptionsResponse {
 }
 
 export interface TransactionListParams {
+  include_summary?: boolean
   sort?: 'date_desc' | 'date_asc' | 'abs_amount_desc' | 'abs_amount_asc'
   merchant?: string
   category_minor?: string

@@ -1,7 +1,7 @@
 import { Car, CheckCircle2, CircleAlert, CircleHelp, CircleMinus, CreditCard, House, Landmark, Link2Off, Repeat, Tag, Wallet, type LucideIcon } from 'lucide-react'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { formatNetWon } from '../../ds/format'
-import type { CellTone } from '../../ds/layout'
+import type { CellTone } from '../../ds/cells'
 import type { CommitmentItem, CommitmentItemKind, CommitmentSection, ObservationState, ScheduleSlotState } from '../../types/readSurface'
 import { formatDateKo, formatPeriodKo } from '../analysis/periods'
 import { ADJUSTABILITY_SOURCE_TEXT, ADJUSTABILITY_TEXT } from '../classification/labels'
