@@ -219,10 +219,10 @@ Accuracy and backtest actuals require closed months starting on or after the fir
 #### `GET /api/v1/canonical-views/month-projection/accuracy`
 
 - T064 R12. Requires `X-API-Key`; read-only (no writes, no cache). Optional `reference_date`; without it the same default as the focused forecast (transaction as-of date, R11).
-- Replays `get_monthly_projection` at days 5, 10, 15, 20, 25 of up to three closed months before the reference month (months before the first transaction month are skipped) and compares the month-end net forecast with that month's `residual` from `vw_metric_flow_lines`.
+- Replays the focused forecast (`project_month`, the same calculation as `get_monthly_projection`) at days 5, 10, 15, 20, 25 of up to three closed months before the reference month (months before the first transaction month are skipped) and compares the month-end net forecast with that month's `residual` from `vw_metric_flow_lines`.
 - Response `ProjectionAccuracy`: `definition`, `reference_period`, `evaluated_periods`, `as_of_days`, `current_band` (band of the reference day), `bands[]` (`band` = `day_01_10` | `day_11_20` | `day_21_31`, `as_of_days`, `points`, `withheld_points`, `evaluated_points`, `net_median_signed_error`, `net_median_absolute_error` (won), `net_median_signed_error_pct_of_income`, `expense_median_signed_error`), `limitations`. Signed error = forecast − actual (positive = over-forecast). Withheld points are counted, not given an error.
 - Same replay limits as `app.tools.forecast_backtest`: classifications, links, plan status and income expectations are current values; every transaction dated on or before an as-of day is assumed known then.
-- Kept out of the focused projection response because it runs the forecast 15 times (on the synthetic test ledger about 15× one forecast).
+- Kept out of the focused projection response because it runs the forecast 15 times. The ledger is read once per request (`load_projection_inputs`); each replay sees only the rows dated on or before its as-of day, so the number of queries does not grow with the replays.
 
 #### `GET /api/v1/settings/income-expectations` / `PATCH /api/v1/settings/income-expectations`
 
