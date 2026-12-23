@@ -10,7 +10,6 @@ const mutationMocks = vi.hoisted(() => ({
 }))
 
 const state = vi.hoisted(() => ({
-  includeHidden: false,
   loans: [] as LoanItem[],
   loansLoading: false,
 }))
@@ -61,7 +60,6 @@ const query = <T,>(data: T) => ({ data, isLoading: false, error: null, refetch: 
 
 vi.mock('../../hooks/useTransactions', () => ({
   useLoanAccounts: (params?: { include_hidden?: boolean }) => {
-    state.includeHidden = Boolean(params?.include_hidden)
     return query({ items: params?.include_hidden ? [activeAccount, hiddenAccount] : [activeAccount] })
   },
   useUpdateLoanAccountMetadata: () => ({
@@ -77,6 +75,13 @@ vi.mock('../../hooks/useTransactions', () => ({
   useTransactionFilterOptions: () => query({}),
 }))
 
+vi.mock('../../hooks/useMetrics', () => ({
+  useDataStatus: () => query({ in_progress_period: '2026-06', as_of: { last_closed_period: '2026-05' } }),
+  useCommitments: () => query({ data: { items: [{ kind: 'loan', source_id: 1, history: { months: [
+    { period: '2026-04', amount: 90_000, transaction_count: 1 }, { period: '2026-05', amount: 90_000, transaction_count: 1 }, { period: '2026-06', amount: 0, transaction_count: 0 },
+  ], schedule: null } }] } }),
+}))
+
 vi.mock('../../hooks/useAssets', () => ({
   useLoanSummary: () => ({ ...query({ items: state.loans }), isLoading: state.loansLoading }),
   usePatchLoanRepaymentMetadata: () => ({ mutateAsync: mutationMocks.patchRepayment.mockResolvedValue({}), isPending: false }),
@@ -88,17 +93,21 @@ function renderPage() {
   return render(<MemoryRouter><LoansPage /></MemoryRouter>)
 }
 
+function openAccount(name = '국민은행 활성대출') {
+  fireEvent.click(screen.getByRole('button', { name: `${name} 고치기` }))
+}
+
 describe('LoansPage', () => {
   beforeEach(() => {
     mutationMocks.updateLoanAccount.mockClear()
     mutationMocks.patchRepayment.mockClear()
     state.loansLoading = false
     state.loans = [{ id: 9, lender: activeAccount.lender, product_name: activeAccount.product_name, loan_type: null, principal: null, balance: '10000000', interest_rate: null, monthly_payment: '90000', monthly_payment_source: 'estimated_from_linked_transactions', repayment_method: 'principal_interest', repayment_method_source: 'derived_from_loan_account', start_date: null, maturity_date: null }]
-    state.includeHidden = false
   })
 
   it('계좌를 숨김 처리하고 숨김 포함 목록에서 다시 표시할 수 있다', async () => {
     renderPage()
+    openAccount()
 
     fireEvent.click(screen.getByRole('button', { name: '숨김' }))
 
@@ -113,7 +122,8 @@ describe('LoansPage', () => {
 
     fireEvent.click(screen.getByLabelText('숨김 포함'))
 
-    expect(state.includeHidden).toBe(true)
+    expect(screen.getByRole('heading', { name: '종료은행 완납대출' })).toBeInTheDocument()
+    openAccount('종료은행 완납대출')
     fireEvent.click(screen.getByRole('button', { name: '다시 표시' }))
 
     await waitFor(() => {
@@ -127,6 +137,7 @@ describe('LoansPage', () => {
   })
   it('계좌명만 저장하면 상환 메타와 대출 성격을 보내지 않는다', async () => {
     renderPage()
+    openAccount()
     fireEvent.change(screen.getByLabelText('대출 계좌명'), { target: { value: '새 이름' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(mutationMocks.updateLoanAccount).toHaveBeenCalledWith({ loan_account_id: 1, lender: null, product_name: null, display_name_user: '새 이름' }))
@@ -136,6 +147,7 @@ describe('LoansPage', () => {
 
   it('대출 성격만 저장해도 빈 수동 금액을 전송하지 않는다', async () => {
     renderPage()
+    openAccount()
     fireEvent.change(screen.getByLabelText('대출 성격'), { target: { value: 'overdraft' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(mutationMocks.updateLoanAccount).toHaveBeenCalledWith({ loan_account_id: 1, lender: null, product_name: null, loan_kind: 'overdraft' }))
@@ -145,6 +157,7 @@ describe('LoansPage', () => {
   it('상환 방식만 수정하면 수동 월상환액을 보존한다', async () => {
     state.loans[0] = { ...state.loans[0], monthly_payment_source: 'manual', monthly_payment: '123456' }
     renderPage()
+    openAccount()
     fireEvent.change(screen.getByLabelText('상환 방식'), { target: { value: 'interest_only' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(mutationMocks.patchRepayment).toHaveBeenCalledWith({ id: 9, data: { repayment_method: 'interest_only' } }))
@@ -154,6 +167,7 @@ describe('LoansPage', () => {
   it('빈 수동 입력 저장을 차단하고 자동 복귀는 명시적 모드로 전송한다', async () => {
     state.loans[0] = { ...state.loans[0], monthly_payment_source: 'manual', monthly_payment: null, repayment_method_source: 'manual' }
     renderPage()
+    openAccount()
     fireEvent.change(screen.getByLabelText('수동 월상환액'), { target: { value: '10' } })
     fireEvent.change(screen.getByLabelText('수동 월상환액'), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
@@ -169,6 +183,7 @@ describe('LoansPage', () => {
     state.loans = []
     state.loansLoading = true
     const view = renderPage()
+    openAccount()
     fireEvent.change(screen.getByLabelText('대출 계좌명'), { target: { value: '편집 중' } })
     state.loans = [loan]
     state.loansLoading = false
@@ -183,6 +198,7 @@ describe('LoansPage', () => {
   it('추정값 없음의 원인과 관측 월 근거를 표시한다', () => {
     state.loans[0] = { ...state.loans[0], monthly_payment: null, monthly_payment_missing_reason: 'insufficient_observations', monthly_payment_estimate_basis: 'median_closed_month_linked_repayments', monthly_payment_observation_months: ['2026-05'], monthly_payment_min_observations: 2, monthly_payment_estimate_window_start: '2026-01-01', monthly_payment_estimate_window_end: '2026-05-31' }
     renderPage()
+    openAccount()
     expect(screen.getByText('완료월 관측이 부족합니다')).toBeInTheDocument()
     expect(screen.getByText('관측 1개월 / 최소 2개월 (2026-05)')).toBeInTheDocument()
     expect(screen.getByText('완료월별 순상환액 중앙값')).toBeInTheDocument()
@@ -190,6 +206,7 @@ describe('LoansPage', () => {
 
   it('자동 설정으로 원복하면 저장을 끄고 되돌린 필드는 다른 메타 저장에서도 제외한다', async () => {
     renderPage()
+    openAccount()
     const save = screen.getByRole('button', { name: '저장' })
     expect(save).toBeDisabled()
     fireEvent.change(screen.getByLabelText('월상환액 산정'), { target: { value: 'manual' } })
@@ -211,6 +228,7 @@ describe('LoansPage', () => {
   it('저장된 수동 금액이 비어 있어도 다른 메타만 바꾸는 저장은 허용한다', async () => {
     state.loans[0] = { ...state.loans[0], monthly_payment_source: 'manual', monthly_payment: null }
     renderPage()
+    openAccount()
     fireEvent.change(screen.getByLabelText('대출 계좌명'), { target: { value: '새 계좌명' } })
     expect(screen.getByRole('button', { name: '저장' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
@@ -218,4 +236,11 @@ describe('LoansPage', () => {
     expect(mutationMocks.patchRepayment).not.toHaveBeenCalled()
   })
 
+  it('대출마다 최근 12개월에 상환 거래가 연결된 달을 칸으로 보이고, 약정에 없는 계좌는 칸을 꾸며 내지 않는다', () => {
+    renderPage()
+    expect(screen.getByRole('img', { name: '국민은행 활성대출 최근 12개월 중 2개월 상환 거래 연결됨' })).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('숨김 포함'))
+    expect(screen.queryByRole('img', { name: /종료은행/ })).not.toBeInTheDocument()
+    expect(screen.getByText('약정에 없어 달별 기록을 보이지 않습니다')).toBeInTheDocument()
+  })
 })
