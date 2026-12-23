@@ -199,10 +199,6 @@ function renderPage(queryClient: QueryClient, path = '/cleanup/installments') {
   )
 }
 
-async function openLinksTab() {
-  fireEvent.mouseDown(screen.getByRole('tab', { name: '거래 연결' }), { button: 0 })
-}
-
 describe('InstallmentsPage', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -213,12 +209,9 @@ describe('InstallmentsPage', () => {
     const { linkSpy } = installApiMocks()
 
     renderPage(queryClient)
-    await openLinksTab()
-    await screen.findByLabelText('애플 스토어 제안 회차')
+    await screen.findByLabelText('애플 스토어 회차')
 
-    expect(screen.getAllByText('제안 회차').length).toBeGreaterThan(0)
-    expect(screen.getByText('1회차')).toBeInTheDocument()
-    expect(screen.getByLabelText('애플 스토어 제안 회차')).toHaveValue(1)
+    expect(screen.getByLabelText('애플 스토어 회차')).toHaveValue(1)
     expect(screen.getAllByText('거래처 일치').length).toBeGreaterThan(0)
     expect(linkSpy).not.toHaveBeenCalled()
   })
@@ -233,16 +226,17 @@ describe('InstallmentsPage', () => {
     })
     renderPage(createQueryClient(), '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
     expect(await screen.findByText('합성 미확인 지출')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: '거래 연결' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText('1 / 41건')).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: '미확인 표시가 있는 미연결 거래만' })).toBeChecked()
+    expect(screen.getByRole('tab', { name: '할부 거래' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('41건 중 1건')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '미확인 표시' })).toHaveAttribute('aria-pressed', 'true')
     expect(mappingsSpy).toHaveBeenCalledWith({ page: 1, per_page: 40, linked: 'unlinked', search: undefined, installment_plan_id: undefined, unconfirmed_only: true })
-    expect(mappingsSpy).toHaveBeenCalledWith({ page: 1, per_page: 1, linked: 'unlinked', search: undefined, installment_plan_id: undefined, unconfirmed_only: true })
-    expect(screen.queryByRole('button', { name: /추천 일괄 수락/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /그대로 연결/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '모두' }))
+    await waitFor(() => expect(mappingsSpy).toHaveBeenLastCalledWith({ page: 1, per_page: 40, linked: 'all', search: undefined, installment_plan_id: undefined, unconfirmed_only: undefined }))
+    expect(screen.getByRole('button', { name: '미확인 표시' })).toHaveAttribute('aria-pressed', 'false')
     expect(suggestionsSpy).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '초기화' }))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '진행 중인 할부' }), { button: 0 })
     await waitFor(() => expect(suggestionsSpy).toHaveBeenCalled())
-    expect(screen.getByRole('checkbox', { name: '미확인 표시가 있는 미연결 거래만' })).not.toBeChecked()
   })
 
   it('미확인 링크 조회가 401이면 빈 목록과 구분한다', async () => {
@@ -250,7 +244,7 @@ describe('InstallmentsPage', () => {
     mappingsSpy.mockRejectedValue(new Error('401: Unauthorized'))
     renderPage(createQueryClient(), '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
     expect(await screen.findByText('API 키가 없거나 맞지 않아 자료를 읽지 못했습니다.')).toBeInTheDocument()
-    expect(screen.queryByText('미확인 표시가 남은 미연결 할부 거래가 없습니다')).not.toBeInTheDocument()
+    expect(screen.queryByText('미확인 표시가 남은 할부 거래가 없습니다.')).not.toBeInTheDocument()
   })
 
   it('marks conflict suggestions clearly and disables linking for unusable rows', async () => {
@@ -258,11 +252,9 @@ describe('InstallmentsPage', () => {
     installApiMocks()
 
     renderPage(queryClient)
-    await openLinksTab()
     await screen.findByRole('button', { name: '애플 케어 추천 연결' })
 
-    expect(screen.getByText('회차 충돌')).toBeInTheDocument()
-    expect(screen.getByText('이미 연결된 회차')).toBeInTheDocument()
+    expect(screen.getByText(/이미 다른 거래가 연결된 회차입니다/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '애플 케어 추천 연결' })).toBeDisabled()
   })
 
@@ -272,14 +264,12 @@ describe('InstallmentsPage', () => {
     const invalidateSpy = vi
       .spyOn(queryClient, 'invalidateQueries')
       .mockImplementation((...args) => invalidateQueries(...args))
-    const {  linkSpy, mappingsSpy, suggestionsSpy } = installApiMocks()
+    const { linkSpy, suggestionsSpy } = installApiMocks()
 
     renderPage(queryClient)
-    await openLinksTab()
     await screen.findByRole('button', { name: '애플 스토어 추천 연결' })
 
     const initialSuggestionCalls = suggestionsSpy.mock.calls.length
-    const initialMappingCalls = mappingsSpy.mock.calls.length
 
     fireEvent.click(screen.getByRole('button', { name: '애플 스토어 추천 연결' }))
 
@@ -293,11 +283,10 @@ describe('InstallmentsPage', () => {
 
     await waitFor(() => {
       expect(suggestionsSpy.mock.calls.length).toBeGreaterThan(initialSuggestionCalls)
-      expect(mappingsSpy.mock.calls.length).toBeGreaterThan(initialMappingCalls)
     })
 
     await waitFor(() => {
-      expect(screen.queryByLabelText('애플 스토어 제안 회차')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('애플 스토어 회차')).not.toBeInTheDocument()
     })
 
     const invalidatedKeys = invalidateSpy.mock.calls.map(([filters]) => filters?.queryKey)
@@ -331,19 +320,18 @@ describe('InstallmentsPage', () => {
     })
 
     renderPage(queryClient)
-    await openLinksTab()
     await screen.findAllByRole('button', { name: '애플 스토어 추천 연결' })
 
-    const firstRow = screen.getByText('맥북 3개월', { selector: 'div' }).closest('tr')
-    const secondRow = screen.getByText('아이패드 6개월', { selector: 'div' }).closest('tr')
+    const firstRow = screen.getByText('맥북 3개월', { selector: 'p' }).closest('li')
+    const secondRow = screen.getByText('아이패드 6개월', { selector: 'p' }).closest('li')
 
     expect(firstRow).not.toBeNull()
     expect(secondRow).not.toBeNull()
 
-    fireEvent.change(within(firstRow!).getByLabelText('애플 스토어 제안 회차'), {
+    fireEvent.change(within(firstRow!).getByLabelText('애플 스토어 회차'), {
       target: { value: '4' },
     })
-    fireEvent.change(within(secondRow!).getByLabelText('애플 스토어 제안 회차'), {
+    fireEvent.change(within(secondRow!).getByLabelText('애플 스토어 회차'), {
       target: { value: '6' },
     })
     fireEvent.click(within(secondRow!).getByRole('button', { name: '애플 스토어 추천 연결' }))
@@ -367,7 +355,8 @@ describe('InstallmentsPage', () => {
     installApiMocks()
     const patchSpy = vi.spyOn(transactionApi, 'patchInstallmentPlan').mockResolvedValue({ ...buildPlan(3, '맥북 3개월'), status: 'completed' })
     renderPage(queryClient)
-    const select = await screen.findByLabelText('맥북 3개월 진행 상태')
+    fireEvent.click(await screen.findByRole('button', { name: '맥북 3개월 고치기' }))
+    const select = screen.getByLabelText('맥북 3개월 진행 상태')
     fireEvent.change(select, { target: { value: 'completed' } })
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await waitFor(() => expect(patchSpy).toHaveBeenCalledWith(3, { display_name: '맥북 3개월', memo: null, status: 'completed' }))
@@ -378,8 +367,7 @@ describe('InstallmentsPage', () => {
     const queryClient = createQueryClient()
     const { linkSpy } = installApiMocks({ suggestions: [buildSuggestion('모호한 거래처', 1, { transactionId: 99, conflictReason: 'competing_transactions', isUsable: false })] })
     renderPage(queryClient)
-    await openLinksTab()
-    expect(await screen.findByText('같은 회차의 다른 후보 거래 확인 필요')).toBeInTheDocument()
+    expect(await screen.findByText(/같은 회차에 맞는 다른 거래가 있습니다/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '모호한 거래처 추천 연결' })).toBeDisabled()
     expect(linkSpy).not.toHaveBeenCalled()
   })
@@ -389,55 +377,68 @@ describe('InstallmentsPage', () => {
     const { linkSpy } = installApiMocks({ suggestions: [{ ...buildSuggestion('연결 보류 거래처', 1, { transactionId: 99, conflictReason: 'inactive_installment_link', isUsable: false }), conflicting_transaction_id: 80, conflicting_transaction_state: 'deleted' }] })
     const unlinkSpy = vi.spyOn(transactionApi, 'unlinkTransactionFromInstallment').mockResolvedValue(undefined)
     renderPage(queryClient)
-    await openLinksTab()
-    const button = await screen.findByRole('button', { name: '연결 보류 거래처 삭제·병합 거래의 연결 해제' })
+    const button = await screen.findByRole('button', { name: '연결 보류 거래처 남은 연결 풀기' })
     expect(screen.getByRole('button', { name: '연결 보류 거래처 추천 연결' })).toBeDisabled()
-    expect(screen.getByText(/삭제된 원거래 #80의 연결만 해제/)).toBeInTheDocument()
+    expect(screen.getByText(/삭제된 거래 #80의 연결만 풉니다/)).toBeInTheDocument()
     fireEvent.click(button)
     await waitFor(() => expect(unlinkSpy).toHaveBeenCalledWith(80, { require_inactive: true }))
     expect(linkSpy).not.toHaveBeenCalled()
   })
 
   it('종료·중단과 시작 전은 예정 없음으로 구분하고 마지막 예정 월의 경고와 실제 결제는 유지한다', async () => {
-    installApiMocks()
+    installApiMocks({ plans: buildPlansResponse(['완료 계획', '중단 계획', '예정 기간 경과', '미래 계획', '마지막 예정 월', '과거 결제'].map((name, index) => buildPlan(index + 1, name))) })
     const plan = { kind: 'installment', kind_label: '할부', remaining_count: 0 } as const
     vi.spyOn(metricsApi, 'commitments').mockResolvedValue(commitmentsFixture([
-      commitmentItem({ ...plan, commitment_key: 'installment:1', name: '완료 계획', lifecycle: 'ended', lifecycle_detail: 'completed', state: 'not_expected' }),
-      commitmentItem({ ...plan, commitment_key: 'installment:2', name: '중단 계획', lifecycle: 'ended', lifecycle_detail: 'cancelled', state: 'not_expected' }),
-      commitmentItem({ ...plan, commitment_key: 'installment:3', name: '예정 기간 경과', end_date: '2026-06-30', state: 'not_expected' }),
-      commitmentItem({ ...plan, commitment_key: 'installment:4', name: '미래 계획', start_date: '2026-08-01', state: 'not_expected' }),
-      commitmentItem({ ...plan, commitment_key: 'installment:5', name: '마지막 예정 월', end_date: '2026-07-01', state: 'expected_not_observed' }),
-      commitmentItem({ ...plan, commitment_key: 'installment:6', name: '과거 결제', lifecycle: 'ended', lifecycle_detail: 'completed', state: 'observed' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:1', source_id: 1, name: '완료 계획', lifecycle: 'ended', lifecycle_detail: 'completed', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:2', source_id: 2, name: '중단 계획', lifecycle: 'ended', lifecycle_detail: 'cancelled', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:3', source_id: 3, name: '예정 기간 경과', end_date: '2026-06-30', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:4', source_id: 4, name: '미래 계획', start_date: '2026-08-01', state: 'not_expected' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:5', source_id: 5, name: '마지막 예정 월', end_date: '2026-07-01', state: 'expected_not_observed' }),
+      commitmentItem({ ...plan, commitment_key: 'installment:6', source_id: 6, name: '과거 결제', lifecycle: 'ended', lifecycle_detail: 'completed', state: 'observed' }),
     ]))
     vi.spyOn(metricsApi, 'readDataStatus').mockResolvedValue(readDataStatusFixture())
 
     renderPage(createQueryClient(), '/cleanup/installments?tab=observations&month=2026-07')
-    const rows = await screen.findAllByRole('listitem')
+    await screen.findByText('시작 전 · 예정 없음')
+    const rows = within(screen.getByRole('list', { name: '할부 계획' })).getAllByRole('listitem')
+    for (const button of screen.getAllByRole('button', { name: /고치기$/ })) fireEvent.click(button)
     expect(rows[0]).toHaveTextContent('종료 · 예정 없음')
     expect(rows[1]).toHaveTextContent('중단 · 예정 없음')
     expect(rows[2]).toHaveTextContent('종료 · 예정 없음')
-    expect(rows[2]).toHaveTextContent('마지막 회차 예정일 2026-06-30')
+    expect(rows[2]).toHaveTextContent('마지막 회차 예정일 2026년 6월 30일')
     expect(rows[3]).toHaveTextContent('시작 전 · 예정 없음')
-    for (const row of rows.slice(0, 4)) expect(row).not.toHaveTextContent(/월 부담|남은 회차|연결된 결제|관측 안 됨/)
-    expect(rows[4]).toHaveTextContent('주기상 있어야 하는데 관측 안 됨')
-    expect(rows[5]).toHaveTextContent('종료 · 관측됨')
-    expect(rows[5]).toHaveTextContent('이 달 연결된 결제 450,000원')
+    for (const row of rows.slice(0, 4)) expect(row).not.toHaveTextContent(/한 달 금액|남은 회차|연결된 결제|있어야 하는데/)
+    expect(rows[4]).toHaveTextContent('주기상 있어야 하는데 기록 없음')
+    expect(rows[5]).toHaveTextContent('종료 · 기록 있음')
+    expect(rows[5]).toHaveTextContent('2026년 7월에 연결된 결제 450,000원')
   })
 })
 
-it('할부의 월별 관측과 남은 회차를 읽고 미래 예측은 표시하지 않는다', async () => {
-  installApiMocks()
-  const read = vi.spyOn(metricsApi, 'commitments').mockResolvedValue(commitmentsFixture([
-    commitmentItem({ kind: 'installment', kind_label: '할부', name: '샘플 할부', remaining_count: 2, end_date: '2026-09-15', state: 'expected_not_observed' }),
-  ]))
+it('할부 계획마다 회차 칸과 고른 달의 기록을 읽고 미래 예측은 표시하지 않는다', async () => {
+  installApiMocks({ plans: buildPlansResponse([buildPlan(3, '샘플 할부')]) })
+  const base = commitmentsFixture()
+  const read = vi.spyOn(metricsApi, 'commitments').mockResolvedValue(base)
   vi.spyOn(metricsApi, 'readDataStatus').mockResolvedValue(readDataStatusFixture())
   renderPage(createQueryClient())
-  expect(screen.queryByRole('tab', { name: '예측' })).not.toBeInTheDocument()
-  fireEvent.mouseDown(screen.getByRole('tab', { name: '관측 여부' }), { button: 0 })
-  expect(await screen.findByText('샘플 할부')).toBeInTheDocument()
-  expect(screen.getByText('남은 회차 2회 · 마지막 회차 예정일 2026-09-15')).toBeInTheDocument()
-  expectInfoTooltip(screen.getByRole('button', { name: '할부 관측 여부 설명' }), '앞으로의 출금 예측이나 미납 판정이 아닙니다')
-  fireEvent.change(screen.getByRole('combobox', { name: '할부 관측할 달' }), { target: { value: '2026-08' } })
+  expect(await screen.findByRole('img', { name: '샘플 할부 6회 중 5회 지남, 3·5회차 연결된 거래 없음' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '샘플 할부 고치기' }))
+  expect(screen.getByText('한 달 금액 120,000원 · 남은 회차 1회')).toBeInTheDocument()
+  expect(screen.getByText('첫 결제일 2026년 3월 15일 · 마지막 회차 예정일 2026년 8월 15일')).toBeInTheDocument()
+  expectInfoTooltip(screen.getByRole('button', { name: '할부 계획 설명' }), '앞으로의 출금 예측이나 미납 판정이 아닙니다')
+  fireEvent.change(screen.getByRole('combobox', { name: '할부 기록을 볼 달' }), { target: { value: '2026-08' } })
   await waitFor(() => expect(read).toHaveBeenLastCalledWith('2026-08'))
   expect(screen.queryByText('미래 예정')).not.toBeInTheDocument()
+})
+
+it('거래를 거르는 조건만 있는 주소는 할부 거래 목록을 열고, 줄에서 계획과 회차를 정해 연결한다', async () => {
+  const { linkSpy, mappingsSpy } = installApiMocks()
+  mappingsSpy.mockResolvedValue({ total: 1, page: 1, per_page: 40, items: [{ ...buildSuggestion('합성 거래', 1, { transactionId: 31 }).transaction, link: null }] })
+  renderPage(createQueryClient(), '/cleanup/installments?linked=unlinked')
+  fireEvent.click(await screen.findByRole('button', { name: '합성 거래 연결하기' }))
+  expect(screen.getByRole('button', { name: '저장' })).toBeDisabled()
+  await screen.findAllByRole('option', { name: '맥북 3개월' })
+  fireEvent.change(screen.getByLabelText('할부 계획'), { target: { value: '3' } })
+  fireEvent.change(screen.getByLabelText('회차'), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: '저장' }))
+  await waitFor(() => expect(linkSpy).toHaveBeenCalledWith(31, { installment_plan_id: 3, installment_number: 2, memo: null }))
 })

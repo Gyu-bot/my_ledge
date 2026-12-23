@@ -148,7 +148,8 @@ const ROW = 'grid items-center gap-x-4 gap-y-2.5 px-4 py-3.5 md:px-[18px] md:py-
 const FIXED_GRID = 'md:grid-cols-[minmax(130px,1fr)_minmax(170px,1.5fr)_82px_96px] xl:grid-cols-[minmax(150px,1.1fr)_minmax(200px,2fr)_104px_116px_112px]'
 const OPEN_GRID = 'md:grid-cols-[minmax(130px,1fr)_minmax(170px,1.5fr)_118px_96px] xl:grid-cols-[minmax(160px,1.1fr)_minmax(200px,1.6fr)_124px_96px_116px]'
 
-function Ticks({ item, schedule }: { item: CommitmentItem; schedule: CommitmentSchedule }) {
+/** 회차 하나가 칸 하나. 이어지지 않은 회차는 글로도 적는다. */
+export function Ticks({ item, schedule }: { item: CommitmentItem; schedule: CommitmentSchedule }) {
   const counted = schedule.basis === 'recorded_count'
   const unit = counted ? 'count' : 'turn'
   const missing = schedule.slots.filter((slot) => slot.state === 'not_linked').map((slot) => slot.number)

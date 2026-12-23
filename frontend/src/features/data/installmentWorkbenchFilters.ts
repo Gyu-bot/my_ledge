@@ -46,3 +46,13 @@ export function writeInstallmentWorkbenchFilters(current: URLSearchParams, filte
   }
   return next
 }
+
+export type InstallmentTab = 'plans' | 'links' | 'completed'
+
+/** 거래를 거르는 조건만 담긴 주소는 거래 목록으로 연다. 예전 관측 탭은 계획 표로 합쳤다. */
+export function readInstallmentTab(params: URLSearchParams): InstallmentTab {
+  const tab = params.get('tab')
+  if (tab === 'links' || tab === 'completed') return tab
+  if (tab) return 'plans'
+  return ['search', 'linked', 'plan', 'unconfirmed_only'].some((key) => params.has(key)) ? 'links' : 'plans'
+}
