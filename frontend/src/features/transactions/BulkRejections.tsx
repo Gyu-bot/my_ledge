@@ -15,7 +15,7 @@ export function BulkRejections({ error, transactionLabels }: {
           <ul className="mt-1 list-inside list-disc">
             {rejections.map(({ id, message }) => {
               const label = transactionLabels?.get(id)
-              return <li key={id}>거래 #{id}{label ? ` · ${label}` : ''} — {message}</li>
+              return <li key={id}>거래 #{id}{label ? `, ${label}` : ''} — {message}</li>
             })}
           </ul>
         </>

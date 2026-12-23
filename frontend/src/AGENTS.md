@@ -7,7 +7,7 @@ Scope: Vite React application source under `frontend/src`.
 | Task | Path |
 |---|---|
 | App provider shell | `App.tsx` |
-| Routes and redirects | `router.tsx` |
+| Routes and redirects | `router.tsx`, `shell/legacyRoutes.ts` |
 | Layout/navigation | `shell/` |
 | Feature pages | `features/` |
 | API clients | `api/` |
@@ -21,8 +21,9 @@ Scope: Vite React application source under `frontend/src`.
 
 - Keep TypeScript strict. Do not use `any`, `@ts-ignore`, or class components.
 - Put server-state access behind API clients and React Query hooks.
-- Keep route definitions and legacy redirects centralized in `router.tsx`.
-- Use `shell/navigation.ts` for nav labels and active-state behavior.
+- Keep route definitions in `router.tsx` and the old-address table in `shell/legacyRoutes.ts`. Redirects keep the query and hash.
+- Use `shell/navigation.ts` for menu labels, active state, and the sub-views of 정리·자료·설정.
+- Build screens from `ds/layout.tsx` (`PageBody`, `Figures`, `Section`, `Panel`) and show months with `CellStrip` and the five tones in `ds/cells.ts`.
 - Use shared `components/ui/*` shadcn/ui wrappers backed by Ledger DS tokens before adding page-local primitives. Retain existing DS components where they own the interaction.
 - Use `@tanstack/react-table` for new workbench tables and `sonner` for notifications. Use the shell transaction sheet host for transaction editing.
 - Do not add a new CSS framework.

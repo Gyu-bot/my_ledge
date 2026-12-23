@@ -289,7 +289,7 @@ async def _assert_hygiene_parity(
     assert len(items) == 7
     for item in items.values():
         assert item["label"] and item["unit_label"] and item["description"]
-        assert item["route"].startswith("/data/")
+        assert item["route"].startswith(("/cleanup/", "/ledger"))
         assert item["as_of"] is not None
         if item["amount"] is not None:
             assert item["amount_basis"]
@@ -319,7 +319,7 @@ async def _assert_hygiene_parity(
         item["count"] == classification["uncategorized_expense_transaction_count"] == 3
     )
     assert item["amount"] == classification["uncategorized_expense_total"] == 1_100
-    assert item["route"] == "/data/transactions?uncategorized_major=1"
+    assert item["route"] == "/ledger?uncategorized_major=1"
     ledger = await read("transactions", uncategorized_major="1")
     assert ledger["total"] == item["count"]
     assert {tx["description"] for tx in ledger["items"]} == {
@@ -338,7 +338,7 @@ async def _assert_hygiene_parity(
     assert item["amount"] == -sum(row["amount"] for row in unlinked["items"]) == 1_000
     assert (
         item["route"]
-        == "/data/installments?tab=links&linked=unlinked&unconfirmed_only=1"
+        == "/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1"
     )
 
     item = items["recurring_confirmation_pending"]

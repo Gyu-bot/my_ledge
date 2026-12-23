@@ -70,7 +70,7 @@ async def _expense_issues(
     return [
         HygieneItem(
             key="adjustability_undecided",
-            label="조정 가능성 미정 지출",
+            label="조정 가능성을 정하지 않은 지출",
             unit="transaction",
             unit_label="건",
             count=int(row.undecided_count),
@@ -78,19 +78,19 @@ async def _expense_issues(
             gross_amount=int(row.undecided_gross),
             amount_basis="미정 지출 순액(지급 − 환불). gross_amount는 같은 줄의 절댓값 합.",
             as_of=as_of,
-            route="/data/inbox",
+            route="/cleanup/inbox",
             description="모든 기간의 유효 원화 지출 흐름 줄에서 조정 가능성이 미정인 거래를 중복 없이 센다.",
         ),
         HygieneItem(
             key="uncategorized_major",
-            label="미분류 대분류",
+            label="대분류가 없는 지출",
             unit="transaction",
             unit_label="건",
             count=int(row.uncategorized_count),
             amount=int(row.uncategorized_net),
             amount_basis="대분류 미분류 지출 순액(지급 − 환불).",
             as_of=as_of,
-            route="/data/transactions?uncategorized_major=1",
+            route="/ledger?uncategorized_major=1",
             description="자료 현황과 같은 유효 원화 지출 흐름 줄에서 사용자 값을 우선한 대분류가 비었거나 '미분류'인 거래를 중복 없이 센다.",
         ),
     ]
@@ -119,14 +119,14 @@ async def _installment_issue(
     ).one()
     return HygieneItem(
         key="installment_link_unconfirmed",
-        label="할부 연결 미확인",
+        label="할부 연결을 확인하지 않은 거래",
         unit="transaction",
         unit_label="건",
         count=int(count),
         amount=int(net),
         amount_basis="미확인 원거래의 지출 순액(지급 − 환불, 배분 줄 아님).",
         as_of=as_of,
-        route="/data/installments?tab=links&linked=unlinked&unconfirmed_only=1",
+        route="/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1",
         description="할부 연결 미확인 표시가 저장된 유효 원화 지출 중 계획에 연결되지 않고 종료 확인하지 않은 거래만 센다. 연결 추천 후보는 포함하지 않는다.",
     )
 
@@ -146,12 +146,12 @@ async def _recurring_issue(db_session: AsyncSession) -> HygieneItem:
     ).one()
     return HygieneItem(
         key="recurring_confirmation_pending",
-        label="이행 정기 결제 확인 대기 (종료 포함)",
+        label="확인하지 않은 정기 지급 묶음",
         unit="commitment",
         unit_label="개",
         count=int(count),
         as_of=updated_at.date() if updated_at else None,
-        route="/data/nature?tab=recurring&confirmation=pending",
+        route="/cleanup/recurring?confirmation=pending",
         description="이행으로 만들어졌고 사람이 속성을 확인한 기록이 없는 정기 지급 묶음 수. 종료된 묶음도 포함하며 기준일은 묶음 목록의 마지막 변경일이다.",
     )
 
@@ -175,14 +175,14 @@ async def _transfer_issue(db_session: AsyncSession, as_of: date | None) -> Hygie
     ).one()
     return HygieneItem(
         key="transfer_purpose_undecided",
-        label="이체 목적 미정",
+        label="목적을 정하지 않은 이체",
         unit="transaction",
         unit_label="건",
         count=int(count),
         amount=int(activity),
         amount_basis="목적 미정 이체 활동액(각 이체의 절댓값 합, 순액 아님).",
         as_of=as_of,
-        route="/data/transfers?undecided=1",
+        route="/cleanup/transfers?undecided=1",
         description="이체 목적 화면과 같은 유효 원화 이체 중 거래별 값과 등록된 규칙이 모두 적용되지 않은 거래를 센다.",
     )
 
@@ -227,14 +227,14 @@ async def _loan_issue(db_session: AsyncSession, as_of: date | None) -> HygieneIt
         ).one()
     return HygieneItem(
         key="loan_repayment_metadata_missing",
-        label="월 상환액/방식이 빈 활성 대출",
+        label="상환 정보가 빈 대출",
         unit="loan",
         unit_label="개",
         count=int(count),
         amount=_whole_won(balance) if balance is not None else None,
         amount_basis="대상 대출의 기록된 잔액 합(원 단위 반올림, 잔액 기록이 없으면 null). 월 상환액이 아니다.",
         as_of=as_of,
-        route="/data/loans",
+        route="/cleanup/loans",
         description="최신 대출 스냅샷에 있고 숨김/만기 경과가 아닌 계좌 중 월 상환액이 없거나 대출 성격을 반영한 상환 방식이 비어 있거나 미정인 계좌를 센다.",
     )
 
@@ -259,14 +259,14 @@ async def _asset_issue(db_session: AsyncSession) -> HygieneItem:
         ).one()
     return HygieneItem(
         key="asset_liquidity_metadata_missing",
-        label="유동성 등급 미지정 자산",
+        label="쓸 수 있는 때를 정하지 않은 자산",
         unit="asset",
         unit_label="개",
         count=int(count),
         amount=_whole_won(amount) if amount is not None else None,
         amount_basis="대상 자산의 최신 스냅샷 기록 금액 합(원 단위 반올림, 대상 없으면 null).",
         as_of=as_of,
-        route="/data/assets",
+        route="/cleanup/assets",
         description="최신 자산 스냅샷에서 유동성 등급이 없거나 인식되지 않는 자산을 센다. 등급이 있으면 현금성을 자동으로 판단할 수 있다.",
     )
 

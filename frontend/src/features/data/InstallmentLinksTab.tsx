@@ -1,69 +1,97 @@
-import { writeErrorMessage } from '../analysis/text'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { BulkBar } from '../../ds/BulkBar'
 import { Button } from '../../components/ui/button'
 import { Checkbox } from '../../components/ui/checkbox'
-import { Input } from '../../components/ui/input'
-import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
-import { Select } from '../../ds/Field'
+import { Field, Select, TextInput } from '../../ds/Field'
+import { formatSignedWon } from '../../ds/format'
+import { Gap, Chips, Panel, Section } from '../../ds/layout'
+import { Pagination } from '../../ds/Pagination'
+import { ListSkeleton } from '../../ds/Skeleton'
+import { EmptyState, ErrorState } from '../../ds/States'
 import { toast } from '../../ds/toastStore'
 import {
-  useAcceptInstallmentSuggestions,
-  useBulkLinkTransactionsToInstallment,
-  useInstallmentPlans,
-  useInstallmentTransactionMappings,
-  useInstallmentTransactionSuggestions,
-  useLinkTransactionToInstallment,
-  useUnlinkTransactionFromInstallment,
-  useUnlinkInactiveTransactionFromInstallment,
+  useBulkLinkTransactionsToInstallment, useInstallmentPlans, useInstallmentTransactionMappings,
+  useLinkTransactionToInstallment, useUnlinkTransactionFromInstallment,
 } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
-import type { InstallmentLinkStateFilter } from '../../types/transaction'
-import { InstallmentMappingsSection } from './InstallmentMappingsSection'
-import { InstallmentSuggestionCard, type InstallmentSuggestionDraft } from './InstallmentSuggestionCard'
-import { EMPTY_INSTALLMENT_FILTERS, installmentMappingFilterParams, readInstallmentWorkbenchFilters, writeInstallmentWorkbenchFilters, type InstallmentWorkbenchFilters } from './installmentWorkbenchFilters'
+import type { InstallmentPlanResponse, InstallmentTransactionMappingItem } from '../../types/transaction'
+import { formatDateKo } from '../analysis/periods'
+import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
+import { InstallmentCompletionButton } from './InstallmentCompletionButton'
+import { installmentMappingFilterParams, readInstallmentWorkbenchFilters, writeInstallmentWorkbenchFilters, type InstallmentWorkbenchFilters } from './installmentWorkbenchFilters'
 
 const PAGE_SIZE = 40
 
-function getInstallmentSuggestionKey(transactionId: number, installmentPlanId: number) {
-  return `${transactionId}:${installmentPlanId}`
+function PlanOptions({ plans }: { plans: readonly InstallmentPlanResponse[] }) {
+  return <><option value="">계획 고르기</option>{plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.display_name}</option>)}</>
 }
 
-export function InstallmentLinksTab() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const applied = readInstallmentWorkbenchFilters(searchParams)
-  return <InstallmentLinksWorkspace
-    key={JSON.stringify(applied)}
-    applied={applied}
-    onApply={(next) => setSearchParams((current) => writeInstallmentWorkbenchFilters(current, next), { replace: true })}
-  />
+function Row({ item, plans, selected, locked, onSelect }: { item: InstallmentTransactionMappingItem; plans: readonly InstallmentPlanResponse[]; selected: boolean; locked: boolean; onSelect: () => void }) {
+  const link = useLinkTransactionToInstallment()
+  const unlink = useUnlinkTransactionFromInstallment()
+  const [open, setOpen] = useState(false)
+  const [plan, setPlan] = useState(item.link ? String(item.link.installment_plan_id) : '')
+  const [number, setNumber] = useState(item.link ? String(item.link.installment_number) : '1')
+  const busy = locked || link.isPending || unlink.isPending
+  const parsed = Number(number)
+
+  async function save() {
+    try {
+      await link.mutateAsync({ id: item.transaction_id, data: { installment_plan_id: Number(plan), installment_number: parsed, memo: null } })
+      toast.success('할부에 연결했습니다')
+      setOpen(false)
+    } catch (error) { toast.error('할부에 연결하지 못했습니다', { description: writeErrorMessage(error) }) }
+  }
+  async function release() {
+    try {
+      await unlink.mutateAsync(item.transaction_id)
+      toast.success('할부 연결을 풀었습니다')
+      setOpen(false)
+    } catch (error) { toast.error('연결을 풀지 못했습니다', { description: writeErrorMessage(error) }) }
+  }
+
+  return (
+    <li className="border-t border-ui-border first:border-t-0">
+      <div className="flex items-center gap-3 px-4 py-3 hover:bg-bg-hover md:px-[18px]">
+        <Checkbox aria-label={`${item.merchant} 선택`} checked={selected} disabled={locked} onCheckedChange={onSelect} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="min-w-0 flex-1 basis-44"><h4 className="break-words text-label font-semibold">{item.merchant}</h4><p className="tnum text-caption text-muted-foreground">{formatDateKo(item.date)}<Gap />{item.payment_method ?? '결제수단 기록 없음'}</p></div>
+          {item.link ? <span className="tnum text-caption text-muted-foreground">{item.link.installment_plan_display_name}<Gap />{item.link.installment_number} / {item.link.total_installments}회차</span> : null}
+          <span className="tnum whitespace-nowrap text-label font-semibold">{formatSignedWon(item.amount)}</span>
+        </div>
+        <Button size="sm" variant="outline" aria-expanded={open} disabled={locked} aria-label={`${item.merchant} ${item.link ? '연결 바꾸기' : '연결하기'}`} onClick={() => setOpen(!open)}>{item.link ? '바꾸기' : '연결'}</Button>
+      </div>
+      {open ? (
+        <div className="flex flex-wrap items-end gap-2 border-t border-ui-border bg-bg-side px-4 py-3 md:px-[18px]">
+          <Field label="할부 계획"><Select disabled={busy} value={plan} onChange={(event) => setPlan(event.target.value)}><PlanOptions plans={plans} /></Select></Field>
+          <Field label="회차"><TextInput type="number" min={1} className="w-20" disabled={busy} value={number} onChange={(event) => setNumber(event.target.value)} /></Field>
+          <Button disabled={busy || !plan || !Number.isInteger(parsed) || parsed < 1} onClick={() => void save()}>저장</Button>
+          {item.link ? <Button variant="outline" disabled={busy} onClick={() => void release()}>연결 풀기</Button> : null}
+        </div>
+      ) : null}
+    </li>
+  )
 }
 
-function InstallmentLinksWorkspace({ applied, onApply }: {
-  applied: InstallmentWorkbenchFilters
-  onApply: (filters: InstallmentWorkbenchFilters) => void
-}) {
+function Workspace({ applied, onApply }: { applied: InstallmentWorkbenchFilters; onApply: (next: Partial<InstallmentWorkbenchFilters>) => void }) {
   const hasWrite = useWriteAccess()
   const plans = useInstallmentPlans()
-  const [filter, setFilter] = useState(applied)
+  const bulkLink = useBulkLinkTransactionsToInstallment()
+  const [search, setSearch] = useState(applied.search)
   const [page, setPage] = useState(1)
-  const [suggestionPage, setSuggestionPage] = useState(1)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [bulkPlan, setBulkPlan] = useState('')
   const [bulkStart, setBulkStart] = useState('1')
-  const [rowDrafts, setRowDrafts] = useState<Record<number, { plan: string; number: string }>>({})
-  const [suggestionRowDrafts, setSuggestionRowDrafts] = useState<Record<string, InstallmentSuggestionDraft>>({})
+  const mappings = useInstallmentTransactionMappings({ page, per_page: PAGE_SIZE, ...installmentMappingFilterParams(applied) })
+  const items = mappings.data?.items ?? []
+  const total = mappings.data?.total ?? 0
+  const planItems = plans.data?.items ?? []
+  const allSelected = items.length > 0 && items.every((item) => selected.has(item.transaction_id))
+  const locked = !hasWrite || bulkLink.isPending
+  const start = Number(bulkStart)
 
-  const accept = useAcceptInstallmentSuggestions()
-  const link = useLinkTransactionToInstallment()
-  const unlink = useUnlinkTransactionFromInstallment()
-  const unlinkInactive = useUnlinkInactiveTransactionFromInstallment()
-  const bulkLink = useBulkLinkTransactionsToInstallment()
-  const mappings = useInstallmentTransactionMappings({
-    page,
-    per_page: PAGE_SIZE,
-    ...installmentMappingFilterParams(applied),
-  })
+  // 미확인 목록에서는 정리되어 사라진 거래를 고른 목록에서도 뺀다. 그 밖에는 여러 쪽에 걸쳐 고를 수 있다.
   useEffect(() => {
     if (!applied.unconfirmedOnly || !mappings.data) return
     const visible = new Set(mappings.data.items.map((item) => item.transaction_id))
@@ -73,268 +101,64 @@ function InstallmentLinksWorkspace({ applied, onApply }: {
     })
   }, [applied.unconfirmedOnly, mappings.data])
 
-  const suggestions = useInstallmentTransactionSuggestions({
-    page: suggestionPage,
-    per_page: PAGE_SIZE,
-    installment_plan_id: applied.plan ? Number(applied.plan) : undefined,
-  }, !applied.unconfirmedOnly)
+  const clear = () => { setSelected(new Set()); setBulkPlan('') }
 
-  const eligibleSuggestions = (suggestions.data?.items ?? []).filter((item) => item.confidence === 'high' && item.is_usable && !item.conflict_reason && !suggestionRowDrafts[getInstallmentSuggestionKey(item.transaction.transaction_id, item.installment_plan_id)])
-  async function acceptSuggested() {
-    if (!hasWrite || applied.unconfirmedOnly || !eligibleSuggestions.length) return
+  async function connect() {
     try {
-      const result = await accept.mutateAsync({ items: eligibleSuggestions.map((item) => ({ transaction_id: item.transaction.transaction_id, installment_plan_id: item.installment_plan_id, installment_number: item.suggested_installment_number })) })
-      toast.success(`${result.updated}건 추천을 수락했습니다`)
-    } catch (error) { toast.error('추천 일괄 수락 실패', { description: writeErrorMessage(error) }) }
-  }
-
-  const inputCls = 'rounded-md border border-border bg-bg-inset px-2.5 py-1.5 text-caption text-text-secondary'
-
-  async function saveInstallmentLink(transactionId: number, planId: number, number: number) {
-    if (!hasWrite) return
-    try {
-      await link.mutateAsync({
-        id: transactionId,
-        data: { installment_plan_id: planId, installment_number: number, memo: null },
-      })
-      toast.success('연결 저장 완료')
-    } catch (error) {
-      toast.error('연결 실패', { description: String(error) })
-    }
-  }
-
-  async function saveRow(transactionId: number, fallbackDraft?: { plan: string; number: string }) {
-    const draft = rowDrafts[transactionId] ?? fallbackDraft
-    const planId = Number(draft?.plan)
-    const number = Number(draft?.number)
-    if (!Number.isFinite(planId) || !Number.isFinite(number)) {
-      toast.error('계획과 회차를 입력하세요')
-      return
-    }
-    await saveInstallmentLink(transactionId, planId, number)
-  }
-
-  async function saveSuggestionRow(
-    transactionId: number,
-    suggestionKey: string,
-    fallbackDraft?: InstallmentSuggestionDraft,
-  ) {
-    const item = suggestions.data?.items.find(
-      (candidate) => getInstallmentSuggestionKey(candidate.transaction.transaction_id, candidate.installment_plan_id) === suggestionKey,
-    )
-    const draft = suggestionRowDrafts[suggestionKey] ?? fallbackDraft
-    const planId = Number(draft?.plan ?? item?.installment_plan_id)
-    const number = Number(draft?.number)
-    if (!Number.isFinite(planId) || !Number.isFinite(number)) {
-      toast.error('계획과 회차를 입력하세요')
-      return
-    }
-    await saveInstallmentLink(transactionId, planId, number)
-  }
-
-  async function unlinkRow(transactionId: number) {
-    if (!hasWrite) return
-    try {
-      await unlink.mutateAsync(transactionId)
-      toast.success('연결 해제 완료')
-    } catch (error) {
-      toast.error('해제 실패', { description: String(error) })
-    }
-  }
-
-  async function unlinkInactiveRow(transactionId: number) {
-    if (!hasWrite) return
-    try {
-      await unlinkInactive.mutateAsync(transactionId)
-      toast.success('삭제·병합 거래의 연결을 해제했습니다', { description: '갱신된 추천을 확인한 뒤 연결할 수 있습니다' })
-    } catch (error) {
-      toast.error('연결 해제 실패', { description: String(error) })
-    }
-  }
-
-  async function applyBulk() {
-    if (!hasWrite) return
-    const planId = Number(bulkPlan)
-    const start = Number(bulkStart)
-    if (!Number.isFinite(planId) || !Number.isFinite(start) || selected.size === 0) return
-    try {
-      const result = await bulkLink.mutateAsync({
-        transaction_ids: [...selected],
-        installment_plan_id: planId,
-        start_installment_number: start,
-        memo: null,
-      })
-      toast.success(`${result.updated}건 일괄 연결 완료`)
-      setSelected(new Set())
-      setBulkPlan('')
-    } catch (error) {
-      toast.error('일괄 연결 실패', { description: String(error) })
-    }
+      const result = await bulkLink.mutateAsync({ transaction_ids: [...selected], installment_plan_id: Number(bulkPlan), start_installment_number: start, memo: null })
+      toast.success(`${result.updated}건을 할부에 연결했습니다`)
+      clear()
+    } catch (error) { toast.error('할부에 연결하지 못했습니다', { description: writeErrorMessage(error) }) }
   }
 
   return (
-    <>
-      <Card
-        title="할부 연결 검색"
-        action={
-          <div className="flex gap-2">
-            <Button
-              onClick={() => {
-                onApply(filter)
-                setPage(1)
-                setSuggestionPage(1)
-                setSelected(new Set())
-              }}
-            >
-              적용
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setFilter(EMPTY_INSTALLMENT_FILTERS)
-                onApply(EMPTY_INSTALLMENT_FILTERS)
-                setPage(1)
-                setSuggestionPage(1)
-                setSelected(new Set())
-              }}
-            >
-              초기화
-            </Button>
-          </div>
-        }
-        meta={applied.unconfirmedOnly ? "저장된 미확인 표시가 있는 유효 원화 지출만 표시합니다. 연결 추천은 이 목록과 건수에 포함되지 않습니다." : undefined}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            className="w-40 max-w-full"
-            aria-label="거래처·설명 검색"
-            placeholder="거래처·설명 검색"
-            value={filter.search}
-            onChange={(event) => setFilter((current) => ({ ...current, search: event.target.value }))}
-          />
-          <Select
-            className={inputCls}
-            value={filter.linked}
-            disabled={filter.unconfirmedOnly}
-            onChange={(event) =>
-              setFilter((current) => ({
-                ...current,
-                linked: event.target.value as InstallmentLinkStateFilter,
-              }))
-            }
-            aria-label="연결 상태"
-          >
-            <option value="all">연결 상태 전체</option>
-            <option value="linked">연결됨</option>
-            <option value="unlinked">미연결</option>
+    <Section level={3} title="할부 거래" help={applied.unconfirmedOnly ? '가져온 자료에 할부 표시가 있지만 아직 연결하지 않은 원화 지출입니다. 이미 끝난 할부는 골라서 등록하지 않을 수 있습니다.' : '할부로 볼 수 있는 거래를 찾아 계획의 회차에 직접 연결합니다.'}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Chips label="연결 상태" value={applied.unconfirmedOnly ? 'unconfirmed' : applied.linked}
+          onChange={(value) => onApply(value === 'unconfirmed' ? { unconfirmedOnly: true, linked: 'unlinked', plan: '' } : { unconfirmedOnly: false, linked: value })}
+          options={[{ value: 'all', label: '모두' }, { value: 'unlinked', label: '연결 안 됨' }, { value: 'linked', label: '연결됨' }, { value: 'unconfirmed', label: '할부 표시만 있음' }]} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Select aria-label="할부 계획으로 거르기" className="max-w-40" disabled={applied.unconfirmedOnly} value={applied.plan} onChange={(event) => onApply({ plan: event.target.value })}>
+            <option value="">모든 계획</option>{planItems.map((plan) => <option key={plan.id} value={plan.id}>{plan.display_name}</option>)}
           </Select>
-          <Select
-            className={inputCls}
-            value={filter.plan}
-            disabled={filter.unconfirmedOnly}
-            onChange={(event) => setFilter((current) => ({ ...current, plan: event.target.value }))}
-            aria-label="계획"
-          >
-            <option value="">계획 전체</option>
-            {plans.data?.items.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {plan.display_name}
-              </option>
-            ))}
-          </Select>
-          <label className="inline-flex items-center gap-2 text-caption text-text-secondary">
-            <Checkbox checked={filter.unconfirmedOnly} onCheckedChange={(checked) => setFilter((current) => checked === true
-              ? { ...current, unconfirmedOnly: true, linked: 'unlinked', plan: '' }
-              : { ...current, unconfirmedOnly: false })} />
-            미확인 표시가 있는 미연결 거래만
-          </label>
+          <form onSubmit={(event) => { event.preventDefault(); onApply({ search: search.trim() }) }}>
+            <TextInput type="search" aria-label="할부 거래 찾기" placeholder="거래처·설명 검색" className="w-40" value={search} onChange={(event) => { setSearch(event.target.value); if (!event.target.value && applied.search) onApply({ search: '' }) }} />
+          </form>
         </div>
-        {applied.unconfirmedOnly && (
-          <p className="mt-2 text-caption text-muted-foreground">이미 끝난 할부는 현재 페이지에서 거래를 선택해 등록을 생략할 수 있습니다.</p>
-        )}
-      </Card>
-
-      {!applied.unconfirmedOnly && <>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-text-muted">
-        <span>현재 페이지의 신뢰도 높음 · 충돌 없음 · 수정하지 않은 제안 {eligibleSuggestions.length}건을 확인하고 연결합니다.</span>
-        <Button disabled={!hasWrite || !eligibleSuggestions.length || accept.isPending || link.isPending || bulkLink.isPending} onClick={() => void acceptSuggested()}>추천 일괄 수락 ({eligibleSuggestions.length})</Button>
       </div>
-      <InstallmentSuggestionCard
-        hasWrite={hasWrite}
-        inputClassName={inputCls}
-        isLoading={suggestions.isLoading}
-        isSaving={link.isPending}
-        isUnlinking={unlinkInactive.isPending}
-        onUnlinkInactiveLink={unlinkInactiveRow}
-        items={suggestions.data?.items ?? []}
-        rowDrafts={suggestionRowDrafts}
-        total={suggestions.data?.total ?? 0}
-        page={suggestionPage}
-        perPage={PAGE_SIZE}
-        onPageChange={setSuggestionPage}
-        onDraftChange={(suggestionKey, draft) =>
-          setSuggestionRowDrafts((current) => ({ ...current, [suggestionKey]: draft }))
-        }
-        onSaveRow={saveSuggestionRow}
-      />
-      </>}
-
-      <InstallmentMappingsSection
-        bulkPlan={bulkPlan}
-        bulkStart={bulkStart}
-        hasWrite={hasWrite}
-        inputClassName={inputCls}
-        isBulkPending={bulkLink.isPending}
-        isLoading={mappings.isLoading}
-        isLinkPending={link.isPending}
-        isUnlinkPending={unlink.isPending}
-        unconfirmedOnly={applied.unconfirmedOnly}
-        error={mappings.error}
-        onRetry={() => void mappings.refetch()}
-        items={mappings.data?.items ?? []}
-        page={page}
-        perPage={PAGE_SIZE}
-        plans={plans.data?.items ?? []}
-        rowDrafts={rowDrafts}
-        selected={selected}
-        total={mappings.data?.total ?? 0}
-        onBulkPlanChange={setBulkPlan}
-        onBulkStartChange={setBulkStart}
-        onClearBulkSelection={() => {
-          setSelected(new Set())
-          setBulkPlan('')
-        }}
-        onDraftChange={(transactionId, draft) =>
-          setRowDrafts((current) => ({ ...current, [transactionId]: draft }))
-        }
-        onPageChange={(next) => {
-          if (applied.unconfirmedOnly) setSelected(new Set())
-          setPage(next)
-        }}
-        onRunBulkLink={applyBulk}
-        onSaveRow={saveRow}
-        onTogglePageSelection={() =>
-          setSelected((current) => {
-            const next = new Set(current)
-            const items = mappings.data?.items ?? []
-            const allSelected = items.every((item) => next.has(item.transaction_id))
-            items.forEach((item) => {
-              if (allSelected) next.delete(item.transaction_id)
-              else next.add(item.transaction_id)
-            })
-            return next
-          })
-        }
-        onToggleRowSelection={(transactionId) =>
-          setSelected((current) => {
-            const next = new Set(current)
-            if (next.has(transactionId)) next.delete(transactionId)
-            else next.add(transactionId)
-            return next
-          })
-        }
-        onUnlinkRow={unlinkRow}
-      />
-    </>
+      {mappings.isLoading ? <ListSkeleton rows={6} /> : mappings.error ? (
+        <ErrorState message={loadErrorMessage(mappings.error)} onRetry={() => void mappings.refetch()} />
+      ) : items.length === 0 ? <Panel className="p-5"><EmptyState message={applied.unconfirmedOnly ? '미확인 표시가 남은 할부 거래가 없습니다.' : '조건에 맞는 할부 거래가 없습니다.'} /></Panel> : (
+        <Panel>
+          <div className="flex items-center justify-between gap-3 border-b border-ui-border bg-bg-side px-4 py-2 text-caption text-muted-foreground md:px-[18px]">
+            <label className="flex items-center gap-3"><Checkbox checked={allSelected} disabled={locked} onCheckedChange={() => setSelected(allSelected ? new Set() : new Set(items.map((item) => item.transaction_id)))} />이 쪽 모두 고르기</label>
+            <span className="tnum">{total.toLocaleString('ko-KR')}건</span>
+          </div>
+          <ul aria-label="할부 거래">
+            {items.map((item) => <Row key={`${item.transaction_id}:${item.link?.updated_at ?? ''}`} item={item} plans={planItems} locked={locked} selected={selected.has(item.transaction_id)}
+              onSelect={() => setSelected((current) => { const next = new Set(current); if (!next.delete(item.transaction_id)) next.add(item.transaction_id); return next })} />)}
+          </ul>
+        </Panel>
+      )}
+      <Pagination page={page} perPage={PAGE_SIZE} total={total} onPageChange={(next) => { if (applied.unconfirmedOnly) clear(); setPage(next) }} />
+      <BulkBar count={selected.size} onClear={clear}>
+        <Select aria-label="한꺼번에 연결할 계획" disabled={locked} value={bulkPlan} onChange={(event) => setBulkPlan(event.target.value)}><PlanOptions plans={planItems} /></Select>
+        <label className="flex items-center gap-1.5 text-label">시작 회차<TextInput type="number" min={1} className="w-16" disabled={locked} value={bulkStart} onChange={(event) => setBulkStart(event.target.value)} /></label>
+        <Button disabled={locked || !bulkPlan || !Number.isInteger(start) || start < 1} onClick={() => void connect()}>이어진 회차로 연결</Button>
+        {applied.unconfirmedOnly ? (
+          <InstallmentCompletionButton key={[...selected].join(',')} disabled={locked || mappings.isLoading || !!mappings.error}
+            rows={items.filter((item) => selected.has(item.transaction_id))}
+            request={{ action: 'complete', transaction_ids: [...selected] }}
+            onReviewed={() => { clear(); setPage(1) }} />
+        ) : null}
+      </BulkBar>
+    </Section>
   )
+}
+
+export function InstallmentLinksTab() {
+  const [params, setParams] = useSearchParams()
+  const applied = readInstallmentWorkbenchFilters(params)
+  return <Workspace key={JSON.stringify(applied)} applied={applied}
+    onApply={(next) => setParams((current) => writeInstallmentWorkbenchFilters(current, { ...applied, ...next }), { replace: true })} />
 }

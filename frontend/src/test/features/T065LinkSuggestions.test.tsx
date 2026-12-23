@@ -1,10 +1,11 @@
+import { expectInfoTooltip } from '../expectInfoTooltip'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { transactionApi } from '../../api/transactions'
-import { InstallmentCandidatesCard } from '../../features/data/InstallmentCandidatesCard'
-import { LoanCandidateCard } from '../../features/workbench/LoanCandidateCard'
+import { InstallmentReviewSection } from '../../features/data/InstallmentReviewSection'
+import { LoanCandidateRow } from '../../features/workbench/LoanCandidateRow'
 import type { InstallmentPlanCandidate, LoanAccountCandidate } from '../../types/transaction'
 
 const access = vi.hoisted(() => ({ write: true }))
@@ -30,17 +31,18 @@ function wrap(ui: React.ReactNode) {
   return render(<QueryClientProvider client={client}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>)
 }
 
+beforeEach(() => { vi.spyOn(transactionApi, 'installmentTransactionSuggestions').mockResolvedValue({ total: 0, page: 1, per_page: 10, items: [] }) })
 afterEach(() => { vi.restoreAllMocks(); access.write = true })
 
 describe('T065 사람이 확인하는 연결 제안', () => {
   it('prefills loan history, shows reasons, and sends a manual link only after click', async () => {
     const link = vi.spyOn(transactionApi, 'bulkLoanLink').mockResolvedValue({ updated: 1 })
     const onLinked = vi.fn()
-    wrap(<LoanCandidateCard item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggested_loan_account_id: 9, suggestion_basis: 'history', suggestion_confidence: 'high', suggestion_reasons: ['same_payment_method', 'within_day_window', 'merchant_seen'] }} accounts={[{ ...account, is_hidden: true }]} onLinked={onLinked} />)
-    expect(screen.getByLabelText('대출 계좌')).toHaveValue('id:9')
+    wrap(<LoanCandidateRow item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggested_loan_account_id: 9, suggestion_basis: 'history', suggestion_confidence: 'high', suggestion_reasons: ['same_payment_method', 'within_day_window', 'merchant_seen'] }} accounts={[{ ...account, is_hidden: true }]} onLinked={onLinked} />)
+    expect(screen.getByLabelText(/대출 계좌$/)).toHaveValue('id:9')
     expect(screen.getByRole('option', { name: '합성계좌 (숨김)' })).toBeInTheDocument()
-    expect(screen.getByText(/이력 제안/)).toBeVisible()
-    expect(screen.getByText(/출금 수단 일치/)).toBeVisible()
+    expect(screen.getByText(/이전 연결과 같음/)).toBeVisible()
+    expectInfoTooltip(screen.getByRole('button', { name: '이전 연결과 같음 설명' }), /출금 수단 일치.*납부일 ±3일/)
     expect(link).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '연결' }))
     await waitFor(() => expect(link).toHaveBeenCalledWith(expect.objectContaining({ transaction_ids: [1], loan_account_id: 9 })))
@@ -49,25 +51,26 @@ describe('T065 사람이 확인하는 연결 제안', () => {
 
   it('leaves ambiguous accounts empty and disables writes without a key', () => {
     access.write = false
-    wrap(<LoanCandidateCard item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggestion_basis: 'history', suggestion_ambiguous: true, suggestion_confidence: 'low' }} accounts={[account]} />)
-    expect(screen.getByText(/여러 계좌 일치/)).toBeVisible()
-    expect(screen.getByLabelText('대출 계좌')).toHaveValue('')
+    wrap(<LoanCandidateRow item={{ transaction_id: 1, date: '2031-05-20', merchant: '합성상환', amount: -51007, effective_category_major: '금융', suggestion_basis: 'history', suggestion_ambiguous: true, suggestion_confidence: 'low' }} accounts={[account]} />)
+    expect(screen.getByText(/맞는 계좌가 여러 개입니다/)).toBeVisible()
+    expect(screen.getByLabelText(/대출 계좌$/)).toHaveValue('')
     expect(screen.getByRole('button', { name: '연결' })).toBeDisabled()
   })
 
   it('requires total count and explicit confirmation before candidate creation', async () => {
     vi.spyOn(transactionApi, 'installmentPlanCandidates').mockResolvedValue({ items: [candidate] })
     const create = vi.spyOn(transactionApi, 'createPlanFromCandidate').mockResolvedValue({ id: 10, linked_installment_count: 3, total_installments: 6 } as Awaited<ReturnType<typeof transactionApi.createPlanFromCandidate>>)
-    wrap(<InstallmentCandidatesCard />)
+    wrap(<InstallmentReviewSection />)
     await screen.findByText('합성기기')
-    expect(screen.getByText(/이전 회차가 있을 수/)).toBeVisible()
-    expect(screen.getByLabelText('총 할부 횟수')).toHaveValue(null)
+    expect(screen.getByText(/앞 회차가 더 있을 수/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '계획 만들기' }))
+    expect(screen.getByPlaceholderText('총 횟수 입력')).toHaveValue(null)
     expect(create).not.toHaveBeenCalled()
-    const button = screen.getByRole('button', { name: '계획 생성 및 3건 연결' })
+    const button = screen.getByRole('button', { name: '계획 만들고 3건 연결' })
     expect(button).toBeDisabled()
-    fireEvent.change(screen.getByLabelText('총 할부 횟수'), { target: { value: '6' } })
+    fireEvent.change(screen.getByPlaceholderText('총 횟수 입력'), { target: { value: '6' } })
     expect(button).toBeDisabled()
-    fireEvent.click(screen.getByRole('checkbox', { name: /관측 거래를 이 계획/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /이 계획의 회차에 연결/ }))
     fireEvent.click(button)
     await waitFor(() => expect(create).toHaveBeenCalledWith(candidate.series_key, { display_name: candidate.merchant, total_installments: 6, first_payment_date: candidate.first_payment_date, transaction_ids: [1, 2, 3] }))
   })
@@ -75,11 +78,11 @@ describe('T065 사람이 확인하는 연결 제안', () => {
   it('persists dismissal and restores a dismissed candidate explicitly', async () => {
     vi.spyOn(transactionApi, 'installmentPlanCandidates').mockImplementation(async (include) => ({ items: include ? [{ ...candidate, review_status: 'not_installment' }] : [candidate] }))
     const review = vi.spyOn(transactionApi, 'reviewInstallmentCandidate').mockResolvedValue({ series_key: candidate.series_key, review_status: 'not_installment' })
-    wrap(<InstallmentCandidatesCard />)
+    wrap(<InstallmentReviewSection />)
     fireEvent.click(await screen.findByRole('button', { name: '할부 아님' }))
     await waitFor(() => expect(review).toHaveBeenCalledWith(candidate.series_key, 'not_installment'))
-    fireEvent.click(screen.getByRole('checkbox', { name: '기각 후보 포함' }))
-    fireEvent.click(await screen.findByRole('button', { name: '후보 복원' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '할부 아님도 보기' }))
+    fireEvent.click(await screen.findByRole('button', { name: '되돌리기' }))
     await waitFor(() => expect(review).toHaveBeenCalledWith(candidate.series_key, 'pending'))
   })
 })

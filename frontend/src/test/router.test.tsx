@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { routes } from '../router'
+import { LEGACY_DATA_ROUTES, LEGACY_REDIRECTS } from '../shell/legacyRoutes'
 
 function renderAt(path: string) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -21,53 +22,71 @@ describe('router — 새 IA + 레거시 redirect', () => {
     ['/analysis', '지출 분석'],
     ['/net-worth', '자산·부채'],
     ['/commitments', '약정'],
-    ['/data/inbox', '작업대 · 분류'],
-    ['/data/transactions', '거래 원장'],
-    ['/data/one-off', '일회성 지출'],
-    ['/data/loans', '작업대 · 대출'],
-    ['/data/installments', '작업대 · 할부'],
-    ['/data/assets', '작업대 · 자산 메타'],
-    ['/data/import', '작업대 · 가져오기'],
-    ['/data/rules', '작업대 · 규칙'],
-    ['/data/nature', '작업대 · 기본값·정기 지급'],
-    ['/data/transfers', '작업대 · 이체 목적'],
-    ['/data/status', '작업대 · 자료 현황'],
-    ['/data/settings', '작업대 · 설정'],
-    ['/data/reference', '작업대 · 데이터 사전'],
+    ['/ledger', '거래 원장'],
   ])('%s → 페이지 타이틀 "%s"', (path, title) => {
     renderAt(path)
     expect(screen.getByRole('heading', { level: 1, name: title })).toBeInTheDocument()
   })
 
   it.each([
-    ['/analysis/spending', '/analysis'],
-    ['/analysis/assets', '/net-worth'],
-    ['/analysis/insights', '/analysis'],
-    ['/signals', '/analysis'],
-    ['/assets', '/net-worth'],
-    ['/income', '/'],
-    ['/transfers', '/'],
-    ['/operations/workbench', '/data/transactions'],
-    ['/operations/loan-mapping', '/data/loans'],
-    ['/operations/installments', '/data/installments'],
-    ['/operations/asset-settings', '/data/assets'],
-    ['/operations/auto-classification', '/data/rules'],
-    ['/operations/canonical-views', '/data/reference'],
-  ])('레거시 %s → %s redirect', (from, to) => {
+    ['/cleanup/inbox', '정리', '지출 분류', '지출 분류'],
+    ['/cleanup/defaults', '정리', '카테고리 기본값', '카테고리 기본값'],
+    ['/cleanup/recurring', '정리', '정기 지급 묶음', '정기 지급 묶음'],
+    ['/cleanup/transfers', '정리', '이체 목적', '이체 목적'],
+    ['/cleanup/one-off', '정리', '일회성 지출', '일회성 지출'],
+    ['/cleanup/loans', '정리', '대출 연결', '대출 연결'],
+    ['/cleanup/installments', '정리', '할부 연결', '할부 연결'],
+    ['/cleanup/assets', '정리', '자산 정보', '자산 정보'],
+    ['/records/status', '자료', '자료 현황', '자료 현황'],
+    ['/records/import', '자료', '가져오기', '가져오기'],
+    ['/records/reference', '자료', '데이터 사전', '데이터 사전'],
+    ['/settings/limits', '설정', '한도와 목표', '지출 한도'],
+    ['/settings/income', '설정', '들어올 돈', '들어올 돈'],
+    ['/settings/rules', '설정', '규칙', '거래처 이름 정리'],
+    ['/settings/basis', '설정', '분석 기준', null],
+    ['/settings/investments', '설정', '투자 출처', '고른 출처로 본 투자'],
+  ])('%s → 메뉴 "%s" 아래 화면 "%s"', (path, menu, title, heading) => {
+    renderAt(path)
+    expect(screen.getAllByRole('heading', { level: 1 }).map((heading) => heading.textContent)).toEqual([menu])
+    // 분석 기준의 첫 제목은 서버가 준 기준 설명에서 오므로 자료 없이는 그리지 않는다.
+    if (heading) expect(screen.getByRole('heading', { level: 2, name: heading })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: `${menu} 하위 화면` })
+    expect(within(nav).getByRole('link', { name: new RegExp(`^${title}`) })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each(LEGACY_REDIRECTS.map(({ from, to }) => [from, to]))('레거시 %s → %s redirect', (from, to) => {
     const router = renderAt(from)
     expect(router.state.location.pathname).toBe(to)
   })
 
-  it('레거시 반복 결제 분류는 정기 지급 묶음으로 redirect (거래마다 반복 여부를 묻지 않는다)', () => {
-    const router = renderAt('/operations/recurring-classification')
-    expect(router.state.location.pathname).toBe('/data/nature')
-    expect(router.state.location.search).toBe('?tab=recurring')
+  it.each(Object.entries(LEGACY_DATA_ROUTES))('예전 /data/%s → %s, 조건과 위치를 그대로 넘긴다', (slug, to) => {
+    const router = renderAt(`/data/${slug}?start=2026-06-01&undecided=1#row`)
+    expect(router.state.location).toMatchObject({ pathname: to, search: '?start=2026-06-01&undecided=1', hash: '#row' })
   })
 
-  it('예전 거래 그룹 보기 주소도 정기 지급 묶음으로 간다', async () => {
-    const router = renderAt('/data/transactions?view=groups')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/data/nature'))
-    expect(router.state.location.search).toBe('?tab=recurring')
+  it('예전 정기 지급 탭 주소는 tab만 빼고 정기 지급 묶음으로 간다', () => {
+    const router = renderAt('/data/nature?tab=recurring&edit=7&confirmation=pending')
+    expect(router.state.location).toMatchObject({ pathname: '/cleanup/recurring', search: '?edit=7&confirmation=pending' })
+  })
+
+  it('예전 설정의 한도 위치 주소는 한도와 목표의 같은 위치로 간다', () => {
+    const router = renderAt('/data/settings#spending-limits')
+    expect(router.state.location).toMatchObject({ pathname: '/settings/limits', hash: '#spending-limits' })
+  })
+
+  it.each(['/data/transactions?view=groups', '/ledger?view=groups'])('예전 거래 그룹 보기 %s도 정기 지급 묶음으로 간다', async (path) => {
+    const router = renderAt(path)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/cleanup/recurring'))
+    expect(router.state.location.search).toBe('')
+  })
+
+  it('예전 주소는 모두 지금 있는 화면으로 바로 간다 (다시 넘겨지지 않는다)', () => {
+    const targets = [...Object.values(LEGACY_DATA_ROUTES), ...LEGACY_REDIRECTS.map(({ to }) => to)]
+    for (const target of targets) {
+      expect(target.startsWith('/data')).toBe(false)
+      const router = createMemoryRouter(routes, { initialEntries: [target] })
+      expect(router.state.location.pathname).toBe(target)
+    }
   })
 
   it.each([
@@ -85,25 +104,20 @@ describe('router — 새 IA + 레거시 redirect', () => {
     expect(router.state.location.search).toBe(search)
   })
 
-  it('거래·데이터 4개 탭과 정리 센터의 7개 링크를 제공하고 들어온 필터는 바꾸지 않는다', () => {
-    const router = renderAt('/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
-    const tabs = screen.getByRole('navigation', { name: '거래·데이터 탭' })
-    expect(within(tabs).getAllByRole('link').map((item) => item.textContent)).toEqual([
-      '거래 원장', '데이터 정리 센터', '수동 업데이트·커버리지 매트릭스', '규칙·설정·데이터 사전',
-    ])
-    const group = within(tabs).getByRole('link', { name: '데이터 정리 센터' })
-    expect(group).toHaveAttribute('aria-current', 'true')
-    fireEvent.click(group)
+  it('하위 화면 메뉴를 눌러 옮겨 가고 들어온 조건은 그 화면의 주소에 남는다', () => {
+    const router = renderAt('/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    const nav = screen.getByRole('navigation', { name: '정리 하위 화면' })
+    expect(within(nav).getAllByRole('link')).toHaveLength(8)
     expect(router.state.location.search).toBe('?tab=links&linked=unlinked&unconfirmed_only=1')
-    const subnav = screen.getByRole('navigation', { name: '데이터 정리 센터 하위 메뉴' })
-    expect(within(subnav).getAllByRole('link')).toHaveLength(7)
-    fireEvent.click(within(tabs).getByRole('link', { name: '수동 업데이트·커버리지 매트릭스' }))
-    expect(router.state.location.pathname).toBe('/data/import')
-    expect(within(screen.getByRole('navigation', { name: '수동 업데이트·커버리지 매트릭스 하위 메뉴' })).getByRole('link', { name: '자료 범위' })).toHaveAttribute('href', '/data/status')
+    fireEvent.click(within(nav).getByRole('link', { name: '자산 정보' }))
+    expect(router.state.location).toMatchObject({ pathname: '/cleanup/assets', search: '' })
   })
 
-  it('/data → /data/inbox', () => {
-    const router = renderAt('/data')
-    expect(router.state.location.pathname).toBe('/data/inbox')
+  it.each([
+    ['/cleanup', '/cleanup/inbox'], ['/records', '/records/status'], ['/settings', '/settings/limits'],
+    ['/data', '/cleanup/inbox'], ['/data/unknown', '/'],
+  ])('%s → %s', (from, to) => {
+    const router = renderAt(from)
+    expect(router.state.location.pathname).toBe(to)
   })
 })

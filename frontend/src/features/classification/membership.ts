@@ -16,7 +16,7 @@ export function recurringCommitmentName(item: {
   category_major: string
   category_minor: string | null
 }): string {
-  return item.label || [item.merchant, categoryText(item.category_major, item.category_minor)].filter(Boolean).join(' · ')
+  return item.label || [item.merchant, categoryText(item.category_major, item.category_minor)].filter(Boolean).join(', ')
 }
 
 const REJECTION_TEXT = new Map([
@@ -49,5 +49,5 @@ export function membershipRejections(error: unknown): { id: number; message: str
 }
 
 export function membershipErrorMessage(error: unknown): string {
-  return membershipRejections(error).map(({ message }) => message).join(' · ') || writeErrorMessage(error)
+  return membershipRejections(error).map(({ message }) => message).join(', ') || writeErrorMessage(error)
 }

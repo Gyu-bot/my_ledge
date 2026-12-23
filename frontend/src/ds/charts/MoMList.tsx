@@ -30,14 +30,14 @@ export function MoMList({ items }: MoMListProps) {
             </div>
             <div className="mt-1 flex items-center gap-2">
               {/* 중앙 0 기준 diverging */}
-              <div className="flex h-1.5 flex-1 justify-end overflow-hidden rounded-sm bg-bg-inset">
+              <div className="flex h-1.5 flex-1 justify-end overflow-hidden bg-bg-inset">
                 {!increase && (
-                  <div className="h-full rounded-sm bg-income" style={{ width: `${ratio * 100}%` }} />
+                  <div className="h-full bg-income" style={{ width: `${ratio * 100}%` }} />
                 )}
               </div>
-              <div className="flex h-1.5 flex-1 overflow-hidden rounded-sm bg-bg-inset">
+              <div className="flex h-1.5 flex-1 overflow-hidden bg-bg-inset">
                 {increase && (
-                  <div className="h-full rounded-sm bg-expense" style={{ width: `${ratio * 100}%` }} />
+                  <div className="h-full bg-expense" style={{ width: `${ratio * 100}%` }} />
                 )}
               </div>
               <span className="tnum w-20 shrink-0 text-right text-caption text-text-muted">

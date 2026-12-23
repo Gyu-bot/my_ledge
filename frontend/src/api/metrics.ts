@@ -14,7 +14,7 @@ import type {
   TransferPurpose,
   TransferPurposeListResponse,
 } from '../types/metrics'
-import type { ReadCommitmentsResponse, ReadDataStatusResponse, ReadMonthProjectionResponse, ReadSpendCubeQuery, ReadSpendCubeResponse, ReadContributionsResponse, ReadContributionQuery, ReadHygieneSummaryResponse } from '../types/readSurface'
+import type { ReadCommitmentsResponse, ReadDailyFlowResponse, ReadDataStatusResponse, ReadMonthProjectionResponse, ReadSpendCubeQuery, ReadSpendCubeResponse, ReadContributionsResponse, ReadContributionQuery, ReadHygieneSummaryResponse } from '../types/readSurface'
 
 /** 지표 계약(T054–T064) 읽기 — 화면은 백엔드 값을 다시 집계하지 않는다. */
 export const metricsApi = {
@@ -54,7 +54,11 @@ export const metricsApi = {
 
   /** 약정 목록 (T060 read surface, Q4) — 기록된 속성과 한 달의 관측 여부. 전망이 아니다. */
   commitments: (period?: string) =>
-    apiFetch<ReadCommitmentsResponse>(`/read/commitments${buildQuery({ period })}`),
+    apiFetch<ReadCommitmentsResponse>(`/read/commitments${buildQuery({ period, include_history: true })}`),
+
+  /** 날짜별 흐름 (T086) — 가져온 기록까지만. 기록이 없는 뒤 날짜는 응답에 없다. */
+  dailyFlow: (period?: string) =>
+    apiFetch<ReadDailyFlowResponse>(`/read/daily-flow${buildQuery({ period })}`),
 
   /** 자료 현황 (T060 read surface, Q6) — 가져온 범위, 기준일, 공백, 분류 상태. */
   readDataStatus: () => apiFetch<ReadDataStatusResponse>('/read/data-status'),

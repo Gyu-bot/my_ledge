@@ -10,26 +10,27 @@ import {
 } from '../../ds/format'
 
 describe('ds/format — 금액·수치 표기 계약', () => {
-  it('formatWon: 전체 자릿수 + ₩, 부호 없음', () => {
-    expect(formatWon(1_420_000)).toBe('₩1,420,000')
-    expect(formatWon(-1_420_000)).toBe('₩1,420,000')
-    expect(formatWon(0)).toBe('₩0')
+  it('formatWon: 전체 자릿수 + 원, 부호 없음', () => {
+    expect(formatWon(1_420_000)).toBe('1,420,000원')
+    expect(formatWon(-1_420_000)).toBe('1,420,000원')
+    expect(formatWon(0)).toBe('0원')
   })
 
   it('formatWonCompact: 억/만 압축 규칙', () => {
-    expect(formatWonCompact(421_000_000)).toBe('₩4.21억')
-    expect(formatWonCompact(120_000_000)).toBe('₩1.2억')
-    expect(formatWonCompact(100_000_000)).toBe('₩1억')
-    expect(formatWonCompact(1_420_000)).toBe('₩142만')
-    expect(formatWonCompact(12_000)).toBe('₩1.2만')
-    expect(formatWonCompact(4_500)).toBe('₩4,500')
+    expect(formatWonCompact(421_000_000)).toBe('4억 2,100만원')
+    expect(formatWonCompact(120_000_000)).toBe('1억 2,000만원')
+    expect(formatWonCompact(100_000_000)).toBe('1억원')
+    expect(formatWonCompact(199_999_999)).toBe('2억원')
+    expect(formatWonCompact(1_420_000)).toBe('142만원')
+    expect(formatWonCompact(12_000)).toBe('1.2만원')
+    expect(formatWonCompact(4_500)).toBe('4,500원')
   })
 
   it('formatSignedWon: 부호 병기 (색에만 의존 금지)', () => {
-    expect(formatSignedWon(-23_000)).toBe('-₩23,000')
-    expect(formatSignedWon(4_200_000)).toBe('+₩4,200,000')
-    expect(formatSignedWon(0)).toBe('₩0')
-    expect(formatSignedWon(-120_000_000, { compact: true })).toBe('-₩1.2억')
+    expect(formatSignedWon(-23_000)).toBe('-23,000원')
+    expect(formatSignedWon(4_200_000)).toBe('+4,200,000원')
+    expect(formatSignedWon(0)).toBe('0원')
+    expect(formatSignedWon(-120_000_000, { compact: true })).toBe('-1억 2,000만원')
   })
 
   it('formatPct / formatDeltaPct: 소수 1자리, 결측은 —', () => {

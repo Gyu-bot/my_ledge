@@ -166,3 +166,33 @@ async def test_read_surface_matches_screen_endpoints_on_postgresql(
         )
         == closed["committed_total"]
     )
+
+
+async def test_t086_t087_additions_on_postgresql(pg_client: AsyncClient):
+    async def get(path: str, **params) -> dict:
+        response = await pg_client.get(path, params=params, headers=HEADERS)
+        assert response.status_code == 200, (path, params, response.text)
+        return response.json()
+
+    month = (
+        await get(
+            "/api/v1/read/monthly-flow", start_period="2026-07", end_period="2026-07"
+        )
+    )["data"]["items"][0]
+    days = (await get("/api/v1/read/daily-flow", period="2026-07"))["data"]["items"]
+    assert sum(day["outflow"] for day in days) == month["total_outflow"]
+    assert sum(day["income"] for day in days) == month["income_total"]
+    july = {"tx_type": "지출", "start_date": "2026-07-01", "end_date": "2026-07-31"}
+    for extra in ({}, {"spend_scope": "total"}):
+        listed = await get(
+            "/api/v1/transactions", include_summary="true", **july, **extra
+        )
+        assert listed["summary"]["totals"]["expense_net"] == month["total_outflow"]
+        assert listed["summary"]["day_totals"] and listed["summary"]["category_counts"]
+    for extra in ({"uncategorized_major": "true"}, {"category_major": "category-07"}):
+        await get("/api/v1/transactions", include_summary="true", **july, **extra)
+    items = (await get("/api/v1/read/commitments", include_history="true"))["data"][
+        "items"
+    ]
+    loan = next(item for item in items if item["kind"] == "loan")
+    assert loan["history"]["schedule"]["total_count"] == 84

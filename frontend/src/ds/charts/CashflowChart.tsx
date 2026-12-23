@@ -99,15 +99,14 @@ export function CashflowChart({ items, height = 200, incompletePeriods, labels =
           return (
             <g key={item.period} opacity={incomplete ? 0.45 : 1}>
               <title>
-                {`${item.period}${incomplete ? ' (진행중)' : ''} · ${labels.expense} ${formatNetWon(item.expense)}`}
-                {outflowOnly ? '' : ` · ${labels.income} ${formatWon(item.income)} · ${labels.net} ${formatSignedWon(item.net)}`}
+                {`${item.period}${incomplete ? ' (진행중)' : ''}, ${labels.expense} ${formatNetWon(item.expense)}`}
+                {outflowOnly ? '' : `, ${labels.income} ${formatWon(item.income)}, ${labels.net} ${formatSignedWon(item.net)}`}
               </title>
               {outflowOnly ? null : <rect
                 x={center - barWidth - 1.5}
                 y={yOf(item.income)}
                 width={barWidth}
                 height={Math.max(0, incomeHeight)}
-                rx={2}
                 fill="var(--ds-chart-income)"
               />}
               <rect
@@ -115,7 +114,6 @@ export function CashflowChart({ items, height = 200, incompletePeriods, labels =
                 y={Math.min(zeroY, expenseY)}
                 width={barWidth}
                 height={Math.abs(zeroY - expenseY)}
-                rx={2}
                 fill="var(--ds-chart-expense)"
               />
               {index % labelEvery === 0 && (

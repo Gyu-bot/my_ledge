@@ -34,6 +34,7 @@ from app.schemas.read_surface import (
     ReadCommitmentsResponse,
     ReadComparisonResponse,
     ReadContributionsResponse,
+    ReadDailyFlowResponse,
     ReadDataStatusResponse,
     ReadErrorResponse,
     ReadMonthlyFlowResponse,
@@ -48,6 +49,7 @@ from app.schemas.read_surface import (
     SpendCubePaymentForm,
 )
 from app.services.read_commitments_service import read_commitments
+from app.services.read_daily_flow_service import read_daily_flow
 from app.services.hygiene_summary_service import read_hygiene_summary
 from app.services.read_review_items_service import read_review_items
 from app.services.read_surface_index import build_index
@@ -130,6 +132,24 @@ async def get_read_monthly_flow(
         lambda: read_monthly_flow(
             db_session, start_period=start_period, end_period=end_period
         ),
+    )
+
+
+@router.get(
+    "/daily-flow",
+    response_model=ReadDailyFlowResponse,
+    responses=_ERROR_RESPONSES,
+)
+async def get_read_daily_flow(
+    period: str | None = Query(
+        default=None,
+        pattern=PERIOD_PATTERN,
+        description="볼 달. 생략하면 진행월(없으면 가장 최근 마감월).",
+    ),
+    db_session: AsyncSession = Depends(get_db_session),
+) -> ReadDailyFlowResponse | JSONResponse:
+    return await _guard(
+        "daily_flow", db_session, lambda: read_daily_flow(db_session, period=period)
     )
 
 
@@ -321,13 +341,24 @@ async def get_read_commitments(
         default="detail",
         description="detail(기본): items 전체. summary: item_summaries만(간단한 행).",
     ),
+    include_history: bool = Query(
+        default=False,
+        description=(
+            "true면 items[].history에 달별 관측액과 끝이 있는 약정의 기간 칸을 준다. "
+            "view=summary에서는 무시한다."
+        ),
+    ),
     db_session: AsyncSession = Depends(get_db_session),
 ) -> ReadCommitmentsResponse | JSONResponse:
     return await _guard(
         "commitments",
         db_session,
         lambda: read_commitments(
-            db_session, period=period, status_filter=commitment_status, view=view
+            db_session,
+            period=period,
+            status_filter=commitment_status,
+            view=view,
+            include_history=include_history,
         ),
     )
 

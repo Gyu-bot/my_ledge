@@ -503,7 +503,7 @@ T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유�
 
 | 질문 | 먼저 읽을 곳 |
 |---|---|
-| Q1 지난 달들에 돈이 어디로 갔나 | `/read/monthly-flow`, 필요하면 `/read/spend-cube` |
+| Q1 지난 달들에 돈이 어디로 갔나 | `/read/monthly-flow`, 필요하면 `/read/spend-cube`, 한 달 안의 날짜별 누적은 `/read/daily-flow` |
 | Q2 무엇이 변했고 얼마씩 기여했나 | `/read/comparison/monthly-flow`, `/read/comparison/contributions` |
 | Q3 조정할 수 있는 지출은 얼마이고 어디에 있나 | `/read/spend-cube?adjustability=adjustable`, `/read/comparison/contributions?adjustability=adjustable`, `/read/review-items` |
 | Q4 매달 묶여 있는 지급은 얼마이고 언제 끝나나 | `/read/commitments` |
@@ -524,6 +524,11 @@ Hermes 상담에서 월 총지급은 `total_outflow`, 그중 게시월에 귀속
 | `labels` | 응답에 나오는 영문 키의 한국어 이름(`flow_row.committed_loan` → "약정 지급 · 대출 원리금" 등). |
 | 약정 `observation.state` | `observed`(그 달 약정에 속한 지출이 있음), `expected_not_observed`(마감월이고 기록된 주기상 있어야 하는데 연결된 거래가 없음), `unlinked_transaction_present`(할부 회차 달에 같은 거래처의 '할부 연결 미확인' 표시 거래가 있음), `not_expected`(시작 전·종료 뒤·주기 밖·총 횟수 모두 관측), `not_determinable`(주기나 시작이 기록되지 않음, 진행월, 거래 0건 달, 가져오지 않은 기간). "관측 안 됨"은 기록에 연결된 거래가 없다는 뜻이지 지급하지 않았다는 증거가 아니다. |
 | 약정 `monthly_burden` | 기록된 월 부담이다: 대출 스냅샷의 월 상환액, 할부 계획의 월 금액, 매월 묶음은 최근 마감월에 관측된 합계. 매년·회차 묶음은 월 부담을 내지 않는다(월 환산은 `T062`). 근거는 `monthly_burden_basis`. 전망이 아니다. |
+| 약정 `section`, `section_totals` | `loan`(대출), `fixed_term`(할부와 종료일·횟수가 정해진 정기 지급), `open_ended`(끝이 정해지지 않은 정기 지급) 중 하나. `section_totals[].monthly_burden`의 합은 `totals.monthly_burden_recorded`와 같다. 월 부담이 없는 약정(`no_amount_count`), 진행 여부를 모르는 약정(`unknown_count`), 끝난 약정(`ended_count`)은 합에서 빠지고 수로만 나온다. |
+| 약정 `history` (`include_history=true`) | `months[]`는 거래가 있는 달만의 관측 순액이다. 빠진 달을 0원으로 읽지 않는다. `schedule.slots[]`는 끝이 기록된 약정의 회차마다 한 칸이다: `linked`(연결된 거래 있음), `before_records`(거래 기록을 시작하기 전 회차. 냈다고 확인된 것이 아님), `not_linked`(지난 달인데 연결된 거래 없음. 내지 않았다는 증거가 아님), `undetermined`(진행 중이거나 일부만 기록된 달), `remaining`(남은 기간). 대출의 칸 수는 기간을 나눈 것이지 갚은 원금 비율이 아니다. 칸을 나누지 못하면 `basis=none`과 `unavailable_reason`이 이유를 준다. |
+| 대출 `loan_balance` | 마지막 스냅샷의 잔액이며 `loan_balance_as_of`가 그 날짜다. 오늘 잔액이 아니다. |
+| `/read/daily-flow` | 한 달의 날짜별 수입, 순지출, 그 차이의 누적이다. 거래가 있는 날만 나온다. `cumulative_net`은 그 달 1일부터의 누적이고 계좌 잔액이 아니다. `recorded_through` 뒤의 날은 기록이 없는 것이지 0원이 아니다. |
+| 거래 목록 `summary` (`GET /transactions?include_summary=true`) | 쪽이 아니라 조건 전체의 합계다. 원화가 아니거나 삭제·병합된 거래는 목록에 있어도 합계에서 빠지고 `excluded_transaction_count`로 센다. 흐름표 줄 조건을 쓰면 `amount_basis=matching_flow_lines`이고, 환불이 나뉜 거래는 조건에 맞는 부분만 더한다. |
 | 대출의 주기 | 대출에는 주기 기록이 없다. 최신 스냅샷에 월 상환액이 있을 때만 매월로 보고, 없으면 `cycle=null`, 관측 판단은 `not_determinable`이다. |
 | 사후 검토 `listed_because` | 어느 검출기가 어떤 사유 코드로 올렸는지와 비교 계약에 맞춘 기준값·금액 차이 설명. 새 점수나 위험 등급이 아니다. 이미 일어난 거래의 사후 검토용이며 구매 전 판단이 아니다. 구매 단위 후보 검출기는 지급 형태 수시이고 조정 가능성이 `adjustable`인 거래만 본다(`vw_transaction_nature`). 미정 거래는 후보가 아니다. |
 | 월말 순현금흐름 전망 | 읽기 표면은 다시 계산하지 않는다. `/read/month-projection.data`에서 같은 단일 계산으로 읽는다(`T064` 2차 수정 반영). 최근 마감월 되짚기 오차는 `GET /api/v1/canonical-views/month-projection/accuracy`. |
@@ -615,7 +620,7 @@ T056 확인 보완: `/read/commitments` 상세 행은 `attributes_confirmed_at`�
 - `/read/spend-cube`의 기본은 `one_off=include&spend_scope=total`이다. `exclude`는 경상 지급, `only`는 일회성에 해당하고 `spend_scope=living`은 대출 원리금 줄만 뺀다. 선택값은 `data.one_off`와 `data.spend_scope`에 있다. `data.total_amount`, `data.total_group_count`와 `classification`은 반환된 줄만이 아니라 같은 필터의 전체 집계를 담는다.
 - `/read/comparison/contributions`에도 같은 두 범위를 명시해 차트와 비교를 맞춘다. 여기서는 `one_off=exclude`가 기본이다. 월별 `items[].target_amount` 또는 12개월 창 항목의 `target_period_amount`가 큐브와 맞는 대상 월 금액이다. 12개월 `target_amount`를 월 큐브와 비교하지 않는다. `data.one_off`는 경상 보기에서도 동일 범위의 게시월 일회성 순액을 참고용으로 보여 준다.
 - 큐브 행의 `transaction_count`는 그 칸에 해당하는 원본 게시 거래 ID 수다. 거래 목록에서 `type=지출`, 게시일 범위, 각 차원과 두 범위를 명시하면 같은 거래를 얻는다. 분할 환불의 거래 응답 금액은 원본 전체 금액이므로 큐브 금액을 목록에서 다시 합산하지 않는다.
-- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인(종료 확인 제외), 이행 정기 결제 확인 대기(종료 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성 등급 누락·미지원을 각각 돌려준다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
+- `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인(종료 확인 제외), 예전 분류에서 옮겨 온 뒤 확인하지 않은 정기 지급 묶음(끝난 것 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성 등급 누락·미지원을 각각 돌려준다. `label`은 화면에 그대로 쓰는 말이라 바뀔 수 있으니 항목은 `key`로 구분한다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
 - 미분류 원장은 `/transactions?uncategorized_major=true`를 쓴다. 정산 환불의 분할 귀속 금액과 원장에 표시된 환불 거래 전체 금액은 다를 수 있다.
 - 자산 메타의 자동 판단은 `cash_equivalent_effective`와 `cash_equivalent_basis`로 읽는다. 직접 지정 여부와 실제 비상금 포함 여부를 분리한다. 결과가 null이면 판단 보류다.
 - 할부의 `not_expected`는 해당 월에 예정된 결제가 없음을 뜻한다. 완료·중단과 일정 밖을 구분하고, 연결된 과거 결제는 그대로 읽는다.

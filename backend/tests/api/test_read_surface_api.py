@@ -25,6 +25,7 @@ from read_surface_scenarios import answer_questions  # noqa: E402
 READ_PATHS = [
     "/api/v1/read/index",
     "/api/v1/read/monthly-flow",
+    "/api/v1/read/daily-flow",
     "/api/v1/read/spend-cube",
     "/api/v1/read/comparison/monthly-flow",
     "/api/v1/read/comparison/contributions",
@@ -65,6 +66,12 @@ DATA_KEYS = {
         "comparisons",
     },
     "/api/v1/read/monthly-flow": {"items"},
+    "/api/v1/read/daily-flow": {
+        "period",
+        "period_month_status",
+        "recorded_through",
+        "items",
+    },
     "/api/v1/read/spend-cube": {
         "group_by",
         "filters",
@@ -107,6 +114,7 @@ DATA_KEYS = {
         "period_month_status",
         "totals",
         "counts_by_state",
+        "section_totals",
         "items",
     },
     "/api/v1/read/data-status": {
@@ -143,6 +151,14 @@ PERIOD_STATE_KEYS = {
     "adjustability_undecided_share",
 }
 COMMITMENT_KEYS = {
+    "section",
+    "category_major",
+    "category_minor",
+    "loan_kind",
+    "repayment_method",
+    "loan_balance",
+    "loan_balance_as_of",
+    "history",
     "commitment_key",
     "kind",
     "kind_label",

@@ -97,8 +97,60 @@ class TransactionResponse(TransactionAxes, TransactionRecord):
     one_off_event_name: str | None = None
 
 
+class TransactionListTotals(BaseModel):
+    """KRW amounts of the matching lines over every page (T086)."""
+
+    expense_net: int = Field(description="지출에서 환불을 뺀 값(원).")
+    income: int
+    transfer_in: int
+    transfer_out: int
+    transaction_count: int = Field(description="합계에 넣은 거래 수.")
+    excluded_transaction_count: int = Field(
+        description="목록에는 있지만 합계에서 뺀 거래 수(원화 외, 삭제·병합된 거래)."
+    )
+
+
+class TransactionDayTotal(BaseModel):
+    date: date
+    expense_net: int
+    income: int
+    transaction_count: int
+
+
+class TransactionCategoryCount(BaseModel):
+    category_major: str = Field(description="유효 대분류. 비어 있으면 빈 문자열.")
+    transaction_count: int
+
+
+class TransactionListSummary(BaseModel):
+    """``include_summary=true``일 때만 채우는 조건 전체의 요약."""
+
+    amount_basis: Literal["transactions", "matching_flow_lines"] = Field(
+        description=(
+            "transactions: 조건에 맞는 거래의 금액. matching_flow_lines: 흐름 줄 조건을 쓴 "
+            "경우 그 조건에 맞는 줄의 금액(환불이 배분된 거래는 맞는 부분만)."
+        )
+    )
+    excluded: list[str] = Field(
+        default_factory=lambda: ["is_deleted", "merged_into_id", "non_krw_currency"],
+        description="금액 합계에서 빼는 거래.",
+    )
+    totals: TransactionListTotals
+    day_totals: list[TransactionDayTotal] = Field(
+        description=(
+            "이 페이지에 나온 날짜들의 하루 전체 합계(다른 페이지의 거래 포함), 같은 조건."
+        )
+    )
+    category_counts: list[TransactionCategoryCount] = Field(
+        description="카테고리 조건만 빼고 나머지 조건은 그대로 둔 대분류별 거래 수."
+    )
+
+
 class TransactionListResponse(PaginatedResponse):
     items: list[TransactionResponse]
+    summary: TransactionListSummary | None = Field(
+        default=None, description="include_summary=true일 때만 채운다."
+    )
 
 
 class TransactionFilterOptionsResponse(BaseModel):

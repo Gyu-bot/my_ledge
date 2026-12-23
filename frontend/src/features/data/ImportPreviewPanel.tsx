@@ -1,40 +1,16 @@
-import { InfoTooltip } from '../../components/ui/info-tooltip'
-import { CheckSquare, Square } from 'lucide-react'
-import { Badge, type BadgeVariant } from '../../ds/Badge'
+import { useState } from 'react'
 import { Button } from '../../components/ui/button'
-import { WorkbenchCard as Card } from '../workbench/WorkbenchCard'
-import { EM_DASH, formatSignedWon } from '../../ds/format'
+import { Checkbox } from '../../components/ui/checkbox'
+import { Badge } from '../../ds/Badge'
+import { Gap, CellTips, Panel } from '../../ds/layout'
+import { formatSignedWon } from '../../ds/format'
 import { cn } from '../../lib/utils'
-import type {
-  UploadPreviewChange,
-  UploadPreviewChangeType,
-  UploadPreviewFieldValue,
-  UploadPreviewResponse,
-  UploadPreviewSourceRow,
-} from '../../types/upload'
+import type { UploadPreviewChange, UploadPreviewResponse } from '../../types/upload'
+import { formatDateKo } from '../analysis/periods'
 import { canApplyChange, changeKey } from './importPreviewModel'
+import { CHANGE_TEXT, fieldChangeText, keptFieldsText, previewCounts } from './importPreviewText'
 
-const CHANGE_LABEL: Record<UploadPreviewChangeType, string> = {
-  new: '신규',
-  unchanged: '동일',
-  source_fields_changed: '원천 변경',
-  time_shifted: '시각 변경',
-  possible_replacement: '대체 후보',
-  missing_from_latest_export: '최근 내보내기 누락',
-  possible_duplicate: '중복 후보',
-  ambiguous: '모호함',
-}
-
-const CHANGE_VARIANT: Record<UploadPreviewChangeType, BadgeVariant> = {
-  new: 'income',
-  unchanged: 'neutral',
-  source_fields_changed: 'accent',
-  time_shifted: 'transfer',
-  possible_replacement: 'warn',
-  missing_from_latest_export: 'estimate',
-  possible_duplicate: 'warn',
-  ambiguous: 'expense',
-}
+const FIRST_ROWS = 10
 
 interface ImportPreviewPanelProps {
   preview: UploadPreviewResponse
@@ -43,183 +19,92 @@ interface ImportPreviewPanelProps {
   hasWrite: boolean
   onToggle: (key: string) => void
   onApply: () => void
+  onCancel: () => void
 }
 
-export function ImportPreviewPanel({
-  preview,
-  selectedKeys,
-  pending,
-  hasWrite,
-  onToggle,
-  onApply,
-}: ImportPreviewPanelProps) {
-  const allChanges = [...preview.safe_changes, ...preview.review_required_changes]
-  const selectedCount = allChanges.filter((change) => selectedKeys.has(changeKey(change))).length
-  const applyableCount = allChanges.filter(canApplyChange).length
+/** 반영하기 전에 무엇이 어떻게 바뀌는지 보고 고른다. */
+export function ImportPreviewPanel({ preview, selectedKeys, pending, hasWrite, onToggle, onApply, onCancel }: ImportPreviewPanelProps) {
+  const all = [...preview.safe_changes, ...preview.review_required_changes]
+  const selected = all.filter((change) => selectedKeys.has(changeKey(change))).length
+  const counts = previewCounts(preview.summary.change_type_counts)
+  const parts = [
+    { label: '새 거래', value: counts.added, color: 'var(--ds-chart-income)' },
+    { label: '이미 있는 거래', value: counts.same, color: 'var(--ds-border-strong)' },
+    { label: '내용이 달라진 거래', value: counts.changed, color: 'var(--ds-accent-fg)' },
+    { label: '사라진 거래', value: counts.missing, color: 'var(--ds-warn-fg)' },
+    { label: '여기서 넣을 수 없는 거래', value: counts.manual, color: 'var(--ds-text-muted)' },
+  ].filter((part, index) => index < 4 || part.value > 0)
+  // 같은 거래는 볼 것이 없으므로 맨 아래로 보낸다.
+  const safe = [...preview.safe_changes].sort((a, b) => Number(a.change_type === 'unchanged') - Number(b.change_type === 'unchanged'))
 
   return (
-    <Card
-      title="미리보기 결과"
-      summary={`${preview.filename} · 기준일 ${preview.snapshot_date}`}
-      meta="거래 변경 미리보기입니다. 대출 자동 추정값은 적용 후 대출 화면에서 확인하세요. 재계산은 월 흐름표의 원화 대출 지급 순액을 쓰고, 환불은 기록된 달에 차감합니다."
-      action={
-        <Button
-          disabled={!hasWrite || pending || selectedCount === 0}
-          onClick={onApply}
-        >
-          {pending ? '적용 중...' : `선택 ${selectedCount}건 적용`}
-        </Button>
-      }
-    >
-      <div className="grid gap-2 sm:grid-cols-4">
-        <SummaryTile label="파싱 거래" value={preview.summary.parsed_transaction_count} />
-        <SummaryTile label="안전 변경" value={preview.summary.safe_change_count} />
-        <SummaryTile label="검토 필요" value={preview.summary.review_required_count} />
-        <SummaryTile label="선택 가능" value={applyableCount} />
+    <div className="grid min-w-0 gap-4">
+      <div>
+        <h4 className="text-label font-semibold">바뀌는 내용</h4>
+        <p className="break-all text-caption text-muted-foreground">{preview.filename}<Gap />스냅샷 날짜 {formatDateKo(preview.snapshot_date)}<Gap />파일의 거래 {preview.summary.parsed_transaction_count.toLocaleString('ko-KR')}건</p>
       </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-[repeat(auto-fit,minmax(130px,1fr))]">
+        {parts.map((part) => (
+          <div key={part.label}>
+            <dt className="flex items-center gap-1.5 text-caption text-muted-foreground"><span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: part.color }} />{part.label}</dt>
+            <dd className="tnum text-title font-medium">{part.value.toLocaleString('ko-KR')}<small className="text-label">건</small></dd>
+          </div>
+        ))}
+      </dl>
+      <CellTips><div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden">
+        {parts.filter((part) => part.value > 0).map((part) => <i key={part.label} data-tip={`${part.label} ${part.value}건`} className="min-w-1.5" style={{ flex: `${part.value} 0 0`, background: part.color }} />)}
+      </div></CellTips>
 
+      <ChangeList title="바로 넣어도 되는 변경" note="미리 골라 두었습니다. 넣지 않을 것은 표시를 지우세요." changes={safe} selectedKeys={selectedKeys} onToggle={onToggle} />
+      <ChangeList title="보고 정할 변경" note="넣을 것만 직접 고르세요." changes={preview.review_required_changes} selectedKeys={selectedKeys} onToggle={onToggle} />
 
-      <PreviewBucket
-        title="안전 적용"
-        description="기본 선택됨 · 적용 전 체크를 해제할 수 있습니다"
-        changes={preview.safe_changes}
-        selectedKeys={selectedKeys}
-        onToggle={onToggle}
-      />
-
-      <PreviewBucket
-        title="검토 필요"
-        description="대체/누락 후보는 명시 선택할 수 있고, 중복·모호 항목은 수동 확인만 표시합니다"
-        changes={preview.review_required_changes}
-        selectedKeys={selectedKeys}
-        onToggle={onToggle}
-      />
-    </Card>
-  )
-}
-
-function SummaryTile({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border border-border bg-bg-inset px-3 py-2">
-      <div className="text-micro text-text-muted">{label}</div>
-      <div className="tnum mt-0.5 text-section text-text-primary">{value.toLocaleString('ko-KR')}</div>
+      <p className="text-caption text-muted-foreground">직접 고친 분류와 메모는 바뀌지 않습니다. 대출의 추정값은 반영한 뒤 대출 연결에서 확인하세요.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={!hasWrite || pending || selected === 0} onClick={onApply}>{pending ? '반영하는 중…' : `고른 ${selected.toLocaleString('ko-KR')}건 반영`}</Button>
+        <Button variant="outline" disabled={pending} onClick={onCancel}>취소</Button>
+      </div>
     </div>
   )
 }
 
-function PreviewBucket({
-  title,
-  description,
-  changes,
-  selectedKeys,
-  onToggle,
-}: {
+function ChangeList({ title, note, changes, selectedKeys, onToggle }: {
   title: string
-  description: string
+  note: string
   changes: readonly UploadPreviewChange[]
   selectedKeys: ReadonlySet<string>
   onToggle: (key: string) => void
 }) {
+  const [open, setOpen] = useState(false)
+  if (changes.length === 0) return null
+  const shown = open ? changes : changes.slice(0, FIRST_ROWS)
   return (
-    <section className="mt-4">
-      <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-1"><h3 className="text-label font-semibold text-text-secondary">{title}</h3><InfoTooltip label={title} content={description} /></div>
-        </div>
-        <Badge variant="neutral">{changes.length.toLocaleString('ko-KR')}건</Badge>
-      </div>
-      {changes.length === 0 ? (
-        <div className="rounded-md border border-border bg-bg-inset px-3 py-4 text-center text-caption text-text-muted">
-          표시할 변경이 없습니다
-        </div>
-      ) : (
-        <div className="divide-y divide-border-subtle rounded-md border border-border">
-          {changes.map((change) => {
-            const key = changeKey(change)
-            const applyable = canApplyChange(change)
-            return (
-              <button
-                key={key}
-                type="button"
-                disabled={!applyable}
-                onClick={() => onToggle(key)}
-                className={cn(
-                  'grid w-full gap-3 px-3 py-3 text-left transition-colors duration-fast sm:grid-cols-[1.25rem_minmax(0,1fr)]',
-                  applyable ? 'hover:bg-bg-inset' : 'cursor-default opacity-75',
-                )}
-              >
-                <span className="pt-0.5 text-text-muted" aria-hidden="true">
-                  {applyable && selectedKeys.has(key) ? <CheckSquare className="h-4 w-4" /> : <Square className="h-4 w-4" />}
-                </span>
-                <span className="min-w-0">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={CHANGE_VARIANT[change.change_type]}>{CHANGE_LABEL[change.change_type]}</Badge>
-                    <Badge variant={change.review_required ? 'warn' : 'accent'}>
-                      {change.review_required ? '검토 필요' : '자동 안전'}
-                    </Badge>
-                    {!applyable ? <Badge variant="expense">수동 확인</Badge> : null}
-                  </span>
-                  <span className="mt-2 grid gap-2 lg:grid-cols-2">
-                    <SourceSummary label="기존" row={change.existing_source} />
-                    <SourceSummary label="가져오기" row={change.incoming_source} />
-                  </span>
-                  <span className="mt-2 block text-caption text-text-secondary">{change.reason}</span>
-                  <FieldChanges changes={change.field_changes} />
-                  <span className="mt-1 block text-micro text-text-muted">
-                    보존: {change.preservation_summary || preservedFields(change.preserved_user_fields)}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
+    <section aria-label={title} className="grid min-w-0 gap-2">
+      <div><h4 className="text-label font-semibold">{title} <span className="tnum font-normal text-muted-foreground">{changes.length.toLocaleString('ko-KR')}건</span></h4><p className="text-caption text-muted-foreground">{note}</p></div>
+      <Panel>
+        <ul>{shown.map((change) => <ChangeRow key={changeKey(change)} change={change} checked={selectedKeys.has(changeKey(change))} onToggle={onToggle} />)}</ul>
+        {changes.length > FIRST_ROWS ? <div className="border-t border-ui-border px-4 py-2"><Button size="sm" variant="outline" aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? '접기' : `나머지 ${(changes.length - FIRST_ROWS).toLocaleString('ko-KR')}건 보기`}</Button></div> : null}
+      </Panel>
     </section>
   )
 }
 
-function SourceSummary({ label, row }: { label: string; row: UploadPreviewSourceRow | null }) {
-  if (row === null) {
-    return (
-      <span className="rounded-md border border-border bg-bg-inset px-2.5 py-2 text-caption text-text-faint">
-        {label}: {EM_DASH}
-      </span>
-    )
-  }
-
+function ChangeRow({ change, checked, onToggle }: { change: UploadPreviewChange; checked: boolean; onToggle: (key: string) => void }) {
+  const row = change.incoming_source ?? change.existing_source
+  const text = CHANGE_TEXT[change.change_type]
+  const usable = canApplyChange(change)
+  const details = [...change.field_changes.map(fieldChangeText), text.detail, keptFieldsText(change)].filter(Boolean)
+  const name = row?.description ?? '내용 없음'
   return (
-    <span className="rounded-md border border-border bg-bg-inset px-2.5 py-2">
-      <span className="block text-micro text-text-muted">{label}</span>
-      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-text-secondary">
-        <span className="tnum">{row.date}</span>
-        <span>{row.description}</span>
-        <span className="tnum font-semibold text-text-primary">{formatSignedWon(row.amount)}</span>
-        <span className="text-text-muted">{row.payment_method ?? EM_DASH}</span>
-      </span>
-    </span>
+    <li className="border-t border-ui-border first:border-t-0">
+      <label className={cn('grid grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-2.5 md:grid-cols-[18px_86px_minmax(0,1fr)_auto]', usable ? 'cursor-pointer hover:bg-bg-hover' : 'cursor-default')}>
+        <Checkbox className="mt-0.5" checked={usable && checked} disabled={!usable} aria-label={`${name}${row ? ` ${formatDateKo(row.date)}` : ''} ${text.label.replace('! ', '')} 고르기`} onCheckedChange={() => onToggle(changeKey(change))} />
+        <span className="col-start-2 md:col-start-auto"><Badge variant={text.variant}>{text.label}</Badge></span>
+        <span className="col-start-2 min-w-0 break-words text-label md:col-start-auto">{name}
+          <span className="tnum block text-caption text-muted-foreground">{row ? [formatDateKo(row.date), row.payment_method].filter(Boolean).join(', ') : null}</span>
+          {details.map((detail) => <span key={detail} className="tnum block text-caption text-muted-foreground">{detail}</span>)}
+        </span>
+        <span className="tnum col-start-3 row-start-1 text-right text-label font-semibold md:col-start-auto md:row-start-auto">{row ? formatSignedWon(row.amount) : null}</span>
+      </label>
+    </li>
   )
-}
-
-function FieldChanges({ changes }: { changes: readonly { field: string; existing_value: UploadPreviewFieldValue; incoming_value: UploadPreviewFieldValue }[] }) {
-  if (changes.length === 0) return null
-
-  return (
-    <span className="mt-2 flex flex-wrap gap-1.5">
-      {changes.map((change) => (
-        <Badge key={change.field} variant="neutral">
-          {change.field}: {formatFieldValue(change.existing_value)} -&gt; {formatFieldValue(change.incoming_value)}
-        </Badge>
-      ))}
-    </span>
-  )
-}
-
-function formatFieldValue(value: UploadPreviewFieldValue): string {
-  if (value === null) return EM_DASH
-  if (typeof value === 'number') return value.toLocaleString('ko-KR')
-  return value
-}
-
-function preservedFields(fields: readonly string[]): string {
-  return fields.length > 0 ? fields.join(', ') : '사용자 편집값 없음'
 }

@@ -60,7 +60,7 @@ const SPEND_INCLUDES = [...RANGE_INCLUDES, '환불은 지출에서 뺍니다.', 
 const TRANSFER_INCLUDES = [
   ...RANGE_INCLUDES,
   '이체는 원래 부호대로 더합니다(받은 돈 +, 보낸 돈 −).',
-  '내 장부 안의 두 계좌 사이 이동은 양쪽 거래가 모두 "그 밖의 계좌 간 이동"으로 정해져 서로 지워지므로 두 번 세지 않습니다.',
+  '내 장부 안의 두 계좌 사이 이동은 양쪽 거래가 모두 "계좌 간 이동"으로 정해져 서로 지워지므로 두 번 세지 않습니다.',
 ]
 
 /** 지출 줄 — 총지급을 이루는 흐름표 줄 (2.3) */
@@ -76,11 +76,11 @@ export const OUTFLOW_FLOW_ROWS: FlowRowKey[] = [
 export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> = {
   residual: {
     key: 'residual',
-    label: '잔여',
-    formula: '잔여 = 수입 − 총지급 (이 구간의 거래 기록)',
+    label: '남은 돈',
+    formula: '남은 돈 = 들어온 돈 − 나간 돈 (이 구간의 거래 기록)',
     withValues: (v) => `${formatNetWon(v.income_total)} − ${formatNetWon(v.total_outflow)} = ${formatSignedWon(v.residual)}`,
-    includes: [...RANGE_INCLUDES, '총지급 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)'],
-    excludes: ['이체는 수입과 지출에 넣지 않습니다. 잔여의 행방에서 따로 봅니다.'],
+    includes: [...RANGE_INCLUDES, '나간 돈 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)'],
+    excludes: ['이체는 수입과 지출에 넣지 않습니다. 남은 돈의 행방에서 따로 봅니다.'],
     source: { kind: 'parts', parts: ['income_total', 'total_outflow'] },
     amount: (v) => v.residual,
     signed: true,
@@ -98,8 +98,8 @@ export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> =
   },
   total_outflow: {
     key: 'total_outflow',
-    label: '총지급',
-    formula: '총지급 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)',
+    label: '나간 돈',
+    formula: '나간 돈 = 약정 지급 + 수시 지출 + 조정 가능성 미정 지출 (환불 뺀 뒤)',
     withValues: () => null,
     includes: SPEND_INCLUDES,
     excludes: ['이체(내 계좌 사이 이동, 투자·저축 이체)는 지출에 넣지 않습니다.', '수입은 넣지 않습니다.'],
@@ -120,8 +120,8 @@ export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> =
   },
   transfer_internal_move: {
     key: 'transfer_internal_move',
-    label: '그 밖의 계좌 간 이동',
-    formula: '그 밖의 계좌 간 이동 = 사람이 목적을 "그 밖의 계좌 간 이동"으로 정한 이체의 합계',
+    label: '계좌 간 이동',
+    formula: '계좌 간 이동 = 사람이 목적을 "계좌 간 이동"으로 정한 이체의 합계',
     withValues: () => null,
     includes: TRANSFER_INCLUDES,
     excludes: ['목적이 정해지지 않은 이체는 넣지 않습니다.'],

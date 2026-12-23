@@ -1,11 +1,11 @@
 // T059 약정 현황·작업대 테스트용 합성 자료 (공개 저장소 — 실제 장부와 무관한 이름과 금액).
-import type { CommitmentItem, ObservationState, ReadCommitmentsResponse, ReadDataStatusResponse, ReadHygieneSummaryResponse } from '../../types/readSurface'
+import type { CommitmentItem, CommitmentSchedule, CommitmentSection, CommitmentSectionTotal, ObservationState, ScheduleSlotState, ReadCommitmentsResponse, ReadDataStatusResponse, ReadHygieneSummaryResponse } from '../../types/readSurface'
 import type { RecurringCommitment } from '../../types/nature'
 import type { TransactionResponse } from '../../types/transaction'
 
 const STATE_LABEL: Record<ObservationState, string> = {
-  observed: '관측됨',
-  expected_not_observed: '주기상 있어야 하는데 관측 안 됨',
+  observed: '기록됨',
+  expected_not_observed: '주기상 있어야 하는데 기록 안 됨',
   unlinked_transaction_present: '거래는 있으나 연결 미확인',
   not_expected: '이 기간에 예정된 회차 없음',
   not_determinable: '판단할 근거가 기록되지 않음',
@@ -19,9 +19,42 @@ const ENVELOPE_AS_OF = {
   snapshot_as_of: { assets: '2026-07-31', loans: '2026-06-30', investments: null, insurance: null, profile: null },
 }
 
+/** 'llnr' → 1회차 연결, 2회차 연결, 3회차 없음, 4회차 남음. b=기록 시작 전, u=판단 불가 */
+export function scheduleFixture(basis: CommitmentSchedule['basis'], first: string | null, cells: string): CommitmentSchedule {
+  const STATE: Record<string, ScheduleSlotState> = { l: 'linked', b: 'before_records', n: 'not_linked', u: 'undetermined', r: 'remaining' }
+  const start = first ? Number(first.slice(0, 4)) * 12 + Number(first.slice(5)) - 1 : null
+  const slots = [...cells].map((cell, index) => ({
+    number: index + 1, state: STATE[cell],
+    period: start == null ? null : `${Math.floor((start + index) / 12)}-${String((start + index) % 12 + 1).padStart(2, '0')}`,
+  }))
+  const counts: CommitmentSchedule['counts_by_state'] = {}
+  for (const slot of slots) counts[slot.state] = (counts[slot.state] ?? 0) + 1
+  return {
+    basis, basis_label: basis === 'loan_term' ? '대출 시작일과 만기일' : basis === 'installment_plan' ? '할부 계획의 회차' : '기록된 시작일과 종료일',
+    unavailable_reason: null, first_period: slots[0].period, last_period: slots[slots.length - 1].period,
+    total_count: slots.length, elapsed_count: slots.length - (counts.remaining ?? 0), remaining_count: counts.remaining ?? 0, counts_by_state: counts, slots,
+  }
+}
+
+const sectionOf = (item: Pick<CommitmentItem, 'kind' | 'cycle' | 'end_date'>): CommitmentSection =>
+  item.kind === 'loan' ? 'loan' : item.kind === 'installment' || item.cycle === 'n_times' || item.end_date ? 'fixed_term' : 'open_ended'
+
+function sectionTotals(items: CommitmentItem[]): CommitmentSectionTotal[] {
+  return (['loan', 'fixed_term', 'open_ended'] as const).map((section) => {
+    const list = items.filter((item) => item.section === section)
+    const active = list.filter((item) => item.lifecycle === 'active')
+    const included = active.filter((item) => item.monthly_burden != null)
+    return {
+      section, label: section, monthly_burden: included.reduce((sum, item) => sum + (item.monthly_burden ?? 0), 0),
+      included_count: included.length, no_amount_count: active.length - included.length,
+      unknown_count: list.filter((item) => item.lifecycle === 'unknown').length, ended_count: list.filter((item) => item.lifecycle === 'ended').length,
+    }
+  })
+}
+
 export function commitmentItem(overrides: Partial<CommitmentItem> & { state?: ObservationState; ids?: number[] } = {}): CommitmentItem {
   const { state = 'observed', ids = [], ...rest } = overrides
-  return {
+  const merged = {
     attributes_confirmed_at: null, needs_attribute_confirmation: false,
     commitment_key: 'loan:1',
     kind: 'loan',
@@ -58,18 +91,25 @@ export function commitmentItem(overrides: Partial<CommitmentItem> & { state?: Ob
       observed_transaction_count: state === 'observed' ? 1 : 0,
       transaction_ids: ids,
     },
+    category_major: null, category_minor: null, loan_kind: null, repayment_method: null, loan_balance: null, loan_balance_as_of: null,
+    history: null,
     ...rest,
-  }
+  } satisfies Omit<CommitmentItem, 'section'>
+  return { section: sectionOf(merged), ...merged }
 }
 
 export function commitmentsFixture(items?: CommitmentItem[]): ReadCommitmentsResponse {
   const list = items ?? [
-    commitmentItem({ ids: [501] }),
+    commitmentItem({
+      ids: [501], loan_kind: 'equal_principal_interest', repayment_method: 'principal_interest', loan_balance: 9_000_000, loan_balance_as_of: '2026-06-30',
+      history: { months: [{ period: '2026-07', amount: 450_000, transaction_count: 1 }], schedule: scheduleFixture('loan_term', '2025-11', `bb${'l'.repeat(4)}n${'l'.repeat(2)}u${'r'.repeat(41)}`) },
+    }),
     commitmentItem({
       commitment_key: 'installment:3', kind: 'installment', kind_label: '할부', source_id: 3, name: '샘플 할부',
       monthly_burden: 120_000, monthly_burden_basis: 'plan_monthly_amount', monthly_burden_basis_label: '할부 계획의 월 금액',
       start_date: '2026-03-15', end_date: '2026-08-15', total_count: 6, remaining_count: 1, linked_count: 3,
       state: 'unlinked_transaction_present', ids: [601, 602],
+      history: { months: [], schedule: scheduleFixture('installment_plan', '2026-03', 'llnlnr') },
     }),
     commitmentItem({
       commitment_key: 'installment:4', kind: 'installment', kind_label: '할부', source_id: 4, name: '샘플 할부 둘',
@@ -80,6 +120,7 @@ export function commitmentsFixture(items?: CommitmentItem[]): ReadCommitmentsRes
       commitment_key: 'recurring:7', kind: 'recurring', kind_label: '정기 지급', source_id: 7, name: '샘플 연간 구독',
       cycle: 'yearly', cycle_label: '매년', monthly_burden: null, monthly_burden_basis: 'not_available', monthly_burden_basis_label: '기록된 월 금액 없음',
       end_date: null, adjustability: 'adjustable', adjustability_label: '조정 가능', state: 'not_expected',
+      history: { months: [{ period: '2026-03', amount: 90_000, transaction_count: 1 }], schedule: null },
     }),
     commitmentItem({
       commitment_key: 'recurring:8', kind: 'recurring', kind_label: '정기 지급', source_id: 8, name: '샘플 주기 없음',
@@ -105,6 +146,7 @@ export function commitmentsFixture(items?: CommitmentItem[]): ReadCommitmentsRes
       totals: { monthly_burden_recorded: 650_000, observed_committed_total: 450_000 },
       pending_confirmation_count: list.filter((item) => item.needs_attribute_confirmation).length,
       counts_by_state: {},
+      section_totals: sectionTotals(list),
       items: list,
     },
   }
@@ -178,13 +220,13 @@ export function readDataStatusFixture(overrides: Partial<ReadDataStatusResponse[
 
 export function hygieneFixture(): ReadHygieneSummaryResponse {
   const entries = [
-    ['adjustability_undecided', '조정 가능성 미정', 'transaction', 42, 300_000, '/data/inbox'],
-    ['uncategorized_major', '미분류 대분류', 'transaction', 15, 200_000, '/data/transactions?uncategorized_major=1'],
-    ['installment_link_unconfirmed', '할부 연결 미확인', 'transaction', 2, 50_000, '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1'],
-    ['recurring_confirmation_pending', '정기 지급 확인 대기', 'commitment', 0, null, '/data/nature?tab=recurring&confirmation=pending'],
-    ['transfer_purpose_undecided', '이체 목적 미정', 'transaction', 0, null, '/data/transfers?undecided=1'],
-    ['loan_repayment_metadata_missing', '대출 상환 정보 보완', 'loan', 0, null, '/data/loans'],
-    ['asset_liquidity_metadata_missing', '자산 유동성 정보 보완', 'asset', 0, null, '/data/assets'],
+    ['adjustability_undecided', '조정 가능성 미정', 'transaction', 42, 300_000, '/cleanup/inbox'],
+    ['uncategorized_major', '미분류 대분류', 'transaction', 15, 200_000, '/ledger?uncategorized_major=1'],
+    ['installment_link_unconfirmed', '할부 연결 미확인', 'transaction', 2, 50_000, '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1'],
+    ['recurring_confirmation_pending', '정기 지급 확인 대기', 'commitment', 0, null, '/cleanup/recurring?confirmation=pending'],
+    ['transfer_purpose_undecided', '이체 목적 미정', 'transaction', 0, null, '/cleanup/transfers?undecided=1'],
+    ['loan_repayment_metadata_missing', '대출 상환 정보 보완', 'loan', 0, null, '/cleanup/loans'],
+    ['asset_liquidity_metadata_missing', '자산 유동성 정보 보완', 'asset', 0, null, '/cleanup/assets'],
   ] as const
   return {
     surface: 'hygiene_summary', surface_label: '정리할 항목', status: 'ok',

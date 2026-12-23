@@ -15,7 +15,7 @@ export function CoverageGauge({ label, ratio, className }: CoverageGaugeProps) {
     <div className={cn('flex items-center gap-2', className)}>
       <span className="shrink-0 text-caption text-text-muted">{label}</span>
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-sm bg-bg-inset"
+        className="h-1.5 flex-1 overflow-hidden bg-bg-inset"
         role="progressbar"
         aria-label={label}
         aria-valuenow={pct == null ? undefined : Math.round(pct)}
@@ -23,7 +23,7 @@ export function CoverageGauge({ label, ratio, className }: CoverageGaugeProps) {
         aria-valuemax={100}
       >
         {pct != null && (
-          <div className="h-full rounded-sm bg-accent transition-[width] duration-base" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-accent transition-[width] duration-base" style={{ width: `${pct}%` }} />
         )}
       </div>
       <span className="tnum shrink-0 text-caption font-semibold text-text-secondary">{formatPct(pct, 0)}</span>

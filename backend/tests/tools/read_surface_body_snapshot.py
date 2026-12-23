@@ -284,6 +284,7 @@ async def measure(url: str) -> None:
                 "/api/v1/read/monthly-flow",
                 {"start_period": "2026-07", "end_period": "2026-07"},
             ),
+            ("/api/v1/read/daily-flow", {}),
             ("/api/v1/read/spend-cube", {}),
             (
                 "/api/v1/read/spend-cube",
@@ -297,6 +298,7 @@ async def measure(url: str) -> None:
             ("/api/v1/read/comparison/contributions", {}),
             ("/api/v1/read/review-items", {}),
             ("/api/v1/read/commitments", {}),
+            ("/api/v1/read/commitments", {"include_history": "true"}),
             ("/api/v1/read/month-projection", {}),
         ]:
             response = await client.get(path, params=params, headers=headers)

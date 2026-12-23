@@ -54,7 +54,7 @@ export function CalendarHeat({ month, items, onSelectDay, selectedDate }: Calend
               type="button"
               disabled={!onSelectDay}
               onClick={() => onSelectDay?.(date)}
-              title={amount != null ? `${date} · ${amount < 0 ? '-' : '+'}${formatWon(amount)}` : date}
+              title={amount != null ? `${date}, ${amount < 0 ? '-' : '+'}${formatWon(amount)}` : date}
               className={cn(
                 'flex aspect-square flex-col items-center justify-center rounded-sm border text-micro transition-colors duration-fast',
                 selected ? 'border-accent' : 'border-border-subtle',
@@ -69,12 +69,12 @@ export function CalendarHeat({ month, items, onSelectDay, selectedDate }: Calend
               <span className={cn('tnum', level >= 4 ? 'text-white' : 'text-text-muted')}>{day}</span>
               {amount != null && amount < 0 && (
                 <span className={cn('tnum text-[9px] leading-tight', level >= 4 ? 'text-white/85' : 'text-text-faint')}>
-                  -{formatWonCompact(amount).replace('₩', '')}
+                  -{formatWonCompact(amount).replace('원', '')}
                 </span>
               )}
               {amount != null && amount > 0 && (
                 <span className="tnum text-[9px] leading-tight text-income">
-                  +{formatWonCompact(amount).replace('₩', '')}
+                  +{formatWonCompact(amount).replace('원', '')}
                 </span>
               )}
             </button>

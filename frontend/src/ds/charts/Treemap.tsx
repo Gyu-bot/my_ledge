@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { formatNetWon } from '../format'
 import { cn } from '../../lib/utils'
+import { Gap } from '../layout'
 
 export interface TreemapItem {
   name: string
@@ -87,7 +88,7 @@ export function Treemap({ items, height = 360, onSelect }: TreemapProps) {
             className={cn(onSelect && 'cursor-pointer')}
             onClick={onSelect ? () => onSelect(item) : undefined}
           >
-            <title>{`${item.group} · ${item.name} ${formatNetWon(item.value)}`}</title>
+            <title>{`${item.group}, ${item.name} ${formatNetWon(item.value)}`}</title>
             <rect
               x={x + 1} y={y + 1} width={Math.max(0, w - 2)} height={Math.max(0, h - 2)}
               rx={3}
@@ -107,7 +108,7 @@ export function Treemap({ items, height = 360, onSelect }: TreemapProps) {
           </g>
         ))}
       </svg>
-      <p className="mt-1 text-micro text-text-muted">면적은 순액의 절댓값 · 음수는 순환급이며 지출 합계에서 차감됩니다.</p>
+      <p className="mt-1 text-micro text-text-muted">면적은 순액의 절댓값<Gap />음수는 순환급이며 지출 합계에서 차감됩니다.</p>
       <figcaption className="mt-2 flex flex-wrap gap-3 text-micro text-text-muted">
         {groups.map((group) => (
           <span key={group} className="flex items-center gap-1.5">

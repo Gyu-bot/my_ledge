@@ -1,13 +1,14 @@
-import { Pencil } from 'lucide-react'
-import { Badge } from '../../components/ui/badge'
-import { TitledCard as Card } from '../../components/ui/card'
+import { Button } from '../../components/ui/button'
 import { ListSkeleton } from '../../ds/Skeleton'
-import { EmptyState, ErrorState } from '../../ds/States'
+import { ErrorState } from '../../ds/States'
+import { categoryIcon } from '../../ds/categoryIcon'
 import { formatNetWon, formatSignedWon } from '../../ds/format'
+import { IconCircle, Panel, Section } from '../../ds/layout'
 import { useReviewPurchaseGateCandidate } from '../../hooks/useAnalytics'
 import { useReviewItems } from '../../hooks/useMetrics'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import type { ReviewItem } from '../../types/metrics'
+import { formatDateKo, formatPeriodKo } from '../analysis/periods'
 import { loadErrorMessage, withoutCodeNames } from '../analysis/text'
 import { TransactionEditor } from '../transactions/TransactionEditor'
 import { useTransactionSheet } from '../transactions/transactionSheetContext'
@@ -34,69 +35,42 @@ function ReviewActions({ item }: { item: ReviewItem }) {
       },
     )
   }
-  return (
-    <div className="mt-2 flex flex-wrap gap-1.5">
-      {([
-        ['reviewed', '봤음으로 표시'],
-        ['snoozed', '14일 뒤 다시'],
-        ['ignored', '넘기기'],
-      ] as const).map(([status, label]) => (
-        <button
-          key={status}
-          type="button"
-          disabled={!hasWrite || review.isPending}
-          onClick={() => mark(status)}
-          className="rounded-md border border-border px-2.5 py-1 text-caption text-text-secondary hover:border-border-strong disabled:opacity-40"
-        >
-          {label}
-        </button>
-      ))}
-      {review.error ? <span className="text-caption text-warn">저장하지 못했습니다.</span> : null}
-    </div>
-  )
+  return <>
+    {([['reviewed', '봤음', '봤음으로 표시'], ['snoozed', '14일 뒤', '14일 뒤 다시'], ['ignored', '넘기기', '넘기기']] as const).map(([status, label, name]) => (
+      <Button key={status} size="sm" variant="outline" aria-label={name} disabled={!hasWrite || review.isPending} onClick={() => mark(status)}>{label}</Button>
+    ))}
+    {review.error ? <span role="alert" className="text-caption text-warn">저장하지 못했습니다.</span> : null}
+  </>
 }
 
 function ReviewRow({ item }: { item: ReviewItem }) {
   const isTransaction = item.subject === 'transaction'
   const sheet = useTransactionSheet()
+  const status = item.review_status && item.review_status !== 'pending' ? REVIEW_STATUS_LABELS[item.review_status] ?? item.review_status : null
   return (
-    <li className="rounded-md border border-border bg-bg-inset px-3 py-2.5">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <li className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-ui-border px-4 py-3 first:border-t-0">
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+        <IconCircle icon={categoryIcon(item.category)} />
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline">{item.subject_label}</Badge>
-            <span className="min-w-0 break-words text-label font-semibold text-text-primary">
-              {isTransaction ? item.merchant ?? '거래처 없음' : item.category}
-            </span>
-          </div>
-          <p className="tnum mt-0.5 text-caption text-text-muted">
-            {isTransaction ? `${item.date ?? ''} · ${item.category}` : `${item.period} · 기준 ${item.baseline_amount == null ? '없음' : formatNetWon(item.baseline_amount)}`}
+          <p className="flex flex-wrap items-center gap-x-1.5 text-label font-semibold">
+            <span className="min-w-0 break-words">{isTransaction ? item.merchant ?? '거래처 없음' : item.category}</span>
+            <span className="tnum">{formatNetWon(item.amount)}</span>
+            {status ? <span className="text-caption font-normal text-muted-foreground">{status}</span> : null}
           </p>
-        </div>
-        <div className="text-right">
-          <p className="tnum text-label font-semibold text-text-primary">{formatNetWon(item.amount)}</p>
-          {item.change_amount != null ? <p className="tnum text-caption text-text-secondary">기준 대비 {formatSignedWon(item.change_amount)}</p> : null}
+          <p className="tnum text-caption text-muted-foreground">
+            {isTransaction ? `${formatDateKo(item.date)}, ${item.category}` : `${formatPeriodKo(item.period)}, 기준 ${item.baseline_amount == null ? '없음' : formatNetWon(item.baseline_amount)}`}
+            {item.change_amount != null ? `, 기준 대비 ${formatSignedWon(item.change_amount)}` : ''}
+          </p>
+          <ul className="text-caption text-text-secondary">
+            {item.listed_because.map((reason) => <li key={`${reason.source}-${reason.code}`}>{reason.code_label}{reason.detail ? `. ${reason.detail}` : ''}</li>)}
+          </ul>
         </div>
       </div>
-      <ul className="mt-1.5 space-y-0.5 text-caption text-text-secondary">
-        {item.listed_because.map((reason) => (
-          <li key={`${reason.source}-${reason.code}`}>
-            <span className="font-medium">{reason.code_label}</span>
-            {reason.detail ? <span className="text-text-muted"> — {reason.detail}</span> : null}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-caption">
-        {item.review_status ? <span className="text-text-muted">검토: {REVIEW_STATUS_LABELS[item.review_status] ?? item.review_status}</span> : null}
-        {isTransaction && item.transaction_id != null ? (
-          <button type="button" onClick={(event) => { if (item.transaction_id != null) sheet.open({ id: item.transaction_id, trigger: event.currentTarget }) }} className="inline-flex items-center gap-0.5 font-medium text-transfer hover:underline">
-            <Pencil className="h-3 w-3" />
-            이 거래 고치기
-          </button>
-        ) : null}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {isTransaction && item.transaction_id != null ? <Button size="sm" variant="outline" aria-label="이 거래 고치기" onClick={(event) => { if (item.transaction_id != null) sheet.open({ id: item.transaction_id, trigger: event.currentTarget }) }}>거래 보기</Button> : null}
+        <ReviewActions item={item} />
       </div>
       {sheet.fallback && <TransactionEditor transactionId={sheet.fallback.id} trigger={sheet.fallback.trigger} onClose={sheet.clearFallback} />}
-      <ReviewActions item={item} />
     </li>
   )
 }
@@ -106,37 +80,18 @@ export function ReviewItemsCard({ period }: { period: string }) {
   const query = useReviewItems(period)
   const data = query.data
   return (
-    <Card title="다시 볼 만한 거래" description="이미 일어난 거래를 돌아보는 목록입니다. 왜 올라왔는지만 보여 주고, 판단은 직접 합니다.">
-      {query.isLoading ? (
-        <ListSkeleton rows={4} />
-      ) : query.error || !data ? (
-        <ErrorState message={loadErrorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : data.data.items.length === 0 ? (
-        <EmptyState message={data.status === 'not_imported' || data.status === 'no_transactions' ? data.status_label : '이 달에 다시 볼 만한 거래가 없습니다.'} />
-      ) : (
-        <div className="space-y-2">
-          {data.status !== 'ok' ? (
-            <p className="text-caption text-warn">
-              {data.status_label}
-              {data.status_reasons.length > 0 ? ` — ${data.status_reasons.map((reason) => reason.label).join(', ')}` : ''}
-            </p>
-          ) : null}
-          <ul aria-label="사후 검토 목록" className="space-y-2">
-            {data.data.items.map((item) => (
-              <ReviewRow key={`${item.subject}-${item.transaction_id ?? item.category}`} item={item} />
-            ))}
-          </ul>
-          {data.data.truncated ? <p className="text-caption text-text-muted">전체 {data.data.total}건 중 일부만 보여 줍니다.</p> : null}
-          {data.basis.assumptions.length > 0 ? (
-            <details className="text-caption text-text-muted">
-              <summary className="cursor-pointer font-medium text-text-secondary">이 목록의 기준</summary>
-              <ul className="mt-1 list-inside list-disc">
-                {data.basis.assumptions.map((item) => <li key={item}>{withoutCodeNames(item)}</li>)}
-              </ul>
-            </details>
-          ) : null}
-        </div>
-      )}
-    </Card>
+    <Section title="다시 볼 만한 거래">
+      {query.isLoading ? <Panel className="p-5"><ListSkeleton rows={4} /></Panel>
+        : query.error || !data ? <Panel className="p-5"><ErrorState message={loadErrorMessage(query.error)} onRetry={() => void query.refetch()} /></Panel>
+          : data.data.items.length === 0 ? <Panel className="p-5 text-label text-muted-foreground">{data.status === 'not_imported' || data.status === 'no_transactions' ? data.status_label : `${Number(period.slice(5))}월에는 다시 볼 거래가 없습니다.`}</Panel>
+            : <>
+              <Panel><ul aria-label="사후 검토 목록">{data.data.items.map((item) => <ReviewRow key={`${item.subject}-${item.transaction_id ?? item.category}`} item={item} />)}</ul></Panel>
+              <div className="grid gap-1 text-caption text-muted-foreground">
+                {data.status !== 'ok' ? <p>{data.status_label}{data.status_reasons.length > 0 ? ` (${data.status_reasons.map((reason) => reason.label).join(', ')})` : ''}</p> : null}
+                {data.data.truncated ? <p>전체 {data.data.total}건 중 일부만 보입니다.</p> : null}
+                {data.basis.assumptions.length > 0 ? <details><summary className="cursor-pointer">이 목록의 기준</summary><ul className="mt-1 list-inside list-disc">{data.basis.assumptions.map((item) => <li key={item}>{withoutCodeNames(item)}</li>)}</ul></details> : null}
+              </div>
+            </>}
+    </Section>
   )
 }

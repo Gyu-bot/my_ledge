@@ -60,7 +60,7 @@ export function LineArea({ points, height = 220, ariaLabel }: LineAreaProps) {
       {points.map((point, index) => (
         <g key={`${point.label}-${index}`}>
           <circle cx={xOf(index)} cy={yOf(point.value)} r={2.5} fill="var(--ds-accent-fg)">
-            <title>{`${point.label} · ${formatWon(point.value)}`}</title>
+            <title>{`${point.label}, ${formatWon(point.value)}`}</title>
           </circle>
           {index % labelEvery === 0 && (
             <text x={xOf(index)} y={height - 6} textAnchor="middle" fontSize={10} fill="var(--ds-chart-axis)">

@@ -12,7 +12,7 @@ interface BulkBarProps {
 export function BulkBar({ count, children, preview, onClear }: BulkBarProps) {
   if (count === 0) return null
   return (
-    <div className="sticky bottom-0 z-30 -mx-4 mt-2 border-t border-border bg-bg-raised px-4 py-3 shadow-raised md:-mx-6 md:px-6">
+    <div className="sticky bottom-0 z-30 -mx-4 mt-2 border-t border-border bg-bg-raised px-4 py-3 shadow-raised md:-mx-6 md:px-6 xl:-mx-9 xl:px-9">
       <div className="mx-auto flex max-w-content flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-caption font-semibold text-accent">{count}건 선택됨</span>

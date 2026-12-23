@@ -1,5 +1,6 @@
 import { Select } from '../../ds/Field'
 import type { BaselineMethod, ComparisonBasis } from '../../types/metrics'
+import { Gap } from '../../ds/layout'
 
 export function BaselineControl({ value, onChange }: { value: BaselineMethod; onChange: (value: BaselineMethod) => void }) {
   return (
@@ -16,7 +17,7 @@ export function BaselineControl({ value, onChange }: { value: BaselineMethod; on
 const UNAVAILABLE_LABELS = {
   data_start: '직전 월이 자료 시작 전이거나 월중에 시작한 첫 달이라 비교할 수 없습니다.',
   baseline_start_date: '직전 월이 설정한 기준 구간 시작일보다 앞서 있어 비교할 수 없습니다.',
-  no_data: '직전 월에 관측된 거래가 없어 비교할 수 없습니다. 0원으로 대신하지 않습니다.',
+  no_data: '직전 월에 기록된 거래가 없어 비교할 수 없습니다. 0원으로 대신하지 않습니다.',
 } as const
 
 export function BasisNote({ basis }: { basis: ComparisonBasis }) {
@@ -24,11 +25,11 @@ export function BasisNote({ basis }: { basis: ComparisonBasis }) {
     <div className="space-y-1 text-caption text-text-muted">
       <p>
         비교 기준: {basis.baseline_method_label}
-        {' · '}기준 기간: {basis.baseline_periods.join(', ') || '없음'}
-        {basis.baseline_status === 'fewer_than_requested' ? ` · 요청한 ${basis.baseline_months_requested}개월보다 적음` : ''}
-        {basis.baseline_start_date ? ` · 기준 구간 시작일 ${basis.baseline_start_date}` : ''}
-        {basis.skipped_periods.length > 0 ? ` · 자료 없는 달 제외: ${basis.skipped_periods.map((item) => item.period).join(', ')}` : ''}
-        {' · '}{basis.partial_month_note}
+        <Gap />기준 기간: {basis.baseline_periods.join(', ') || '없음'}
+        {basis.baseline_status === 'fewer_than_requested' ? `, 요청한 ${basis.baseline_months_requested}개월보다 적음` : ''}
+        {basis.baseline_start_date ? `, 기준 구간 시작일 ${basis.baseline_start_date}` : ''}
+        {basis.skipped_periods.length > 0 ? `, 자료 없는 달 제외: ${basis.skipped_periods.map((item) => item.period).join(', ')}` : ''}
+        <Gap />{basis.partial_month_note}
       </p>
       {basis.baseline_method === 'previous_month' && basis.baseline_unavailable_reason ? (
         <p role="note">{UNAVAILABLE_LABELS[basis.baseline_unavailable_reason]}</p>

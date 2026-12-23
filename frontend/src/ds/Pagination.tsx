@@ -1,4 +1,5 @@
 import { cn } from '../lib/utils'
+import { Gap } from './layout'
 
 interface PaginationProps {
   page: number
@@ -16,7 +17,7 @@ export function Pagination({ page, perPage, total, onPageChange, className }: Pa
   return (
     <div className={cn('flex items-center justify-between gap-3 px-2 py-2', className)}>
       <span className="tnum text-caption text-text-muted">
-        {page} / {pageCount} 페이지 · 총 {total.toLocaleString('ko-KR')}건
+        {page} / {pageCount} 페이지<Gap />총 {total.toLocaleString('ko-KR')}건
       </span>
       <div className="flex gap-1.5">
         <button type="button" className={buttonCls} disabled={page <= 1} onClick={() => onPageChange(page - 1)}>

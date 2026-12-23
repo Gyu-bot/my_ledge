@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { formatMonthAxis, formatNetWon } from '../format'
 import { cn } from '../../lib/utils'
+import { Gap } from '../layout'
 
 export interface StackedBarsDatum {
   period: string
@@ -127,7 +128,7 @@ export function StackedBars({ items, height = 240, topN = 5, onSegmentClick }: S
                     className={cn(onSegmentClick && 'cursor-pointer')}
                     onClick={onSegmentClick ? () => onSegmentClick(period, category) : undefined}
                   >
-                    <title>{`${period} · ${category} ${formatNetWon(amount)}`}</title>
+                    <title>{`${period}, ${category} ${formatNetWon(amount)}`}</title>
                   </rect>
                 )
               })}
@@ -140,7 +141,7 @@ export function StackedBars({ items, height = 240, topN = 5, onSegmentClick }: S
           )
         })}
       </svg>
-      <p className="mt-1 text-micro text-text-muted">0 위는 양수, 아래는 음수 · 환급은 지출에서 차감됩니다.</p>
+      <p className="mt-1 text-micro text-text-muted">0 위는 양수, 아래는 음수<Gap />환급은 지출에서 차감됩니다.</p>
       <figcaption className="mt-2 flex flex-wrap gap-3 text-micro text-text-muted">
         {categories.map((category) => (
           <button

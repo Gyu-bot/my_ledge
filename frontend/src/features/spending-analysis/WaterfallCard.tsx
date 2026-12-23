@@ -1,71 +1,64 @@
-import { TitledCard } from '../../components/ui/card'
+import { Bar, CartesianGrid, Cell, ComposedChart, LabelList, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { ChartContainer, ChartTooltip } from '../../components/ui/chart'
+import { Panel, Section, SwatchLegend } from '../../ds/layout'
+import { ChartSkeleton } from '../../ds/Skeleton'
+import { axisWon, niceTicks } from '../../ds/ticks'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { DataTable, QueryMessage } from './AnalysisPrimitives'
-import { signedWon, waterfallSteps, won, type ContributionData, type WaterfallStep } from './analysisModel'
+import { baselineName, signedWon, waterfallSteps, type ContributionData, type WaterfallStep } from './analysisModel'
 
-function changeTone(amount: number) {
-  if (amount > 0) return 'text-expense'
-  if (amount < 0) return 'text-income'
-  return 'text-muted-foreground'
+const UP = 'var(--ds-chart-2)'
+const DOWN = 'var(--ds-chart-1)'
+const SUM = 'var(--ds-chart-axis)'
+const colorOf = (step: WaterfallStep) => step.kind === 'total' ? SUM : step.amount > 0 ? UP : DOWN
+const signedAxis = (value: number, wide: boolean) => `${value > 0 ? '+' : ''}${axisWon(!wide && Math.abs(value) >= 10_000 ? Math.round(value / 10_000) * 10_000 : value)}`
+
+function StepTip({ active, payload }: { active?: boolean; payload?: ReadonlyArray<{ payload?: WaterfallStep }> }) {
+  const step = payload?.[0]?.payload
+  if (!active || !step) return null
+  return <div className="tnum rounded-md bg-foreground px-2.5 py-1.5 text-caption text-background"><p className="font-semibold">{step.label}</p><p>{signedWon(step.amount)}</p></div>
 }
 
+/** 카테고리마다 기준과 얼마나 다른지 0에서부터 이어 붙인다. */
 export function WaterfallCard({ data, loading, error, retry }: { data?: ContributionData; loading?: boolean; error?: unknown; retry: () => void }) {
+  const wide = useMediaQuery('(min-width: 560px)', true)
   const steps = data ? waterfallSteps(data) : []
   const deltas = steps.filter((step) => step.kind === 'delta')
-  const changeTotal = data?.change_total ?? 0
-  const inProgress = data?.comparison.target_month_status === 'in_progress'
-  return <TitledCard title="전달 → 선택월 지출 변화" description="전달 순지출 대비 카테고리별 증가·감소를 0 기준선으로 보여줍니다.">
-    {inProgress && <p className="mb-3 text-sm text-warn">진행월은 전달 같은 경과일 기준으로 비교합니다.</p>}
-    {loading || error ? <QueryMessage loading={loading} error={error} retry={retry} /> : !steps.length ? (
-      <p role="status" className="text-sm text-muted-foreground">{data?.comparison.baseline_status === 'none' ? '전달 비교 자료가 없어 지출 변화를 보류합니다.' : '비교 자료 없음'}</p>
-    ) : <>
-      <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-3 py-2 text-sm tabular-nums">
-        <span className="text-muted-foreground">전달 <strong className="font-semibold text-foreground">{won(steps[0].end)}</strong></span>
-        <span className={`font-semibold ${changeTone(changeTotal)}`}>{signedWon(changeTotal)}</span>
-        <span className="text-muted-foreground">→ 선택월 <strong className="font-semibold text-foreground">{won(steps[steps.length - 1].end)}</strong></span>
-      </div>
-      {deltas.length > 0 ? <DivergingChangeChart items={deltas} /> : (
-        <p className="py-3 text-sm text-muted-foreground">전달과 지출 변동이 없습니다.</p>
-      )}
-      <DataTable collapsed label="증감 내역" headers={['항목', '증감 / 합계', '반영 후 금액']} rows={steps.map((step) => ({ key: step.id, cells: [step.label, step.kind === 'delta' ? signedWon(step.amount) : won(step.amount), won(step.end)] }))} />
-    </>}
-  </TitledCard>
-}
-
-function DivergingChangeChart({ items }: { items: WaterfallStep[] }) {
-  const maxAbs = Math.max(1, ...items.map((item) => Math.abs(item.amount)))
-  return <div className="space-y-2.5">
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[9rem_minmax(0,1fr)_7.5rem] sm:items-center">
-      <span className="hidden text-xs text-muted-foreground sm:block">카테고리</span>
-      <div className="relative flex items-center justify-between text-xs">
-        <span className="font-medium text-income">← 감소</span>
-        <span className="absolute left-1/2 -translate-x-1/2 font-medium tabular-nums text-muted-foreground">₩0</span>
-        <span className="font-medium text-expense">증가 →</span>
-      </div>
-      <span className="hidden text-right text-xs text-muted-foreground sm:block">증감</span>
-    </div>
-    <ul aria-label="전달 대비 카테고리별 지출 증감" className="space-y-2">
-      {items.map((step) => {
-        const direction = step.amount > 0 ? 'increase' : step.amount < 0 ? 'decrease' : 'flat'
-        const widthPct = step.amount === 0 ? 0 : Math.max(1.5, Math.abs(step.amount) / maxAbs * 50)
-        return <li key={step.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:grid-cols-[9rem_minmax(0,1fr)_7.5rem]">
-          <span className="truncate text-sm text-foreground" title={step.label}>{step.label}</span>
-          <span className={`text-right text-sm font-semibold tabular-nums sm:order-3 ${changeTone(step.amount)}`}>
-            {signedWon(step.amount)}
-          </span>
-          <div className="relative col-span-2 h-3 rounded bg-muted sm:order-2 sm:col-span-1" aria-hidden="true">
-            <div data-zero-axis="true" className="absolute inset-y-0 left-1/2 z-10 w-px -translate-x-1/2 bg-border-strong" />
-            {step.amount !== 0 && <div
-              data-direction={direction}
-              className={direction === 'increase' ? 'absolute inset-y-0.5 rounded-r' : 'absolute inset-y-0.5 rounded-l'}
-              style={{
-                background: direction === 'increase' ? 'var(--ds-chart-expense)' : 'var(--ds-chart-income)',
-                width: `${widthPct}%`,
-                ...(direction === 'increase' ? { left: '50%' } : { right: '50%' }),
-              }}
-            />}
-          </div>
-        </li>
-      })}
-    </ul>
-  </div>
+  const elapsed = data?.comparison.partial_month_handling === 'same_elapsed_days'
+  const name = data ? baselineName(data.comparison.baseline_method, elapsed) : '기준'
+  const missing = !data || data.comparison.baseline_status === 'none'
+  const ticks = niceTicks(Math.min(0, ...steps.map((step) => step.end)), Math.max(0, ...steps.map((step) => step.end)), 3)
+  const nameLength = wide ? 5 : 3
+  const short = (id: string) => {
+    if (id === '__synthetic_other__') return '그 밖'
+    if (id === '__total__') return wide ? '더한 값' : '합계'
+    const label = steps.find((step) => step.id === id)?.label ?? ''
+    return label.length > nameLength ? `${label.slice(0, nameLength)}…` : label
+  }
+  return <Section title="무엇이 달라졌나"
+    help={`카테고리마다 ${name}과 비교한 차이입니다.`}>
+    <Panel className="flex flex-col gap-3.5 p-4 md:p-5">
+      {loading ? <ChartSkeleton height={288} /> : error ? <QueryMessage error={error} retry={retry} /> : !steps.length ? (
+        <p role="status" className="text-label text-muted-foreground">{missing ? `${name} 자료가 없어 비교하지 않습니다.` : '비교 자료 없음'}</p>
+      ) : deltas.length === 0 ? <p className="text-label text-muted-foreground">{name}과 달라진 카테고리가 없습니다.</p> : <>
+        <SwatchLegend label="막대 색 설명" items={[[UP, '늘어난 지출 (+)'], [DOWN, '줄어든 지출 (-)'], [SUM, '더한 값']]} />
+        <ChartContainer config={{}} className="h-72">
+          <ComposedChart data={steps.map((step) => ({ ...step, range: [Math.min(step.start, step.end), Math.max(step.start, step.end)] }))} accessibilityLayer={false} margin={{ top: 20, right: 0, bottom: 0, left: 0 }}>
+            <CartesianGrid stroke="var(--ds-chart-grid)" vertical={false} />
+            <XAxis dataKey="id" interval={0} axisLine={false} tickLine={false} tickFormatter={short} />
+            <YAxis width={wide ? 52 : 0} hide={!wide} ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} axisLine={false} tickLine={false} tickFormatter={axisWon} />
+            <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.5} />
+            {steps.slice(0, -1).map((step, index) => <ReferenceLine key={step.id} stroke="var(--ds-chart-axis)" strokeOpacity={0.6} strokeDasharray="3 3" segment={[{ x: step.id, y: step.end }, { x: steps[index + 1].id, y: step.end }]} />)}
+            <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<StepTip />} />
+            <Bar dataKey="range" maxBarSize={42} isAnimationActive={false}>
+              {steps.map((step) => <Cell key={step.id} fill={colorOf(step)} data-direction={step.kind === 'total' ? 'total' : step.amount > 0 ? 'increase' : 'decrease'} />)}
+              <LabelList dataKey="amount" position="top" offset={6} className={wide ? 'fill-foreground tnum font-semibold' : 'fill-foreground tnum text-micro'} formatter={(value) => typeof value === 'number' ? signedAxis(value, wide) : ''} />
+            </Bar>
+          </ComposedChart>
+        </ChartContainer>
+        {(data?.non_additive_gap ?? 0) !== 0 && <p className="text-caption text-muted-foreground">중앙값은 카테고리마다 따로 구해서, 더한 값이 위의 전체 차이와 다릅니다.</p>}
+        <DataTable collapsed label="카테고리별 차이" headers={['카테고리', '차이', '여기까지 더한 값']} rows={steps.map((step) => ({ key: step.id, cells: [step.label, signedWon(step.amount), signedWon(step.end)] }))} />
+      </>}
+    </Panel>
+  </Section>
 }

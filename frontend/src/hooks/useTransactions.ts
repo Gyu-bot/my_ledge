@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { transactionApi } from '../api/transactions'
 import { invalidateLedger } from './invalidateLedger'
 import type {
@@ -51,10 +51,12 @@ export const txKeys = {
     ['transactions', 'merchantTreemap', params] as const,
 }
 
-export function useTransactionList(params: TransactionListParams = {}) {
+/** keepPrevious: 조건을 바꾸는 동안 앞 목록을 흐리게 남겨 화면이 튀지 않게 한다. */
+export function useTransactionList(params: TransactionListParams = {}, { keepPrevious = false } = {}) {
   return useQuery({
     queryKey: txKeys.list(params),
     queryFn: () => transactionApi.list(params),
+    placeholderData: keepPrevious ? keepPreviousData : undefined,
   })
 }
 

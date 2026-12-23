@@ -28,6 +28,7 @@ from app.schemas.read_surface import (
     ADJUSTABILITY_LABELS,
     ADJUSTABILITY_SOURCE_LABELS,
     COMMITMENT_KIND_LABELS,
+    COMMITMENT_SECTION_LABELS,
     CYCLE_LABELS,
     END_DATE_STATUS_LABELS,
     LIFECYCLE_LABELS,
@@ -35,13 +36,25 @@ from app.schemas.read_surface import (
     MONTHLY_BURDEN_BASIS_LABELS,
     OBSERVATION_REASON_LABELS,
     OBSERVATION_STATE_LABELS,
+    SCHEDULE_SLOT_STATE_LABELS,
     STATUS_LABELS,
+    CommitmentHistory,
     CommitmentItem,
+    CommitmentMonthAmount,
     CommitmentObservation,
+    CommitmentSectionTotal,
     CommitmentSummaryItem,
     ReadBasis,
     ReadCommitmentsData,
     ReadCommitmentsResponse,
+)
+from app.services.assets_service import REPAYMENT_METHOD_BY_LOAN_KIND
+from app.services.commitment_schedule import (
+    RecordWindow,
+    installment_schedule,
+    loan_schedule,
+    recurring_schedule,
+    section_of,
 )
 from app.services.installment_service import _add_months as add_months
 from app.services.loan_mapping_service import list_loan_accounts
@@ -57,6 +70,7 @@ from app.services.read_surface_service import (
     _reason,
     common_labels,
     load_single_period_scope,
+    missing_attributes_detail,
     period_of,
     read_as_of,
     resolve_status,
@@ -199,6 +213,103 @@ async def _history(
     return stats, last_observed
 
 
+async def _months_by_key(
+    db_session: AsyncSession,
+) -> dict[KeyTuple, list[CommitmentMonthAmount]]:
+    """Every month with a member line, including the month in progress."""
+    lines = FLOW_LINES_VIEW
+    kind, source_id = _key_column()
+    months: dict[KeyTuple, list[CommitmentMonthAmount]] = defaultdict(list)
+    for row in await db_session.execute(
+        select(
+            kind,
+            source_id,
+            lines.c.period,
+            func.coalesce(func.sum(-lines.c.amount), 0).label("amount"),
+            func.count(lines.c.transaction_id.distinct()).label("transaction_count"),
+        )
+        .where(lines.c.type == EXPENSE, lines.c.commitment_kind.is_not(None))
+        .group_by(kind, source_id, lines.c.period)
+        .order_by(lines.c.period.asc())
+    ):
+        months[(row.commitment_kind, int(row.source_id))].append(
+            CommitmentMonthAmount(
+                period=row.period,
+                amount=int(row.amount or 0),
+                transaction_count=int(row.transaction_count or 0),
+            )
+        )
+    return months
+
+
+async def _attach_history(
+    db_session: AsyncSession,
+    items: list[CommitmentItem],
+    *,
+    as_of: MetricAsOf,
+    stats: dict[KeyTuple, dict[str, object]],
+) -> None:
+    """Fill ``history`` (T086): observed months and the cells of dated items."""
+    records = RecordWindow.build(
+        as_of,
+        (await db_session.scalars(select(MONTHLY_FLOW_SUMMARY_VIEW.c.period))).all(),
+    )
+    months = await _months_by_key(db_session)
+    links = await _installment_links(db_session)
+    for item in items:
+        key: KeyTuple = (item.kind, item.source_id or -1)
+        observed = months.get(key, [])
+        schedule = None
+        if item.kind == "loan":
+            schedule = loan_schedule(
+                start=item.start_date,
+                maturity=item.end_date,
+                loan_kind=item.loan_kind,
+                observed_amounts={month.period: month.amount for month in observed},
+                records=records,
+            )
+        elif item.kind == "installment" and item.start_date is not None:
+            schedule = installment_schedule(
+                due_dates=[
+                    add_months(item.start_date, number)
+                    for number in range(item.total_count or 0)
+                ],
+                linked_numbers=links.get(item.source_id or -1, {}),
+                records=records,
+            )
+        elif item.kind == "recurring":
+            schedule = recurring_schedule(
+                cycle=item.cycle,
+                start=item.start_date,
+                end=item.end_date,
+                total_count=item.total_count,
+                payment_count=int(stats.get(key, {}).get("payment_count", 0)),  # type: ignore[call-overload]
+                observed_periods={month.period for month in observed},
+                records=records,
+            )
+        item.history = CommitmentHistory(months=observed, schedule=schedule)
+
+
+def _section_totals(items: list[CommitmentItem]) -> list[CommitmentSectionTotal]:
+    totals = []
+    for section, label in COMMITMENT_SECTION_LABELS.items():
+        members = [item for item in items if item.section == section]
+        active = [item for item in members if item.lifecycle == "active"]
+        priced = [item for item in active if item.monthly_burden is not None]
+        totals.append(
+            CommitmentSectionTotal(
+                section=section,  # type: ignore[arg-type]
+                label=label,
+                monthly_burden=sum(item.monthly_burden or 0 for item in priced),
+                included_count=len(priced),
+                no_amount_count=len(active) - len(priced),
+                unknown_count=sum(item.lifecycle == "unknown" for item in members),
+                ended_count=sum(item.lifecycle == "ended" for item in members),
+            )
+        )
+    return totals
+
+
 def _as_date(value: object) -> date | None:
     if value is None:
         return None
@@ -267,7 +378,7 @@ class _Context:
 
 async def _latest_loan_payments(
     db_session: AsyncSession,
-) -> dict[tuple[str, str], tuple[Decimal | None, str | None]]:
+) -> dict[tuple[str, str], tuple[Decimal | None, str | None, str | None]]:
     latest = (
         select(
             Loan.lender,
@@ -283,6 +394,7 @@ async def _latest_loan_payments(
             Loan.product_name,
             Loan.monthly_payment,
             Loan.monthly_payment_source,
+            Loan.repayment_method,
         ).join(
             latest,
             (Loan.lender == latest.c.lender)
@@ -294,6 +406,7 @@ async def _latest_loan_payments(
         (row.lender, row.product_name): (
             row.monthly_payment,
             row.monthly_payment_source,
+            row.repayment_method,
         )
         for row in rows
     }
@@ -361,9 +474,11 @@ async def _loan_items(
         key: KeyTuple = ("loan", account.loan_account_id or -1)
         if account.is_hidden and not ctx.has_observation(key):
             continue
-        payment, payment_source = payments.get(
-            (account.lender, account.product_name), (None, None)
+        payment, payment_source, method = payments.get(
+            (account.lender, account.product_name), (None, None, None)
         )
+        if method in (None, "", "unknown"):
+            method = REPAYMENT_METHOD_BY_LOAN_KIND.get(account.loan_kind)
         monthly = _won(payment)
         if monthly is not None and monthly <= 0:
             monthly = None
@@ -407,6 +522,11 @@ async def _loan_items(
                 ),
                 kind="loan",
                 kind_label=COMMITMENT_KIND_LABELS["loan"],
+                section="loan",
+                loan_kind=account.loan_kind,
+                repayment_method=method,
+                loan_balance=_won(account.last_observed_balance),
+                loan_balance_as_of=account.last_observed_snapshot_date,
                 source_id=account.loan_account_id,
                 name=account.display_name,
                 lifecycle=lifecycle,  # type: ignore[arg-type]
@@ -558,6 +678,7 @@ async def _installment_items(
                 commitment_key=f"installment:{plan.id}",
                 kind="installment",
                 kind_label=COMMITMENT_KIND_LABELS["installment"],
+                section="fixed_term",
                 source_id=plan.id,
                 name=plan.display_name,
                 lifecycle=lifecycle,  # type: ignore[arg-type]
@@ -697,6 +818,9 @@ async def _recurring_items(
                 commitment_key=f"recurring:{commitment.id}",
                 kind="recurring",
                 kind_label=COMMITMENT_KIND_LABELS["recurring"],
+                section=section_of("recurring", commitment.cycle, commitment.end_date),
+                category_major=commitment.category_major,
+                category_minor=commitment.category_minor,
                 source_id=commitment.id,
                 name=name,
                 lifecycle=lifecycle,  # type: ignore[arg-type]
@@ -769,6 +893,7 @@ async def read_commitments(
     period: str | None,
     status_filter: str = "all",
     view: str = "detail",
+    include_history: bool = False,
 ) -> ReadCommitmentsResponse:
     as_of = await load_as_of(db_session)
     target = period or default_period(as_of)
@@ -831,9 +956,9 @@ async def read_commitments(
         [
             _reason(
                 "commitment_attributes_missing",
-                detail=(
-                    f"주기 미기록 {len(missing_cycle)}건, "
-                    f"조정 가능성 미정 {len(missing_adjustability)}건"
+                detail=missing_attributes_detail(
+                    cycle=len(missing_cycle),
+                    adjustability=len(missing_adjustability),
                 ),
             )
         ]
@@ -849,6 +974,8 @@ async def read_commitments(
         for item in items
         if status_filter == "all" or item.lifecycle == status_filter
     ]
+    if include_history and view == "detail":
+        await _attach_history(db_session, selected, as_of=as_of, stats=stats)
     return ReadCommitmentsResponse(
         surface="commitments",
         surface_label="약정 목록",
@@ -905,6 +1032,19 @@ async def read_commitments(
                     "all에서만). view=summary면 items는 비고 item_summaries에 간단한 행을 준다. "
                     "totals와 counts_by_state는 필터와 무관하게 모든 약정 기준이다."
                 ),
+                "section": (
+                    "section은 loan(대출), fixed_term(할부, 종료일이 있거나 횟수 약정인 "
+                    "정기 지급), open_ended(그 밖의 정기 지급) 중 하나다. section_totals의 "
+                    "월 부담 합은 totals.monthly_burden_recorded와 같다."
+                ),
+                "history": (
+                    "include_history=true면 items[].history에 거래가 있는 달별 순액(months)과 "
+                    "끝이 있는 약정의 칸(schedule)을 준다. 대출 첫 칸은 시작월과 다음 달 중 "
+                    "순상환이 처음 양수인 달이고 기록이 없으면 시작한 다음 달이다. 칸 상태는 "
+                    "linked, before_records(거래 기록보다 앞선 달), not_linked(마감월인데 "
+                    "연결된 거래 없음), undetermined(진행월·거래 0건인 달·일부만 기록된 첫 "
+                    "달), remaining(거래 기준일 뒤)이다. 지급 여부를 추정하지 않는다."
+                ),
                 "monthly_burden": (
                     "대출은 스냅샷의 월 상환액, 할부는 계획의 월 금액, 매월 묶음은 최근 "
                     "마감월에 관측된 합계. 매년·회차 묶음은 월 부담을 내지 않는다(월 환산은 T062)."
@@ -932,6 +1072,8 @@ async def read_commitments(
             **{f"lifecycle.{k}": v for k, v in LIFECYCLE_LABELS.items()},
             **{f"commitment_kind.{k}": v for k, v in COMMITMENT_KIND_LABELS.items()},
             **{f"adjustability.{k}": v for k, v in ADJUSTABILITY_LABELS.items()},
+            **{f"section.{k}": v for k, v in COMMITMENT_SECTION_LABELS.items()},
+            **{f"schedule_slot.{k}": v for k, v in SCHEDULE_SLOT_STATE_LABELS.items()},
             "adjustability_source.category_commitment": ADJUSTABILITY_SOURCE_LABELS[
                 "category_commitment"
             ],
@@ -953,6 +1095,7 @@ async def read_commitments(
                 "observed_committed_total": committed_total,
             },
             counts_by_state=counts_by_state,
+            section_totals=_section_totals(items),
             items=selected if view == "detail" else [],
             status_filter=status_filter,  # type: ignore[arg-type]
             view=view,  # type: ignore[arg-type]

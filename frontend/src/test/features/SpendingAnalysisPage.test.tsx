@@ -82,7 +82,7 @@ vi.mock('../../hooks/useMetrics', () => ({
     const scopeOffset = (params.spend_scope === 'living' ? -40_000 : 0) + (params.one_off === 'include' ? 14_000 : 0)
     const dimensions = params.group_by.join(',')
     const cube = dimensions === 'merchant' ? cubeFixture([{ merchant: '샘플 편의점', amount: 20_000, charge_total: 25_000, refund_total: 5_000 }], params.group_by)
-      : dimensions === 'recurring_commitment_id' ? cubeFixture([{ recurring_commitment_id: 17, amount: 123_456 }, { recurring_commitment_id: 71, amount: 789_000 }], params.group_by)
+      : dimensions === 'period,recurring_commitment_id' ? cubeFixture([{ period: '2026-06', recurring_commitment_id: 17, amount: 100_000 }, { period: '2026-07', recurring_commitment_id: 17, amount: 23_456 }, { period: '2026-07', recurring_commitment_id: 71, amount: 789_000 }], params.group_by)
       : dimensions === 'adjustability,commitment_kind' ? cubeFixture([
         { adjustability: 'protected', amount: 50_000 }, { adjustability: 'adjustable', commitment_kind: 'recurring', amount: 30_000 },
         { adjustability: 'adjustable', amount: 20_000 }, { adjustability: 'undecided', amount: 10_000 },
@@ -127,65 +127,105 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('T074 spending analysis', () => {
+const row = (name: string) => within(screen.getByRole('list', { name: '카테고리 비교' })).getByRole('button', { name: new RegExp(`^${name} `) })
+const figure = (label: string | RegExp) => screen.getByText(label, { selector: 'dt' }).closest('div')!
+
+describe('지출 분석', () => {
   it.each([
-    ['total', 'exclude', '₩85,000'], ['total', 'include', '₩99,000'],
-    ['living', 'exclude', '₩45,000'], ['living', 'include', '₩59,000'],
-  ] as const)('keeps the %s/%s basis across the cube, waterfall, sorted table and drilldown', (spend_scope, one_off, amount) => {
-    renderPage(`/analysis?period=2026-07&spend_scope=${spend_scope}&one_off=${one_off}&category=`)
+    ['total', 'exclude', '85,000원'], ['total', 'include', '99,000원'],
+    ['living', 'exclude', '45,000원'], ['living', 'include', '59,000원'],
+  ] as const)('keeps the %s/%s basis across the cube, comparison, rows and drilldown', (spend_scope, one_off, amount) => {
+    renderPage(`/analysis?period=2026-07&spend_scope=${spend_scope}&one_off=${one_off}&baseline=previous_month&category=`)
     const scope = { spend_scope, one_off }
     expect(cubeCalls).toContainEqual(expect.objectContaining({ ...scope, start_period: '2026-02', end_period: '2026-07', group_by: ['period', 'effective_category_major'] }))
     expect(contributionCalls).toContainEqual({ ...scope, period: '2026-07', baseline: 'previous_month', lists: 'monthly', limit: 1000 })
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ ...scope, category_major: '', sort: 'abs_amount_desc', start_date: '2026-07-01', end_date: '2026-07-31', type: '지출' })
-    const table = within(screen.getByRole('table', { name: '카테고리 비교' }))
-    expect(table.getByRole('row', { name: new RegExp(`식비.*${amount}`) })).toBeInTheDocument()
-    expect(table.getByRole('button', { name: '미분류(빈 값)' })).toHaveAttribute('aria-expanded', 'true')
-    expect(table.getByRole('button', { name: '미분류' })).toHaveAttribute('aria-expanded', 'false')
-    const waterfall = screen.getByRole('heading', { name: '전달 → 선택월 지출 변화' }).closest('section')!
-    expect(waterfall).toHaveTextContent('그 밖의 3개')
-    expect(waterfall).toHaveTextContent('기타')
-    const amountNumber = Number(amount.replace(/[^0-9]/g, ''))
-    const target = amountNumber + 40_000
-    expect(waterfall).toHaveTextContent(`선택월 ₩${target.toLocaleString('ko-KR')}`)
-    const share = screen.getByRole('heading', { name: '선택월 카테고리 비중' }).closest('section')!
-    const shareRows = within(share).getAllByRole('listitem')
-    expect(shareRows.slice(-1)[0]).toHaveTextContent('기타')
-    const renderedShares = shareRows.map((row) => Number(row.textContent?.match(/([\d.]+)%/)?.[1]))
-    expect(Math.abs(renderedShares.reduce((sum, value) => sum + value, 0) - 100)).toBeLessThan(0.21)
-    expect(screen.getByText(/자료 없음 ·/)).toHaveTextContent('2026년 5월')
+    expect(row('식비')).toHaveAccessibleName(expect.stringContaining(amount))
+    expect(row('미분류\\(빈 값\\)')).toHaveAttribute('aria-expanded', 'true')
+    expect(row('미분류')).toHaveAttribute('aria-expanded', 'false')
+
+    // 요약 숫자는 서버가 낸 합계를 그대로 쓴다
+    const target = Number(amount.replace(/[^0-9]/g, '')) + 40_000
+    expect(figure('7월에 나간 돈')).toHaveTextContent(`${target.toLocaleString('ko-KR')}원`)
+    expect(figure('직전 달')).toHaveTextContent(`${(target - 25_000).toLocaleString('ko-KR')}원`)
+    expect(figure('차이')).toHaveTextContent('+25,000원')
+    const change = screen.getByRole('region', { name: '무엇이 달라졌나' })
+    expect(change).toHaveTextContent('그 밖의 3개')
+    expect(change).toHaveTextContent('기타')
+
+    // 이름이 '기타'인 카테고리는 마지막에 두고, 비중은 합이 100%다
+    const names = within(screen.getByRole('list', { name: '카테고리 비교' })).getAllByRole('button', { name: /원/ })
+    expect(names[names.length - 1]).toHaveAccessibleName(/^기타 /)
+    const shares = names.map((item) => Number(item.textContent?.match(/([\d.]+)%/)?.[1]))
+    expect(Math.abs(shares.reduce((sum, value) => sum + value, 0) - 100)).toBeLessThan(0.21)
+    expect(screen.getByText(/^자료 없음20/)).toHaveTextContent('2026년 5월')
+
     fireEvent.click(screen.getByRole('button', { name: '샘플 편의점' }))
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ ...scope, category_major: '', merchant: '샘플 편의점', sort: 'abs_amount_desc' })
-    fireEvent.click(table.getByRole('button', { name: '미분류' }))
+    fireEvent.click(row('미분류'))
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ ...scope, category_major: '미분류' })
   })
 
-  it('updates URL tabs, filters and the merchant baseline independently of the waterfall', () => {
+  it('shows merchant charges and refunds next to the net amount', () => {
+    renderPage('/analysis?category=식비')
+    const merchant = screen.getByRole('button', { name: '샘플 편의점' })
+    expect(merchant).toHaveTextContent('20,000원')
+    expect(merchant).toHaveTextContent('결제 25,000원, 환불 5,000원')
+    fireEvent.click(merchant)
+    expect(merchant).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '모든 거래처' }))
+    expect(merchant).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('opens and closes a category in place and sorts the rows', () => {
+    renderPage()
+    fireEvent.click(row('식비'))
+    expect(screen.getByRole('region', { name: '식비 상세' })).toBeInTheDocument()
+    fireEvent.click(row('식비'))
+    expect(screen.queryByRole('region', { name: '식비 상세' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: '차이순' }))
+    expect(within(screen.getByRole('list', { name: '카테고리 비교' })).getAllByRole('button')[0]).toHaveAccessibleName('기타 15,000원, 6개월 중앙값보다 6,000원 많음')
+  })
+
+  it('updates URL tabs and filters', () => {
     renderPage('/analysis?category=식비')
     expect(screen.getByRole('combobox', { name: '분석할 달' })).toHaveValue('2026-07')
-    fireEvent.change(screen.getByLabelText('거래처 비교 기준'), { target: { value: 'previous_month' } })
-    fireEvent.change(screen.getByLabelText('일회성'), { target: { value: 'only' } })
-    fireEvent.change(screen.getByLabelText('지출 범위'), { target: { value: 'living' } })
-    fireEvent.keyDown(screen.getByRole('tab', { name: '줄일 수 있는 지출' }), { key: 'Enter' })
+    expect(screen.getByRole('option', { name: '2026년 8월 (진행월)' })).toBeInTheDocument()
+    expect(contributionCalls).toContainEqual(expect.objectContaining({ baseline: 'median_of_recent_closed_months' }))
+    fireEvent.click(screen.getByRole('tab', { name: '직전 달과' }))
+    expect(contributionCalls[contributionCalls.length - 1]).toMatchObject({ baseline: 'previous_month' })
+    fireEvent.click(screen.getByRole('tab', { name: '일회성만' }))
+    fireEvent.click(screen.getByRole('tab', { name: '대출 빼고' }))
+    fireEvent.keyDown(screen.getByRole('tab', { name: '줄일 수 있는 돈' }), { key: 'Enter' })
     const url = new URLSearchParams(screen.getByTestId('analysis-url').textContent ?? '')
     expect(Object.fromEntries(url)).toMatchObject({ view: 'levers', one_off: 'only', spend_scope: 'living', baseline: 'previous_month', category: '식비' })
-    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('합성 구독')
-    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).toHaveTextContent('₩123,456')
-    expect(screen.getByRole('table', { name: '정기 지급 12개월 관측 합계' })).not.toHaveTextContent('789,000')
-    expect(cubeCalls).toContainEqual(expect.objectContaining({ start_period: '2025-08', end_period: '2026-07', group_by: ['recurring_commitment_id'], commitment_kind: 'recurring', one_off: 'only', spend_scope: 'living' }))
+    fireEvent.click(screen.getByRole('button', { name: '이전 달' }))
+    expect(screen.getByTestId('analysis-url')).toHaveTextContent('period=2026-06')
+  })
+
+  it('splits what can be cut and lists only the adjustable recurring commitments', () => {
+    renderPage('/analysis?view=levers&one_off=only&spend_scope=living')
+    expect(screen.getByRole('heading', { name: '줄일 수 있는 돈 50,000원' })).toBeInTheDocument()
+    expect(screen.getByText('2026년 7월에 나간 돈 110,000원의 45.5%')).toBeInTheDocument()
+    const recurring = screen.getByRole('list', { name: '정기 지급 12개월 기록 합계' })
+    expect(recurring).toHaveTextContent('합성 구독')
+    expect(recurring).toHaveTextContent('123,456원')
+    expect(recurring).not.toHaveTextContent('789,000')
+    expect(within(recurring).getByRole('img', { name: '합성 구독 12개월 중 2개월에 나감' })).toBeInTheDocument()
+    expect(cubeCalls).toContainEqual(expect.objectContaining({ start_period: '2025-08', end_period: '2026-07', group_by: ['period', 'recurring_commitment_id'], commitment_kind: 'recurring', one_off: 'only', spend_scope: 'living' }))
     expect(screen.getByTestId('spending-reference')).toHaveTextContent('2026-07')
+    expect(screen.getByRole('region', { name: '할부를 빼고 보면' })).toHaveTextContent('500,000원')
   })
 
   it('keeps official flow values and the empty months while stating observed count', () => {
     renderPage('/analysis?view=flow&spend_scope=living&one_off=only')
-    expect(screen.getByRole('heading', { name: '최근 6개월 누적 잔여' }).closest('section')).toHaveTextContent('관측 3개월')
-    expect(screen.getByRole('heading', { name: '월평균 잔여' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '최근 마감월 잔여율' }).closest('section')).toHaveTextContent('2026년 7월')
-    expectInfoTooltip(screen.getByRole('button', { name: '최근 12개 마감월 설명' }), '공식 잔여 금액에는 적용하지 않습니다')
-    expect(screen.getByText(/자료 없음 ·/)).toHaveTextContent('2026년 5월')
-    fireEvent.click(screen.getByRole('button', { name: '수입 vs 지출' }))
-    expect(screen.getByRole('button', { name: '수입 vs 지출' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByText('월 흐름 값 · 표로 보기'))
-    const flow = within(screen.getByRole('table', { name: '월 흐름 값' }))
+    expect(figure('최근 6개월에 남은 돈')).toHaveTextContent('+1,350,000원')
+    expect(figure('한 달 평균')).toHaveTextContent('+450,000원')
+    expectInfoTooltip(screen.getByRole('button', { name: '한 달 평균 설명' }), '기록이 있는 3개월로 나눈 값')
+    expect(figure('7월 남은 비율')).toHaveTextContent('45.0%')
+    expectInfoTooltip(screen.getByRole('button', { name: '들어온 돈과 나간 돈 설명' }), '조건은 여기에 적용하지 않습니다')
+    expect(screen.getByText(/^자료 없음20/)).toHaveTextContent('2026년 5월')
+    const flow = within(screen.getByRole('table', { name: '달별 값' }))
     expect(flow.getByRole('row', { name: /2026년 5월.*자료 없음/ })).toBeInTheDocument()
     const observed = monthFixture('2026-07', 'closed')
     expect(flow.getByRole('row', { name: /2026년 7월/ })).toHaveTextContent(observed.residual.toLocaleString('ko-KR'))
@@ -194,40 +234,40 @@ describe('T074 spending analysis', () => {
   it('switches a net-refund month to signed amounts and never renders misleading share', () => {
     refund = true
     renderPage()
-    expect(screen.getByRole('button', { name: '비중 100%' })).toBeDisabled()
-    expect(screen.getByRole('note')).toHaveTextContent('순환급(음수)')
-    expect(screen.getByRole('table', { name: '선택월 순액 순위' })).toHaveTextContent('-₩3,000')
-    expect(screen.queryByRole('heading', { name: '선택월 카테고리 비중' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: '비중' })).not.toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('(음수)')
+    expect(row('미분류')).toHaveAccessibleName(/^미분류 -3,000원/)
+    expect(row('식비')).toHaveTextContent('—')
+    expect(row('식비')).not.toHaveTextContent('%')
   })
 
-  it('renders increases and decreases in opposite directions around a fixed 0 baseline and keeps exact reconciliation', () => {
+  it('draws changes from zero and ends with the sum, listing the same values as a table', () => {
     const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
-    const { container } = render(<WaterfallCard data={{ ...data, baseline_total: 3_615_000, target_total: 3_640_000 }} retry={vi.fn()} />)
-    const chart = screen.getByRole('heading', { name: '전달 → 선택월 지출 변화' }).closest('section')
-    expect(chart).toHaveTextContent('전달 ₩3,615,000+₩25,000→ 선택월 ₩3,640,000')
-    expect(chart).toHaveTextContent('← 감소')
-    expect(chart).toHaveTextContent('₩0')
-    expect(chart).toHaveTextContent('증가 →')
+    render(<WaterfallCard data={data} retry={vi.fn()} />)
+    const chart = screen.getByRole('region', { name: '무엇이 달라졌나' })
+    expect(chart).toHaveTextContent('늘어난 지출 (+)')
+    expect(chart).toHaveTextContent('줄어든 지출 (-)')
     expect(chart).not.toHaveTextContent('워터폴')
-    expect(container.querySelectorAll('[data-zero-axis="true"]').length).toBeGreaterThan(0)
-    const incBar = container.querySelector('[data-direction="increase"]') as HTMLElement | null
-    const decBar = container.querySelector('[data-direction="decrease"]') as HTMLElement | null
-    expect(incBar?.style.left).toBe('50%')
-    expect(decBar?.style.right).toBe('50%')
-    fireEvent.click(screen.getByText('증감 내역 · 표로 보기'))
-    expect(screen.getByRole('table', { name: '증감 내역' })).toHaveTextContent('선택월₩3,640,000₩3,640,000')
+    fireEvent.click(screen.getByText(/^카테고리별 차이/, { selector: 'summary' }))
+    const table = within(screen.getByRole('table', { name: '카테고리별 차이' }))
+    expect(table.getByRole('row', { name: /^기타/ })).toHaveTextContent('+6,000원+6,000원')
+    expect(table.getByRole('row', { name: /^미분류/ })).toHaveTextContent('-2,000원+4,000원')
+    expect(table.getByRole('row', { name: /^더한 값/ })).toHaveTextContent('+25,000원+25,000원')
   })
 
   it('compares elapsed days and uses the server range for in-progress drilldown', () => {
-    renderPage('/analysis?period=2026-08&category=')
-    expect(screen.getByText(/전달 같은 경과일/)).toBeInTheDocument()
+    renderPage('/analysis?period=2026-08&category=&baseline=previous_month')
+    expect(screen.getByRole('note')).toHaveTextContent('같은 날짜까지만 셉니다')
+    expect(figure('8월 14일까지 나간 돈')).toBeInTheDocument()
+    expect(figure('지난달 같은 기간')).toBeInTheDocument()
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ start_date: '2026-08-01', end_date: '2026-08-14' })
   })
 
   it('withholds the change chart when the previous month is missing', () => {
     unavailable = true
-    renderPage()
-    expect(screen.getByText('전달 비교 자료가 없어 지출 변화를 보류합니다.')).toBeInTheDocument()
+    renderPage('/analysis?baseline=previous_month')
+    expect(screen.getByText('직전 달 자료가 없어 비교하지 않습니다.')).toBeInTheDocument()
+    expect(figure('직전 달')).toHaveTextContent('자료 없음')
     expect(screen.queryByText(/그 밖의 3개/)).not.toBeInTheDocument()
   })
 
@@ -236,14 +276,23 @@ describe('T074 spending analysis', () => {
     const steps = waterfallSteps(data)
     expect(steps.find((step) => step.id === '__synthetic_other__')).toMatchObject({ label: '그 밖의 3개', amount: 21000 })
     expect(steps.find((step) => step.id === 'category:기타')).toMatchObject({ label: '기타', amount: 6000 })
-    expect(steps[steps.length - 2]?.end).toBe(data.target_total)
-    expect(steps[0].end + steps.slice(1, -1).reduce((sum, step) => sum + step.amount, 0)).toBe(data.target_total)
-    expect(waterfallSteps(contributionData({ period: '2026-07', baseline: 'median_of_recent_closed_months' }))).toEqual([])
+    expect(steps[steps.length - 2]?.end).toBe(data.change_total)
+    expect(steps.slice(0, -1).reduce((sum, step) => sum + step.amount, 0)).toBe(data.change_total)
   })
 
-  it('keeps the purchase and post-hoc review cards', () => {
+  it('keeps a median gap out of the bars and withholds totals that do not reconcile', () => {
+    const data = contributionData({ period: '2026-07', baseline: 'median_of_recent_closed_months' })
+    const gapped = { ...data, sum_item_changes: 28_000, non_additive_gap: -3_000 }
+    expect(waterfallSteps(gapped).slice(-1)[0]).toMatchObject({ kind: 'total', amount: 28_000 })
+    render(<WaterfallCard data={gapped} retry={vi.fn()} />)
+    expect(screen.getByText(/더한 값이 위의 전체 차이와 다릅니다/)).toBeInTheDocument()
+    expect(waterfallSteps({ ...data, sum_item_changes: 28_000 })).toEqual([])
+  })
+
+  it('keeps the post-hoc review actions', () => {
     renderPage()
-    expect(screen.getByRole('heading', { name: '기존 할부 회차를 뺀 지출' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: '다시 볼 만한 거래' })).toBeInTheDocument()
+    const review = within(screen.getByRole('region', { name: '다시 볼 만한 거래' }))
+    expect(review.getByText(/큰 일회성 지출/)).toBeInTheDocument()
+    for (const name of ['이 거래 고치기', '봤음으로 표시', '14일 뒤 다시', '넘기기']) expect(review.getByRole('button', { name })).toBeEnabled()
   })
 })

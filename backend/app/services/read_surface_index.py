@@ -82,6 +82,18 @@ def build_index() -> ReadSurfaceIndexResponse:
                 parameters=["start_period", "end_period"],
                 notes="adjustability_source_totals에서 카테고리 묶음 상속 등 출처별 순지출을 읽는다.",
             ),
+            ReadSurfaceEntry(
+                key="daily_flow",
+                name="날짜별 흐름",
+                path=f"{READ_PREFIX}/daily-flow",
+                questions=["Q1"],
+                definition="daily_flow.v1",
+                parameters=["period"],
+                availability="live",
+                availability_label=live,
+                provided_by="T087",
+                notes="월 흐름표와 같은 줄을 거래일로 묶는다. 날짜별 합은 그 달 월 흐름표와 같다.",
+            ),
             entry(
                 key="spend_cube",
                 name="지출 큐브 질의",
@@ -175,10 +187,12 @@ def build_index() -> ReadSurfaceIndexResponse:
                 path=f"{READ_PREFIX}/commitments",
                 questions=["Q4"],
                 definition="commitments.v1",
-                parameters=["period", "status", "view"],
+                parameters=["period", "status", "view", "include_history"],
                 notes=(
                     "category_commitment_member_counts는 카테고리 묶음 상속이 실제 적용된 "
-                    "거래 수다. adjustability는 묶음에 기록된 값이다."
+                    "거래 수다. adjustability는 묶음에 기록된 값이다. section과 section_totals로 "
+                    "대출·끝이 있는 약정·계속되는 약정을 구분한다. include_history=true면 "
+                    "달별 관측액과 기간 칸을 함께 준다(T086)."
                 ),
             ),
             ReadSurfaceEntry(

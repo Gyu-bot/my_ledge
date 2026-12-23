@@ -46,6 +46,7 @@ let flowState: ReturnType<typeof query> | ReturnType<typeof failed> | ReturnType
 let dashboardState: ReturnType<typeof query> | ReturnType<typeof failed>
 let coverageState = readDataStatusFixture()
 const comparisonCalls: Array<{ period: string; baseline?: string }> = []
+let dailyState: ReturnType<typeof query> | ReturnType<typeof failed>
 let accuracyState: ReturnType<typeof query> | ReturnType<typeof failed>
 const cubeCalls: SpendCubeQuery[] = []
 const txCalls: TransactionListParams[] = []
@@ -62,7 +63,7 @@ function tx(id: number, merchant: string, category: string, amount: number, type
 }
 
 vi.mock('../../components/ui/chart', () => ({
-  ChartContainer: () => <div data-testid="trend-chart" />,
+  ChartContainer: () => <div data-testid="chart" />,
   ChartTooltip: () => null,
   ChartTooltipContent: () => null,
 }))
@@ -120,6 +121,7 @@ vi.mock('../../hooks/useMetrics', () => ({
       residual_rate: null,
     })
   },
+  useDailyFlow: () => dailyState,
   useTransferTransactions: () => query({ total_count: 0, undecided_count: 0, undecided_activity_total: 0, activity_total: 0, items: [] }),
   useProjectionAccuracy: () => accuracyState,
 }))
@@ -138,6 +140,10 @@ beforeEach(() => {
   })
   dashboardState = query({ data: inProgressProjection() })
   accuracyState = query(accuracyFixture())
+  dailyState = query({ data: { period: '2026-08', period_month_status: 'in_progress', recorded_through: '2026-08-14', items: [
+    { date: '2026-08-03', income: 0, outflow: 40_000, loan_outflow: 0, one_off_outflow: 0, net: -40_000, cumulative_net: -40_000 },
+    { date: '2026-08-14', income: 0, outflow: 660_000, loan_outflow: 0, one_off_outflow: 0, net: -660_000, cumulative_net: -700_000 },
+  ] } })
   cubeCalls.length = 0
   txCalls.length = 0
 })
@@ -150,15 +156,25 @@ function renderPage(path = '/') {
   )
 }
 
-function expandForecast() {
-  const button = screen.getByRole('button', { name: /진행월 관측 누적/ })
+function flowTable(period = '2026-07') {
+  if (!screen.queryByRole('list', { name: `${period} 월 흐름표` })) fireEvent.click(screen.getByRole('tab', { name: '모든 줄' }))
+  return screen.getByRole('list', { name: `${period} 월 흐름표` })
+}
+
+function trendTable() {
+  fireEvent.click(screen.getByRole('tab', { name: '표' }))
+  return screen.getByRole('table', { name: '최근 12개월 월 흐름' })
+}
+
+function expandProgressLines() {
+  const button = screen.getByRole('button', { name: /기록 누적을 줄마다 보기/ })
   expect(button).toHaveAttribute('aria-expanded', 'false')
   fireEvent.click(button)
   expect(button).toHaveAttribute('aria-expanded', 'true')
 }
 
 describe('MonthClosePage — 월 결산', () => {
-  it('서버가 준 잔여율을 그대로 표시하며 금액에서 다시 계산하지 않는다', () => {
+  it('서버가 준 남은 비율을 그대로 표시하며 금액에서 다시 계산하지 않는다', () => {
     flowState = query({
       contract: contractFixture(),
       items: [
@@ -168,80 +184,88 @@ describe('MonthClosePage — 월 결산', () => {
     })
     renderPage()
     expect(screen.getAllByText(/12.3%/).length).toBeGreaterThan(0)
-    expect(within(screen.getByRole('region', { name: '핵심 지표' })).queryByText(/잔여율 45.0%/)).not.toBeInTheDocument()
-    expandForecast()
-    const progress = screen.getByRole('list', { name: '2026-08 관측 누적' })
-    expect(within(progress).queryByText('현금 잔여율')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '핵심 지표' })).queryByText(/45.0%/)).not.toBeInTheDocument()
+    expandProgressLines()
+    const progress = screen.getByRole('list', { name: '2026-08 기록 누적' })
+    expect(within(progress).queryByText('현금 남은 비율')).not.toBeInTheDocument()
   })
 
-  it('KPI·차트·정리 목록을 최근 마감월 흐름표 앞에 배치한다', () => {
+  it('핵심 지표·돈의 흐름·추이·진행월·정리 순서로 두고 흐름표의 모든 줄을 열 수 있다', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: '홈' })).toBeInTheDocument()
-    expect(screen.getByText('2026년 7월 월 흐름표')).toBeInTheDocument()
-    const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
-    expect(within(table).getByRole('button', { name: /수입 ₩1,000,000/ })).toBeInTheDocument()
-    expect(within(table).getByRole('button', { name: /총지급 \(약정 \+ 수시 \+ 미정\) ₩550,000/ })).toBeInTheDocument()
-    expect(within(table).getByRole('button', { name: /잔여 \(수입 − 총지급\) \+₩450,000/ })).toBeInTheDocument()
-    expect(within(table).getByRole('button', { name: /목적 미정 이체 -₩20,000/ })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: '7월 돈의 흐름' })).toBeInTheDocument()
+    expect(screen.getByText(/2026년 7월 들어온 돈 1,000,000원, 약정 280,000원, 그때그때 쓴 돈 270,000원, 남은 돈 \+450,000원/)).toBeInTheDocument()
+    const order = ['7월 돈의 흐름', '지난 12개월', '8월, 지금까지', '정리할 것'].map((name) => screen.getByRole('heading', { level: 2, name }))
+    for (let index = 1; index < order.length; index += 1) expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const table = flowTable()
+    expect(within(table).getByRole('button', { name: /들어온 돈 1,000,000원/ })).toBeInTheDocument()
+    expect(within(table).getByRole('button', { name: /나간 돈 \(약정 \+ 수시 \+ 미정\) 550,000원/ })).toBeInTheDocument()
+    expect(within(table).getByRole('button', { name: /남은 돈 \(들어온 돈 − 나간 돈\) \+450,000원/ })).toBeInTheDocument()
+    expect(within(table).getByRole('button', { name: /목적 미정 이체 -20,000원/ })).toBeInTheDocument()
     expect(screen.getAllByText(/45.0%/).length).toBeGreaterThan(0)
-    for (const item of [screen.getByRole('region', { name: '핵심 지표' }), screen.getByTestId('trend-chart'), screen.getByRole('heading', { name: '업로드 후 정리 체크리스트' })]) {
-      expect(item.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    }
-    expect(screen.getByRole('link', { name: '미분류 대분류' })).toHaveAttribute('href', '/data/transactions?uncategorized_major=1')
-    expect(screen.getByRole('link', { name: '할부 연결 미확인' })).toHaveAttribute('href', '/data/installments?tab=links&linked=unlinked&unconfirmed_only=1')
+    expect(screen.getByRole('region', { name: '핵심 지표' }).compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('link', { name: '미분류 대분류' })).toHaveAttribute('href', '/ledger?uncategorized_major=1')
+    expect(screen.getByRole('link', { name: '할부 연결 미확인' })).toHaveAttribute('href', '/cleanup/installments?tab=links&linked=unlinked&unconfirmed_only=1')
   })
 
-  it('순자산 직전 스냅샷 차이와 월 약정 부담의 근거를 표시한다', () => {
+  it('불러오는 동안에는 자료가 없다고 말하지 않는다', () => {
+    flowState = loading()
     renderPage()
     const kpis = screen.getByRole('region', { name: '핵심 지표' })
-    expect(within(kpis).getByText(/스냅샷 기준일 2026-07-31 · 직전 대비/)).toHaveTextContent('+₩60만')
-    expect(within(kpis).getByText('+₩60만')).toHaveClass('text-income')
-    expect(within(kpis).getByText('대출·할부·정기 지급의 기록 합계')).toBeInTheDocument()
-    expect(within(kpis).queryByText('기록된 진행 중 약정 기준')).not.toBeInTheDocument()
-    expectInfoTooltip(within(kpis).getByRole('button', { name: '월 약정 부담 설명' }), '기록된 진행 중 약정 기준')
-    expect(within(kpis).getByText(/미정 비중 11.8%/)).toBeInTheDocument()
+    expect(kpis).toHaveAttribute('aria-busy', 'true')
+    expect(kpis).not.toHaveTextContent(/없음|—/)
+  })
+
+  it('순자산은 직전 스냅샷과의 차이를 함께 표시한다', () => {
+    renderPage()
+    const kpis = screen.getByRole('region', { name: '핵심 지표' })
+    expect(within(kpis).getByText('2026년 7월 31일, 직전보다 +60만원')).toBeInTheDocument()
+    // 월 약정 금액은 약정 화면에만 둔다
+    expect(kpis).not.toHaveTextContent('약정')
   })
 
   it('URL의 month로 다른 마감월을 고를 수 있고, 진행월은 고를 수 없다', () => {
     renderPage('/?month=2026-06')
-    expect(screen.getByText('2026년 6월 월 흐름표')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '6월 돈의 흐름' })).toBeInTheDocument()
     const select = screen.getByRole('combobox', { name: '결산할 마감월' })
     const options = within(select).getAllByRole('option').map((option) => option.getAttribute('value'))
     expect(options).toEqual(['2026-07', '2026-06', '2026-04', '2026-03', '2026-02', '2026-01'])
     expect(options).not.toContain('2026-08')
   })
 
-  it('진행월 관측 누적과 월말 전망을 서로 다른 영역에 나눠 보이고 비율은 내지 않는다', () => {
+  it('진행월 기록 누적과 월말 추정을 서로 다른 영역에 나눠 보이고 비율은 내지 않는다', () => {
     renderPage()
-    expect(screen.getByRole('button', { name: /진행월 관측 누적.*\+₩225,000.*전망 산출 가능/ })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('region', { name: '월말 전망 값' })).not.toBeInTheDocument()
-    expandForecast()
-    const observed = screen.getByRole('list', { name: '2026-08 관측 누적' })
-    expect(within(observed).getByRole('button', { name: /수입 ₩500,000/ })).toBeInTheDocument()
-    expect(within(observed).getByRole('button', { name: /총지급 ₩275,000/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '기록 누적을 줄마다 보기' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('list', { name: '2026-08 기록 누적' })).not.toBeInTheDocument()
+    expect(screen.getByText(/8월 14일까지 들어온 돈에서 나간 돈을 빼면 -700,000원입니다. 월말 추정은 \+1,400,000원입니다/)).toBeInTheDocument()
+    expandProgressLines()
+    const observed = screen.getByRole('list', { name: '2026-08 기록 누적' })
+    expect(within(observed).getByRole('button', { name: /들어온 돈 500,000원/ })).toBeInTheDocument()
+    expect(within(observed).getByRole('button', { name: /나간 돈 275,000원/ })).toBeInTheDocument()
     expect(screen.queryByText('진행월에는 내지 않음')).not.toBeInTheDocument()
 
-    const observedPart = screen.getByRole('region', { name: '전망의 관측 부분' })
-    expect(within(observedPart).getByText('-₩700,000')).toBeInTheDocument()
-    const assumption = screen.getByRole('region', { name: '전망의 남은 기간 가정' })
-    expect(within(assumption).getByText(/2026년 8월 15일부터 월말까지/)).toBeInTheDocument()
-    expect(within(assumption).getByText('+₩3,000,000')).toBeInTheDocument()
-    expect(within(assumption).getByText(/조정 가능성 미정 33.3%/)).toBeInTheDocument()
-    expect(within(observedPart).queryByText('+₩3,000,000')).not.toBeInTheDocument()
+    const observedPart = screen.getByRole('region', { name: '추정에 쓴 기록' })
+    expect(within(observedPart).getByText('-700,000원')).toBeInTheDocument()
+    const assumption = screen.getByRole('region', { name: '남은 기간 추정' })
+    expect(screen.getByText(/2026년 8월 15일부터 월말까지/)).toBeInTheDocument()
+    expect(within(assumption).getAllByText('추정').length).toBeGreaterThan(1)
+    expect(within(assumption).getByText('+3,000,000원')).toBeInTheDocument()
+    expect(screen.getByText(/조정 가능성 미정 33.3%/)).toBeInTheDocument()
+    expect(within(observedPart).queryByText('+3,000,000원')).not.toBeInTheDocument()
 
-    const result = screen.getByRole('region', { name: '월말 전망 값' })
-    expect(within(result).getByText('+₩1,400,000')).toBeInTheDocument()
-    expectInfoTooltip(within(result).getByRole('button', { name: '전망 신뢰도 설명' }), '판단이나 권고가 아닙니다')
-    expect(within(result).getByText('정기 수입을 식별할 이력이 없음')).toBeInTheDocument()
+    const result = screen.getByRole('region', { name: '월말 추정 값' })
+    expect(within(result).getByText('+1,400,000원')).toBeInTheDocument()
+    expectInfoTooltip(screen.getByRole('button', { name: '추정 신뢰도 설명' }), '판단이나 권고가 아닙니다')
+    expect(within(result).getByText(/전체 추정이 아닙니다. 빠진 것: 정기 수입을 식별할 이력이 없음/)).toBeInTheDocument()
   })
 
   it('지난 마감월 되짚기 오차를 기준일 구간별로 보인다', () => {
     renderPage()
-    expandForecast()
+    expandProgressLines()
     const table = screen.getByRole('table', { name: '지난 마감월 되짚기 오차' })
     expect(within(table).getByText('지금 구간')).toBeInTheDocument()
-    expect(within(table).getByText('-₩120,000')).toBeInTheDocument()
-    expect(within(table).getByText('4회 · 보류 2회')).toBeInTheDocument()
+    expect(within(table).getByText('-120,000원')).toBeInTheDocument()
+    expect(within(table).getByText('4회, 보류 2회')).toBeInTheDocument()
     expect(within(table).getByText('+4.0%')).toBeInTheDocument()
   })
 
@@ -250,25 +274,54 @@ describe('MonthClosePage — 월 결산', () => {
       data: { ...inProgressProjection(), projected_month_end_net: null, expected_remaining_expense: null, missing_reasons: ['변동 지출 기준 달이 부족함'] },
     })
     renderPage()
-    expandForecast()
-    const result = screen.getByRole('region', { name: '월말 전망 값' })
-    expect(within(result).getByText('전망 보류')).toBeInTheDocument()
-    expect(within(result).getByText('보류 이유')).toBeInTheDocument()
-    expect(within(result).getByText('변동 지출 기준 달이 부족함')).toBeInTheDocument()
-    expect(within(result).getByText(/이것은 월말 전망이 아닙니다/)).toBeInTheDocument()
+    expandProgressLines()
+    const result = screen.getByRole('region', { name: '월말 추정 값' })
+    expect(within(result).getByText('추정 보류')).toBeInTheDocument()
+    expect(within(result).getByText('! 추정하지 못한 것: 변동 지출 기준 달이 부족함')).toBeInTheDocument()
+    expect(within(result).getByText(/월말 추정이 아닙니다/)).toBeInTheDocument()
   })
 
-  it('전망 오차를 못 읽어도 관측 흐름표는 그대로다', () => {
+  it('날짜별 누적을 못 읽어도 월말 추정과 줄별 누적은 그대로다', () => {
+    dailyState = failed('503: down')
+    renderPage()
+    expect(screen.getByText(/날짜별 누적: 데이터베이스 조회가 실패했습니다/)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '월말 추정 값' })).toHaveTextContent('+1,400,000원')
+    expandProgressLines()
+    expect(screen.getByRole('list', { name: '2026-08 기록 누적' })).toBeInTheDocument()
+  })
+
+  it('앞뒤 단추로 마감월을 옮기고, 빈 달은 건너뛴다', () => {
+    renderPage()
+    expect(screen.getByRole('button', { name: '다음 달' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '이전 달' }))
+    expect(screen.getByRole('heading', { name: '6월 돈의 흐름' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: '결산할 마감월' })).toHaveValue('2026-06')
+    fireEvent.click(screen.getByRole('button', { name: '이전 달' }))
+    expect(screen.getByRole('combobox', { name: '결산할 마감월' })).toHaveValue('2026-04')
+  })
+
+  it('환급이 더 많은 줄이 있거나 들어온 돈이 없으면 그림 대신 이유와 모든 줄을 보인다', () => {
+    flowState = query({ contract: contractFixture(), items: [{ ...monthFixture('2026-07', 'closed'), ad_hoc_adjustable_total: -10_000 }] })
+    const view = renderPage()
+    expect(screen.getByText(/돌려받은 돈이 더 많은 줄이 있어/)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: '2026-07 월 흐름표' })).toBeInTheDocument()
+    view.unmount()
+    flowState = query({ contract: contractFixture(), items: [{ ...monthFixture('2026-07', 'closed'), income_total: 0 }] })
+    renderPage()
+    expect(screen.getByText(/들어온 돈이 없어/)).toBeInTheDocument()
+  })
+
+  it('추정 오차를 못 읽어도 기록 흐름표는 그대로다', () => {
     accuracyState = failed('503: down')
     renderPage()
-    expect(screen.getByRole('list', { name: '2026-07 월 흐름표' })).toBeInTheDocument()
-    expandForecast()
+    expect(flowTable()).toBeInTheDocument()
+    expandProgressLines()
     expect(screen.getByText(/지난 오차: 데이터베이스 조회가 실패했습니다/)).toBeInTheDocument()
   })
 
   it('흐름표 금액을 누르면 그 자리에서 산식·포함·제외·구성·거래가 열린다', () => {
     renderPage()
-    const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
+    const table = flowTable()
     fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
     const panel = screen.getByRole('region', { name: '미정 근거' })
     expect(within(table).getByRole('region', { name: '미정 근거' })).toBe(panel)
@@ -277,7 +330,7 @@ describe('MonthClosePage — 월 결산', () => {
     expect(within(panel).getByText('포함하는 것')).toBeInTheDocument()
     expect(within(panel).getByText('빼는 것')).toBeInTheDocument()
     expect(within(panel).getByText(/원화가 아닌 거래 1건/)).toBeInTheDocument()
-    expect(within(panel).getByText(/최근 6개 마감월 중앙값 ₩50,000 · 차이 \+₩10,000/)).toBeInTheDocument()
+    expect(within(panel).getByText(/최근 6개 마감월 중앙값 50,000원, 차이 \+10,000원/)).toBeInTheDocument()
     expect(cubeCalls).toContainEqual(expect.objectContaining({ start_period: '2026-07', end_period: '2026-07', flow_row: 'undecided' }))
 
     const composition = within(panel).getByRole('list', { name: '카테고리·거래처 구성' })
@@ -286,7 +339,7 @@ describe('MonthClosePage — 월 결산', () => {
     fireEvent.click(within(composition).getAllByRole('button')[0])
     // T059: 거래 목록은 금액과 같은 흐름표 줄 조건(미정)으로 거른다
     expect(txCalls).toContainEqual(expect.objectContaining({ type: '지출', category_major: '샘플 식비', search: '샘플 마트', flow_row: 'undecided', start_date: '2026-07-01', end_date: '2026-07-31' }))
-    const list = within(panel).getByRole('list', { name: '샘플 식비 · 샘플 마트 거래' })
+    const list = within(panel).getByRole('list', { name: '샘플 식비, 샘플 마트 거래' })
     // 검색이 부분 일치라도 거래처 이름이 정확히 같은 거래만 보인다
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     expect(within(list).getAllByRole('button', { name: /거래 고치기/ })).toHaveLength(2)
@@ -298,14 +351,14 @@ describe('MonthClosePage — 월 결산', () => {
     expect(screen.queryByRole('region', { name: '미정 근거' })).not.toBeInTheDocument()
   })
 
-  it('잔여에서 이루는 금액(수입)으로 옮겨 가고 수입 거래가 열린다', () => {
+  it('남은 돈에서 이루는 금액(수입)으로 옮겨 가고 수입 거래가 열린다', () => {
     renderPage()
-    const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
-    fireEvent.click(within(table).getByRole('button', { name: /잔여 \(수입 − 총지급\)/ }))
-    const residual = screen.getByRole('region', { name: '잔여 근거' })
-    expect(within(residual).getByText('수입 ₩1,000,000 − 총지급 ₩550,000 = +₩450,000')).toBeInTheDocument()
-    fireEvent.click(within(residual).getByRole('button', { name: '수입 내역 열기' }))
-    const income = screen.getByRole('region', { name: '수입 근거' })
+    const table = flowTable()
+    fireEvent.click(within(table).getByRole('button', { name: /남은 돈 \(들어온 돈 − 나간 돈\)/ }))
+    const residual = screen.getByRole('region', { name: '남은 돈 근거' })
+    expect(within(residual).getByText('들어온 돈 1,000,000원 − 나간 돈 550,000원 = +450,000원')).toBeInTheDocument()
+    fireEvent.click(within(residual).getByRole('button', { name: '들어온 돈 내역 열기' }))
+    const income = screen.getByRole('region', { name: '들어온 돈 근거' })
     expect(within(income).getByRole('list', { name: '수입 거래' })).toBeInTheDocument()
     expect(within(income).getByText(/흐름표는 2건인데 거래 목록은 1건/)).toBeInTheDocument()
     expect(txCalls).toContainEqual(expect.objectContaining({ type: '수입', flow_row: 'income_undetermined' }))
@@ -313,28 +366,28 @@ describe('MonthClosePage — 월 결산', () => {
 
   it('최근 12개월 추이에서 자료 없는 달과 가져오기 전 달을 0원과 구분한다', () => {
     renderPage()
-    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
-    const table = screen.getByRole('table', { name: '최근 12개월 월 흐름' })
+    const table = trendTable()
     expect(within(table).getAllByText('자료 없음').length).toBe(5)
-    expect(within(table).getAllByText(/자료 없음 · 가져오기 전/).length).toBe(5)
+    expect(within(table).getAllByText(/자료 없음, 가져오기 전/).length).toBe(5)
     fireEvent.click(within(table).getByRole('button', { name: '2026-06' }))
-    expect(screen.getByText('2026년 6월 월 흐름표')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '6월 돈의 흐름' })).toBeInTheDocument()
   })
 
-  it('전망 숫자가 있어도 서버가 부분 합계라고 하면 전체 전망으로 부르지 않는다', () => {
+  it('추정 숫자가 있어도 서버가 부분 합계라고 하면 전체 추정으로 부르지 않는다', () => {
     const projection = inProgressProjection()
     dashboardState = query({ data: { ...projection, completeness: {
       status: 'known_components_only', status_label: '일부 구성 요소만 반영', full_projection_available: false,
       amount_scope: 'known_components', basis: '합성',
-      left_out: [{ component: 'loan', key: '1', name: '샘플 대출', reason_code: 'no_expense_line_in_recent_month', reason: '관측된 지출 줄이 없어 더하지 않았습니다.' }],
+      left_out: [{ component: 'loan', key: '1', name: '샘플 대출', reason_code: 'no_expense_line_in_recent_month', reason: '기록된 지출 줄이 없어 더하지 않았습니다.' }],
     } } })
     renderPage()
-    expandForecast()
-    expect(screen.getByText('전체 전망 아님')).toBeInTheDocument()
-    expect(screen.getByText(/반영 가능한 항목의 부분 합계/)).toBeInTheDocument()
-    expect(screen.getByText(/전망 기준일: 2026년 8월 14일/)).toBeInTheDocument()
-    expect(screen.getByText(/샘플 대출: 관측된 지출 줄이 없어/)).toBeInTheDocument()
-    expect(screen.getByText('금액 범위: 반영 가능한 구성 요소만의 부분 합계')).toBeInTheDocument()
+    expandProgressLines()
+    const result = screen.getByRole('region', { name: '월말 추정 값' })
+    expect(within(result).getByText('! 전체 추정이 아닙니다. 빠진 것: 샘플 대출')).toBeVisible()
+    expect(within(result).getByText('추정한 항목만의 합계')).toBeVisible()
+    expect(screen.getByText(/추정 기준일: 2026년 8월 14일/)).toBeInTheDocument()
+    expect(screen.getByText(/샘플 대출: 기록된 지출 줄이 없어/)).toBeInTheDocument()
+    expect(screen.getByText('금액 범위: 추정한 항목만의 부분 합계')).toBeInTheDocument()
   })
 
   it('빠진 조각의 대략 크기와 방향을 부호와 말로 보이고 일회성 제외 값을 함께 보인다', () => {
@@ -348,18 +401,18 @@ describe('MonthClosePage — 월 결산', () => {
         amount_scope: 'known_components', basis: '합성',
         left_out: [
           { component: 'loan', key: '1', name: '샘플 대출', reason_code: 'component_not_estimated', reason: '월상환액 기록 없음',
-            approx_amount: 250_000, approx_amount_basis: '직전 마감월 관측 상환', net_effect: 'lowers_net', net_effect_label: '반영되면 월말 값이 내려감' },
+            approx_amount: 250_000, approx_amount_basis: '직전 마감월 기록 상환', net_effect: 'lowers_net', net_effect_label: '반영되면 월말 값이 내려감' },
           { component: 'income_source', key: 'income:샘플', name: '샘플 입금처', reason_code: 'income_source_uncertain', reason: '확인 필요',
             approx_amount: 0, approx_amount_basis: '참고값 0원', net_effect: 'no_change', net_effect_label: '변화 없음' },
         ],
       },
     } })
     renderPage()
-    expandForecast()
-    expect(screen.getByText(/반영 시 약 −₩250,000 · 월말 값 내려감/)).toBeInTheDocument()
-    expect(screen.getByText(/반영해도 남은 금액 0원 · 변화 없음/)).toBeInTheDocument()
-    expect(screen.getByText(/일회성 ₩500,000 제외 시/)).toBeInTheDocument()
-    expect(screen.getByText('+₩1,900,000')).toBeInTheDocument()
+    expandProgressLines()
+    expect(screen.getByText(/반영 시 약 −250,000원, 월말 값 내려감/)).toBeInTheDocument()
+    expect(screen.getByText(/반영해도 남은 금액 0원, 변화 없음/)).toBeInTheDocument()
+    expect(screen.getByText(/일회성 500,000원 제외 시/)).toBeInTheDocument()
+    expect(screen.getByText('+1,900,000원')).toBeInTheDocument()
   })
 
   it('월중 시작과 기록 없는 달은 서버의 자료 범위에 따라 문자로 표시한다', () => {
@@ -368,23 +421,22 @@ describe('MonthClosePage — 월 결산', () => {
       { ...readDataStatusFixture().data.periods[0], data_coverage: 'no_transactions_observed' },
     ] })
     renderPage()
-    fireEvent.click(screen.getByText('12개월 표로 보기 · 마감월 선택'))
-    const table = screen.getByRole('table', { name: '최근 12개월 월 흐름' })
-    expect(within(table).getByText('월중 시작 · 월초 자료 없음')).toBeInTheDocument()
-    expect(within(table).getByText('거래 기록 없음 · 추정')).toBeInTheDocument()
-    expect(screen.getByText(/거래 기록 없는 달은 추정이며 확인되지 않았습니다/)).toBeInTheDocument()
+    const table = trendTable()
+    expect(within(table).getByText(/^월중 시작/)).toBeInTheDocument()
+    expect(within(table).getByText(/^거래 기록 없음/)).toBeInTheDocument()
+    expect(screen.getByText(/거래 기록 없는 달에 정말 거래가 없었는지는 확인되지 않았습니다/)).toBeInTheDocument()
   })
 
   it('금액 근거의 월 비교는 중앙값과 다른 직전 월 기간·기준액·차이를 보인다', () => {
     renderPage()
-    const table = screen.getByRole('list', { name: '2026-07 월 흐름표' })
+    const table = flowTable()
     fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
     expect(within(table).getByText(/기준 기간: 2026-01, 2026-02/)).toBeInTheDocument()
-    expect(screen.getByText('최근 6개 마감월 중앙값 ₩50,000 · 차이 +₩10,000')).toBeInTheDocument()
+    expect(screen.getByText('최근 6개 마감월 중앙값 50,000원, 차이 +10,000원')).toBeInTheDocument()
     fireEvent.change(screen.getByRole('combobox', { name: '비교 기준' }), { target: { value: 'previous_month' } })
     expect(comparisonCalls).toContainEqual({ period: '2026-07', baseline: 'previous_month' })
     expect(screen.getByText(/기준 기간: 2026-06/)).toBeInTheDocument()
-    expect(screen.getByText('직전 월 ₩75,000 · 차이 -₩15,000')).toBeInTheDocument()
+    expect(screen.getByText('직전 월 75,000원, 차이 -15,000원')).toBeInTheDocument()
   })
 
   it('자료가 없으면 가져오기로 안내한다', () => {
@@ -396,7 +448,7 @@ describe('MonthClosePage — 월 결산', () => {
     flowState = query({ contract: contractFixture(), items: [] })
     renderPage()
     expect(screen.getByText(/아직 가져온 거래가 없습니다/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '가져오기로 가기' })).toHaveAttribute('href', '/data/import')
+    expect(screen.getByRole('link', { name: '가져오기로 가기' })).toHaveAttribute('href', '/records/import')
   })
 
   it('조회에 실패하면 쉬운 말로 알리고 다시 시도할 수 있다', () => {

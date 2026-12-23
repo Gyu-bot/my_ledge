@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { Toaster } from '../../ds/toast'
 import { getToasts } from '../../ds/toastStore'
 import { ClassificationPage } from '../../features/workbench/ClassificationPage'
@@ -48,10 +48,6 @@ vi.mock('../../hooks/useTransactions', () => ({
       txFixture(43, { merchant: '샘플 카페', effective_category_major: '샘플 식비', effective_category_minor: '카페', amount: -4_000 }),
     ] })
   },
-  useLoanTransactionMappings: () => query({ total: 1, page: 1, per_page: 20, items: [{ transaction_id: 51, date: '2026-06-01', merchant: '샘플 은행 이자', amount: -1_000_000, effective_category_major: '샘플 금융', effective_category_minor: null }] }),
-  useLoanAccounts: () => query({ items: [] }),
-  useBulkLinkTransactionsToLoan: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReviewLoanTransactionCandidate: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 vi.mock('../../api/transactions', () => ({
@@ -60,7 +56,7 @@ vi.mock('../../api/transactions', () => ({
 
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => mocks.writeAccess() }))
 
-function renderPage(path = '/data/inbox') {
+function renderPage(path = '/cleanup/inbox') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <TransactionSheetContext.Provider value={mocks.openSheet}><ClassificationPage /></TransactionSheetContext.Provider>
@@ -101,13 +97,13 @@ beforeEach(() => {
 
 function queueTitles(): string[] {
   const queue = screen.getByRole('list', { name: '분류 큐' })
-  return within(queue).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent ?? '')
+  return within(queue).getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent ?? '')
 }
 
-describe('ClassificationPage — 작업대 · 분류 큐', () => {
+describe('ClassificationPage — 정리 · 분류 큐', () => {
   it('조정 가능성이 미정인 지출만 묻고, 금액 영향이 큰 묶음부터 보인다', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1, name: '작업대 · 분류' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '지출 분류' })).toBeInTheDocument()
     expect(cubeCalls[cubeCalls.length - 1]).toEqual(expect.objectContaining({
       adjustability: 'undecided',
       group_by: ['effective_category_major', 'effective_category_minor', 'merchant'],
@@ -115,13 +111,15 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     // 반복 여부만 빈 거래는 큐의 조건이 아니다 (조정 가능성 미정만)
     expect(JSON.stringify(cubeCalls)).not.toMatch(/recurring/)
     expect(queueTitles()).toEqual(['샘플 카페', '샘플 택시', '샘플 마트', '샘플 환불처'])
-    expect(screen.getByText(/미정 ₩250,000 · 40건/)).toBeInTheDocument()
+    const top = within(screen.getByRole('list', { name: '분류 큐' })).getAllByRole('listitem')[0]
+    expect(top).toHaveTextContent('250,000원')
+    expect(top).toHaveTextContent('40건')
     expect(screen.queryByText(/반복|매월 반복|승인 대기|신뢰도/)).not.toBeInTheDocument()
   })
 
   it('한 번의 조작으로 카테고리 전체에 기본값을 주고, 되돌리기를 제공한다', async () => {
-    renderPage()
-    const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
+    renderPage('/cleanup/inbox?view=category')
+    const row = screen.getAllByText('샘플 식비')[0].closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: '카테고리 샘플 식비 기본값을 조정 가능(으)로' }))
     await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith({ category_major: '샘플 식비', category_minor: null, adjustability: 'adjustable' }))
     expect(await screen.findByText("'샘플 식비' 카테고리 기본값을 '조정 가능'(으)로 정했습니다")).toBeInTheDocument()
@@ -143,16 +141,16 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
   it('정기 지급 등록은 고른 묶음의 거래처·카테고리만 채워 등록 화면으로 보낸다 (값은 미리 고르지 않는다)', () => {
     renderPage()
     const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
-    const link = within(row).getByRole('link', { name: '정기 지급으로 등록' })
+    const link = within(row).getByRole('link', { name: /정기 지급으로 등록$/ })
     const url = new URL(link.getAttribute('href') ?? '', 'http://x')
-    expect(url.pathname).toBe('/data/nature')
-    expect(Object.fromEntries(url.searchParams)).toEqual({ tab: 'recurring', new: '1', category_major: '샘플 식비', category_minor: '카페', merchant: '샘플 카페' })
+    expect(url.pathname).toBe('/cleanup/recurring')
+    expect(Object.fromEntries(url.searchParams)).toEqual({ new: '1', category_major: '샘플 식비', category_minor: '카페', merchant: '샘플 카페' })
   })
 
   it('묶음을 펼치면 정확히 일치한 미정 거래를 보이고 한 건은 통합 편집창을 연다', () => {
     renderPage()
     const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: '거래 보기' }))
+    fireEvent.click(within(row).getByRole('button', { name: '샘플 카페 거래 보기' }))
     const list = within(row).getByRole('list', { name: '샘플 카페 미정 거래' })
     // 같은 거래처 이름만 (부분 일치 제외)
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
@@ -171,7 +169,7 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     })))
     renderPage()
     const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: '거래 보기' }))
+    fireEvent.click(within(row).getByRole('button', { name: '샘플 카페 거래 보기' }))
     const boxes = within(row).getAllByRole('checkbox')
     boxes.forEach((box) => fireEvent.click(box))
     fireEvent.click(within(row).getByRole('button', { name: '선택 거래 조정 가능 저장' }))
@@ -194,9 +192,9 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
   })
 
   it('카테고리별로 묶어 볼 수 있다', () => {
-    renderPage('/data/inbox?view=category')
+    renderPage('/cleanup/inbox?view=category')
     expect(cubeCalls[cubeCalls.length - 1]).toEqual(expect.objectContaining({ group_by: ['effective_category_major'], adjustability: 'undecided' }))
-    expect(screen.queryByRole('link', { name: '정기 지급으로 등록' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /정기 지급으로 등록$/ })).not.toBeInTheDocument()
   })
 
   it('수천 묶음도 한 쪽에 25개씩 나눠 보이고 순서를 지킨다', () => {
@@ -213,9 +211,7 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     const titles = queueTitles()
     expect(titles).toHaveLength(25)
     const amounts = cubeRows.map((row) => row.amount).sort((a, b) => b - a)
-    const first = screen.getByText(new RegExp(`미정 ₩${amounts[0].toLocaleString('ko-KR')} `))
-    expect(first).toBeInTheDocument()
-    expect(screen.getByText(/3,000개 묶음/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: '분류 큐' })).getAllByRole('listitem')[0]).toHaveTextContent(`${amounts[0].toLocaleString('ko-KR')}원`)
     fireEvent.click(screen.getByRole('button', { name: '다음' }))
     expect(queueTitles()[0]).not.toBe(titles[0])
     expect(elapsed).toBeLessThan(2000)
@@ -224,12 +220,13 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
   it('읽기 전용이면 값을 주는 버튼을 잠근다', () => {
     mocks.writeAccess.mockReturnValue(false)
     renderPage()
-    for (const button of screen.getAllByRole('button', { name: '카테고리 샘플 식비 기본값을 보호(으)로' })) expect(button).toBeDisabled()
     expect(screen.getByRole('button', { name: '샘플 카페 미정 거래를 보호(으)로' })).toBeDisabled()
     const row = screen.getByText('샘플 카페').closest('li') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: '거래 보기' }))
+    fireEvent.click(within(row).getByRole('button', { name: '샘플 카페 거래 보기' }))
     for (const box of within(row).getAllByRole('checkbox')) expect(box).toBeDisabled()
     expect(within(row).getByRole('button', { name: '선택 거래 보호 저장' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('tab', { name: '카테고리별' }))
+    for (const button of screen.getAllByRole('button', { name: '카테고리 샘플 식비 기본값을 보호(으)로' })) expect(button).toBeDisabled()
   })
 
   it('미정 지출이 없으면 빈 상태를, 읽기 실패면 오류를 보인다', () => {
@@ -242,9 +239,22 @@ describe('ClassificationPage — 작업대 · 분류 큐', () => {
     expect(screen.getByText('데이터베이스 조회가 실패했습니다. 잠시 뒤 다시 시도해 주세요.')).toBeInTheDocument()
   })
 
-  it('대출 연결 후보는 따로 된 탭에서 처리한다', () => {
-    renderPage('/data/inbox?tab=loan')
-    expect(screen.getByText('샘플 은행 이자')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '대출 후보 아님' })).toBeInTheDocument()
+  it('달별 미정 금액을 최근 12개월로 물어 막대로 보인다', () => {
+    cubeRows = [{ period: '2026-07', amount: 40_000 }]
+    renderPage()
+    expect(cubeCalls).toContainEqual(expect.objectContaining({ group_by: ['period'], adjustability: 'undecided' }))
+    expect(screen.getByRole('img', { name: /달별 미정 금액.*2026년 7월 40,000원/ })).toBeInTheDocument()
+  })
+
+  it('예전 대출 후보 탭 주소는 대출 연결 화면으로 보낸다', () => {
+    render(
+      <MemoryRouter initialEntries={['/cleanup/inbox?tab=loan']}>
+        <Routes>
+          <Route path="/cleanup/inbox" element={<ClassificationPage />} />
+          <Route path="/cleanup/loans" element={<p>대출 연결 화면</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('대출 연결 화면')).toBeInTheDocument()
   })
 })

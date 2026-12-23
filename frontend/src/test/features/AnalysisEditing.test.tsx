@@ -51,6 +51,7 @@ vi.mock('../../hooks/useMetrics', () => ({
   useMonthlyFlowComparison: () => query({ contract: contractFixture(), comparison: basisFixture(), measures: [], residual_rate: null }),
   useTransferTransactions: () => query({ total_count: 0, undecided_count: 0, undecided_activity_total: 0, activity_total: 0, items: [] }),
   useProjectionAccuracy: () => query(null),
+  useDailyFlow: () => query(undefined),
 }))
 
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
@@ -70,11 +71,12 @@ function renderMonthClose(path = '/?month=2026-06') {
 }
 
 function openCellTransactions() {
+  fireEvent.click(screen.getByRole('tab', { name: '모든 줄' }))
   const table = screen.getByRole('list', { name: '2026-06 월 흐름표' })
   fireEvent.click(within(table).getByRole('button', { name: /^−?\s*미정/ }))
   const panel = screen.getByRole('region', { name: '미정 근거' })
   // 칸이 하나뿐이면 저절로 펼쳐져 있다
-  expect(within(panel).getByRole('list', { name: '샘플 식비 · 샘플 마트 거래' })).toBeInTheDocument()
+  expect(within(panel).getByRole('list', { name: '샘플 식비, 샘플 마트 거래' })).toBeInTheDocument()
   return panel
 }
 
@@ -139,7 +141,7 @@ describe('다른 화면에 다녀오면 보던 위치를 되살린다', () => {
     const router = createMemoryRouter(
       [{ path: '/', element: <AppShell />, children: [
         { index: true, element: <p>분석 화면</p> },
-        { path: 'data/transactions', element: <p>거래 화면</p> },
+        { path: 'ledger', element: <p>거래 화면</p> },
       ] }],
       { initialEntries: ['/?month=2026-06'] },
     )
@@ -148,7 +150,7 @@ describe('다른 화면에 다녀오면 보던 위치를 되살린다', () => {
       window.scrollTo(0, 640)
       window.dispatchEvent(new Event('scroll'))
     })
-    await act(async () => { await router.navigate('/data/transactions?transaction_id=21') })
+    await act(async () => { await router.navigate('/ledger?transaction_id=21') })
     expect(screen.getByText('거래 화면')).toBeInTheDocument()
     expect(window.scrollY).toBe(0)
     await act(async () => { await router.navigate(-1) })

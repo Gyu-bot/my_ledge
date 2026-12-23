@@ -726,7 +726,7 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
 
 #### `PATCH /api/v1/loan-transaction-links/{transaction_id}/review`
 
-- Purpose: write one loan candidate review state so `/data/inbox` can omit non-loan candidates without UI-only hiding.
+- Purpose: write one loan candidate review state so `/cleanup/loans` can omit non-loan candidates without UI-only hiding.
 - Auth: API key required
 - Request model: `LoanCandidateReviewPatchRequest`
 - Request shape:
@@ -2418,4 +2418,45 @@ Contributions apply the same predicates in their target and baseline monthly sum
 | `loan_repayment_metadata_missing` | Visible, non-matured accounts present in the latest loan snapshot that lack a monthly payment or resolved repayment method. Recorded zero counts as a value. Amount sums known balances, not monthly payments. | Latest loan snapshot |
 | `asset_liquidity_metadata_missing` | Latest asset-side snapshot rows with missing or unsupported liquidity tiers. An automatic cash flag alone never adds a row. Amount sums their recorded asset values. | Latest asset-side snapshot |
 
-The endpoint uses fixed SQL aggregates, not the installment, loan or renamed recurring candidate detectors. Counts may overlap and have different units; no combined count or score is returned.
+`label` is the Korean screen wording (reworded in T088) and may change; identify an item by `key`. The endpoint uses fixed SQL aggregates, not the installment, loan or renamed recurring candidate detectors. Counts may overlap and have different units; no combined count or score is returned.
+
+## T086/T087 read additions
+
+No schema change, no new view. Everything below reads `vw_metric_flow_lines`, `vw_transactions_effective` and the recorded commitments. Defaults leave existing responses unchanged (`summary` and `history` are `null`, `section` and `section_totals` are added fields).
+
+### Ledger summary — `GET /transactions?include_summary=true`
+
+Computed over the whole filter, never over the page.
+
+| Field | Rule |
+|---|---|
+| `totals.expense_net` | `SUM(-amount)` of `지출`, so refunds subtract |
+| `totals.income`, `transfer_in`, `transfer_out` | `SUM(amount)` of `수입`; positive and sign-flipped negative `이체`. Transfers stay outside income and expense |
+| `totals.transaction_count`, `excluded_transaction_count` | Distinct summed transactions, and `total − transaction_count` (deleted, merged, non-KRW rows that the list still shows) |
+| `day_totals[]` | The same sums per date for the dates on this page, including that date's rows on other pages |
+| `category_counts[]` | Distinct transactions per effective major category (blank = empty string) with only the category filters removed |
+| `amount_basis` | `transactions`: the listed transactions' own amounts. `matching_flow_lines`: with `flow_row`, `payment_form`, `adjustability` or another flow-line filter, only the matching lines are summed, so the total equals the drill-down amount the filter came from |
+
+### Daily flow — `GET /read/daily-flow` (`daily_flow.v1`)
+
+`income = SUM(수입)`, `outflow = SUM(-지출)`, `loan_outflow` is the part with `commitment_kind='loan'`, `one_off_outflow` the part with a one-off event, `net = income − outflow`, `cumulative_net` the running sum from the first day of the month. Dates without income or expense lines are not returned. The month's sums equal `income_total`, `total_outflow` and `residual` of the monthly flow. `recorded_through = min(month end, transaction_as_of)`, or `null` when the records do not reach the month.
+
+### Commitment sections and period cells — `GET /read/commitments`
+
+`section`: loans → `loan`; installment plans, bundles with an end date, and `n_times` bundles → `fixed_term`; the rest → `open_ended`. `section_totals[].monthly_burden` sums active commitments with a recorded burden; `no_amount_count`, `unknown_count` and `ended_count` say what was left out. The three sums equal `totals.monthly_burden_recorded`. Section totals ignore `status` and `view`.
+
+`include_history=true` adds `history.months[]` (net amount and count per month that has lines, every month on record) and `history.schedule`:
+
+| `basis` | Cells |
+|---|---|
+| `loan_term` | One per month from the first repayment month to the maturity month. The first is the start month or the month after, whichever first has a positive net repayment; without such a record, the month after |
+| `installment_plan` | One per occurrence of the plan |
+| `recurring_dates` | One per month (or per year for `yearly`) between the recorded start and end dates |
+| `recorded_count` | `n_times`: one per payment without a month. The interval is not recorded, so a missing payment cannot be told apart |
+| `none` | No cells; `unavailable_reason` is `revolving_loan`, `loan_dates_not_recorded`, `loan_dates_not_usable`, `count_not_recorded`, `start_not_recorded` or `cycle_not_recorded` |
+
+Cell state, first match wins: a linked transaction → `linked`; after `transaction_as_of` → `remaining`; before the first imported month → `before_records`; the month in progress, a month without any transaction, or a first month that starts partway → `undetermined`; otherwise `not_linked`. `not_linked` is not evidence of non-payment, and `before_records` is not evidence of payment. `remaining_count` for loans and dated bundles counts the months after the as-of month plus that month while nothing is linked; for installments, occurrences due after `transaction_as_of`; for `n_times`, `total − observed payments`. `elapsed_count = total_count − remaining_count`. More than 600 cells are not returned.
+
+### Cleanup routes
+
+`/read/hygiene-summary` `items[].route` values are current screen addresses: `/cleanup/inbox`, `/ledger?uncategorized_major=1`, `/cleanup/installments?…`, `/cleanup/recurring?confirmation=pending`, `/cleanup/transfers?undecided=1`, `/cleanup/loans`, `/cleanup/assets`. Old `/data/*` addresses still redirect with their query.

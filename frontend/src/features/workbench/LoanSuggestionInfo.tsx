@@ -1,19 +1,22 @@
-import { Badge } from '../../ds/Badge'
+import { InfoTooltip } from '../../components/ui/info-tooltip'
 import type { LoanTransactionMappingItem } from '../../types/transaction'
 
 const REASONS: Record<string, string> = {
   same_payment_method: '출금 수단 일치', within_day_window: '납부일 ±3일',
   amount_within_band: '최근 금액대 ±15%', merchant_seen: '거래처·원문 이력 일치',
-  registered_rule: '사람이 등록한 규칙', multiple_accounts: '여러 계좌에 일치',
+  registered_rule: '거래처나 원문 일치',
 }
 
 export type LoanSuggestionFields = Pick<LoanTransactionMappingItem, 'suggested_loan_account_id' | 'suggestion_basis' | 'suggestion_confidence' | 'suggestion_reasons' | 'suggestion_ambiguous'>
 
-export function LoanSuggestionInfo({ item, accountName }: { item: LoanSuggestionFields; accountName?: string }) {
+/** 왜 이 계좌가 골라져 있는지. 점수가 아니라 맞은 근거를 늘어놓는다. */
+export function LoanSuggestionInfo({ item }: { item: LoanSuggestionFields }) {
   if (!item.suggestion_basis) return null
-  return <div className="mt-1 flex max-w-sm flex-wrap items-center gap-1 text-caption text-text-muted">
-    <Badge variant={item.suggestion_ambiguous ? 'warn' : 'neutral'}>{item.suggestion_basis === 'rule' ? '등록 규칙' : '이력 제안'}</Badge>
-    {item.suggestion_ambiguous ? <span>여러 계좌 일치 · 직접 선택 필요</span> : <span>{accountName} · 신뢰도 {item.suggestion_confidence === 'high' ? '높음' : item.suggestion_confidence === 'medium' ? '보통' : '낮음'}</span>}
-    <span>{item.suggestion_reasons?.map((reason) => REASONS[reason] ?? reason).join(' · ')}</span>
-  </div>
+  const reasons = item.suggestion_reasons?.filter((reason) => reason !== 'multiple_accounts').map((reason) => REASONS[reason] ?? reason) ?? []
+  const why = item.suggestion_ambiguous ? '! 맞는 계좌가 여러 개입니다. 직접 고르세요' : item.suggestion_basis === 'rule' ? '등록한 규칙과 같음' : '이전 연결과 같음'
+  return (
+    <p className={item.suggestion_ambiguous ? 'flex items-center gap-0.5 text-caption text-warn' : 'flex items-center gap-0.5 text-caption text-muted-foreground'}>
+      {why}<InfoTooltip label={why} content={reasons.length > 0 ? reasons.join(', ') : undefined} />
+    </p>
+  )
 }

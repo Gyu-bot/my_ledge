@@ -4,17 +4,17 @@ import { ADJUSTABILITY_SOURCE_TEXT, ADJUSTABILITY_TEXT, COMMITMENT_KIND_TEXT } f
 
 export const LEDGER_PAGE_SIZE = 40
 export const LEDGER_SORTS = {
-  date_desc: '날짜 최신순',
-  date_asc: '날짜 오래된순',
-  abs_amount_desc: '금액 큰 순 (절댓값)',
-  abs_amount_asc: '금액 작은 순 (절댓값)',
+  date_desc: '최근순',
+  date_asc: '오래된순',
+  abs_amount_desc: '큰 금액순',
+  abs_amount_asc: '작은 금액순',
 } satisfies Record<NonNullable<TransactionListParams['sort']>, string>
 
 const TYPES = { 지출: '지출', 수입: '수입', 이체: '이체', income_expense: '수입·지출' }
 const SOURCES = { import: '가져오기', manual: '직접 추가' }
 const PAYMENT_FORMS = { committed: '약정', ad_hoc: '수시', not_applicable: '해당 없음' }
 const ONE_OFF_MODES = { include: '일회성 포함', only: '일회성만', exclude: '일회성 제외' }
-const SPEND_SCOPES = { total: '총지급', living: '생활지출' }
+const SPEND_SCOPES = { total: '나간 돈', living: '생활지출' }
 
 export const FILTER_OPTIONS = {
   type: TYPES,
@@ -75,6 +75,7 @@ export function ledgerListParams(filter: LedgerFilters, page: number): Transacti
   return {
     page,
     per_page: LEDGER_PAGE_SIZE,
+    include_summary: true,
     sort: enumValue(LEDGER_SORTS, filter.sort) ?? 'date_desc',
     search: filter.search || undefined,
     merchant: filter.merchant,

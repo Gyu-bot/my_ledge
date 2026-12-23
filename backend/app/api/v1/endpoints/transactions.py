@@ -117,6 +117,14 @@ async def get_transactions(
         default=None,
         description="Flow-line basis. Total includes loans, living excludes committed_loan lines.",
     ),
+    include_summary: bool = Query(
+        default=False,
+        description=(
+            "Adds `summary`: KRW totals over every page, whole-day totals for the "
+            "dates on this page, and transaction counts per major category with "
+            "only the category filters removed."
+        ),
+    ),
     db_session: AsyncSession = Depends(get_db_session),
 ) -> TransactionListResponse:
     retired = [
@@ -157,6 +165,7 @@ async def get_transactions(
         one_off_event_id=one_off_event_id,
         one_off=one_off,
         spend_scope=spend_scope,
+        include_summary=include_summary,
     )
 
 

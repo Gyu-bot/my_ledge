@@ -21,7 +21,7 @@ export function transferPurposeLink(range: { start_date: string; end_date: strin
   const params = new URLSearchParams({ start: range.start_date, end: range.end_date })
   if (undecidedOnly) params.set('undecided', '1')
   if (back) params.set('from', pairKey(back))
-  return `/data/transfers?${params.toString()}`
+  return `/cleanup/transfers?${params.toString()}`
 }
 
 /** 재무상태 화면의 그 구간으로 */

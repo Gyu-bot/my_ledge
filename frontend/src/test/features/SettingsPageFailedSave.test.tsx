@@ -27,11 +27,11 @@ vi.mock('../../hooks/useSettings', () => ({
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 
 function settingsPage() {
-  return <MemoryRouter><SettingsPage /></MemoryRouter>
+  return <MemoryRouter><SettingsPage view="basis" /></MemoryRouter>
 }
 
 function getByLabelPrefix(label: string): HTMLElement {
-  return screen.getByLabelText((content) => content.startsWith(label))
+  return screen.getByLabelText((content) => content.startsWith(label), { selector: 'input' })
 }
 
 describe('SettingsPage failed analytics save', () => {
@@ -45,8 +45,8 @@ describe('SettingsPage failed analytics save', () => {
     patchMutate.mockRejectedValueOnce(new Error('network down'))
     const view = render(settingsPage())
 
-    fireEvent.change(getByLabelPrefix('대형 구매 기준 (원)'), { target: { value: '250000' } })
-    fireEvent.click(screen.getByRole('button', { name: '분석 설정 저장' }))
+    fireEvent.change(getByLabelPrefix('큰 구매로 볼 금액'), { target: { value: '250000' } })
+    fireEvent.click(screen.getByRole('button', { name: '기준 저장' }))
 
     await waitFor(() => {
       expect(patchMutate).toHaveBeenCalledTimes(1)
@@ -64,6 +64,6 @@ describe('SettingsPage failed analytics save', () => {
     }
     view.rerender(settingsPage())
 
-    expect(getByLabelPrefix('대형 구매 기준 (원)')).toHaveValue(250000)
+    expect(getByLabelPrefix('큰 구매로 볼 금액')).toHaveValue(250000)
   })
 })

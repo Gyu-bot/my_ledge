@@ -3,87 +3,97 @@
 @tailwind utilities;
 
 /* ─────────────────────────────────────────────────────────────
- * Ledger DS tokens — docs/frontend-remake/04-design-system.md
+ * Ledger DS tokens — docs/frontend-design-tokens.md
  * 다크 기본(:root), 라이트는 [data-theme="light"] 오버라이드.
  * ───────────────────────────────────────────────────────────── */
 
 @layer base {
   :root {
-    --ds-font-sans: 'Pretendard Variable', Pretendard, -apple-system, 'Segoe UI', system-ui, sans-serif;
+    --ds-font-sans: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Segoe UI', system-ui, sans-serif;
     --ds-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    color-scheme: dark;
 
-    /* surfaces */
-    --ds-bg-base: #0b0e14;
-    --ds-bg-surface: #11151d;
-    --ds-bg-raised: #1d2330;
-    --ds-bg-inset: #161b26;
-    --ds-bg-selected: rgba(20, 184, 166, 0.12);
+    /* surfaces: base = 화면, side = 사이드바·표 머리, surface = 패널, inset = 조용한 바탕, selected = 고른 것 */
+    --ds-bg-base: #121110;
+    --ds-bg-side: #181615;
+    --ds-bg-surface: #1a1817;
+    --ds-bg-raised: #1a1817;
+    --ds-bg-inset: #292624;
+    --ds-bg-hover: #211f1d;
+    --ds-bg-selected: #292c48;
 
     /* borders */
-    --ds-border-subtle: #1d2330;
-    --ds-border-default: #262e3d;
-    --ds-border-strong: #333d4f;
+    --ds-border-subtle: #2d2a28;
+    --ds-border-default: #2d2a28;
+    --ds-border-strong: #4d4844;
 
     /* text */
-    --ds-text-primary: #f4f6f9;
-    --ds-text-secondary: #c3cad6;
-    --ds-text-muted: #8994a7;
-    --ds-text-faint: #4a5568;
+    --ds-text-primary: #f0ece6;
+    --ds-text-secondary: #dcd7d0;
+    --ds-text-muted: #a9a39b;
+    --ds-text-faint: #9d978e;
 
-    /* semantic: fg / bg(@~12%) / border(@~35%) */
-    --ds-accent-fg: #2dd4bf;
-    --ds-accent-bg: rgba(45, 212, 191, 0.12);
-    --ds-accent-border: rgba(45, 212, 191, 0.35);
+    /* semantic: fg / bg / border */
+    --ds-accent-fg: #97a3f7;
+    --ds-accent-bg: #292c48;
+    --ds-accent-border: #4e5796;
 
-    --ds-income-fg: #2dd4bf;
-    --ds-income-bg: rgba(45, 212, 191, 0.12);
-    --ds-income-border: rgba(45, 212, 191, 0.35);
+    --ds-income-fg: #4fbf90;
+    --ds-income-bg: #17332a;
+    --ds-income-border: #2c6b52;
 
-    --ds-expense-fg: #f87171;
-    --ds-expense-bg: rgba(248, 113, 113, 0.12);
-    --ds-expense-border: rgba(248, 113, 113, 0.35);
+    --ds-expense-fg: #f28f82;
+    --ds-expense-bg: #3d211d;
+    --ds-expense-border: #7d4037;
 
-    --ds-transfer-fg: #60a5fa;
-    --ds-transfer-bg: rgba(96, 165, 250, 0.12);
-    --ds-transfer-border: rgba(96, 165, 250, 0.35);
+    --ds-transfer-fg: #97a3f7;
+    --ds-transfer-bg: #292c48;
+    --ds-transfer-border: #4e5796;
 
-    --ds-warn-fg: #fbbf24;
-    --ds-warn-bg: rgba(251, 191, 36, 0.12);
-    --ds-warn-border: rgba(251, 191, 36, 0.35);
+    --ds-warn-fg: #eeb35f;
+    --ds-warn-bg: #3d2e19;
+    --ds-warn-border: #7a5a2c;
 
     /* 추정치 전용 — 다른 의미로 사용 금지 */
-    --ds-estimate-fg: #a78bfa;
-    --ds-estimate-bg: rgba(167, 139, 250, 0.14);
-    --ds-estimate-border: rgba(167, 139, 250, 0.4);
+    --ds-estimate-fg: #5cc8d6;
+    --ds-estimate-bg: #16343a;
+    --ds-estimate-border: #2f6771;
 
-    --ds-focus-ring: rgba(45, 212, 191, 0.6);
+    --ds-focus-ring: #97a3f7;
 
-    /* charts */
-    --ds-chart-grid: #1d2330;
-    --ds-chart-axis: #8994a7;
-    --ds-chart-income: #2dd4bf;
-    --ds-chart-expense: #f87171;
-    --ds-chart-net: #c3cad6;
-    --ds-chart-1: #20c6ad;
-    --ds-chart-2: #6992f4;
-    --ds-chart-3: #f5cf55;
-    --ds-chart-4: #f87171;
-    --ds-chart-5: #d875b7;
-    --ds-chart-6: #93d86a;
-    --ds-chart-7: #d4884f;
-    --ds-chart-8: #91d7f5;
-    --ds-chart-9: #b33b62;
-    --ds-chart-10: #629b51;
-    --ds-chart-11: #d9bc9a;
-    --ds-chart-other: #94a3b8;
+    /* 칸: 기록이 이어진 달 = accent-fg, 기록 시작 전 = past, 아직 오지 않은 달 = rest */
+    --ds-cell-past: #4e5796;
+    --ds-cell-rest: #34302e;
+
+    /* charts: 1–5는 고정된 뜻 없이 순서대로, other는 그 밖, 6–11은 여러 갈래를 나눌 때만 */
+    --ds-chart-grid: #262321;
+    --ds-chart-axis: #a9a39b;
+    --ds-chart-ribbon: #2a2b3a;
+    --ds-chart-in: #6c665f;
+    --ds-chart-out: #b9b2a9;
+    --ds-chart-income: #2c9c70;
+    --ds-chart-expense: #de7f45;
+    --ds-chart-net: #7f8ef0;
+    --ds-chart-1: #7f8ef0;
+    --ds-chart-2: #de7f45;
+    --ds-chart-3: #bf5a9e;
+    --ds-chart-4: #bb922a;
+    --ds-chart-5: #2c9c70;
+    --ds-chart-6: #9a78d8;
+    --ds-chart-7: #8d9a3f;
+    --ds-chart-8: #cf5f5f;
+    --ds-chart-9: #5a9cc9;
+    --ds-chart-10: #a87b52;
+    --ds-chart-11: #7f8c99;
+    --ds-chart-other: #4d4844;
 
     /* Cash-flow semantics shared by home and spending levers. */
-    --ds-flow-committed: #5682ca;
-    --ds-flow-protected: #93b6db;
-    --ds-flow-adjustable: var(--ds-warn-fg);
-    --ds-flow-adjustable-recurring: var(--ds-chart-7);
-    --ds-flow-undecided: #687486;
-    --ds-flow-residual: var(--ds-income-fg);
+    --ds-flow-committed: var(--ds-chart-1);
+    --ds-flow-protected: #8d877f;
+    --ds-flow-adjustable: var(--ds-chart-2);
+    --ds-flow-adjustable-recurring: var(--ds-chart-4);
+    --ds-flow-undecided: var(--ds-chart-other);
+    --ds-flow-residual: var(--ds-chart-5);
 
     --background: var(--ds-bg-base);
     --foreground: var(--ds-text-primary);
@@ -91,92 +101,95 @@
     --card-foreground: var(--ds-text-primary);
     --popover: var(--ds-bg-raised);
     --popover-foreground: var(--ds-text-primary);
-    --primary: var(--ds-accent-fg);
-    /* Secondary controls are neutral. Use accent / ds-bg-selected for selection. */
+    /* 저장처럼 결과가 남는 버튼은 글자색 바탕, 고른 상태는 accent. */
+    --primary: var(--ds-text-primary);
+    --primary-foreground: var(--ds-bg-surface);
     --secondary: var(--ds-bg-inset);
-    --secondary-foreground: var(--ds-text-secondary);
+    --secondary-foreground: var(--ds-text-primary);
     --muted: var(--ds-bg-inset);
-    --muted-foreground: #9ba8ba;
+    --muted-foreground: var(--ds-text-muted);
     --accent: var(--ds-bg-selected);
     --accent-foreground: var(--ds-text-primary);
     --destructive: var(--ds-expense-fg);
-    --border: var(--ds-border-default);
-    --input: #566479;
-    --ring: var(--primary);
-    --primary-foreground: #101820;
     --destructive-foreground: #1b0d0d;
-    --radius: 10px;
+    --border: var(--ds-border-default);
+    --input: #5b554f;
+    --ring: var(--ds-focus-ring);
+    --radius: 12px;
   }
 
   [data-theme='light'] {
-    --ds-bg-base: #f4f6f9;
+    color-scheme: light;
+    --ds-bg-base: #ffffff;
+    --ds-bg-side: #fafafc;
     --ds-bg-surface: #ffffff;
     --ds-bg-raised: #ffffff;
-    --ds-bg-inset: #e6e9ef;
-    --ds-bg-selected: rgba(13, 148, 136, 0.1);
+    --ds-bg-inset: #f0f0f5;
+    --ds-bg-hover: #f6f6fa;
+    --ds-bg-selected: #eceefc;
 
-    --ds-border-subtle: #e6e9ef;
-    --ds-border-default: #c3cad6;
-    --ds-border-strong: #99a3b3;
+    --ds-border-subtle: #e9eaef;
+    --ds-border-default: #e9eaef;
+    --ds-border-strong: #c9cbd4;
 
-    --ds-text-primary: #11151d;
-    --ds-text-secondary: #333d4f;
-    --ds-text-muted: #4a5568;
-    --ds-text-faint: #6b7689;
+    --ds-text-primary: #1f2029;
+    --ds-text-secondary: #363844;
+    --ds-text-muted: #62646f;
+    --ds-text-faint: #696b76;
 
-    --ds-accent-fg: #0f766e;
-    --ds-accent-bg: rgba(13, 148, 136, 0.1);
-    --ds-accent-border: rgba(13, 148, 136, 0.35);
+    --ds-accent-fg: #4655cf;
+    --ds-accent-bg: #eceefc;
+    --ds-accent-border: #a3adee;
 
-    --ds-income-fg: #0f766e;
-    --ds-income-bg: rgba(13, 148, 136, 0.1);
-    --ds-income-border: rgba(13, 148, 136, 0.35);
+    --ds-income-fg: #1e7a53;
+    --ds-income-bg: #e2f3eb;
+    --ds-income-border: #9fd2bb;
 
-    --ds-expense-fg: #dc2626;
-    --ds-expense-bg: rgba(220, 38, 38, 0.08);
-    --ds-expense-border: rgba(220, 38, 38, 0.3);
+    --ds-expense-fg: #b3372f;
+    --ds-expense-bg: #fcecea;
+    --ds-expense-border: #e8b1ac;
 
-    --ds-transfer-fg: #2563eb;
-    --ds-transfer-bg: rgba(37, 99, 235, 0.08);
-    --ds-transfer-border: rgba(37, 99, 235, 0.3);
+    --ds-transfer-fg: #4655cf;
+    --ds-transfer-bg: #eceefc;
+    --ds-transfer-border: #a3adee;
 
-    --ds-warn-fg: #9a5107;
-    --ds-warn-bg: rgba(217, 119, 6, 0.1);
-    --ds-warn-border: rgba(217, 119, 6, 0.35);
+    --ds-warn-fg: #96560a;
+    --ds-warn-bg: #fdf0dc;
+    --ds-warn-border: #e6c08a;
 
-    --ds-estimate-fg: #7c3aed;
-    --ds-estimate-bg: rgba(124, 58, 237, 0.08);
-    --ds-estimate-border: rgba(124, 58, 237, 0.3);
+    --ds-estimate-fg: #0b7285;
+    --ds-estimate-bg: #e0f3f6;
+    --ds-estimate-border: #92ccd6;
 
-    --ds-focus-ring: rgba(13, 148, 136, 0.55);
+    --ds-focus-ring: #4655cf;
 
-    --ds-chart-grid: #e6e9ef;
-    --ds-chart-axis: #4a5568;
-    --ds-chart-income: #0d9488;
-    --ds-chart-expense: #dc2626;
-    --ds-chart-net: #333d4f;
-    --ds-chart-1: #087e75;
-    --ds-chart-2: #3259b8;
-    --ds-chart-3: #a17a03;
-    --ds-chart-4: #c73e45;
-    --ds-chart-5: #a73c83;
-    --ds-chart-6: #548423;
-    --ds-chart-7: #a95322;
-    --ds-chart-8: #1686ad;
-    --ds-chart-9: #7f2a4b;
-    --ds-chart-10: #345b2f;
-    --ds-chart-11: #806b56;
-    --ds-chart-other: #546477;
-    --ds-flow-committed: #315ca3;
-    --ds-flow-protected: #6489b4;
-    --ds-flow-adjustable: #b87a06;
-    --ds-flow-adjustable-recurring: #a95322;
-    --ds-flow-undecided: #697580;
-    --primary: #0f766e;
-    --primary-foreground: #fff;
-    --muted-foreground: var(--ds-text-muted);
-    --input: #768295;
+    --ds-cell-past: #a3adee;
+    --ds-cell-rest: #e6e7ed;
+
+    --ds-chart-grid: #eff0f4;
+    --ds-chart-axis: #62646f;
+    --ds-chart-ribbon: #e4e6f3;
+    --ds-chart-in: #c9cbd4;
+    --ds-chart-out: #62646f;
+    --ds-chart-income: #23855c;
+    --ds-chart-expense: #d9682f;
+    --ds-chart-net: #4655cf;
+    --ds-chart-1: #4655cf;
+    --ds-chart-2: #d9682f;
+    --ds-chart-3: #b8478a;
+    --ds-chart-4: #b5860e;
+    --ds-chart-5: #23855c;
+    --ds-chart-6: #7a55c4;
+    --ds-chart-7: #76822a;
+    --ds-chart-8: #bd4444;
+    --ds-chart-9: #3f82b0;
+    --ds-chart-10: #8a6240;
+    --ds-chart-11: #64707d;
+    --ds-chart-other: #c9cbd4;
+    --ds-flow-protected: #8a8c98;
+
     --destructive-foreground: #fff;
+    --input: #b9bbc6;
   }
 
   *,
@@ -194,6 +207,10 @@
     background-color: var(--ds-bg-base);
     color: var(--ds-text-primary);
     font-family: var(--ds-font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    word-break: keep-all;
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -206,7 +223,7 @@
 
   :focus-visible {
     outline: 2px solid var(--ds-focus-ring);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
 
   ::-webkit-scrollbar {
@@ -235,5 +252,24 @@
   /* 금액·수치 셀 필수 — 04-design-system.md §2.2 */
   .tnum {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* 연결된 거래가 없는 회차 — 색이 아니라 빗금으로도 구분한다 */
+  .cell-missing {
+    background: repeating-linear-gradient(135deg, var(--ds-warn-fg) 0 2px, var(--ds-warn-bg) 2px 5px);
+    box-shadow: inset 0 0 0 1px var(--ds-warn-fg);
+  }
+  .cell-empty {
+    box-shadow: inset 0 0 0 1px var(--ds-border-strong);
+  }
+  /* 추정 구간 — 추정 색의 빗금 */
+  .hatch-estimate {
+    background: repeating-linear-gradient(135deg, var(--ds-estimate-fg) 0 2px, var(--ds-estimate-bg) 2px 6px);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

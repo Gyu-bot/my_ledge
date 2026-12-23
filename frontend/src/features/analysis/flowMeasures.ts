@@ -66,9 +66,9 @@ const SPEND_EXCLUDES = ['이체(내 계좌 사이 이동, 투자·저축 이체)
 export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   income_total: {
     key: 'income_total',
-    label: '수입',
+    label: '들어온 돈',
     sign: '',
-    formula: '수입 = 이 달에 들어온 수입 거래의 합계. 정기·비정기 구분은 아직 기록되어 있지 않아 한 줄로 둡니다.',
+    formula: '들어온 돈 = 이 달에 들어온 수입 거래의 합계. 정기·비정기 구분은 아직 기록되어 있지 않아 한 줄로 둡니다.',
     includes: COMMON_INCLUDES,
     excludes: ['이체로 받은 돈은 수입이 아닙니다.', '지출 환불은 수입이 아니라 지출에서 뺍니다.'],
     source: { kind: 'income' },
@@ -125,7 +125,7 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   },
   ad_hoc_protected_total: {
     key: 'ad_hoc_protected_total',
-    label: '수시 지출 · 보호',
+    label: '수시 지출 중 보호',
     sign: '−',
     formula: '약정이 아닌 지출 중 "보호"(줄일 수 없거나 줄이지 않기로 한 지출)로 정한 것의 합계',
     includes: [...SPEND_INCLUDES, '조정 가능성은 거래 지정 → 카테고리 기본값 순으로 적용됩니다.'],
@@ -137,7 +137,7 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   },
   ad_hoc_adjustable_total: {
     key: 'ad_hoc_adjustable_total',
-    label: '수시 지출 · 조정 가능',
+    label: '수시 지출 중 조정 가능',
     sign: '−',
     formula: '약정이 아닌 지출 중 "조정 가능"으로 정한 것의 합계',
     includes: [...SPEND_INCLUDES, '조정 가능성은 거래 지정 → 카테고리 기본값 순으로 적용됩니다.'],
@@ -161,9 +161,9 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   },
   total_outflow: {
     key: 'total_outflow',
-    label: '총지급',
+    label: '나간 돈',
     sign: '=',
-    formula: '총지급 = 약정 지급 + 수시 지출(보호 + 조정 가능) + 미정. 환불을 뺀 뒤의 금액이고 대출 원리금을 포함합니다.',
+    formula: '나간 돈 = 약정 지급 + 수시 지출(보호 + 조정 가능) + 미정. 환불을 뺀 뒤의 금액이고 대출 원리금을 포함합니다.',
     includes: SPEND_INCLUDES,
     excludes: SPEND_EXCLUDES,
     source: { kind: 'cube', filters: {} },
@@ -172,11 +172,11 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   },
   residual: {
     key: 'residual',
-    label: '잔여',
+    label: '남은 돈',
     sign: '=',
-    formula: '잔여 = 수입 − 총지급',
+    formula: '남은 돈 = 들어온 돈 − 나간 돈',
     includes: COMMON_INCLUDES,
-    excludes: ['이체는 잔여 계산에 넣지 않고 "잔여의 행방"에서 따로 봅니다.'],
+    excludes: ['이체는 남은 돈 계산에 넣지 않고 "남은 돈의 행방"에서 따로 봅니다.'],
     source: { kind: 'parts', parts: ['income_total', 'total_outflow'] },
     comparisonKey: 'residual',
     amountKind: 'signed',
@@ -185,7 +185,7 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
     key: 'living_spend',
     label: '생활 지출',
     sign: '',
-    formula: '생활 지출 = 총지급 − 대출 원리금',
+    formula: '생활 지출 = 나간 돈 − 대출 원리금',
     includes: SPEND_INCLUDES,
     excludes: [...SPEND_EXCLUDES, '대출 원리금은 빠집니다.'],
     source: { kind: 'cube_rows', excludedRows: ['committed_loan'] },
@@ -226,9 +226,9 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
   },
   transfer_internal_move: {
     key: 'transfer_internal_move',
-    label: '그 밖의 계좌 간 이동',
+    label: '계좌 간 이동',
     sign: '',
-    formula: '"그 밖의 계좌 간 이동"으로 정한 이체의 순액. 내 계좌 두 곳 사이 이동은 양쪽이 서로 지워집니다.',
+    formula: '"계좌 간 이동"으로 정한 이체의 순액. 내 계좌 두 곳 사이 이동은 양쪽이 서로 지워집니다.',
     includes: [...COMMON_INCLUDES, '이체의 목적은 사람이 정합니다(거래 지정 → 거래처 규칙 → 카테고리 규칙).'],
     excludes: ['수입·지출은 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: ['internal_move'] },
@@ -248,7 +248,7 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
     key: 'transfer_net',
     label: '이체 순액',
     sign: '',
-    formula: '이체 순액 = 투자·저축 이체 + 그 밖의 계좌 간 이동 + 목적 미정 이체',
+    formula: '이체 순액 = 투자·저축 이체 + 계좌 간 이동 + 목적 미정 이체',
     includes: COMMON_INCLUDES,
     excludes: ['수입·지출은 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: null },
@@ -285,9 +285,9 @@ export function formulaWithValues(month: MonthlyFlowMonth, key: FlowMeasureKey):
     case 'total_outflow':
       return `약정 지급 ${w(month.committed_total)} + 수시·보호 ${w(month.ad_hoc_protected_total)} + 수시·조정 가능 ${w(month.ad_hoc_adjustable_total)} + 미정 ${w(month.undecided_total)} = ${w(month.total_outflow)}`
     case 'residual':
-      return `수입 ${w(month.income_total)} − 총지급 ${w(month.total_outflow)} = ${formatSignedWon(month.residual)}`
+      return `들어온 돈 ${w(month.income_total)} − 나간 돈 ${w(month.total_outflow)} = ${formatSignedWon(month.residual)}`
     case 'living_spend':
-      return `총지급 ${w(month.total_outflow)} − 대출 원리금 ${w(month.committed_loan_total)} = ${w(month.living_spend)}`
+      return `나간 돈 ${w(month.total_outflow)} − 대출 원리금 ${w(month.committed_loan_total)} = ${w(month.living_spend)}`
     case 'transfer_net':
       return `투자·저축 ${formatSignedWon(month.transfer_investment_savings_net)} + 계좌 간 이동 ${formatSignedWon(month.transfer_internal_move_net)} + 목적 미정 ${formatSignedWon(month.transfer_undecided_net)} = ${formatSignedWon(month.transfer_net)}`
     default:
@@ -302,11 +302,11 @@ export function measureTransactionCount(month: MonthlyFlowMonth, def: FlowMeasur
 
 export const FLOW_ROW_LABELS: Record<FlowRowKey, string> = {
   income_undetermined: '수입',
-  committed_loan: '약정 지급 · 대출 원리금',
-  committed_installment: '약정 지급 · 할부 회차',
-  committed_recurring: '약정 지급 · 정기 지급',
-  ad_hoc_protected: '수시 지출 · 보호',
-  ad_hoc_adjustable: '수시 지출 · 조정 가능',
+  committed_loan: '약정 지급, 대출 원리금',
+  committed_installment: '약정 지급, 할부 회차',
+  committed_recurring: '약정 지급, 정기 지급',
+  ad_hoc_protected: '수시 지출 중 보호',
+  ad_hoc_adjustable: '수시 지출 중 조정 가능',
   undecided: '미정',
   transfer_undetermined: '이체',
   other_type: '기타 유형',
@@ -320,12 +320,6 @@ export const FLOW_ROW_MEASURE: Partial<Record<FlowRowKey, FlowMeasureKey>> = {
   ad_hoc_protected: 'ad_hoc_protected_total',
   ad_hoc_adjustable: 'ad_hoc_adjustable_total',
   undecided: 'undecided_total',
-}
-
-export const ADJUSTABILITY_LABELS: Record<string, string> = {
-  protected: '보호',
-  adjustable: '조정 가능',
-  undecided: '미정',
 }
 
 export const COMMITMENT_KIND_LABELS: Record<string, string> = {

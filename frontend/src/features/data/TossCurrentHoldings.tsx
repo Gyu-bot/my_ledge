@@ -1,6 +1,7 @@
 import type { SelectedInvestments, SourceAccount } from '../../types/sourcePolicy'
 import { InvestmentSourceNotes } from '../assets/InvestmentSourceNotes'
 import { sourceMoney } from '../assets/sourcePresentation'
+import { Gap } from '../../ds/layout'
 
 export function TossCurrentHoldings({ account, data }: { account: SourceAccount; data: SelectedInvestments }) {
   const holdings = data.items.filter((item) => item.account_key === account.account_key && item.source === 'toss_securities_api')
@@ -10,7 +11,7 @@ export function TossCurrentHoldings({ account, data }: { account: SourceAccount;
       <InvestmentSourceNotes account={account} />
       <details>
         <summary className="cursor-pointer text-label font-medium">
-          현재 보유 {holdings.length}종목 · {partial && '확인된 소계 '}{sourceMoney(account.market_value)}
+          현재 보유 {holdings.length}종목<Gap />{partial && '확인된 소계 '}{sourceMoney(account.market_value)}
         </summary>
         <ul className="mt-1 divide-y divide-border-subtle">
           {holdings.map((item, i) => (

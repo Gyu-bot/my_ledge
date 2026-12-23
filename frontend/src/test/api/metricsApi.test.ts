@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { metricsApi } from '../../api/metrics'
+import { transactionApi } from '../../api/transactions'
 
 function stubFetch() {
   const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({}), { status: 200 })))
@@ -40,7 +41,7 @@ describe('metricsApi — T058 화면이 읽는 지표 계약', () => {
     }
   })
 
-  it('전망과 두 비교의 선택 인자를 서버로 보내고 정확도 경로는 유지한다', async () => {
+  it('추정과 두 비교의 선택 인자를 서버로 보내고 정확도 경로는 유지한다', async () => {
     const fetchMock = stubFetch()
     await metricsApi.monthProjection({ reference_date: '2026-07-15' })
     await metricsApi.comparisonMonthlyFlow('2026-07', 'previous_month')
@@ -49,6 +50,20 @@ describe('metricsApi — T058 화면이 읽는 지표 계약', () => {
       '/api/v1/read/month-projection?reference_date=2026-07-15',
       '/api/v1/metrics/comparison/monthly-flow?period=2026-07&baseline=previous_month',
       '/api/v1/metrics/comparison/contributions?period=2026-07&baseline=previous_month',
+    ])
+  })
+
+  it('약정은 기간 칸을 함께 청하고, 날짜별 흐름과 원장 요약은 서버 계산을 읽는다', async () => {
+    const fetchMock = stubFetch()
+    await metricsApi.commitments('2026-07')
+    await metricsApi.dailyFlow('2026-07')
+    await metricsApi.dailyFlow()
+    await transactionApi.list({ category_major: '샘플 식비', page: 2, include_summary: true })
+    expect(fetchMock.mock.calls.map(([url]) => decodeURIComponent(String(url)))).toEqual([
+      '/api/v1/read/commitments?period=2026-07&include_history=true',
+      '/api/v1/read/daily-flow?period=2026-07',
+      '/api/v1/read/daily-flow',
+      '/api/v1/transactions?category_major=샘플+식비&page=2&include_summary=true',
     ])
   })
 

@@ -61,7 +61,53 @@ export interface CommitmentObservation {
 
 export type CommitmentItemKind = 'loan' | 'installment' | 'recurring'
 
+export type CommitmentSection = 'loan' | 'fixed_term' | 'open_ended'
+export type ScheduleSlotState = 'linked' | 'before_records' | 'not_linked' | 'undetermined' | 'remaining'
+export type ScheduleUnavailableReason =
+  | 'revolving_loan'
+  | 'loan_dates_not_recorded'
+  | 'loan_dates_not_usable'
+  | 'start_not_recorded'
+  | 'cycle_not_recorded'
+  | 'count_not_recorded'
+
+export interface CommitmentSchedule {
+  basis: 'loan_term' | 'installment_plan' | 'recurring_dates' | 'recorded_count' | 'none'
+  basis_label: string
+  unavailable_reason: ScheduleUnavailableReason | null
+  first_period: string | null
+  last_period: string | null
+  total_count: number | null
+  elapsed_count: number | null
+  remaining_count: number | null
+  counts_by_state: Partial<Record<ScheduleSlotState, number>>
+  slots: Array<{ number: number; period: string | null; state: ScheduleSlotState }>
+}
+
+export interface CommitmentHistory {
+  months: Array<{ period: string; amount: number; transaction_count: number }>
+  schedule: CommitmentSchedule | null
+}
+
+export interface CommitmentSectionTotal {
+  section: CommitmentSection
+  label: string
+  monthly_burden: number
+  included_count: number
+  no_amount_count: number
+  unknown_count: number
+  ended_count: number
+}
+
 export interface CommitmentItem {
+  section: CommitmentSection
+  category_major: string | null
+  category_minor: string | null
+  loan_kind: string | null
+  repayment_method: string | null
+  loan_balance: number | null
+  loan_balance_as_of: string | null
+  history: CommitmentHistory | null
   attributes_confirmed_at: string | null
   needs_attribute_confirmation: boolean
   commitment_key: string
@@ -98,8 +144,28 @@ export interface ReadCommitmentsResponse extends ReadEnvelope {
     period_month_status: MonthStatus | null
     totals: Record<string, number>
     counts_by_state: Record<string, number>
+    section_totals: CommitmentSectionTotal[]
     pending_confirmation_count: number
     items: CommitmentItem[]
+  }
+}
+
+export interface DailyFlowItem {
+  date: string
+  income: number
+  outflow: number
+  loan_outflow: number
+  one_off_outflow: number
+  net: number
+  cumulative_net: number
+}
+
+export interface ReadDailyFlowResponse extends ReadEnvelope {
+  data: {
+    period: string | null
+    period_month_status: MonthStatus | null
+    recorded_through: string | null
+    items: DailyFlowItem[]
   }
 }
 

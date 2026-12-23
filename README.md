@@ -62,21 +62,16 @@ My Ledge는 BankSalad 엑셀 파일을 개인 재무 분석용 DB로 바꾸고, 
 
 | 경로 | 화면 | 핵심 표시 항목 |
 |---|---|---|
-| `/` | 개요 | 순자산, 이번 달 지출, 이번 달 수입, 저축률, 최근 6개월 현금흐름, 이상 지출/반복 결제/수입 안정성 주의 신호, 이번 달 카테고리 Top 5, 최근 거래 |
-| `/spending` | 지출 | 월별 카테고리 추이, 범위 선택, 수입 포함 전환, 카테고리/소분류 breakdown, 고정비/변동비 요약, 거래처 treemap, 일별 달력, 거래 테이블 |
-| `/net-worth` | 자산·부채 | 순자산/총자산/총부채/현금성 KPI, 순자산 시계열, 자산 구성, 유동성 health, 대출 카드, 투자 구성, 보험/할부 요약 |
-| `/signals` | 신호 | 저축률, 수입 변동성, 이상 지출, 재량 지출 속도, 구매 게이트 후보, 반복 결제, 거래처/카테고리 신호 |
-| `/data/inbox` | 데이터 인박스 | 미분류 거래, 반복 분류 승인 대기, 대출 연결 후보, 구매 게이트 후보 등 운영 queue |
-| `/data/transactions` | 거래 | 필터, 행 보기/그룹 보기, 거래 편집, bulk update/delete/restore, 반복 그룹 작업 |
-| `/data/loans` | 대출 | 대출 계좌 metadata, 상환 거래 후보, 연결/해제, 다건 연결, 상환 성격 관리 |
-| `/data/installments` | 할부 | 할부 계획 생성/수정, 거래 후보 검색, 회차 연결, 월별 forecast |
-| `/data/assets` | 자산 메타 | 최신 자산 row의 유동성 tier/현금성 여부 편집, 대출 월상환액/상환방식 metadata 보강 |
-| `/data/rules` | 규칙 | category/recurring/merchant alias/loan merchant rule 관리와 일괄 적용 |
-| `/data/settings` | 설정 | 재무 목표와 분석 파라미터 effective/default/saved 값 확인 |
-| `/data/import` | 가져오기 | BankSalad 엑셀 업로드, 업로드 이력, 거래/스냅샷 초기화 |
-| `/data/reference` | 데이터 사전 | canonical/dashboard/schema read surface와 데이터 coverage reference |
+| `/` | 홈 | 마감월에 들어온 돈이 약정·보호·조정 가능·미정·남은 돈으로 갈라지는 흐름, 최근 12개월, 진행월의 날짜별 누적과 월말 추정, 정리할 것 |
+| `/analysis` | 지출 분석 | 카테고리 구성과 6개월 추이, 기준 대비 차이, 카테고리 → 거래처 → 거래, 월 흐름, 줄일 수 있는 돈 |
+| `/net-worth` | 자산·부채 | 순자산 추이, 두 스냅샷 사이의 변화가 어디서 왔는지, 자산 구성, 현금으로 버틸 수 있는 달, 대출·투자·보험 |
+| `/commitments` | 약정 | 대출 / 끝이 있는 약정 / 계속되는 약정, 기간을 달마다 한 칸으로 나눈 진행 상태, 월 부담 |
+| `/ledger` | 거래 원장 | 날짜별 거래와 하루 소계, 조건 전체 합계, 카테고리 칩, 필터, 거래 편집과 묶음 작업 |
+| `/cleanup/*` | 정리 | 지출 분류, 카테고리 기본값, 정기 지급 묶음, 이체 목적, 일회성 지출, 대출 연결, 할부 연결, 자산 정보 |
+| `/records/*` | 자료 | 자료 현황, BankSalad 엑셀 가져오기와 이력, 데이터 사전 |
+| `/settings/*` | 설정 | 한도와 목표, 들어올 돈, 규칙, 분석 기준, 투자 출처 |
 
-호환용 redirect는 구 `/analysis/*`, `/operations/*`, `/assets`, `/income`, `/transfers`, `/data` 경로를 새 IA의 canonical route로 보낸다.
+예전 `/data/*`, `/spending`, `/signals`, `/analysis/*`, `/operations/*`, `/assets`, `/income`, `/transfers` 주소는 조건을 유지한 채 지금 화면으로 넘어간다. 화면 구성은 [docs/frontend/page-wireframes.md](docs/frontend/page-wireframes.md)를 본다.
 
 ## 주요 지표 의미
 

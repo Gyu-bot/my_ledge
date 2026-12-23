@@ -370,6 +370,12 @@ def scope_classification(scope: ReadPeriodScope) -> ReadClassificationState:
     )
 
 
+def missing_attributes_detail(*, cycle: int, adjustability: int) -> str:
+    """Name only the attributes that are actually missing; a zero says nothing."""
+    parts = [("주기 미기록", cycle), ("조정 가능성 미정", adjustability)]
+    return ", ".join(f"{label} {count}건" for label, count in parts if count)
+
+
 def _reason(code: str, periods: list[str] | None = None, detail: str | None = None):
     return ReadStatusReason(
         code=code,  # type: ignore[arg-type]
@@ -1050,9 +1056,9 @@ async def read_data_status(db_session: AsyncSession) -> ReadDataStatusResponse:
         [
             _reason(
                 "commitment_attributes_missing",
-                detail=(
-                    f"주기 미기록 {counts['commitments_without_cycle']}건, "
-                    f"조정 가능성 미정 {counts['commitments_without_adjustability']}건"
+                detail=missing_attributes_detail(
+                    cycle=counts["commitments_without_cycle"],
+                    adjustability=counts["commitments_without_adjustability"],
                 ),
             )
         ]

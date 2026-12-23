@@ -343,6 +343,33 @@ class ReadMonthlyFlowResponse(ReadEnvelope):
     data: ReadMonthlyFlowData
 
 
+class ReadDailyFlowDay(BaseModel):
+    date: date
+    income: int
+    outflow: int = Field(description="순지출(환불 차감, 대출 포함).")
+    loan_outflow: int = Field(description="outflow 중 대출 상환.")
+    one_off_outflow: int = Field(
+        description="outflow 중 일회성 지출. 대출과 겹치지 않는다."
+    )
+    net: int = Field(description="income − outflow")
+    cumulative_net: int = Field(
+        description="그 달 1일부터의 net 누적. 계좌 잔액이 아니다."
+    )
+
+
+class ReadDailyFlowData(BaseModel):
+    period: str | None
+    period_month_status: MonthStatus | None
+    recorded_through: date | None = Field(
+        description="이 달에서 기록이 닿는 마지막 날. 이 달의 기록이 없으면 null."
+    )
+    items: list[ReadDailyFlowDay] = Field(description="거래가 있는 날만, 오래된 순.")
+
+
+class ReadDailyFlowResponse(ReadEnvelope):
+    data: ReadDailyFlowData
+
+
 class ReadSpendCubeData(BaseModel):
     group_by: list[SpendCubeDimension]
     filters: dict[str, str]
@@ -637,6 +664,117 @@ LIFECYCLE_LABELS: dict[str, str] = {
     "unknown": "확인 불가",
 }
 
+CommitmentSection = Literal["loan", "fixed_term", "open_ended"]
+COMMITMENT_SECTION_LABELS: dict[str, str] = {
+    "loan": "대출",
+    "fixed_term": "끝이 있는 약정",
+    "open_ended": "계속되는 약정",
+}
+ScheduleSlotState = Literal[
+    "linked", "before_records", "not_linked", "undetermined", "remaining"
+]
+SCHEDULE_SLOT_STATE_LABELS: dict[str, str] = {
+    "linked": "거래 연결됨",
+    "before_records": "거래 기록 시작 전(냈다고 확인된 것이 아님)",
+    "not_linked": "거래 기록이 있는 지난 달인데 연결된 거래가 없음",
+    "undetermined": "진행 중이거나 일부만 기록된 달이라 아직 알 수 없음",
+    "remaining": "남은 기간",
+}
+ScheduleBasis = Literal[
+    "loan_term", "installment_plan", "recurring_dates", "recorded_count", "none"
+]
+SCHEDULE_BASIS_LABELS: dict[str, str] = {
+    "loan_term": "대출 시작일과 만기일로 나눈 달",
+    "installment_plan": "할부 계획의 첫 결제일과 총 회차",
+    "recurring_dates": "묶음에 기록된 시작일과 종료일",
+    "recorded_count": "기록된 총 횟수. 간격이 기록되지 않아 빠진 달은 가려낼 수 없다.",
+}
+ScheduleUnavailableReason = Literal[
+    "revolving_loan",
+    "loan_dates_not_recorded",
+    "loan_dates_not_usable",
+    "count_not_recorded",
+    "start_not_recorded",
+    "cycle_not_recorded",
+]
+SCHEDULE_UNAVAILABLE_LABELS: dict[str, str] = {
+    "revolving_loan": "한도 대출이라 월 상환 회차가 없음",
+    "loan_dates_not_recorded": "대출 시작일이나 만기일이 기록되지 않음",
+    "loan_dates_not_usable": "기록된 시작일과 만기일로 기간을 나눌 수 없음",
+    "count_not_recorded": "총 횟수가 기록되지 않음",
+    "start_not_recorded": "시작일이 기록되지 않음",
+    "cycle_not_recorded": "주기가 기록되지 않음",
+}
+
+
+class CommitmentScheduleSlot(BaseModel):
+    number: int = Field(description="1부터 시작하는 회차.")
+    period: str | None = Field(
+        description="회차의 달(YYYY-MM). 간격이 기록되지 않은 횟수 약정은 null."
+    )
+    state: ScheduleSlotState
+
+
+class CommitmentSchedule(BaseModel):
+    """Cells of a commitment with a recorded end (T086)."""
+
+    basis: ScheduleBasis
+    basis_label: str
+    unavailable_reason: ScheduleUnavailableReason | None = Field(
+        default=None, description="basis=none일 때 칸을 나누지 못한 이유."
+    )
+    first_period: str | None = None
+    last_period: str | None = None
+    total_count: int | None = None
+    elapsed_count: int | None = Field(
+        default=None, description="total_count − remaining_count."
+    )
+    remaining_count: int | None = Field(
+        default=None,
+        description=(
+            "대출·날짜 약정: 거래 기준일이 있는 달 뒤의 달 수(기준일의 달은 연결된 거래가 "
+            "생기기 전까지 포함). 할부: 거래 기준일 뒤에 예정일이 오는 회차 수. "
+            "횟수 약정: 총 횟수 − 관측된 결제 수."
+        ),
+    )
+    counts_by_state: dict[ScheduleSlotState, int] = Field(default_factory=dict)
+    slots: list[CommitmentScheduleSlot] = Field(default_factory=list)
+
+
+class CommitmentMonthAmount(BaseModel):
+    period: str
+    amount: int = Field(
+        description="그 달 이 약정에 속한 지출 순액(원, 월 흐름표와 같은 줄)."
+    )
+    transaction_count: int
+
+
+class CommitmentHistory(BaseModel):
+    """``include_history=true``일 때만 채우는 전체 기간 기록 (T086)."""
+
+    months: list[CommitmentMonthAmount] = Field(
+        description="거래가 있는 달만, 오래된 순. 진행 중인 달을 포함한다."
+    )
+    schedule: CommitmentSchedule | None = Field(
+        description="끝이 있는 약정의 칸. 계속되는 약정은 null."
+    )
+
+
+class CommitmentSectionTotal(BaseModel):
+    section: CommitmentSection
+    label: str
+    monthly_burden: int = Field(
+        description="진행 중이고 월 부담이 기록된 약정의 합(원)."
+    )
+    included_count: int
+    no_amount_count: int = Field(
+        description="진행 중이지만 월 부담이 없어 합계에서 뺀 약정 수."
+    )
+    unknown_count: int = Field(
+        description="진행 여부를 확인할 수 없어 합계에서 뺀 약정 수."
+    )
+    ended_count: int = Field(description="끝나거나 중단되어 합계에서 뺀 약정 수.")
+
 
 class CommitmentObservation(BaseModel):
     period: str
@@ -663,6 +801,13 @@ class CommitmentItem(BaseModel):
     commitment_key: str = Field(description="kind:id 형식의 안정 키.")
     kind: Literal["loan", "installment", "recurring"]
     kind_label: str
+    section: CommitmentSection = Field(
+        default="open_ended",
+        description=(
+            "loan(대출), fixed_term(할부와 종료일·횟수가 정해진 정기 지급), "
+            "open_ended(끝이 정해지지 않은 정기 지급) 중 정확히 하나."
+        ),
+    )
     source_id: int | None = Field(
         description="loan_account_id / installment_plan_id / recurring_commitment_id."
     )
@@ -729,9 +874,27 @@ class CommitmentItem(BaseModel):
             "(전체 기간·모든 통화). 약정 자체의 기록값은 아니다."
         ),
     )
+    category_major: str | None = Field(
+        default=None, description="정기 지급 묶음의 대분류. 다른 종류는 null."
+    )
+    category_minor: str | None = None
+    loan_kind: str | None = Field(
+        default=None, description="대출 계좌에 사람이 정한 종류. 정하지 않으면 unknown."
+    )
+    repayment_method: str | None = Field(
+        default=None,
+        description="대출 상환 방식(principal_interest 등). 모르면 null.",
+    )
+    loan_balance: int | None = Field(
+        default=None, description="마지막으로 관측된 대출 잔액(원)."
+    )
+    loan_balance_as_of: date | None = None
     last_observed_period: str | None = None
     last_observed_amount: int | None = None
     observation: CommitmentObservation
+    history: CommitmentHistory | None = Field(
+        default=None, description="include_history=true일 때만 채운다."
+    )
 
 
 class CommitmentSummaryItem(BaseModel):
@@ -775,6 +938,13 @@ class ReadCommitmentsData(BaseModel):
     )
     counts_by_state: dict[str, int] = Field(
         description="관측 상태별 약정 수. status·view 필터와 무관하게 모든 약정 기준."
+    )
+    section_totals: list[CommitmentSectionTotal] = Field(
+        default_factory=list,
+        description=(
+            "구역(대출 / 끝이 있는 약정 / 계속되는 약정)별 월 부담 합과 뺀 건수. 합은 "
+            "totals.monthly_burden_recorded와 같다. status·view 필터와 무관하다."
+        ),
     )
     items: list[CommitmentItem] = Field(
         description="view=detail(기본)일 때 status 필터를 통과한 약정. summary면 빈 배열."

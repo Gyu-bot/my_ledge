@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { Pencil } from 'lucide-react'
 import { transactionApi } from '../../api/transactions'
 import { ListSkeleton } from '../../ds/Skeleton'
 import { formatSignedWon } from '../../ds/format'
+import { Meta } from '../../ds/layout'
+import { categoryText } from '../classification/labels'
 import { TransactionEditor } from './TransactionEditor'
 import { useTransactionSheet } from './transactionSheetContext'
 
@@ -10,7 +13,7 @@ export interface TxRow {
   id: number
   date: string
   title: string
-  sub: string
+  sub: ReactNode
   amount: number
 }
 
@@ -20,9 +23,9 @@ export function TransactionRows({ rows, caption }: { rows: TxRow[]; caption: str
   if (rows.length === 0) return <p className="text-text-muted">해당하는 거래가 없습니다.</p>
   return (
     <>
-      <ul aria-label={caption} className="divide-y divide-border-subtle rounded-md border border-border bg-bg-inset">
+      <ul aria-label={caption} className="divide-y divide-ui-border overflow-hidden rounded-lg border border-ui-border bg-card">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center gap-2 px-2.5 py-2">
+          <li key={row.id} className="flex items-center gap-2 px-3.5 py-2.5">
             <span className="tnum w-[4.5rem] shrink-0 text-micro text-text-muted">{row.date}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-label text-text-primary">{row.title}</span>
@@ -59,7 +62,7 @@ export function TransactionIdRows({ ids, caption }: { ids: number[]; caption: st
       id: tx.id,
       date: tx.date,
       title: tx.merchant,
-      sub: [tx.effective_category_major, tx.effective_category_minor, tx.memo].filter(Boolean).join(' · '),
+      sub: <Meta parts={[categoryText(tx.effective_category_major, tx.effective_category_minor), tx.memo]} />,
       amount: tx.amount,
     }))
   return (
