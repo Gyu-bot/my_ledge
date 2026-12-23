@@ -12,6 +12,7 @@ const mutationMocks = vi.hoisted(() => ({
 const state = vi.hoisted(() => ({
   loans: [] as LoanItem[],
   loansLoading: false,
+  commitments: 'ready' as 'ready' | 'loading' | 'failed',
 }))
 
 const activeAccount = {
@@ -77,13 +78,13 @@ vi.mock('../../hooks/useTransactions', () => ({
 
 vi.mock('../../hooks/useMetrics', () => ({
   useDataStatus: () => query({ in_progress_period: '2026-06', as_of: { last_closed_period: '2026-05' } }),
-  useCommitments: () => query({ data: { items: [{ kind: 'loan', source_id: 1, history: { months: [
+  useCommitments: () => state.commitments !== 'ready' ? { ...query(undefined), isLoading: state.commitments === 'loading', error: state.commitments === 'failed' ? new Error('500') : null } : query({ data: { items: [{ kind: 'loan', source_id: 1, history: { months: [
     { period: '2026-04', amount: 90_000, transaction_count: 1 }, { period: '2026-05', amount: 90_000, transaction_count: 1 }, { period: '2026-06', amount: 0, transaction_count: 0 },
   ], schedule: null } }] } }),
 }))
 
 vi.mock('../../hooks/useAssets', () => ({
-  useLoanSummary: () => ({ ...query({ items: state.loans }), isLoading: state.loansLoading }),
+  useLoanSummary: () => ({ ...query(state.loansLoading && state.loans.length === 0 ? undefined : { items: state.loans }), isLoading: state.loansLoading }),
   usePatchLoanRepaymentMetadata: () => ({ mutateAsync: mutationMocks.patchRepayment.mockResolvedValue({}), isPending: false }),
 }))
 
@@ -102,6 +103,7 @@ describe('LoansPage', () => {
     mutationMocks.updateLoanAccount.mockClear()
     mutationMocks.patchRepayment.mockClear()
     state.loansLoading = false
+    state.commitments = 'ready'
     state.loans = [{ id: 9, lender: activeAccount.lender, product_name: activeAccount.product_name, loan_type: null, principal: null, balance: '10000000', interest_rate: null, monthly_payment: '90000', monthly_payment_source: 'estimated_from_linked_transactions', repayment_method: 'principal_interest', repayment_method_source: 'derived_from_loan_account', start_date: null, maturity_date: null }]
   })
 
@@ -242,5 +244,19 @@ describe('LoansPage', () => {
     fireEvent.click(screen.getByLabelText('숨김 포함'))
     expect(screen.queryByRole('img', { name: /종료은행/ })).not.toBeInTheDocument()
     expect(screen.getByText('약정에 없어 달별 기록을 보이지 않습니다')).toBeInTheDocument()
+  })
+
+  it('달별 기록과 상환 정보를 읽는 동안이나 읽지 못했을 때 없다고 말하지 않는다', () => {
+    state.commitments = 'loading'
+    state.loans = []
+    state.loansLoading = true
+    const { unmount } = renderPage()
+    expect(screen.getByRole('list', { name: '대출 계좌' })).toBeInTheDocument()
+    expect(screen.queryByText(/약정에 없어|상환 정보 없음|읽지 못했습니다/)).not.toBeInTheDocument()
+    unmount()
+    state.commitments = 'failed'
+    renderPage()
+    expect(screen.getByText('달별 기록을 읽지 못했습니다')).toBeInTheDocument()
+    expect(screen.queryByText(/약정에 없어/)).not.toBeInTheDocument()
   })
 })

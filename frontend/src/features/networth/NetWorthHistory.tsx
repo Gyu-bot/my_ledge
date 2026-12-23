@@ -103,8 +103,9 @@ export function NetWorthHistory({ slots, loading, error, onRetry, selected, onPi
                       const on = lit != null && (slot.key === lit.start_date || slot.key === lit.end_date)
                       return <circle key={slot.key} cx={props.cx} cy={props.cy} r={on ? 5.5 : 4} fill={on ? NET : 'var(--ds-bg-surface)'} stroke={NET} strokeWidth={2} />
                     }}>
+                    {/* 내려오는 선 위에 금액이 겹치지 않게, 직전보다 줄었으면 점 아래에 적는다. */}
                     <LabelList dataKey="net" content={({ index, x, y, value }) => slots[index ?? -1]?.key === last?.key && value != null
-                      ? <text x={Number(x) + 8} y={Number(y) - 12} textAnchor="end" className="tnum fill-foreground font-semibold">{compact(Number(value))}</text> : null} />
+                      ? <text x={Number(x) + 8} y={Number(y) + ((slots[(index ?? 0) - 1]?.net ?? -Infinity) > Number(value) ? 22 : -12)} textAnchor="end" stroke="var(--ds-bg-surface)" strokeWidth={4} paintOrder="stroke" className="tnum fill-foreground font-semibold">{compact(Number(value))}</text> : null} />
                   </Line>
                 </ComposedChart>
               </ChartContainer>
