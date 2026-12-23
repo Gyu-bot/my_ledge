@@ -24,11 +24,12 @@ baseline, also after the commitment stopped (R5).
 
 import calendar
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import date, timedelta
 from statistics import median
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.auto_classification import LoanMerchantRule
@@ -67,7 +68,7 @@ from app.services.loan_mapping_service import (
     terms_monthly_payment,
 )
 from app.services.loan_rule_match import index_loan_rules, matching_loan_rule
-from app.services.recurring_commitment_counts import exhausted_recurring_commitments
+from app.services.recurring_commitment_counts import recurring_exhaustion_dates
 from app.services.settings_service import (
     baseline_start_period,
     get_comparison_settings,
@@ -76,7 +77,7 @@ from app.services.metric_views import (
     AS_OF_VIEW,
     EXPENSE,
     FLOW_LINES_VIEW,
-    INCOME,
+    flow_summary_columns,
     METRIC_CURRENCY,
     METRIC_TRANSACTIONS_VIEW,
 )
@@ -144,7 +145,7 @@ def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _period(value: date) -> str:
-    return value.strftime("%Y-%m")
+    return value.isoformat()[:7]
 
 
 def _shift_month(value: date, offset: int) -> date:
@@ -1009,6 +1010,11 @@ def _partition_lines(
     period = _period(reference)
     partitions: dict[str, list[dict[str, Any]]] = defaultdict(list)
     rules = index_loan_rules(loan_rules)
+    # Forecast matching requires exact amounts. Avoid testing every active
+    # schedule against every historical line on each replay.
+    by_amount: dict[int, list[InstallmentPlan]] = defaultdict(list)
+    for plan in plans:
+        by_amount[plan.monthly_amount].append(plan)
     for row in lines:
         commitment_kind = row.get("commitment_kind")
         row["_rule"] = False
@@ -1031,7 +1037,9 @@ def _partition_lines(
             kind = "loan"
             row["_rule"] = True
             row["_loan_account"] = rule.loan_account_id
-        elif any(_plan_matches(row, plan) for plan in plans):
+        elif any(
+            _plan_matches(row, plan) for plan in by_amount.get(abs(row["amount"]), ())
+        ):
             kind = "installment"
             row["_rule"] = True
         elif commitment_kind == "recurring":
@@ -1727,12 +1735,18 @@ def _expense_components(
 
 
 async def _load_expense_lines(
-    db_session: AsyncSession, start: date, reference: date
+    db_session: AsyncSession,
+    start: date,
+    reference: date,
+    *,
+    periods: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Expense rows of ``vw_metric_flow_lines`` (KRW) in ``[start, reference]``."""
     lines = FLOW_LINES_VIEW
-    result = await db_session.execute(
+    query = (
         select(
+            lines.c.type,
+            lines.c.period,
             lines.c.transaction_id,
             lines.c.attributed_transaction_id,
             lines.c.line_kind,
@@ -1760,11 +1774,21 @@ async def _load_expense_lines(
             (InstallmentTransactionLink.transaction_id == lines.c.transaction_id)
             & (lines.c.line_kind != "refund_allocation"),
         )
-        .where(lines.c.type == EXPENSE, lines.c.date >= start)
+        .where(lines.c.date >= start)
         .where(lines.c.date <= reference)
         .order_by(lines.c.date, lines.c.time, lines.c.transaction_id, lines.c.line_kind)
     )
-    return [_normalize_row(dict(row)) for row in result.mappings()]
+    if periods is None:
+        query = query.where(lines.c.type == EXPENSE)
+    result = await db_session.execute(query)
+    rows = []
+    for row in result.mappings():
+        # A month with only income or transfers still counts as observed.
+        if periods is not None:
+            periods.add(row["period"])
+        if row["type"] == EXPENSE:
+            rows.append(_normalize_row(dict(row)))
+    return rows
 
 
 async def resolve_projection_reference_date(
@@ -1796,13 +1820,39 @@ async def resolve_projection_reference_date(
     return as_of, "transaction_as_of"
 
 
-async def get_monthly_projection(
-    db_session: AsyncSession,
-    *,
-    reference_date: date,
-    as_of_basis: str = "requested_date",
-) -> MonthlyProjection:
-    month_start = reference_date.replace(day=1)
+@dataclass
+class ProjectionInputs:
+    """One request's observations. Only project dates within the loaded range."""
+
+    income_rows: list[dict[str, Any]]
+    expense_lines: list[dict[str, Any]]
+    uploads: list[date]
+    overrides: list[IncomeExpectation]
+    loans: dict[date, list[tuple[Loan, LoanAccount | None]]]
+    plans: list[InstallmentPlan]
+    commitments: dict[int, RecurringCommitment]
+    exhausted_on: dict[int, date]
+    loan_rules: list[LoanMerchantRule]
+    first_date: date | None
+    baseline: str | None
+    periods: set[str]
+    daily: dict[date, dict[str, int]]
+
+    def totals(self, through: date) -> dict[str, int]:
+        start = through.replace(day=1)
+        totals: dict[str, int] = defaultdict(int)
+        for day, amounts in self.daily.items():
+            if start <= day <= through:
+                for key, value in amounts.items():
+                    totals[key] += value
+        return totals
+
+
+async def load_projection_inputs(
+    db_session: AsyncSession, first: date, last: date
+) -> ProjectionInputs:
+    """Load overlapping histories once, including the boundary of the earliest cycle."""
+    month_start = first.replace(day=1)
     start = _shift_month(month_start, -LOOKBACK)
     # Same effective basis as the metric views (no deleted/merged/superseded
     # rows, KRW only).
@@ -1814,31 +1864,26 @@ async def get_monthly_projection(
         # first cycle of the window (R7); coverage still starts at ``start``.
         .where(
             effective.c.date >= start - timedelta(days=INCOME_BOUNDARY_DAYS),
-            effective.c.date <= reference_date,
+            effective.c.date <= last,
         )
         .order_by(effective.c.date, effective.c.time, effective.c.id)
     )
     income_rows = [_normalize_row(dict(row)) for row in result.mappings()]
-    rows = [row for row in income_rows if row["date"] >= start]
-    upload = await db_session.scalar(
-        select(UploadLog.snapshot_date)
-        .where(
-            UploadLog.status.in_(["success", "completed"]),
-            UploadLog.snapshot_date <= reference_date,
+    uploads = list(
+        await db_session.scalars(
+            select(UploadLog.snapshot_date)
+            .where(
+                UploadLog.status.in_(["success", "completed"]),
+                UploadLog.snapshot_date <= last,
+            )
+            .order_by(UploadLog.uploaded_at.desc(), UploadLog.id.desc())
         )
-        .order_by(UploadLog.uploaded_at.desc(), UploadLog.id.desc())
-        .limit(1)
     )
-    coverage = _coverage(rows, reference_date, upload)
-    covered_day = _covered_day(coverage, reference_date)
-    month_covered = covered_day == _month_end(reference_date).day
-    overrides = await get_income_expectations(db_session)
-    sources = _income_sources(
-        income_rows,
-        reference_date,
-        coverage,
-        overrides.items,
-        month_covered=month_covered,
+    # Include the most recent snapshot before the range and every change within it.
+    prior = (
+        select(func.max(Loan.snapshot_date))
+        .where(Loan.snapshot_date <= first)
+        .scalar_subquery()
     )
     loan_result = await db_session.execute(
         select(Loan, LoanAccount)
@@ -1848,16 +1893,18 @@ async def get_monthly_projection(
             & (LoanAccount.product_name == Loan.product_name),
         )
         .where(
-            Loan.snapshot_date
-            == select(func.max(Loan.snapshot_date))
-            .where(Loan.snapshot_date <= reference_date)
-            .scalar_subquery()
+            Loan.snapshot_date <= last,
+            (Loan.snapshot_date == prior) | (Loan.snapshot_date > first),
         )
         .order_by(Loan.snapshot_date.desc())
     )
-    latest_loans: dict[tuple[str, str], tuple[Loan, LoanAccount | None]] = {}
-    for loan, account in loan_result.all():
-        latest_loans.setdefault((loan.lender, loan.product_name), (loan, account))
+    snapshots: dict[date, dict[tuple[str, str], tuple[Loan, LoanAccount | None]]] = (
+        defaultdict(dict)
+    )
+    for loan, account in loan_result:
+        snapshots[loan.snapshot_date].setdefault(
+            (loan.lender, loan.product_name), (loan, account)
+        )
     plans = list(
         (
             await db_session.scalars(
@@ -1866,30 +1913,9 @@ async def get_monthly_projection(
         ).all()
     )
     twelve_start = _shift_month(month_start, -TWELVE_MONTHS)
-    expense_lines = await _load_expense_lines(db_session, twelve_start, reference_date)
-    window = twelve_month_window(
-        reference_date,
-        periods_with_data={
-            str(value)
-            for value in await db_session.scalars(
-                select(FLOW_LINES_VIEW.c.period)
-                .where(
-                    FLOW_LINES_VIEW.c.date >= twelve_start,
-                    FLOW_LINES_VIEW.c.date < month_start,
-                )
-                .distinct()
-            )
-        },
-        first_transaction_date=_as_date(
-            await db_session.scalar(
-                select(func.min(METRIC_TRANSACTIONS_VIEW.c.date)).where(
-                    METRIC_TRANSACTIONS_VIEW.c.date <= reference_date
-                )
-            )
-        ),
-        baseline_start_period=baseline_start_period(
-            (await get_comparison_settings(db_session)).baseline_start_date
-        ),
+    periods: set[str] = set()
+    expense_lines = await _load_expense_lines(
+        db_session, twelve_start, last, periods=periods
     )
     commitment_ids = {
         row["recurring_commitment_id"]
@@ -1910,9 +1936,6 @@ async def get_monthly_projection(
         if commitment_ids
         else {}
     )
-    exhausted_commitments = await exhausted_recurring_commitments(
-        db_session, commitments, reference_date
-    )
     loan_rules = list(
         (
             await db_session.scalars(
@@ -1920,52 +1943,130 @@ async def get_monthly_projection(
             )
         ).all()
     )
+    lines = FLOW_LINES_VIEW
+    # Only additive fields, so a prefix of daily totals is the original date-bounded sum.
+    columns = [
+        col
+        for col in flow_summary_columns()
+        if col.name
+        in {
+            "income_total",
+            "total_outflow",
+            "one_off_total",
+            "committed_total",
+            "residual",
+        }
+    ]
+    daily = await db_session.execute(
+        select(lines.c.date, *columns)
+        .where(lines.c.date.between(month_start, last))
+        .group_by(lines.c.date)
+    )
+    return ProjectionInputs(
+        income_rows=income_rows,
+        expense_lines=expense_lines,
+        uploads=uploads,
+        overrides=(await get_income_expectations(db_session)).items,
+        loans={day: list(items.values()) for day, items in snapshots.items()},
+        plans=plans,
+        commitments=commitments,
+        exhausted_on=await recurring_exhaustion_dates(
+            db_session, commitments, twelve_start, expense_lines
+        ),
+        loan_rules=loan_rules,
+        periods=periods,
+        first_date=_as_date(
+            await db_session.scalar(
+                select(func.min(effective.c.date)).where(effective.c.date <= last)
+            )
+        ),
+        baseline=baseline_start_period(
+            (await get_comparison_settings(db_session)).baseline_start_date
+        ),
+        daily={
+            date.fromisoformat(str(row["date"])[:10]): {
+                col.name: int(row[col.name]) for col in columns
+            }
+            for row in daily.mappings()
+        },
+    )
+
+
+async def get_monthly_projection(
+    db_session: AsyncSession,
+    *,
+    reference_date: date,
+    as_of_basis: str = "requested_date",
+) -> MonthlyProjection:
+    inputs = await load_projection_inputs(db_session, reference_date, reference_date)
+    return project_month(inputs, reference_date, as_of_basis=as_of_basis)
+
+
+def project_month(
+    inputs: ProjectionInputs,
+    reference_date: date,
+    *,
+    as_of_basis: str = "requested_date",
+) -> MonthlyProjection:
+    month_start = reference_date.replace(day=1)
+    start = _shift_month(month_start, -LOOKBACK)
+    boundary = start - timedelta(days=INCOME_BOUNDARY_DAYS)
+    income_rows = [
+        row for row in inputs.income_rows if boundary <= row["date"] <= reference_date
+    ]
+    rows = [row for row in income_rows if row["date"] >= start]
+    upload = next((day for day in inputs.uploads if day <= reference_date), None)
+    coverage = _coverage(rows, reference_date, upload)
+    covered_day = _covered_day(coverage, reference_date)
+    month_covered = covered_day == _month_end(reference_date).day
+    sources = _income_sources(
+        income_rows,
+        reference_date,
+        coverage,
+        inputs.overrides,
+        month_covered=month_covered,
+    )
+    latest_loans = next(
+        (items for day, items in inputs.loans.items() if day <= reference_date), []
+    )
+    twelve_start = _shift_month(month_start, -TWELVE_MONTHS)
+    expense_lines = [
+        row
+        for row in inputs.expense_lines
+        if twelve_start <= row["date"] <= reference_date
+    ]
+    window = twelve_month_window(
+        reference_date,
+        periods_with_data={
+            period
+            for period in inputs.periods
+            if _period(twelve_start) <= period < _period(month_start)
+        },
+        first_transaction_date=inputs.first_date
+        if inputs.first_date and inputs.first_date <= reference_date
+        else None,
+        baseline_start_period=inputs.baseline,
+    )
+    exhausted_commitments = {
+        key for key, day in inputs.exhausted_on.items() if day <= reference_date
+    }
     components, remaining_adjustability = _expense_components(
         expense_lines,
         reference_date,
         coverage,
-        list(latest_loans.values()),
-        plans,
-        commitments,
+        latest_loans,
+        inputs.plans,
+        inputs.commitments,
         exhausted_commitments,
-        loan_rules,
+        inputs.loan_rules,
         window,
         covered_day=covered_day,
         month_covered=month_covered,
     )
-    lines = FLOW_LINES_VIEW
-    observed = (
-        await db_session.execute(
-            select(
-                func.coalesce(
-                    func.sum(case((lines.c.type == INCOME, lines.c.amount), else_=0)),
-                    0,
-                ).label("income"),
-                func.coalesce(
-                    func.sum(case((lines.c.type == EXPENSE, -lines.c.amount), else_=0)),
-                    0,
-                ).label("expense"),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (
-                                (lines.c.type == EXPENSE)
-                                & lines.c.one_off_event_id.is_not(None),
-                                -lines.c.amount,
-                            ),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ).label("one_off_expense"),
-            ).where(lines.c.date >= month_start, lines.c.date <= reference_date)
-        )
-    ).one()
-    # Observed actuals come from the monthly-flow lines (same definition as
-    # /metrics/monthly-flow income_total and total_outflow).
-    observed_income = int(observed.income or 0)
-    observed_expense = int(observed.expense or 0)
-    observed_one_off = int(observed.one_off_expense or 0)
+    observed = inputs.totals(reference_date)
+    observed_income = observed["income_total"]
+    observed_expense = observed["total_outflow"]
+    observed_one_off = observed["one_off_total"]
     remaining_income = sum(source.remaining_amount for source in sources)
     reasons = [
         reason for component in components for reason in component.missing_reasons

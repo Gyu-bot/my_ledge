@@ -195,3 +195,80 @@ async def scenario_review_comparison(session):
 
 async def test_review_comparison(db_session):
     await scenario_review_comparison(db_session)
+
+
+async def test_purchase_totals_share_one_query_for_both_dimensions(db_session):
+    from sqlalchemy import event
+
+    await build_synthetic_ledger(db_session)
+    statements = []
+    engine = db_session.bind.sync_engine
+
+    def record_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record_sql)
+    try:
+        totals = await _purchase_review_totals(
+            db_session,
+            start_date=date(2026, 1, 1),
+            end_date=AS_OF,
+            group_by_period=False,
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", record_sql)
+    assert len(statements) == 1
+    assert {row["dimension"] for row in totals} == {"merchant", "category"}
+    assert {row["period"] for row in totals} == {"target"}
+    assert sum(
+        row["amount"] for row in totals if row["dimension"] == "merchant"
+    ) == sum(row["amount"] for row in totals if row["dimension"] == "category")
+
+
+async def test_review_queries_are_bounded_as_new_purchases_arrive(db_session):
+    from sqlalchemy import event
+
+    async def add_purchases(count):
+        rows = [
+            Transaction(
+                date=date(2026, 6, 1),
+                time=time(12),
+                type="지출",
+                category_major="synthetic",
+                merchant=f"shop-{i}",
+                description="synthetic",
+                amount=-500_000,
+            )
+            for i in range(count)
+        ]
+        db_session.add_all(rows)
+        await db_session.flush()
+        db_session.add_all(
+            TransactionNatureOverride(
+                transaction_id=row.id, adjustability="adjustable", source="manual"
+            )
+            for row in rows
+        )
+        await db_session.commit()
+
+    async def read():
+        statements = []
+        engine = db_session.bind.sync_engine
+
+        def record_sql(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement)
+
+        event.listen(engine, "before_cursor_execute", record_sql)
+        try:
+            result = await read_review_items(db_session, period="2026-06", limit=100)
+        finally:
+            event.remove(engine, "before_cursor_execute", record_sql)
+        return len(statements), sum(
+            item.subject == "transaction" for item in result.data.items
+        )
+
+    await add_purchases(1)
+    count, purchases = await read()
+    assert purchases == 1
+    await add_purchases(20)
+    assert await read() == (count, 21)

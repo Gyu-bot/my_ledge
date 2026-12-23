@@ -16,7 +16,6 @@ every transaction dated on or before an as-of day is assumed known then.
 from datetime import date
 from statistics import median
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.schemas.income_projection import (
@@ -25,16 +24,13 @@ from app.schemas.income_projection import (
     ProjectionAccuracyActual,
     ProjectionAccuracyBand,
 )
-from app.services.metric_views import (
-    FLOW_LINES_VIEW,
-    flow_summary_columns,
-)
 from app.services.monthly_projection_service import (
     _month_end,
     _period,
     _shift_month,
     covered_evaluation_periods,
-    get_monthly_projection,
+    load_projection_inputs,
+    project_month,
 )
 
 ACCURACY_MONTHS = 3
@@ -67,31 +63,6 @@ def _median(values: list[float]) -> float | None:
     return median(values) if values else None
 
 
-async def _actual_month(
-    db_session: AsyncSession, start: date, end: date
-) -> dict[str, int]:
-    lines = FLOW_LINES_VIEW
-    row = (
-        (
-            await db_session.execute(
-                select(*flow_summary_columns(lines)).where(
-                    lines.c.date >= start, lines.c.date <= end
-                )
-            )
-        )
-        .mappings()
-        .one()
-    )
-    return {
-        "income": int(row["income_total"] or 0),
-        "expense": int(row["total_outflow"] or 0),
-        "net": int(row["residual"] or 0),
-        "variable_ongoing_actual": int(
-            row["total_outflow"] - row["committed_total"] - row["one_off_total"]
-        ),
-    }
-
-
 async def get_projection_accuracy(
     db_session: AsyncSession,
     *,
@@ -110,10 +81,25 @@ async def get_projection_accuracy(
     )
     actuals: list[ProjectionAccuracyActual] = []
     points: list[tuple[int, MonthlyProjection, dict[str, int]]] = []
-    for period in periods:
-        start = date.fromisoformat(f"{period}-01")
+    starts = [date.fromisoformat(f"{period}-01") for period in periods]
+    inputs = (
+        await load_projection_inputs(db_session, min(starts), _month_end(max(starts)))
+        if starts
+        else None
+    )
+    for start in starts:
+        assert inputs is not None
+        period = _period(start)
         end = _month_end(start)
-        actual = await _actual_month(db_session, start, end)
+        row = inputs.totals(end)
+        actual = {
+            "income": row["income_total"],
+            "expense": row["total_outflow"],
+            "net": row["residual"],
+            "variable_ongoing_actual": row["total_outflow"]
+            - row["committed_total"]
+            - row["one_off_total"],
+        }
         actuals.append(
             ProjectionAccuracyActual(
                 period=period,
@@ -123,9 +109,7 @@ async def get_projection_accuracy(
         for day in days:
             if day > end.day:
                 continue
-            projection = await get_monthly_projection(
-                db_session, reference_date=start.replace(day=day)
-            )
+            projection = project_month(inputs, start.replace(day=day))
             points.append((day, projection, actual))
     bands: list[ProjectionAccuracyBand] = []
     for name, low, high in BANDS:

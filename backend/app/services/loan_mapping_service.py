@@ -1304,25 +1304,25 @@ async def _load_linked_repayment_observations(
         .where(lines.c.date.between(window_start, window_end))
         .subquery("loan_observations")
     )
-    totals = (
-        await db_session.execute(
-            select(scope.c.period, loan_repayment_total(scope))
-            .group_by(scope.c.period)
-            .order_by(scope.c.period)
-        )
-    ).all()
-    # Repayment type follows the attributed purchase, including allocated refunds.
-    # This is evidence for the estimator, not another amount aggregation.
-    type_rows = await db_session.execute(
-        select(scope.c.period, loan_links.c.repayment_type)
-        .join(
+    # One read of the view for both answers. Repayment type follows the attributed
+    # purchase, including allocated refunds: evidence for the estimator, not another
+    # amount. A transaction has at most one link, so the join never repeats a line
+    # and the per-type sums add up to the month.
+    rows = await db_session.execute(
+        select(scope.c.period, loan_links.c.repayment_type, loan_repayment_total(scope))
+        .outerjoin(
             loan_links,
             loan_links.c.transaction_id == scope.c.attributed_transaction_id,
         )
-        .distinct()
+        .group_by(scope.c.period, loan_links.c.repayment_type)
+        .order_by(scope.c.period)
     )
+    monthly_totals: dict[str, Decimal] = {}
     monthly_types: dict[str, set[str]] = {}
-    for period, repayment_type in type_rows:
+    for period, repayment_type, total in rows:
+        monthly_totals[period] = monthly_totals.get(period, Decimal(0)) + Decimal(
+            str(total)
+        )
         monthly_types.setdefault(period, set()).add(repayment_type or "unknown")
 
     first_installment_period = None
@@ -1350,10 +1350,10 @@ async def _load_linked_repayment_observations(
                 break
     observed: LinkedRepaymentObservations = {
         "monthly_totals": [
-            Decimal(str(total)).quantize(Decimal("0.01")) for _, total in totals
+            total.quantize(Decimal("0.01")) for total in monthly_totals.values()
         ],
-        "monthly_types": [monthly_types[period] for period, _ in totals],
-        "observation_months": [period for period, _ in totals],
+        "monthly_types": [monthly_types[period] for period in monthly_totals],
+        "observation_months": list(monthly_totals),
     }
     if start_date is not None:
         observed["first_installment_period"] = first_installment_period

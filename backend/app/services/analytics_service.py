@@ -392,6 +392,7 @@ async def get_spending_anomalies(
     min_delta_amount: int = 100_000,
     page: int = 1,
     per_page: int = 10,
+    comparison_window: ComparisonWindow | None = None,
 ) -> SpendingAnomaliesResponse:
     """Category spend vs the comparison-contract baseline (T057).
 
@@ -403,27 +404,30 @@ async def get_spending_anomalies(
     stdev is 0.
     """
     used_last_closed_month = end_date is None
-    as_of = await load_as_of(db_session)
-    as_of_period = (
-        _month_key(as_of.transaction_as_of)
-        if as_of.transaction_as_of is not None
-        else None
-    )
-    window: ComparisonWindow | None
-    if end_date is None:
-        window = (
-            await resolve_comparison_window(db_session, baseline_months=baseline_months)
-            if as_of_period is not None
+    window = comparison_window
+    if window is None:
+        as_of = await load_as_of(db_session)
+        as_of_period = (
+            _month_key(as_of.transaction_as_of)
+            if as_of.transaction_as_of is not None
             else None
         )
-    else:
-        window = await _legacy_comparison_window(
-            db_session,
-            as_of_period=as_of_period,
-            target_period=_month_key(end_date),
-            through_date=end_date,
-            baseline_months=baseline_months,
-        )
+        if end_date is None:
+            window = (
+                await resolve_comparison_window(
+                    db_session, baseline_months=baseline_months
+                )
+                if as_of_period is not None
+                else None
+            )
+        else:
+            window = await _legacy_comparison_window(
+                db_session,
+                as_of_period=as_of_period,
+                target_period=_month_key(end_date),
+                through_date=end_date,
+                baseline_months=baseline_months,
+            )
     if window is None or window.target_period is None or window.target_end is None:
         ref_date = end_date or _last_closed_month_end(date.today())
         target_period = _month_key(ref_date)
@@ -602,41 +606,51 @@ async def _purchase_review_totals(
         tx.c.date.between(start_date, end_date),
         tx.c.purchase_net_amount < 0,
         ~_has_direct_one_off_membership(tx.c.id),
+    ]
+    nature_filters = [
         nature.c.loan_account_id.is_(None),
         nature.c.commitment_kind.is_(None),
         nature.c.adjustability == "adjustable",
     ]
     if cutoff_day is not None:
         filters.append(day_of_month(tx.c.date) <= cutoff_day)
-    rows: list[RowMapping] = []
-    for dimension, key in (
-        (
-            "merchant",
+    # Resolve each transaction's rules once. PostgreSQL can otherwise estimate
+    # one purchase and rescan the entire nature view for every outer row.
+    eligible = (
+        select(nature.c.transaction_id)
+        .where(nature.c.date.between(start_date, end_date), *nature_filters)
+        .cte("eligible_nature")
+        .prefix_with("MATERIALIZED", dialect="postgresql")
+    )
+    purchases = (
+        select(
+            (tx.c.period if group_by_period else literal("target")).label("period"),
             func.coalesce(
                 func.nullif(tx.c.merchant, ""),
                 func.nullif(tx.c.description, ""),
                 "미분류",
-            ),
-        ),
-        (
-            "category",
-            func.coalesce(func.nullif(tx.c.effective_category_major, ""), "미분류"),
-        ),
-    ):
-        period = tx.c.period if group_by_period else literal("target")
-        result = await db_session.execute(
-            select(
-                literal(dimension).label("dimension"),
-                period.label("period"),
-                key.label("key"),
-                func.sum(-tx.c.purchase_net_amount).label("amount"),
-            )
-            .select_from(tx.join(nature, nature.c.transaction_id == tx.c.id))
-            .where(*filters)
-            .group_by(period, key)
+            ).label("merchant"),
+            func.coalesce(
+                func.nullif(tx.c.effective_category_major, ""), "미분류"
+            ).label("category"),
+            (-tx.c.purchase_net_amount).label("amount"),
         )
-        rows.extend(result.mappings().all())
-    return rows
+        .select_from(tx.join(eligible, eligible.c.transaction_id == tx.c.id))
+        .where(*filters)
+        .cte("purchases")
+    )
+
+    def totals(dimension: str):
+        key = purchases.c[dimension]
+        return select(
+            literal(dimension).label("dimension"),
+            purchases.c.period,
+            key.label("key"),
+            func.sum(purchases.c.amount).label("amount"),
+        ).group_by(purchases.c.period, key)
+
+    result = await db_session.execute(totals("merchant").union_all(totals("category")))
+    return list(result.mappings())
 
 
 async def get_purchase_gate_candidates(
