@@ -588,7 +588,7 @@ Hermes 상담에서 월 총지급은 `total_outflow`, 그중 게시월에 귀속
 
 ### 정기 결제 이름 변경 후보
 
-`GET /api/v1/nature/recurring-commitments/renamed-candidates`에서 `evidence.match_basis`, `match_basis_label`, `summary`를 함께 읽는다. 같은 결제수단이고 결제일 차이가 5일 이내여야 한다. `similar_name`은 흔한 말을 뺀 이름이 이어지고 금액 차이가 10% 이내다. `continued_monthly`는 기존 묶음의 마지막 결제 다음 달부터 새 거래처가 두 달 이상 매월 한 번씩 이어지며 분류가 같거나 미분류이고 금액 차이가 5% 이내다. 거래처별로 한 묶음만 고른 뒤 `commitment_id`로 거른다. 조회나 넘기기는 거래를 연결하지 않는다. 사람이 채택한 경우에만 기존 소속 편집 API를 사용한다.
+`GET /api/v1/nature/recurring-commitments/renamed-candidates`에서 `evidence.match_basis`, `match_basis_label`, `summary`를 함께 읽는다. 같은 결제수단이고 결제일 차이가 5일 이내여야 한다. `similar_name`은 흔한 말·결제대행사·지점명을 뺀 이름이 이어지고 금액 차이가 10% 이내다. 남은 상호가 너무 짧으면 이름 근거로 쓰지 않는다. `continued_monthly`는 기존 묶음의 마지막 결제 다음 달부터 새 거래처가 두 달 이상 매월 한 번씩 이어지며 분류가 같거나 미분류이고 금액 차이가 5% 이내다. 거래처별로 한 묶음만 고른 뒤 `commitment_id`로 거른다. 조회나 넘기기는 거래를 연결하지 않는다. 사람이 채택한 경우에만 기존 소속 편집 API를 사용한다.
 
 ## T062 — 연간성 지출 참고와 사람이 정한 한도
 

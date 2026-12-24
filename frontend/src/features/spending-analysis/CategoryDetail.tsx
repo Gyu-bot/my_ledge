@@ -42,11 +42,11 @@ export function CategoryDetail({ basis, baseline, dates, category, color }: {
   const [all, setAll] = useState(false)
   const cube = useReadSpendCube({ ...cubeParams(basis), effective_category_major: category, group_by: ['merchant'], limit: 2000 })
   const changes = useReadContributions({ period, ...scope, category, ...comparisonParams(baseline), lists: 'monthly', level: 'merchant', limit: 1000 })
-  const items = new Map(changes.data?.data.items.map((item) => [item.merchant ?? '', item]))
+  const items = new Map(changes.data?.data.items.map((item) => [item.merchant_key ?? '', item]))
   const merchants = new Map<string, typeof emptyMerchantCell>((cube.data?.data.rows ?? []).map((row) => [row.merchant ?? '', row]))
   if (cube.data && !cube.data.data.truncated) {
     for (const item of changes.data?.data.items ?? []) {
-      const name = item.merchant ?? ''
+      const name = item.merchant_key ?? ''
       if (!merchants.has(name) && item.target_amount === 0) merchants.set(name, emptyMerchantCell)
     }
   }

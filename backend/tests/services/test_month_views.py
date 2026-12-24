@@ -80,6 +80,32 @@ async def test_full_previous_month(get, db_session, level):
     assert (await get(CONTRIBUTIONS, **params))["data"]["baseline_total"] == 280
 
 
+async def test_blank_merchant_is_not_the_merchant_named_unclassified(get, db_session):
+    db_session.add_all(
+        [
+            tx(date(2026, 1, 1), -10),
+            tx(date(2026, 2, 1), -1000, merchant=""),
+            tx(date(2026, 3, 1), -2000, merchant=""),
+            tx(date(2026, 3, 2), -3000, merchant="미분류"),
+        ]
+    )
+    await db_session.commit()
+    data = (
+        await get(
+            CONTRIBUTIONS,
+            period="2026-03",
+            level="merchant",
+            baseline="previous_month",
+            category="cat-spend",
+        )
+    )["data"]
+    assert {
+        (i["merchant_key"], i["merchant"], i["baseline_amount"], i["target_amount"])
+        for i in data["items"]
+    } == {("", "미분류", 1000, 2000), ("미분류", "미분류", 0, 3000)}
+    assert data["non_additive_gap"] == 0
+
+
 async def test_invalid_month_mode(async_client, api_headers):
     for mode in ("full_previous_month", "invalid"):
         response = await async_client.get(

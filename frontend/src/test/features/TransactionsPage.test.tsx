@@ -442,6 +442,8 @@ describe('TransactionsPage', () => {
     expect(screen.getByText('수입·지출의 기타')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '카테고리 필터 해제' }))
     expect(renderPath().has('category_major')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '시험용 뒤로' }))
+    expect(renderPath().get('category_major')).toBe('기타')
   })
 
   it('금액순이면 날짜로 묶지 않고 줄마다 날짜를 적는다', () => {

@@ -69,7 +69,7 @@ export function CategoryView({ basis, baseline, selected, observed, asOf, onSele
   return <>
     {changes.isLoading ? <FiguresSkeleton labels={[`${month}에 나간 돈`, base, '차이']} /> : changes.error ? <QueryMessage error={changes.error} retry={() => void changes.refetch()} /> : <Figures label={`${month} 지출 비교`} items={[
       { label: throughDay != null ? `${month} ${throughDay}일까지 나간 돈` : `${month}에 나간 돈`, value: observedNow ? won(change?.target_total) : '자료 없음', note: `${ONE_OFF_NOTE[basis.one_off]}${basis.spend_scope === 'living' ? ', 대출 빼고' : ''}` },
-      { label: base, value: won(change?.baseline_total), help: comparison?.baseline_method === 'median_of_recent_closed_months' ? `기록이 있는 ${comparison.baseline_month_count}개월로 냅니다.` : undefined },
+      { label: base, value: change?.baseline_total == null && comparison?.baseline_unavailable_reason && comparison.baseline_unavailable_reason !== 'no_data' ? '비교 안 함' : won(change?.baseline_total), help: comparison?.baseline_method === 'median_of_recent_closed_months' ? `기록이 있는 ${comparison.baseline_month_count}개월로 냅니다.` : undefined },
       { label: '차이', value: change?.change_total == null ? '—' : signedWon(change.change_total) },
     ]} />}
     <div className={cn('grid gap-7 md:gap-8 xl:grid-cols-2 xl:grid-rows-[auto_1fr] xl:gap-x-4 xl:gap-y-0 xl:[&>*]:row-span-2 [&>section]:grid-rows-[auto_1fr] xl:[&>section]:grid-rows-subgrid', PAIRED_SECTIONS)}>

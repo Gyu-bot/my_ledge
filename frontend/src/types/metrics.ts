@@ -255,6 +255,8 @@ export type ContributionAdjustability = 'all' | 'protected' | 'adjustable'
 export interface ContributionItem {
   category: string
   merchant: string | null
+  /** 기록된 거래처 값. 빈 거래처는 ''이고, 이름이 '미분류'인 거래처와 나뉜다. */
+  merchant_key: string | null
   cadence: 'monthly' | 'annual_like'
   window: 'monthly' | 'twelve_month'
   target_amount: number

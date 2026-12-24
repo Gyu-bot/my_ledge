@@ -461,6 +461,17 @@ def test_review_table_follows_installment_review_upload_scope():
         ("별빛나루 구독료", "별빛나루 결제대행사", True),
         ("CloudWave", "CloudWave Payments", True),
         ("별빛나루", "별빛나루 지점", True),
+        # 짧은 상호는 비교할 수 없을 뿐, 함께 적힌 대행사·지점이 근거가 되지 않는다.
+        ("나비 가상나루-PG", "파도 가상나루-PG", False),
+        ("가상나루 페이 (나비)", "가상나루 페이 (파도)", False),
+        ("나비 강남역 1호점", "파도 강남역 1호점", False),
+        ("나비 강남역 지점", "파도 강남역 지점", False),
+        ("달내음 강남역 본점", "바다꽃 강남역 본점", False),
+        ("나비 서쪽나루점", "파도 서쪽나루점", False),
+        ("가상나루-PG", "가상나루 페이 1234", False),
+        ("달내음 강남역 본점", "달내음", True),
+        ("파도상점", "파도상점 정기결제", True),
+        ("파도상점", "바다상점", False),
     ],
 )
 def test_name_evidence(old, new, expected):

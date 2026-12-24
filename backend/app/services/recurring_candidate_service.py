@@ -132,32 +132,42 @@ _MATCH_LABELS: dict[RecurringMatchBasis, str] = {
 }
 
 
-def _name_parts(name: str) -> set[str]:
+def _name_parts(name: str) -> tuple[set[str], bool]:
+    """Comparable brand words, and whether only a processor name was left."""
     text = unicodedata.normalize("NFKC", name).casefold()
     text = re.sub(r"주식회사|유한회사|\(\s*[주유]\s*\)", " ", text)
     # The word before a branch or processor marker names the place or the
-    # processor ("강남역 1호점", "가상나루-PG"). When nothing else is left, that
-    # word is the only name we have ("별빛나루 결제대행사"), so keep it.
-    bare = re.sub(r"[a-z0-9가-힣]+\s*(?:지점|branch)\b", " ", text)
+    # processor ("강남역 1호점", "가상나루-PG"), so it is not brand evidence.
+    bare = re.sub(r"[a-z0-9가-힣]+\s*(?:지점|본점|직영점|branch)\b", " ", text)
     bare = re.sub(r"[a-z0-9가-힣]+\s+\d+\s*호점\b", " ", bare)
-    bare = re.sub(
+    bare, processors = re.subn(
         r"\b[a-z0-9가-힣]+[\s\-_./]*(?:결제대행사?|페이먼츠|페이|payments?|pay|pg)\b",
         " ",
         bare,
     )
-    return _brand_words(bare) or _brand_words(text)
+    words = _brand_words(bare)
+    if words:
+        # A brand that is too short to compare still counts as the brand: do
+        # not fall back to the place or processor it shares with others.
+        return _comparable(words), False
+    # Nothing else is left, so that word is the only name we have
+    # ("별빛나루 결제대행사").
+    return _comparable(_brand_words(text)), processors > 0
 
 
-def _brand_words(text: str) -> set[str]:
+def _brand_words(text: str) -> list[str]:
     words = [
         word
         for word in re.findall(r"[a-z0-9가-힣]+", text)
         if not _is_common_word(word)
-        and not word.endswith(
-            ("점", "페이", "페이먼츠", "결제대행", "payments", "pay", "pg")
-        )
-        and not word.isdigit()
+        and not word.endswith(("페이", "페이먼츠", "결제대행", "payments", "pay", "pg"))
+        and not re.fullmatch(r"\d+(?:호점)?", word)
     ]
+    # "서쪽나루점" next to a brand is a branch; alone, "파도상점" is the brand.
+    return [word for word in words if not word.endswith("점")] or words
+
+
+def _comparable(words: list[str]) -> set[str]:
     return {
         word
         for word in [*words, "".join(words)]
@@ -166,8 +176,10 @@ def _brand_words(text: str) -> set[str]:
 
 
 def _similar_name(old: str, new: str) -> bool:
-    previous = _name_parts(old)
-    current = _name_parts(new)
+    previous, old_processor = _name_parts(old)
+    current, new_processor = _name_parts(new)
+    if old_processor and new_processor:
+        return False
     return any(a in b or b in a for a in previous for b in current)
 
 

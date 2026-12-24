@@ -198,8 +198,8 @@ export function contributionsFixture(adjustability: 'all' | 'protected' | 'adjus
     change_total: 50_000,
     one_off: { mode: 'exclude', target_total: 0, target_events: [], baseline_values: [] },
     items: [
-      { category: '샘플 식비', merchant: null, cadence: 'monthly', window: 'monthly', target_amount: 200_000, target_period_amount: 200_000, baseline_amount: 140_000, change_amount: 60_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
-      { category: '샘플 교통', merchant: null, cadence: 'monthly', window: 'monthly', target_amount: 40_000, target_period_amount: 40_000, baseline_amount: 50_000, change_amount: -10_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
+      { category: '샘플 식비', merchant: null, merchant_key: null, cadence: 'monthly', window: 'monthly', target_amount: 200_000, target_period_amount: 200_000, baseline_amount: 140_000, change_amount: 60_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
+      { category: '샘플 교통', merchant: null, merchant_key: null, cadence: 'monthly', window: 'monthly', target_amount: 40_000, target_period_amount: 40_000, baseline_amount: 50_000, change_amount: -10_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
     ],
     twelve_month_window: {
       rule: '',

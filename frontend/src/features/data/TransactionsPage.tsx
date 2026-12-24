@@ -138,7 +138,7 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
           : list.data?.summary && !isLedgerFlagOn(applied.uncategorized_major) ? <LedgerCategoryChips counts={list.data.summary.type_category_counts} typeCounts={list.data.summary.type_counts} applied={applied} onApply={chooseGroup} /> : null}
         {!['지출', '수입', '이체'].includes(applied.type ?? '') && applied.category_major !== undefined ? <div className="flex flex-wrap items-center gap-1">
           <Badge>{applied.type === 'income_expense' ? '수입·지출' : '모든 유형'}의 {applied.category_major || '대분류 없음'}</Badge>
-          <Button size="sm" variant="ghost" aria-label="카테고리 필터 해제" onClick={() => applyFilters({ ...applied, category_major: undefined, category_minor: undefined })}>필터 해제</Button>
+          <Button size="sm" variant="ghost" aria-label="카테고리 필터 해제" onClick={() => chooseGroup({ ...applied, category_major: undefined, category_minor: undefined })}>필터 해제</Button>
         </div> : null}
         <TransactionLedgerFilters applied={applied} options={filterOptions.data} onApply={applyFilters} disabled={bulkBusy} />
       </div>

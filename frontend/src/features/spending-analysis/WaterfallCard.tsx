@@ -13,6 +13,12 @@ const SUM = 'var(--ds-chart-axis)'
 const colorOf = (step: WaterfallStep) => step.kind === 'total' ? SUM : step.amount > 0 ? UP : DOWN
 const amountOf = (step: WaterfallStep) => step.kind === 'total' ? won(step.amount) : signedWon(step.amount)
 
+const WITHHELD = {
+  no_data: '직전 달 자료가 없어 비교하지 않습니다.',
+  data_start: '직전 달은 기록이 시작되기 전이거나 달 중간부터 기록된 첫 달이라 비교하지 않습니다.',
+  baseline_start_date: '직전 달이 설정한 기준 구간 시작일보다 앞서 비교하지 않습니다.',
+} as const
+
 function barLabel(step: WaterfallStep, wide: boolean) {
   const value = !wide && Math.abs(step.amount) >= 10_000 ? Math.round(step.amount / 10_000) * 10_000 : step.amount
   return `${step.kind === 'delta' && value > 0 ? '+' : ''}${axisWon(value)}`
@@ -38,7 +44,7 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
   const names = data ? comparedMonths(data.comparison) : null
   const day = data ? countedThrough(data.comparison) : null
   const withheld = data?.comparison.target_coverage === 'no_data' ? '고른 달에 기록된 거래가 없어 비교하지 않습니다.'
-    : !data || data.comparison.baseline_status === 'none' ? '직전 달 자료가 없어 비교하지 않습니다.'
+    : !data || data.comparison.baseline_status === 'none' ? WITHHELD[data?.comparison.baseline_unavailable_reason ?? 'no_data']
       : '차이를 더한 값이 합계와 맞지 않아 그리지 않습니다.'
   const values = steps.flatMap((step) => [step.start, step.end])
   const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 3)
@@ -70,7 +76,7 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
             <ReferenceLine y={0} stroke="var(--ds-chart-axis)" strokeOpacity={0.5} />
             {steps.slice(0, -1).map((step, index) => <ReferenceLine key={step.id} stroke="var(--ds-chart-axis)" strokeOpacity={0.6} strokeDasharray="3 3" segment={[{ x: step.id, y: step.end }, { x: steps[index + 1].id, y: step.end }]} />)}
             <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<StepTip />} />
-            <Bar dataKey="range" maxBarSize={42} isAnimationActive={false}>
+            <Bar dataKey="range" maxBarSize={42} minPointSize={0.01} isAnimationActive={false}>
               {steps.map((step) => <Cell key={step.id} fill={colorOf(step)} data-direction={step.kind === 'total' ? 'total' : step.amount > 0 ? 'increase' : 'decrease'} />)}
               <LabelList dataKey="text" position="top" offset={6} className={wide ? 'fill-foreground tnum font-semibold' : 'fill-foreground tnum text-micro'} />
             </Bar>

@@ -511,6 +511,18 @@ describe('NetWorthPage (재무상태)', () => {
     expect(screen.getByRole('region', { name: '가진 것과 갚을 것' })).toHaveTextContent('2026년 6월 20일 스냅샷 (가장 최근). 위 요약은 2026년 6월 7일 기준입니다.')
   })
 
+  it.each([
+    ['50000', '0', '50000', ['50,000원', '0원', '50,000원']],
+    ['0', '30000', '-30000', ['0원', '30,000원', '-30,000원']],
+    ['55000', '55000', '0', ['55,000원', '55,000원', '0원']],
+  ])('0원인 막대가 있어도 그래프의 금액이 제 줄에 붙는다 (%s, %s)', (asset_total, liability_total, net_worth, expected) => {
+    state.breakdown = { snapshot_date: '2026-06-20', asset_total, negative_asset_excluded_total: '0', liability_total, net_worth, items: [], liability_items: [] }
+    renderPage()
+    const chart = screen.getByRole('table', { name: '가진 것과 갚을 것', hidden: true }).closest('details')!.parentElement!
+    const labels = [...chart.querySelectorAll('.recharts-label-list text')].sort((a, b) => Number(a.getAttribute('y')) - Number(b.getAttribute('y')))
+    expect(labels.map((label) => label.textContent)).toEqual(expected)
+  })
+
   it('갚을 것이 더 많으면 순자산을 음수로 적고 막대의 뜻을 알린다', () => {
     state.breakdown = { snapshot_date: '2026-06-07', asset_total: '100', negative_asset_excluded_total: '0', liability_total: '250', net_worth: '-150', items: [], liability_items: [] }
     renderPage()

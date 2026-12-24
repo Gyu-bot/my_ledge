@@ -14,6 +14,7 @@ import { basisFixture, contractFixture, contributionsFixture, cubeFixture, dataS
 let status: ReturnType<typeof query<MetricDataStatusResponse>> | ReturnType<typeof failed>
 let refund: boolean
 let unavailable: boolean
+let blankMerchant: boolean
 let emptyTarget: boolean
 let review: ReadReviewItemsResponse
 const cubeCalls: SpendCubeQuery[] = []
@@ -60,7 +61,10 @@ function contributionData(params: ReadContributionQuery): ReadContributionsRespo
     target_total: emptyTarget ? null : target,
     baseline_total: missing ? null : previous,
     change_total: missing ? null : 25_000,
-    items: [
+    items: params.level === 'merchant' && blankMerchant ? [
+      { ...original.items[0], category: '', merchant: '미분류', merchant_key: '미분류', target_amount: 3_000, baseline_amount: 0, change_amount: 3_000 },
+      { ...original.items[0], category: '', merchant: '미분류', merchant_key: '', target_amount: 2_000, baseline_amount: 1_000, change_amount: 1_000 },
+    ] : [
       { ...original.items[0], category: '기타', target_amount: 15_000, change_amount: 6_000 },
       { ...original.items[1], category: '', target_amount: 20_000, change_amount: -2_000 },
     ],
@@ -86,7 +90,7 @@ vi.mock('../../hooks/useMetrics', () => ({
     const period = params.end_period
     const scopeOffset = (params.spend_scope === 'living' ? -40_000 : 0) + (params.one_off === 'include' ? 14_000 : 0)
     const dimensions = params.group_by.join(',')
-    const cube = dimensions === 'merchant' ? cubeFixture([{ merchant: '샘플 편의점', amount: 20_000, charge_total: 25_000, refund_total: 5_000 }], params.group_by)
+    const cube = dimensions === 'merchant' ? cubeFixture(blankMerchant ? [{ merchant: '미분류', amount: 3_000 }, { merchant: '', amount: 2_000 }] : [{ merchant: '샘플 편의점', amount: 20_000, charge_total: 25_000, refund_total: 5_000 }], params.group_by)
       : dimensions === 'period,recurring_commitment_id' ? cubeFixture([{ period: '2026-06', recurring_commitment_id: 17, amount: 100_000 }, { period: '2026-07', recurring_commitment_id: 17, amount: 23_456 }, { period: '2026-07', recurring_commitment_id: 71, amount: 789_000 }], params.group_by)
       : dimensions === 'adjustability,commitment_kind' ? cubeFixture([
         { adjustability: 'protected', amount: 50_000 }, { adjustability: 'adjustable', commitment_kind: 'recurring', amount: 30_000 },
@@ -127,6 +131,7 @@ beforeEach(() => {
   status = query(dataStatusFixture())
   refund = false
   unavailable = false
+  blankMerchant = false
   emptyTarget = false
   review = reviewItemsFixture()
   cubeCalls.length = contributionCalls.length = transactionCalls.length = 0
@@ -182,6 +187,25 @@ describe('지출 분석', () => {
     expect(merchant).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: '모든 거래처' }))
     expect(merchant).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('keeps a blank merchant apart from a merchant that is literally named 미분류', () => {
+    blankMerchant = true
+    renderPage('/analysis?category=&baseline=previous_month')
+    expect(screen.getByRole('button', { name: '거래처 없음' })).toHaveTextContent('직전 달 1,000원')
+    expect(screen.getByRole('button', { name: '거래처 없음' })).toHaveTextContent('1,000원 많음')
+    expect(within(screen.getByRole('list', { name: '거래처별 금액' })).getByRole('button', { name: '미분류' })).toHaveTextContent('3,000원 많음')
+  })
+
+  it.each([
+    ['data_start', '직전 달은 기록이 시작되기 전이거나 달 중간부터 기록된 첫 달이라 비교하지 않습니다.'],
+    ['baseline_start_date', '직전 달이 설정한 기준 구간 시작일보다 앞서 비교하지 않습니다.'],
+    ['no_data', '직전 달 자료가 없어 비교하지 않습니다.'],
+  ] as const)('says why the previous month is not a base (%s)', (baseline_unavailable_reason, text) => {
+    unavailable = true
+    const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
+    render(<WaterfallCard data={{ ...data, comparison: { ...data.comparison, baseline_unavailable_reason } }} retry={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent(text)
   })
 
   it('opens and closes a category in place and sorts the rows', () => {

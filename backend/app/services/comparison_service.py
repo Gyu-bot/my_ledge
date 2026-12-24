@@ -501,7 +501,7 @@ def category_key(column: ColumnElement | None = None) -> ColumnElement:
 
 
 def merchant_key() -> ColumnElement:
-    return func.coalesce(func.nullif(_LINES.c.merchant, ""), UNCLASSIFIED)
+    return func.coalesce(_LINES.c.merchant, "")
 
 
 async def grouped_period_amounts(
@@ -797,7 +797,8 @@ async def get_change_contributions(
         active = stats["active_months"] if stats is not None else 0
         names = {
             "category": item_key[0],
-            "merchant": item_key[1] if level == "merchant" else None,
+            "merchant": (item_key[1] or UNCLASSIFIED) if level == "merchant" else None,
+            "merchant_key": item_key[1] if level == "merchant" else None,
         }
         annual_like = twelve_basis.target_window_complete and 1 <= active <= 2
         if annual_like and stats is not None:

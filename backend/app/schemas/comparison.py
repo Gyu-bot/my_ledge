@@ -196,7 +196,15 @@ class ComparisonMonthlyFlowResponse(BaseModel):
 class ContributionItem(BaseModel):
     category: str
     merchant: str | None = Field(
-        default=None, description="level=merchant일 때 카테고리 안의 거래처."
+        default=None,
+        description="level=merchant일 때 카테고리 안의 거래처. 빈 거래처는 미분류로 적는다.",
+    )
+    merchant_key: str | None = Field(
+        default=None,
+        description=(
+            "level=merchant일 때 기록된 거래처 값. 빈 거래처는 빈 문자열이라 이름이 "
+            "미분류인 거래처와 다른 항목이고, spend-cube의 merchant와 이어진다."
+        ),
     )
     cadence: ItemCadence = Field(
         description=(

@@ -47,7 +47,7 @@ export function CategoryShare({ rows, colors, when, loading, onSelect }: {
       <p className="sr-only">가장 큰 카테고리는 {listed[0].name}, {valueText(listed[0])}입니다. 카테고리마다의 금액은 표에 있습니다.</p>
       <div style={{ height: shown.length * ROW_HEIGHT }}>
         <ChartContainer config={{}} className="h-full">
-          <BarChart layout="vertical" data={shown} accessibilityLayer={false} margin={{ top: 0, right: wide ? 148 : listed[0].share == null ? 112 : 48, bottom: 0, left: 0 }}>
+          <BarChart layout="vertical" data={shown} accessibilityLayer={false} margin={{ top: 0, right: wide ? 148 : listed[0].share == null ? 112 : 60, bottom: 0, left: 0 }}>
             <XAxis type="number" hide domain={[0, Math.max(1, listed[0].amount)]} />
             <YAxis type="category" dataKey="category" interval={0} width={wide ? 132 : 88} axisLine={false} tickLine={false} tick={({ y, payload }: { y: number | string; payload: { value: string } }) => <text x={0} y={y} dy="0.35em" className="fill-foreground text-label">{nameOf(payload.value)}</text>} />
             <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<ShareTip />} />

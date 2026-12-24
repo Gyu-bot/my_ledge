@@ -38,7 +38,8 @@ function SizeChart({ bars, min, max }: { bars: SizeBar[]; min: number; max: numb
         <XAxis type="number" hide domain={[min, max]} />
         <YAxis type="category" dataKey="label" interval={0} width={wide ? 76 : 52} axisLine={false} tickLine={false} tick={({ y, payload }: { y: number | string; payload: { value: string } }) => <text x={0} y={y} dy="0.35em" className="fill-foreground text-label">{payload.value}</text>} />
         <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<SizeTip />} />
-        <Bar dataKey="range" barSize={20} radius={[0, 4, 4, 0]} isAnimationActive={false}>
+        {/* 폭이 0인 막대는 빠지면서 뒤 막대의 금액이 한 칸씩 밀리므로, 0원에도 보이지 않는 폭을 준다. */}
+        <Bar dataKey="range" barSize={20} radius={[0, 4, 4, 0]} minPointSize={0.01} isAnimationActive={false}>
           {bars.map((bar) => <Cell key={bar.label} fill={bar.color} />)}
           <LabelList content={({ x, y, width, height, index }) => {
             const bar = bars[index ?? -1]
