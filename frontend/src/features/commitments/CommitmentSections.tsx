@@ -15,14 +15,18 @@ const SLOT_ORDER: ScheduleSlotState[] = ['linked', 'before_records', 'not_linked
 
 /** 이름 줄. 누르면 근거와 연결된 거래를 펼친다. */
 function Title({ item, sub, open, onToggle, controls }: { item: CommitmentItem; sub: ReactNode; open: boolean; onToggle: () => void; controls: string }) {
+  const rate = item.kind === 'loan' ? item.loan_interest_rate : null
   return (
     <div className="flex min-w-0 items-center gap-3">
       <IconCircle icon={commitmentIcon(item)} />
       <div className="min-w-0">
-        <button type="button" aria-expanded={open} aria-controls={open ? controls : undefined} aria-label={`${item.name} 약정 상세`} onClick={onToggle} className="flex max-w-full items-center gap-1 rounded-sm text-left text-label font-semibold hover:underline">
-          <span className="min-w-0 break-words">{item.name}</span>
-          <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
-        </button>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <button type="button" aria-expanded={open} aria-controls={open ? controls : undefined} aria-label={`${item.name} 약정 상세`} onClick={onToggle} className="flex max-w-full items-center gap-1 rounded-sm text-left text-label font-semibold hover:underline">
+            <span className="min-w-0 break-words">{item.name}</span>
+            <ChevronDown aria-hidden="true" className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-fast', open && 'rotate-180')} />
+          </button>
+          {rate != null ? <Badge className="tnum rounded-sm bg-muted px-1.5 py-0.5 font-medium text-foreground">연 {rate.toLocaleString('ko-KR', { maximumFractionDigits: 3 })}%</Badge> : null}
+        </div>
         <div className="text-caption text-muted-foreground">{sub}</div>
         {item.lifecycle !== 'active' || item.needs_attribute_confirmation ? (
           <div className="mt-1 flex flex-wrap gap-1">

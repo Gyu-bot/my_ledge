@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.schemas.analytics import PurchaseGateCandidateItem, SpendingAnomalyItem
 from app.schemas.metrics import MONTH_DATA_COVERAGE_RULE
 from app.schemas.read_surface import (
+    REVIEW_GROUP_LABELS,
     REVIEW_REASON_LABELS,
     REVIEW_SOURCE_LABELS,
     REVIEW_SUBJECT_LABELS,
@@ -23,6 +24,8 @@ from app.schemas.read_surface import (
     ReadBasis,
     ReadReviewItemsData,
     ReadReviewItemsResponse,
+    ReviewGroup,
+    ReviewGroupCode,
     ReviewItem,
     ReviewListedBecause,
 )
@@ -59,6 +62,54 @@ def _scalar_signals(values: dict[str, object]) -> dict[str, int | float | str | 
     }
 
 
+_GROUP_DESCRIPTIONS: dict[ReviewGroupCode, str] = {
+    "possible_cancellation": "취소로 보이는 거래가 있어 확인할 구매입니다.",
+    "one_time_large": "기준 기간에 없던 거래처에서 큰 금액을 썼습니다.",
+    "large_amount": "한 번에 쓴 금액이 큰 지출 기준을 넘었습니다.",
+    "merchant_increase": "해당 거래처에서 쓴 금액이 기준보다 많습니다.",
+    "new_merchant": "기준 기간에 구매 기록이 없던 거래처입니다.",
+    "category_change": "카테고리별 지출이 기준과 크게 달라진 거래나 월입니다.",
+}
+
+
+def _purchase_group(reasons: list[ReviewListedBecause]) -> ReviewGroupCode:
+    codes = {reason.code for reason in reasons}
+    if "possible_cancellation" in codes:
+        return "possible_cancellation"
+    if "large_oneoff" in codes:
+        return "one_time_large" if "new_merchant" in codes else "large_amount"
+    if "merchant_spike" in codes:
+        return "merchant_increase"
+    if "new_merchant" in codes:
+        return "new_merchant"
+    return "category_change"
+
+
+def _groups(items: list[ReviewItem]) -> list[ReviewGroup]:
+    groups = []
+    for code, label in REVIEW_GROUP_LABELS.items():
+        members = [item for item in items if item.review_group == code]
+        if not members:
+            continue
+        purchases = [item for item in members if item.subject == "transaction"]
+        groups.append(
+            ReviewGroup(
+                code=code,
+                label=label,
+                description=_GROUP_DESCRIPTIONS[code],
+                item_count=len(members),
+                transaction_count=len(purchases),
+                pending_count=sum(
+                    item.review_status == "pending" for item in purchases
+                ),
+                transaction_amount_total=sum(item.amount for item in purchases)
+                if purchases
+                else None,
+            )
+        )
+    return groups
+
+
 def _purchase_item(candidate: PurchaseGateCandidateItem) -> ReviewItem:
     listed: list[ReviewListedBecause] = []
     aligned = len(candidate.reasons) == len(candidate.candidate_types)
@@ -89,7 +140,10 @@ def _purchase_item(candidate: PurchaseGateCandidateItem) -> ReviewItem:
                 },
             )
         )
+    group = _purchase_group(listed)
     return ReviewItem(
+        review_group=group,
+        review_group_label=REVIEW_GROUP_LABELS[group],
         subject="transaction",
         subject_label=REVIEW_SUBJECT_LABELS["transaction"],
         period=candidate.date.strftime("%Y-%m"),
@@ -110,6 +164,8 @@ def _anomaly_item(
         "category_increase" if anomaly.direction == "increase" else "category_decrease"
     )
     return ReviewItem(
+        review_group="category_change",
+        review_group_label=REVIEW_GROUP_LABELS["category_change"],
         subject="category_month",
         subject_label=REVIEW_SUBJECT_LABELS["category_month"],
         period=anomaly.period,
@@ -272,6 +328,7 @@ async def read_review_items(
             **common_labels(),
             **{f"review_source.{k}": v for k, v in REVIEW_SOURCE_LABELS.items()},
             **{f"review_subject.{k}": v for k, v in REVIEW_SUBJECT_LABELS.items()},
+            **{f"review_group.{k}": v for k, v in REVIEW_GROUP_LABELS.items()},
             **{f"review_reason.{k}": v for k, v in REVIEW_REASON_LABELS.items()},
         },
         data=ReadReviewItemsData(
@@ -280,6 +337,7 @@ async def read_review_items(
             end_date=end_date,
             total=len(items),
             truncated=len(items) > limit,
+            groups=_groups(items),
             items=items[:limit],
             comparison=comparison,
         ),

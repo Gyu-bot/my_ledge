@@ -45,7 +45,7 @@ export function useContributions(params: ContributionQuery | null) {
 export function useReviewItems(period: string | null) {
   return useQuery({
     queryKey: ['read', 'review-items', period],
-    queryFn: () => metricsApi.reviewItems({ period: period ?? undefined, limit: 100 }),
+    queryFn: () => metricsApi.reviewItems({ period: period ?? undefined, limit: 500 }),
     enabled: period !== null,
   })
 }

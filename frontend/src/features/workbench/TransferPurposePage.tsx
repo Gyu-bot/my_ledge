@@ -27,26 +27,21 @@ import type { TransferPurposeItem } from '../../types/metrics'
 import type { TransferPurposeRule, TransferPurposeRuleCreateRequest, TransferPurposeValue, TransferRuleScope } from '../../types/nature'
 import { formatDateKo, lastMonths } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
-import { TRANSFER_PURPOSE_TEXT, categoryText } from '../classification/labels'
+import { TRANSFER_PURPOSES, TRANSFER_PURPOSE_TEXT, categoryText } from '../classification/labels'
 import { netWorthPairLink, parsePairKey } from '../networth/pairs'
 import { BulkRejections } from '../transactions/BulkRejections'
 import { BULK_TRANSACTION_LIMIT } from '../transactions/bulkEditRejections'
 import { TransferChart } from './TransferChart'
-
-const PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_move']
 
 /** 목적의 뜻 — 고를 때 옆에 보인다 */
 const TRANSFER_PURPOSE_HELP: Record<TransferPurposeValue, string> = {
   investment: '투자 스냅샷에 잡히는 보유분(증권 계좌 등)으로 보내거나 거기서 받은 돈',
   savings: '투자 스냅샷이 아닌 예금·적금으로 보내거나 거기서 받은 돈',
   internal_move: '투자·저축이 아닌, 내 계좌 사이에서 오간 돈. 장부 안의 두 계좌 사이라면 양쪽 거래를 모두 이것으로 정합니다',
+  card_payment: '카드로 쓸 때 이미 지출로 센 돈을 카드사에 낸 이체. 지출로 다시 세지 않습니다',
 }
 
-const PICK_OPTIONS = [
-  { value: 'investment', label: '투자', title: TRANSFER_PURPOSE_HELP.investment },
-  { value: 'savings', label: '저축', title: TRANSFER_PURPOSE_HELP.savings },
-  { value: 'internal_move', label: '계좌 간 이동', title: TRANSFER_PURPOSE_HELP.internal_move },
-] as const
+const PICK_OPTIONS = TRANSFER_PURPOSES.map((value) => ({ value, label: TRANSFER_PURPOSE_TEXT[value], title: TRANSFER_PURPOSE_HELP[value] }))
 
 const SOURCE_TEXT: Record<NonNullable<TransferPurposeItem['purpose_source']>, string> = {
   transaction: '이 거래에서 정함',
@@ -188,7 +183,7 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
           {item.amount < 0 ? formatNetWon(-item.amount) : formatSignedWon(item.amount)}
           {item.amount < 0 ? <span className="sr-only"> 보냄</span> : null}
         </span>
-        <PickOne className="col-span-2 justify-self-start md:col-span-1 md:justify-self-end" label={`${item.merchant} ${item.date} 이체의 목적`} options={PICK_OPTIONS} value={decided}
+        <PickOne className="col-span-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 sm:justify-self-start md:col-span-1 md:justify-self-end max-sm:[&>button:nth-child(n+3)]:border-t max-sm:[&>button:nth-child(odd)]:border-l-0 max-sm:[&>button]:justify-center" label={`${item.merchant} ${item.date} 이체의 목적`} options={PICK_OPTIONS} value={decided}
           disabled={!hasWrite || busy || setPurpose.isPending} onChange={(next) => void change(next)} />
       </div>
       {planOpen && own ? (
@@ -243,12 +238,12 @@ function TransferBulkList({ selecting, items, shown, rules }: {
         <span role="status" className="text-muted-foreground">{current.length}건 선택 / 최대 {BULK_TRANSACTION_LIMIT}건</span>
         <Select aria-label="선택 거래 이체 목적" value={purpose} disabled={!hasWrite || bulk.isPending || !current.length}
           onChange={(event) => {
-            const next = PURPOSES.find((value) => value === event.target.value)
+            const next = TRANSFER_PURPOSES.find((value) => value === event.target.value)
             setPurpose(next ?? (event.target.value === 'clear' ? 'clear' : ''))
             setFailure(null)
           }}>
           <option value="">목적 고르기</option>
-          {PURPOSES.map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
+          {TRANSFER_PURPOSES.map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
           <option value="clear">거래에서 정한 값 지우기</option>
         </Select>
         <Button size="sm" disabled={!hasWrite || bulk.isPending || !purpose || !current.length} onClick={() => void save()}>
@@ -374,7 +369,7 @@ function RuleForm({
       <Field label="목적">
         <Select value={draft.purpose} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, purpose: event.target.value as '' | TransferPurposeValue }))}>
           <option value="">목적 고르기</option>
-          {PURPOSES.map((purpose) => <option key={purpose} value={purpose}>{TRANSFER_PURPOSE_TEXT[purpose]}</option>)}
+          {TRANSFER_PURPOSES.map((purpose) => <option key={purpose} value={purpose}>{TRANSFER_PURPOSE_TEXT[purpose]}</option>)}
         </Select>
       </Field>
       <Field label="이름 (선택)">
@@ -553,7 +548,7 @@ export function TransferPurposePage() {
         <Section level={3} title="이체 목록"
           description={!data ? <Skeleton className="my-1 h-3 w-40" /> : data.undecided_activity_total > 0 ? <span className="tnum">목적 미정 {formatNetWon(data.undecided_activity_total)}</span> : undefined}
           help={<dl className="grid gap-2">
-            {PURPOSES.map((purpose) => <div key={purpose}><dt className="font-semibold">{TRANSFER_PURPOSE_TEXT[purpose]}</dt><dd>{TRANSFER_PURPOSE_HELP[purpose]}</dd></div>)}
+            {TRANSFER_PURPOSES.map((purpose) => <div key={purpose}><dt className="font-semibold">{TRANSFER_PURPOSE_TEXT[purpose]}</dt><dd>{TRANSFER_PURPOSE_HELP[purpose]}</dd></div>)}
             <div><dt className="font-semibold">목적 미정 금액</dt><dd>보낸 돈과 받은 돈을 부호 없이 더한 값입니다.</dd></div>
             <div><dt className="font-semibold">순서</dt><dd>목적 미정이 먼저, 그 안에서는 금액이 큰 순서입니다. 화면이 목적을 추정하지 않습니다.</dd></div>
           </dl>}

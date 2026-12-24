@@ -10,12 +10,14 @@ from app.core.database import get_db_session
 from app.core.security import require_api_key
 from app.schemas.net_worth import (
     EmergencyFundResponse,
+    NetWorthMonthsResponse,
     NetWorthReconciliationResponse,
     SnapshotIntervalsResponse,
 )
 from app.services.net_worth_service import (
     get_emergency_fund,
     get_net_worth_reconciliation,
+    list_net_worth_months,
     list_snapshot_intervals,
 )
 
@@ -24,6 +26,13 @@ router = APIRouter(
     dependencies=[Depends(require_api_key)],
     route_class=UniformValidationRoute,
 )
+
+
+@router.get("/months", response_model=NetWorthMonthsResponse)
+async def get_net_worth_months(
+    db_session: AsyncSession = Depends(get_db_session),
+) -> NetWorthMonthsResponse:
+    return await list_net_worth_months(db_session)
 
 
 @router.get("/intervals", response_model=SnapshotIntervalsResponse)

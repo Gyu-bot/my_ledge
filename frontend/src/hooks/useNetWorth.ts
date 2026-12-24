@@ -10,6 +10,13 @@ export function useNetWorthIntervals() {
   })
 }
 
+export function useNetWorthMonths() {
+  return useQuery({
+    queryKey: ['metrics', 'net-worth', 'months'],
+    queryFn: () => netWorthApi.months(),
+  })
+}
+
 /** pair=null 이면 최근 두 자산 스냅샷 */
 export function useNetWorthReconciliation(pair: { start_date: string; end_date: string } | null, enabled = true) {
   return useQuery({

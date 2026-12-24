@@ -26,6 +26,13 @@ class NetWorthBreakdownItemResponse(BaseModel):
     ratio: float | None
 
 
+class NetWorthLiabilityItemResponse(BaseModel):
+    id: int
+    category: str
+    product_name: str
+    amount: Decimal
+
+
 class NetWorthBreakdownResponse(NetWorthAggregationBasis):
     snapshot_date: date | None
     asset_total: Decimal
@@ -33,6 +40,10 @@ class NetWorthBreakdownResponse(NetWorthAggregationBasis):
     liability_total: Decimal
     net_worth: Decimal
     items: list[NetWorthBreakdownItemResponse]
+    liability_items: list[NetWorthLiabilityItemResponse] = Field(
+        default_factory=list,
+        description="Liability rows of the same snapshot. They sum to liability_total.",
+    )
 
 
 class AssetLiabilityHealthResponse(NetWorthAggregationBasis):

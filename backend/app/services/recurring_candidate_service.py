@@ -1,6 +1,8 @@
 """Read-only discovery of possible merchant renames on recurring payments."""
 
 import json
+import re
+import unicodedata
 from calendar import monthrange
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -16,6 +18,7 @@ from app.models.nature_axes import RecurringCommitment
 from app.models.recurring_candidate_review import RecurringCandidateReview
 from app.models.transaction import Transaction
 from app.schemas.nature_axes import (
+    RecurringMatchBasis,
     RecurringRenamedCandidate,
     RecurringRenamedCandidateEvidence,
     RecurringRenamedCandidateListResponse,
@@ -23,7 +26,12 @@ from app.schemas.nature_axes import (
     RecurringRenamedCandidateReviewResponse,
     RecurringRenamedCandidateTransaction,
 )
-from app.services.metric_views import EXPENSE, METRIC_CURRENCY, TRANSACTION_NATURE_VIEW
+from app.services.metric_views import (
+    EXPENSE,
+    METRIC_CURRENCY,
+    METRIC_TRANSACTIONS_VIEW,
+    TRANSACTION_NATURE_VIEW,
+)
 from app.services.nature_axes_service import (
     _commitment_or_404,
     _membership_ineligibility,
@@ -35,6 +43,174 @@ _RECENT_PAYMENTS = 6
 
 def _normalize(value: str | None) -> str:
     return " ".join((value or "").casefold().split())
+
+
+# Name evidence is deliberately separate from the stable dismissal key.
+# A standalone 점 is a marker, but a word like 파도상점 can be a brand.
+_MARKER_SUFFIXES = (
+    "페이",
+    "페이먼츠",
+    "페이먼트",
+    "결제대행",
+    "결제대행사",
+    "payment",
+    "payments",
+    "pay",
+    "pg",
+    "지점",
+    "본점",
+    "직영점",
+    "branch",
+    "호점",
+)
+_NUMBERED_BRANCH = re.compile(r"제?\d+호점")
+_MARKERS = {"점", *_MARKER_SUFFIXES}
+_PROCESSOR_NAMES = {
+    "이니시스",
+    "kg이니시스",
+    "케이지이니시스",
+    "inicis",
+    "kginicis",
+    "페이코",
+    "payco",
+    "모빌리언스",
+    "kg모빌리언스",
+    "케이지모빌리언스",
+    "mobilians",
+    "kgmobilians",
+    "케이씨피",
+    "엔에이치엔케이씨피",
+    "kcp",
+    "nhnkcp",
+    "스마트로",
+    "smartro",
+    "헥토파이낸셜",
+    "hectofinancial",
+}
+_COMMON_WORDS = {
+    *_MARKERS,
+    "주식회사",
+    "유한회사",
+    "법인",
+    "결제",
+    "정기결제",
+    "온라인",
+    "가맹점",
+    "서비스",
+    "본사",
+    "카드",
+    "전자결제",
+    "정기구독",
+    "정기",
+    "자동결제",
+    "결제서비스",
+    "inc",
+    "corp",
+    "corporation",
+    "co",
+    "ltd",
+    "limited",
+    "llc",
+    "company",
+    "store",
+    "online",
+    "service",
+    "구독",
+    "구독료",
+    "이용료",
+    "멤버십",
+    "프리미엄",
+    "코리아",
+    "스토어",
+    "쇼핑",
+    "쇼핑몰",
+    "마켓",
+    "subscription",
+    "subscriptions",
+    "membership",
+    "premium",
+    "plus",
+    "plan",
+    "monthly",
+    "billing",
+    "invoice",
+    "recurring",
+    "korea",
+    "shop",
+    "shopping",
+    "market",
+    "http",
+    "https",
+}
+# Card descriptors truncate long words ("SUBSCR"), so a cut-off common word
+# is still a common word.
+_LONG_COMMON_WORDS = tuple(word for word in _COMMON_WORDS if len(word) >= 7)
+
+
+def _is_common_word(word: str) -> bool:
+    return word in _COMMON_WORDS or (
+        len(word) >= 5 and any(common.startswith(word) for common in _LONG_COMMON_WORDS)
+    )
+
+
+_MATCH_LABELS: dict[RecurringMatchBasis, str] = {
+    "similar_name": "거래처 이름이 이어짐",
+    "continued_monthly": "다음 달부터 매월 한 번씩 결제",
+}
+
+
+def _name_parts(name: str) -> tuple[set[str], bool]:
+    """Return comparable words and whether they need an unambiguous counterpart."""
+    text = unicodedata.normalize("NFKC", name).casefold()
+    text = re.sub(r"주식회사|유한회사|\(\s*[주유]\s*\)", " ", text)
+    words = [w for w in re.findall(r"[a-z0-9가-힣]+", text) if not w.isdigit()]
+    brand: list[str] = []
+    marked: list[tuple[str, str]] = []
+    for i, word in enumerate(words):
+        if _is_common_word(word) or word.endswith(_MARKER_SUFFIXES):
+            continue
+        # Exclude both parts of "NHN KCP" without treating "NHN" alone as a processor.
+        previous = words[i - 1] if i else ""
+        following = words[i + 1] if i + 1 < len(words) else ""
+        if (
+            word in _PROCESSOR_NAMES
+            or previous + word in _PROCESSOR_NAMES
+            or word + following in _PROCESSOR_NAMES
+        ):
+            continue
+        # Only the immediately following marker can qualify this word.
+        # A second marker in "가상나루페이(PG)" cannot reach back to the brand.
+        if following in _MARKERS or _NUMBERED_BRANCH.fullmatch(following):
+            marked.append((word, following))
+        else:
+            brand.append(word)
+
+    if not brand and len(marked) == 1:
+        # A number already identifies the branch ("Lunar 1호점"). A generic
+        # label ("CloudWave Payments") needs a clear brand on the other side.
+        word, marker = marked[0]
+        return _comparable([word]), not _NUMBERED_BRANCH.fullmatch(marker)
+
+    # A bare 점 is ambiguous. If all words end in 점, compare only the
+    # complete name so a shared branch cannot stand in for a short brand.
+    named = [word for word in brand if not word.endswith("점")]
+    return _comparable([*named, "".join(named or brand)]), False
+
+
+def _comparable(words: list[str]) -> set[str]:
+    return {
+        word
+        for word in words
+        if len(re.findall("[가-힣]", word)) >= 3 or len(re.findall("[a-z]", word)) >= 4
+    }
+
+
+def _similar_name(old: str, new: str) -> bool:
+    previous, old_ambiguous = _name_parts(old)
+    current, new_ambiguous = _name_parts(new)
+    if old_ambiguous and new_ambiguous:
+        return False
+    return any(a in b or b in a for a in previous for b in current)
 
 
 def _key(commitment_id: int, payment_method: str, merchant: str) -> str:
@@ -130,11 +306,30 @@ def _already_matches_merchant(
     return merchant_key == old
 
 
+def _continued_monthly(
+    ref: _Reference,
+    matches: list[tuple[Transaction, float]],
+    expense_count: int,
+) -> bool:
+    # All effective expenses must be represented, including ones that would
+    # have failed the method, date, amount or membership predicates.
+    if len(matches) < 2 or expense_count != len(matches):
+        return False
+    for offset, (row, _) in enumerate(reversed(matches), start=1):
+        years = row.date.year - ref.last_date.year
+        if years * 12 + row.date.month - ref.last_date.month != offset:
+            return False
+        if abs(abs(row.amount) - ref.amount) * 20 > ref.amount:
+            return False
+    return True
+
+
 def _make_candidate(
     reference: _Reference,
     merchant_key: str,
     matches: list[tuple[Transaction, float]],
     dismissed: set[tuple[int, str]],
+    basis: RecurringMatchBasis,
 ) -> RecurringRenamedCandidate:
     target = reference.commitment
     key = _key(target.id, reference.method_key, merchant_key)
@@ -162,6 +357,8 @@ def _make_candidate(
         ],
         review_status="dismissed" if (target.id, key) in dismissed else "pending",
         evidence=RecurringRenamedCandidateEvidence(
+            match_basis=basis,
+            match_basis_label=_MATCH_LABELS[basis],
             reference_payment_method=reference.payment_method,
             reference_amount_median=reference.amount,
             candidate_amount_median=amount,
@@ -171,7 +368,7 @@ def _make_candidate(
             last_member_date=reference.last_date,
             observed_count=len(matches),
             summary=(
-                f"결제 금액 중앙값 {reference_won}원 → {candidate_won}원 "
+                f"{_MATCH_LABELS[basis]} · 결제 금액 중앙값 {reference_won}원 → {candidate_won}원 "
                 f"({diff_pct:+.1f}%) · 결제일 차이 최대 {max_day_diff:g}일 "
                 f"· 후보 거래 {len(matches)}건"
             ),
@@ -189,10 +386,6 @@ async def _discover(
             RecurringCommitment.cycle == "monthly", RecurringCommitment.cycle.is_(None)
         ),
     )
-    if commitment_id is not None:
-        commitment_query = commitment_query.where(
-            RecurringCommitment.id == commitment_id
-        )
     commitments = {row.id: row for row in (await db.scalars(commitment_query)).all()}
     if not commitments:
         return []
@@ -238,7 +431,14 @@ async def _discover(
         Transaction.payment_method.is_not(None),
         Transaction.date > min(ref.last_date for ref in references_by_id.values()),
     )
-    for row in await db.scalars(unmatched):
+    # Keep the SQL view's effective categories, including explicit overrides.
+    categories = {}
+    for row, major, minor in await db.execute(
+        unmatched.add_columns(
+            nature.c.effective_category_major, nature.c.effective_category_minor
+        )
+    ):
+        categories[row.id] = (major, minor)
         payment_method = _normalize(row.payment_method)
         merchant = _normalize(row.merchant)
         if not merchant:
@@ -269,9 +469,46 @@ async def _discover(
             )
         )
     }
+    # Scan just the merchant column of the effective ledger, without any
+    # candidate predicates. Whitespace/case variants share a single history.
+    tx = METRIC_TRANSACTIONS_VIEW
+    expense_counts = Counter(
+        _normalize(name)
+        for name in await db.scalars(select(tx.c.merchant).where(tx.c.type == EXPENSE))
+    )
+    best: dict[str, RecurringRenamedCandidate] = {}
+
+    def rank(item: RecurringRenamedCandidate) -> tuple[bool, float, float, int]:
+        evidence = item.evidence
+        return (
+            evidence.match_basis != "similar_name",
+            abs(evidence.amount_diff_pct),
+            evidence.max_day_diff,
+            item.commitment_id,
+        )
+
+    for (target_id, _, merchant), rows in matches.items():
+        ref = references_by_id[target_id]
+        basis: RecurringMatchBasis
+        if _similar_name(ref.commitment.merchant or "", merchant):
+            basis = "similar_name"
+        elif _continued_monthly(ref, rows, expense_counts[merchant]) and all(
+            categories[row.id][0] in (None, "", "미분류")
+            or categories[row.id]
+            == (ref.commitment.category_major, ref.commitment.category_minor)
+            for row, _ in rows
+        ):
+            basis = "continued_monthly"
+        else:
+            continue
+        candidate = _make_candidate(ref, merchant, rows, dismissed, basis)
+        if merchant not in best or rank(candidate) < rank(best[merchant]):
+            best[merchant] = candidate
+    # Filter only after global assignment, even for dismissal validation.
     items = [
-        _make_candidate(references_by_id[target_id], merchant, rows, dismissed)
-        for (target_id, _, merchant), rows in matches.items()
+        item
+        for item in best.values()
+        if commitment_id is None or item.commitment_id == commitment_id
     ]
     items.sort(
         key=lambda item: (item.transactions[0].date, item.candidate_key), reverse=True
@@ -308,12 +545,10 @@ async def review_renamed_candidate(
         if review is not None and review.commitment_id != payload.commitment_id:
             raise HTTPException(404, "이 묶음의 이름 변경 후보를 찾을 수 없습니다.")
         if payload.review_status == "dismissed":
+            candidates = await _discover(db, payload.commitment_id)
+            if not any(item.candidate_key == candidate_key for item in candidates):
+                raise HTTPException(404, "이 묶음의 이름 변경 후보를 찾을 수 없습니다.")
             if review is None:
-                candidates = await _discover(db, payload.commitment_id)
-                if not any(item.candidate_key == candidate_key for item in candidates):
-                    raise HTTPException(
-                        404, "이 묶음의 이름 변경 후보를 찾을 수 없습니다."
-                    )
                 db.add(
                     RecurringCandidateReview(
                         candidate_key=candidate_key,

@@ -10,9 +10,10 @@ import { EmptyState, ErrorState } from '../../ds/States'
 import { EM_DASH, formatNetWon, formatSignedWon } from '../../ds/format'
 import { useNetWorthReconciliation } from '../../hooks/useNetWorth'
 import { cn } from '../../lib/utils'
-import type { NetWorthReconciliationResponse, SnapshotIntervalItem, SnapshotIntervalsResponse } from '../../types/netWorth'
+import type { NetWorthMonth, NetWorthMonthsResponse, NetWorthReconciliationResponse, SnapshotIntervalItem, SnapshotIntervalsResponse } from '../../types/netWorth'
 import { AmountDrilldown, type DrillTarget } from '../analysis/AmountDrilldown'
 import { formatDateKo } from '../analysis/periods'
+import { monthEndNotes, monthName } from './monthText'
 import { loadErrorMessage, sharePct } from '../analysis/text'
 import type { IntervalMeasureKey, IntervalRange, IntervalValues } from './intervalMeasures'
 import {
@@ -23,11 +24,10 @@ import {
   withheldKindReason,
   withheldUnexplainedReason,
 } from './netWorthText'
-import { pairKey, parsePairKey, transferPurposeLink, type SnapshotPair } from './pairs'
-import { Chips, Panel, Section } from '../../ds/layout'
+import { pairKey, transferPurposeLink, type SnapshotPair } from './pairs'
+import { Chips, Gap, Panel, Section } from '../../ds/layout'
 import { ChangeWaterfall } from './ChangeWaterfall'
 import { SnapshotDates } from './SnapshotDates'
-import { shortDates } from './netWorthSeries'
 
 /** Keep formatting local to display so evidence strings stay intact in the API. */
 function groupWonInText(text: string) {
@@ -165,13 +165,13 @@ function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResp
   const residual = data.items?.residual
   const interval = data.interval
   if (!transfers || residual == null || !interval) return null
-  const amounts = [-transfers.investment_savings_net, -transfers.internal_move_net, -transfers.undecided_net, residual + transfers.transfer_net]
+  const amounts = [-transfers.investment_savings_net, -transfers.internal_move_net, -transfers.undecided_net, residual + transfers.transfer_net - transfers.card_payment_net]
   const rows = DESTINATIONS.map(([label, color], index) => ({ label, color, amount: amounts[index] })).filter((row) => row.amount !== 0)
   const drawable = residual > 0 && rows.every((row) => row.amount > 0)
   const range = { start_date: interval.transaction_start_date, end_date: interval.transaction_end_date }
   return (
     <div className="grid gap-2.5 border-t border-ui-border pt-4">
-      <div className="flex items-center gap-1"><h3 className="text-label font-semibold">남은 돈은 어디로 갔나</h3><InfoTooltip label="남은 돈은 어디로 갔나" content="이 기간의 이체를 보낸 쪽을 +로 적었습니다. ‘옮기지 않고 남음’은 남은 돈에서 나머지 이체를 뺀 값입니다. −는 남은 돈보다 더 많이 옮겼거나 다른 계좌에서 받은 돈입니다." /></div>
+      <div className="flex items-center gap-1"><h3 className="text-label font-semibold">남은 돈은 어디로 갔나</h3><InfoTooltip label="남은 돈은 어디로 갔나" content="이 기간의 이체를 보낸 쪽을 +로 적었습니다. ‘옮기지 않고 남음’은 남은 돈에서 나머지 이체를 뺀 값입니다. 카드 대금은 카드로 쓴 날 이미 지출로 셌으므로 여기서 빼지 않고 따로 적습니다. −는 남은 돈보다 더 많이 옮겼거나 다른 계좌에서 받은 돈입니다." /></div>
       {residual <= 0 ? <p className="text-caption text-muted-foreground">이 기간에는 들어온 돈보다 나간 돈이 많거나 같았습니다.</p> : null}
       {drawable ? <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden">
         {rows.map((row) => <i key={row.label} className="min-w-1" style={{ flex: `${row.amount} 0 0`, background: row.color }} />)}
@@ -182,6 +182,9 @@ function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResp
           <dd>{formatNetWon(row.amount)}</dd>
         </div>)}
       </dl>
+      {transfers.card_payment_net !== 0 ? <dl className="tnum border-t border-ui-border pt-2 text-caption text-muted-foreground">
+        <div className="flex items-center justify-between gap-3"><dt>이미 지출로 센 카드 대금</dt><dd>{formatNetWon(-transfers.card_payment_net)}</dd></div>
+      </dl> : null}
       {transfers.undecided_activity_total > 0 ? <Button asChild variant="outline" size="sm" className="w-fit">
         <Link to={transferPurposeLink(range, true, pair ?? { start_date: interval.start_snapshot_date, end_date: interval.end_snapshot_date })}>이체 목적 정하기</Link>
       </Button> : null}
@@ -258,6 +261,7 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
         transaction_count: flow.transaction_count,
         investment_savings_net: transfers.investment_savings_net,
         internal_move_net: transfers.internal_move_net,
+        card_payment_net: transfers.card_payment_net,
         undecided_net: transfers.undecided_net,
       }
     : null
@@ -360,6 +364,7 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
             {([
               ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)}, 저축 ${formatSignedWon(transfers.savings_net)}`],
               ['transfer_internal_move', '계좌 간 이동', transfers.internal_move_net, '내 계좌 사이에서 오간 돈'],
+              ['transfer_card_payment', '카드결제대금', transfers.card_payment_net, '이미 지출로 센 카드 대금'],
               ['transfer_undecided', '목적 미정 이체', transfers.undecided_net, '아직 목적을 정하지 않은 이체'],
             ] as const).map(([measure, label, value, description]) => (
               <EquationRow
@@ -373,9 +378,9 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
                 open={drill === measure}
               />
             ))}
-            <EquationRow sign="=" emphasis label="이체 합계" description="세 줄의 합" value={transfers.transfer_net} withheldReason="" />
+            <EquationRow sign="=" emphasis label="이체 합계" description="네 줄의 합" value={transfers.transfer_net} withheldReason="" />
           </ul>
-          <div className="mt-2">{drillPanel(['transfer_investment_savings', 'transfer_internal_move', 'transfer_undecided'])}</div>
+          <div className="mt-2">{drillPanel(['transfer_investment_savings', 'transfer_internal_move', 'transfer_card_payment', 'transfer_undecided'])}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
             <span className="text-muted-foreground">
               목적이 정해지지 않은 이체: 이체 금액의{' '}
@@ -396,7 +401,7 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
   )
 }
 
-/** 칩은 최근 구간만. 그 앞은 대조 상세의 구간 목록에서 고른다. */
+/** 처음에는 최근 열두 달만. 그 앞의 달은 눌러서 펼친다. */
 const CHIP_LIMIT = 12
 
 function IntervalList({
@@ -447,16 +452,25 @@ interface ReconciliationSectionProps {
   intervalsLoading: boolean
   intervalsError: unknown
   onRetryIntervals: () => void
-  /** 주소에서 고른 구간. null이면 최근 두 자산 스냅샷 */
+  /** 고른 달이나 스냅샷 구간의 두 날짜. null이면 최근 두 자산 스냅샷 */
   pair: SnapshotPair | null
   onSelect: (pair: SnapshotPair | null) => void
+  months: { data?: NetWorthMonthsResponse; isLoading: boolean; error: unknown; refetch: () => unknown }
+  /** 보고 있는 달. null이면 달이 아니라 스냅샷 구간을 보고 있다 */
+  month: NetWorthMonth | null
+  /** 주소에 적힌 달을 고를 수 없어 다른 달을 보이고 있다 */
+  staleMonth: boolean
+  onSelectMonth: (period: string) => void
 }
 
 /** 순자산 대조 (Implentation-plan.md 2.5) — 값은 응답 그대로, 보류된 값은 보류로 보인다. */
-export function ReconciliationSection({ intervals, intervalsLoading, intervalsError, onRetryIntervals, pair, onSelect }: ReconciliationSectionProps) {
+export function ReconciliationSection({ intervals, intervalsLoading, intervalsError, onRetryIntervals, pair, onSelect, months, month, staleMonth, onSelectMonth }: ReconciliationSectionProps) {
   const [open, setOpen] = useState(false)
+  const [allMonths, setAllMonths] = useState(false)
   const detailsId = useId()
-  const reconciliation = useNetWorthReconciliation(pair)
+  // 어느 달인지 정해지기 전에는 최근 구간을 잠깐 보였다가 바꾸지 않는다.
+  const waiting = pair == null && months.isLoading
+  const reconciliation = useNetWorthReconciliation(pair, !waiting)
   const list = intervals?.intervals ?? []
   const data = reconciliation.data
   const currentKey = data?.interval
@@ -466,28 +480,39 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
       : null
   const badRequest = reconciliation.error instanceof Error && reconciliation.error.message.startsWith('422')
 
-  const chips = [...list].slice(0, CHIP_LIMIT).reverse()
-  const short = shortDates(intervals?.snapshot_dates.assets ?? [])
-  const latestYear = list[0]?.end_snapshot_date.slice(0, 4)
-  const yearMark = (date: string) => date.slice(0, 4) === latestYear ? '' : `${date.slice(2, 4)}년 `
-  const chipOptions = chips.map((item) => ({
-    value: pairKey({ start_date: item.start_snapshot_date, end_date: item.end_snapshot_date }),
-    label: `${yearMark(item.start_snapshot_date)}${short.get(item.start_snapshot_date) ?? item.start_snapshot_date}→${short.get(item.end_snapshot_date) ?? item.end_snapshot_date}${item.unexplained_difference == null ? ' ! 보류' : ''}`,
-    ariaLabel: `${formatDateKo(item.start_snapshot_date)}부터 ${formatDateKo(item.end_snapshot_date)}까지${item.unexplained_difference == null ? ', 일부 계산 보류' : ''}`,
+  const monthList = months.data?.months ?? []
+  const latestYear = monthList[0]?.period.slice(0, 4)
+  const shownMonths = allMonths || (month != null && monthList.indexOf(month) >= CHIP_LIMIT) ? monthList : monthList.slice(0, CHIP_LIMIT)
+  const monthOptions = [...shownMonths].reverse().map((item) => ({
+    value: item.period,
+    label: monthName(item, latestYear),
+    ariaLabel: `${monthName(item)}, ${formatDateKo(item.start_snapshot_date)}부터 ${formatDateKo(item.end_snapshot_date)}까지`,
   }))
+  const notes = month && months.data ? monthEndNotes(month, months.data.far_from_month_end_days) : []
 
   return (
     <Section title="왜 달라졌나"
-      description={data?.interval ? `${formatDateKo(data.interval.start_snapshot_date)}부터 ${formatDateKo(data.interval.end_snapshot_date)}까지` : '두 자산 스냅샷 사이의 변화'}
+      description={data?.interval ? <span className="tnum"><strong className="font-semibold text-foreground">{month ? monthName(month) : '스냅샷 구간'}</strong><Gap />{formatDateKo(data.interval.start_snapshot_date)}부터 {formatDateKo(data.interval.end_snapshot_date)}까지</span> : '두 자산 스냅샷 사이의 변화'}
       help={<div className="space-y-1.5">
         <p>두 자산 스냅샷 사이의 변동을 같은 구간의 거래와 대출·투자 스냅샷으로 설명합니다.</p>
+        <p>한 달은 앞선 달의 마지막 스냅샷부터 그 달의 마지막 스냅샷까지입니다. 스냅샷이 없는 달은 다음 달과 묶고, 끝나지 않은 달은 고르지 않습니다.</p>
         {data?.status_note && <p>{groupWonInText(data.status_note).replace(/status=complete/g, '대조 항목 계산 완료').replace(/unexplained_difference/g, '설명되지 않는 차이').replace(/unexplained_share_of_change/g, '설명되지 않는 차이의 비중')}</p>}
       </div>}>
-      {reconciliation.isLoading ? (
+      {monthOptions.length > 0 ? <div className="grid gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {shownMonths.length < monthList.length ? <Button variant="outline" size="sm" onClick={() => setAllMonths(true)}>이전 달 {monthList.length - shownMonths.length}개 더 보기</Button> : null}
+          <Chips label="달 고르기" options={monthOptions} value={month?.period ?? ''} onChange={onSelectMonth} />
+        </div>
+        {staleMonth ? <p role="status" className="text-caption text-warn">주소에 적힌 달은 고를 수 없어 가장 최근 달을 보입니다.</p> : null}
+        {!month ? <p className="text-caption text-muted-foreground">순자산 기록에서 고른 스냅샷 구간입니다. 달을 누르면 달 단위로 돌아갑니다.</p> : null}
+        {notes.map((note) => <p key={note} className="tnum text-caption text-warn">! {note}</p>)}
+      </div> : months.error ? <ErrorState message={`고를 수 있는 달을 불러오지 못했습니다. ${loadErrorMessage(months.error)}`} onRetry={() => void months.refetch()} />
+        : months.data && pair == null ? <p className="text-caption text-muted-foreground">마감된 달 가운데 견줄 스냅샷이 두 달 이상 없어, 최근 스냅샷 구간을 보입니다.</p> : null}
+      {waiting || reconciliation.isLoading ? (
         <Panel className="p-4 md:p-5"><ListSkeleton rows={5} /></Panel>
       ) : badRequest ? (
         <Panel className="p-4 md:p-5"><EmptyState message="주소에 적힌 날짜가 자산 스냅샷 날짜가 아니거나 순서가 바뀌었습니다.">
-          <button type="button" onClick={() => onSelect(null)} className="text-caption font-medium text-accent hover:underline">최근 구간 보기</button>
+          <button type="button" onClick={() => onSelect(null)} className="text-caption font-medium text-accent hover:underline">최근 달 보기</button>
         </EmptyState></Panel>
       ) : reconciliation.error || !data ? (
         <Panel className="p-4 md:p-5"><ErrorState message={loadErrorMessage(reconciliation.error)} onRetry={() => void reconciliation.refetch()} /></Panel>
@@ -495,7 +520,7 @@ export function ReconciliationSection({ intervals, intervalsLoading, intervalsEr
         <ReconciliationSummary data={data} pair={pair} assetSnapshotCount={intervals ? intervals.snapshot_dates.assets.length : null} />
       )}
       {intervalsError ? <ErrorState message={loadErrorMessage(intervalsError)} onRetry={onRetryIntervals} />
-        : chipOptions.length > 0 ? <Chips label="대조할 스냅샷 구간" options={chipOptions} value={currentKey ?? ''} onChange={(key) => onSelect(parsePairKey(key))} /> : null}
+        : null}
       <Button variant="outline" size="sm" className="w-fit" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(!open)}>
         {open ? '대조 상세 접기' : '대조 상세 보기'} <ChevronDown aria-hidden="true" className={cn('size-4', open && 'rotate-180')} />
       </Button>

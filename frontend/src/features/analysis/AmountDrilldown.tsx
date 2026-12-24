@@ -13,7 +13,7 @@ import { useTransactionList } from '../../hooks/useTransactions'
 import { categoryIcon } from '../../ds/categoryIcon'
 import { Gap, IconCircle, Meta } from '../../ds/layout'
 import { cn } from '../../lib/utils'
-import { categoryText } from '../classification/labels'
+import { TRANSFER_PURPOSE_TEXT, categoryText } from '../classification/labels'
 import type { FlowRowKey, MonthStatus, MonthlyFlowMonth, SpendCubeFilters, SpendCubeRow, TransferPurpose } from '../../types/metrics'
 import type { TransactionListParams } from '../../types/transaction'
 import { TransactionRows, type TxRow } from '../transactions/TransactionRows'
@@ -55,13 +55,6 @@ interface AmountDrilldownProps {
   /** 다른 금액으로 옮겨 가기 (잔여 → 수입 등) */
   onNavigate?: (target: DrillTarget) => void
   nonKrwCount?: number
-}
-
-const TRANSFER_PURPOSE_LABELS: Record<TransferPurpose, string> = {
-  investment: '투자',
-  savings: '저축',
-  internal_move: '계좌 간 이동',
-  undecided: '목적 미정',
 }
 
 interface DateRange {
@@ -297,7 +290,7 @@ function TransferTransactions({ range, purposes }: { range: DateRange; purposes:
       id: item.transaction_id,
       date: item.date,
       title: item.merchant,
-      sub: <Meta parts={[item.purpose ? `목적: ${TRANSFER_PURPOSE_LABELS[item.purpose]}` : null, item.effective_category_major]} />,
+      sub: <Meta parts={[item.purpose ? `목적: ${TRANSFER_PURPOSE_TEXT[item.purpose]}` : null, item.effective_category_major]} />,
       amount: item.amount,
     }))
   return (

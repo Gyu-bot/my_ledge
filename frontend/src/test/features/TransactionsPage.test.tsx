@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { TransactionsPage } from '../../features/data/TransactionsPage'
 import { TransactionSheetProvider } from '../../features/transactions/TransactionSheetHost'
 import type { TransactionNature } from '../../types/nature'
@@ -113,11 +113,16 @@ function bulkRejection(transactionId: number, reasonCode: string) {
   })}`)
 }
 
+function Back() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(-1)}>시험용 뒤로</button>
+}
+
 function renderPage(path = '/ledger') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/ledger" element={<TransactionSheetProvider><TransactionsPage /><CurrentSearch /></TransactionSheetProvider>} />
+        <Route path="/ledger" element={<TransactionSheetProvider><TransactionsPage /><CurrentSearch /><Back /></TransactionSheetProvider>} />
         <Route path="/cleanup/inbox" element={<div><p>분류 화면</p><Link to="/ledger?adjustability=undecided&type=%EC%A7%80%EC%B6%9C">돌아가기</Link></div>} />
         <Route path="/cleanup/recurring" element={<p>정기 지급 화면</p>} />
       </Routes>
@@ -337,6 +342,8 @@ describe('TransactionsPage', () => {
       totals: { expense_net: 91000, income: 0, transfer_in: 0, transfer_out: 0, transaction_count: 7, excluded_transaction_count: 1 },
       day_totals: [{ date: '2026-06-09', expense_net: 23000, income: 0, transaction_count: 1 }, { date: '2026-06-08', expense_net: 68000, income: 5000, transaction_count: 6 }],
       category_counts: [{ category_major: '식비', transaction_count: 5 }, { category_major: '', transaction_count: 2 }],
+      type_category_counts: [{ type: '지출', category_major: '식비', transaction_count: 5 }, { type: '지출', category_major: '', transaction_count: 2 }],
+      type_counts: [{ type: '지출', transaction_count: 7 }],
     }
     renderPage('/ledger?start_date=2026-06-01&end_date=2026-06-30&page=2')
     expect(screen.getByText('2026년 6월 1일 ~ 2026년 6월 30일')).toBeInTheDocument()
@@ -357,6 +364,8 @@ describe('TransactionsPage', () => {
       amount_basis: 'transactions', excluded: [],
       totals: { expense_net: 0, income: 0, transfer_in: 0, transfer_out: 0, transaction_count: 7, excluded_transaction_count: 0 },
       day_totals: [], category_counts: [{ category_major: '식비', transaction_count: 5 }, { category_major: '', transaction_count: 2 }],
+      type_category_counts: [{ type: '지출', category_major: '식비', transaction_count: 5 }, { type: '지출', category_major: '', transaction_count: 2 }],
+      type_counts: [{ type: '지출', transaction_count: 7 }],
     }
     renderPage('/ledger?type=지출&category_minor=배달&page=3')
     const chips = within(screen.getByRole('group', { name: '카테고리로 좁히기' }))
@@ -368,6 +377,73 @@ describe('TransactionsPage', () => {
     expect(renderPath().has('page')).toBe(false)
     fireEvent.click(chips.getByRole('button', { name: '전체 7' }))
     expect(renderPath().has('category_major')).toBe(false)
+  })
+
+  it('유형을 고르지 않으면 유형별로 묶고, 묶음 안 칩은 유형과 카테고리를 함께 건다', () => {
+    mocks.summary = {
+      amount_basis: 'transactions', excluded: [],
+      totals: { expense_net: 0, income: 0, transfer_in: 0, transfer_out: 0, transaction_count: 10, excluded_transaction_count: 0 },
+      day_totals: [], category_counts: [{ category_major: '기타', transaction_count: 6 }],
+      type_category_counts: [
+        { type: '지출', category_major: '식비', transaction_count: 4 }, { type: '지출', category_major: '기타', transaction_count: 1 },
+        { type: '수입', category_major: '기타', transaction_count: 2 }, { type: '이체', category_major: '기타', transaction_count: 3 },
+      ],
+      type_counts: [{ type: '지출', transaction_count: 5 }, { type: '수입', transaction_count: 2 }, { type: '이체', transaction_count: 3 }],
+    }
+    renderPage('/ledger?page=2')
+    const kinds = within(screen.getByRole('tablist', { name: '유형 고르기' }))
+    expect(kinds.getByRole('tab', { name: '모두' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(screen.getByRole('group', { name: '지출 카테고리로 좁히기' })).getByRole('button', { name: '기타 1' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: '이체 카테고리로 좁히기' })).getByRole('button', { name: '기타 3' })).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('group', { name: '수입 카테고리로 좁히기' })).getByRole('button', { name: '기타 2' }))
+    expect(renderPath().get('type')).toBe('수입')
+    expect(renderPath().get('category_major')).toBe('기타')
+    expect(renderPath().has('page')).toBe(false)
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ type: '수입', category_major: '기타' })
+
+    // 유형을 바꾸면 그 유형에 없을 수 있는 카테고리 조건은 풀린다
+    fireEvent.click(kinds.getByRole('tab', { name: '이체' }))
+    expect(renderPath().get('type')).toBe('이체')
+    expect(renderPath().has('category_major')).toBe(false)
+    fireEvent.click(kinds.getByRole('tab', { name: '모두' }))
+    expect(renderPath().has('type')).toBe(false)
+  })
+
+  it('나뉜 환불은 유형 전체에서 한 번만 세고, 뒤로 가면 앞서 고른 묶음으로 돌아간다', () => {
+    mocks.summary = {
+      amount_basis: 'matching_flow_lines', excluded: [],
+      totals: { expense_net: 0, income: 0, transfer_in: 0, transfer_out: 0, transaction_count: 1, excluded_transaction_count: 0 },
+      day_totals: [], category_counts: [],
+      type_category_counts: [{ type: '지출', category_major: '식비', transaction_count: 1 }, { type: '지출', category_major: '기타', transaction_count: 1 }],
+      type_counts: [{ type: '지출', transaction_count: 1 }],
+    }
+    renderPage('/ledger?one_off=include')
+    fireEvent.click(screen.getByRole('tab', { name: '지출' }))
+    const chips = within(screen.getByRole('group', { name: '카테고리로 좁히기' }))
+    fireEvent.click(chips.getByRole('button', { name: '식비 1' }))
+    fireEvent.click(chips.getByRole('button', { name: '전체 1' }))
+    expect(renderPath().has('category_major')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '시험용 뒤로' }))
+    expect(renderPath().get('category_major')).toBe('식비')
+    fireEvent.click(screen.getByRole('button', { name: '시험용 뒤로' }))
+    expect(renderPath().get('type')).toBe('지출')
+    expect(renderPath().has('category_major')).toBe(false)
+  })
+
+  it('수입과 지출을 함께 거는 기존 주소도 유형 고르기에 이름으로 보인다', () => {
+    renderPage('/ledger?type=income_expense')
+    expect(within(screen.getByRole('tablist', { name: '유형 고르기' })).getByRole('tab', { name: '수입·지출' })).toHaveAttribute('aria-selected', 'true')
+    expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ type: 'income_expense' })
+    expect(screen.queryByRole('button', { name: '카테고리 필터 해제' })).not.toBeInTheDocument()
+  })
+
+  it('두 유형을 함께 볼 때 걸린 카테고리도 이름으로 보인다', () => {
+    renderPage('/ledger?type=income_expense&category_major=기타')
+    expect(screen.getByText('수입·지출의 기타')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '카테고리 필터 해제' }))
+    expect(renderPath().has('category_major')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: '시험용 뒤로' }))
+    expect(renderPath().get('category_major')).toBe('기타')
   })
 
   it('금액순이면 날짜로 묶지 않고 줄마다 날짜를 적는다', () => {

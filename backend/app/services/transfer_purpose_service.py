@@ -21,6 +21,7 @@ from app.schemas.transfer_purpose import (
     BulkTransferPurposeRequest,
     TransferPurposeListResponse,
     TransferPurposeResponse,
+    TransferPurposeValue,
     TransferPurposeRuleCreateRequest,
     TransferPurposeRuleListResponse,
     TransferPurposeRuleResponse,
@@ -84,7 +85,7 @@ async def bulk_set_transfer_purpose(
 
 
 async def set_transfer_purpose(
-    db_session: AsyncSession, transaction_id: int, purpose: str
+    db_session: AsyncSession, transaction_id: int, purpose: TransferPurposeValue
 ) -> TransferPurposeResponse:
     await lock_transaction_rows(db_session, [transaction_id])
     transaction = await _transaction_or_404(db_session, transaction_id)

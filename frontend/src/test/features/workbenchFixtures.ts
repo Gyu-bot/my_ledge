@@ -91,7 +91,7 @@ export function commitmentItem(overrides: Partial<CommitmentItem> & { state?: Ob
       observed_transaction_count: state === 'observed' ? 1 : 0,
       transaction_ids: ids,
     },
-    category_major: null, category_minor: null, loan_kind: null, repayment_method: null, loan_balance: null, loan_balance_as_of: null,
+    category_major: null, category_minor: null, loan_kind: null, repayment_method: null, loan_balance: null, loan_balance_as_of: null, loan_interest_rate: null,
     history: null,
     ...rest,
   } satisfies Omit<CommitmentItem, 'section'>
@@ -101,7 +101,7 @@ export function commitmentItem(overrides: Partial<CommitmentItem> & { state?: Ob
 export function commitmentsFixture(items?: CommitmentItem[]): ReadCommitmentsResponse {
   const list = items ?? [
     commitmentItem({
-      ids: [501], loan_kind: 'equal_principal_interest', repayment_method: 'principal_interest', loan_balance: 9_000_000, loan_balance_as_of: '2026-06-30',
+      ids: [501], loan_kind: 'equal_principal_interest', repayment_method: 'principal_interest', loan_balance: 9_000_000, loan_balance_as_of: '2026-06-30', loan_interest_rate: 3.5,
       history: { months: [{ period: '2026-07', amount: 450_000, transaction_count: 1 }], schedule: scheduleFixture('loan_term', '2025-11', `bb${'l'.repeat(4)}n${'l'.repeat(2)}u${'r'.repeat(41)}`) },
     }),
     commitmentItem({

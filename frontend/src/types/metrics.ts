@@ -64,7 +64,7 @@ export interface MonthlyFlowRow {
   transaction_count: number
 }
 
-export type TransferFlowRowKey = 'transfer_investment_savings' | 'transfer_internal_move' | 'transfer_undecided'
+export type TransferFlowRowKey = 'transfer_investment_savings' | 'transfer_internal_move' | 'transfer_card_payment' | 'transfer_undecided'
 
 export interface TransferFlowRow {
   row: TransferFlowRowKey
@@ -103,6 +103,8 @@ export interface MonthlyFlowMonth {
   transfer_savings_net: number
   transfer_investment_savings_net: number
   transfer_internal_move_net: number
+  /** 이미 지출로 센 카드 대금을 카드사에 낸 이체 (T094) */
+  transfer_card_payment_net: number
   transfer_undecided_net: number
   transfer_undecided_activity_total: number
   transfer_undecided_share: number | null
@@ -223,7 +225,7 @@ export interface ComparisonBasis {
   first_data_period: string | null
   first_data_period_starts_mid_month: boolean
   skipped_periods: Array<{ period: string; reason: 'no_data' }>
-  partial_month_handling: 'closed_month_full' | 'same_elapsed_days'
+  partial_month_handling: 'closed_month_full' | 'same_elapsed_days' | 'baseline_full_month'
   elapsed_day: number | null
   partial_month_note: string
   ratio_metrics_available: boolean
@@ -253,6 +255,8 @@ export type ContributionAdjustability = 'all' | 'protected' | 'adjustable'
 export interface ContributionItem {
   category: string
   merchant: string | null
+  /** 기록된 거래처 값. 빈 거래처는 ''이고, 이름이 '미분류'인 거래처와 나뉜다. */
+  merchant_key: string | null
   cadence: 'monthly' | 'annual_like'
   window: 'monthly' | 'twelve_month'
   target_amount: number
@@ -278,6 +282,8 @@ export interface TwelveMonthWindowBasis {
 
 export interface ContributionQuery extends SpendingBasis {
   baseline?: BaselineMethod
+  /** full_previous_month: 진행월 누적을 직전 달 한 달 전체와 비교한다. baseline=previous_month에서만 쓴다 (T090). */
+  partial_month?: 'same_elapsed_days' | 'full_previous_month'
   period?: string
   adjustability?: ContributionAdjustability
   level?: 'category' | 'merchant'
@@ -326,7 +332,23 @@ export interface ReviewListedBecause {
   signals: Record<string, number | string | boolean>
 }
 
+/** 다시 볼 거래의 분류 (T091). 한 항목은 한 분류에만 든다. */
+export type ReviewGroupCode = 'possible_cancellation' | 'one_time_large' | 'large_amount' | 'merchant_increase' | 'new_merchant' | 'category_change'
+
+/** 목록 제한을 걸기 전 전체를 기준으로 센 분류별 합계. */
+export interface ReviewGroup {
+  code: ReviewGroupCode
+  label: string
+  description: string
+  item_count: number
+  transaction_count: number
+  pending_count: number
+  transaction_amount_total: number | null
+}
+
 export interface ReviewItem {
+  review_group: ReviewGroupCode
+  review_group_label: string
   subject: 'transaction' | 'category_month'
   subject_label: string
   period: string
@@ -354,6 +376,7 @@ export interface ReadReviewItemsResponse {
     end_date: string | null
     total: number
     truncated: boolean
+    groups: ReviewGroup[]
     items: ReviewItem[]
     comparison: ComparisonBasis | null
   }
@@ -386,7 +409,7 @@ export interface ProjectionAccuracy {
 }
 
 // /api/v1/transfer-purposes/transactions (T061)
-export type TransferPurpose = 'investment' | 'savings' | 'internal_move' | 'undecided'
+export type TransferPurpose = 'investment' | 'savings' | 'internal_move' | 'card_payment' | 'undecided'
 
 export interface TransferPurposeItem {
   transaction_id: number

@@ -1,6 +1,7 @@
 // 합성 자료만 사용한다 (공개 저장소). 금액은 실제 장부와 무관하다.
 import type {
   EmergencyFundResponse,
+  NetWorthMonthsResponse,
   NetWorthReconciliationResponse,
   ReconciliationStatus,
   SnapshotIntervalsResponse,
@@ -41,6 +42,7 @@ export function reconciliationFixture(status: ReconciliationStatus = 'complete')
       savings_net: -500_000,
       investment_savings_net: -1_500_000,
       internal_move_net: 0,
+      card_payment_net: 0,
       undecided_net: 0,
       activity_total: 3_000_000,
       undecided_activity_total: 0,
@@ -154,6 +156,22 @@ export function intervalsFixture(): SnapshotIntervalsResponse {
   }
 }
 
+/** 6월은 5월 말 스냅샷부터. 2~3월은 2월 스냅샷이 없어 묶인 달이고, 1월 스냅샷이 월말에서 멀다. */
+export function netWorthMonthsFixture(): NetWorthMonthsResponse {
+  const base = { start_days_before_month_end: 0, end_days_before_month_end: 0, far_from_month_end: false }
+  return {
+    months: [
+      { ...base, period: '2026-06', covers_periods: ['2026-06'], start_snapshot_date: '2026-05-31', end_snapshot_date: '2026-06-30', net_worth_start: 100_000_000, net_worth_end: 103_500_000, net_worth_change: 3_500_000 },
+      { ...base, period: '2026-05', covers_periods: ['2026-05'], start_snapshot_date: '2026-04-30', end_snapshot_date: '2026-05-31', net_worth_start: 101_000_000, net_worth_end: 100_000_000, net_worth_change: -1_000_000 },
+      { ...base, period: '2026-04', covers_periods: ['2026-04'], start_snapshot_date: '2026-03-31', end_snapshot_date: '2026-04-30', net_worth_start: 100_500_000, net_worth_end: 101_000_000, net_worth_change: 500_000 },
+      { period: '2026-03', covers_periods: ['2026-02', '2026-03'], start_snapshot_date: '2026-01-20', end_snapshot_date: '2026-03-31', start_days_before_month_end: 11, end_days_before_month_end: 0, far_from_month_end: true, net_worth_start: 99_000_000, net_worth_end: 100_500_000, net_worth_change: 1_500_000 },
+    ],
+    last_closed_period: '2026-06',
+    far_from_month_end_days: 7,
+    month_rule: '합성',
+  }
+}
+
 export function emergencyFundFixture(overrides: Partial<EmergencyFundResponse> = {}): EmergencyFundResponse {
   return {
     status: 'incomplete_classification',
@@ -167,6 +185,9 @@ export function emergencyFundFixture(overrides: Partial<EmergencyFundResponse> =
     monthly_adjustability_undecided_outflow: 250_000,
     adjustability_undecided_share: 0.08,
     emergency_fund_months: 2.5,
+    monthly_ongoing_outflow: 4_000_000,
+    ongoing_fund_months: 1.88,
+    ongoing_formula: 'ongoing_fund_months = cash_like_total ÷ monthly_ongoing_outflow',
     baseline: {
       method: 'median_of_recent_closed_months',
       months_requested: 6,

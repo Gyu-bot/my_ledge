@@ -35,6 +35,7 @@ const FULL_LINES: FlowLine[] = [
   { type: 'heading', label: '남은 돈의 행방 (이체)' },
   { type: 'measure', key: 'transfer_investment_savings', indent: true },
   { type: 'measure', key: 'transfer_internal_move', indent: true },
+  { type: 'measure', key: 'transfer_card_payment', indent: true },
   { type: 'measure', key: 'transfer_undecided', indent: true },
   { type: 'measure', key: 'transfer_net', indent: true },
   { type: 'heading', label: '함께 보는 값' },

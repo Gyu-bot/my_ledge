@@ -7,9 +7,9 @@ One rule set for every comparison:
   transaction data covers through its last day (``vw_metric_as_of``).
 - The user can set a baseline start date (``analytics.comparison``); only
   months on/after it count as baseline. Changing it changes every comparison.
-- An in-progress target is compared only with the same elapsed days of the
-  baseline months (day 1 through the transaction as-of day). No ratio metrics
-  and no full-previous-month delta for an in-progress target.
+- An in-progress target is compared by default with the same elapsed days of the
+  baseline months (day 1 through the transaction as-of day). Contributions can opt into
+  the entire previous month. Ratio metrics still require a closed month.
 - A month with no effective transactions is "no data": it is skipped, never
   counted as 0. A month with data but no amount for an item counts as 0.
 - Spending seen in only one or two of the last 12 months is compared over a
@@ -31,6 +31,7 @@ from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
+from app.core.validation import query_error
 from app.models.one_off_event import OneOffEvent
 from app.schemas.comparison import (
     BaselineMethod,
@@ -47,6 +48,7 @@ from app.schemas.comparison import (
     OneOffContributionItem,
     OneOffContributionReference,
     OneOffMode,
+    PartialMonthMode,
     TwelveMonthWindowBasis,
 )
 from app.schemas.metrics import MetricAsOf, SpendScope
@@ -100,6 +102,7 @@ class ComparisonWindow:
     baseline_start_period: str | None
     first_data_period: str | None
     first_data_mid_month: bool
+    full_previous_month: bool = False
     first_full_period: str | None = None
     periods_with_data: frozenset[str] = field(default_factory=frozenset)
 
@@ -296,14 +299,16 @@ async def resolve_comparison_window(
     )
 
 
-def previous_month_window(window: ComparisonWindow) -> ComparisonWindow:
+def previous_month_window(
+    window: ComparisonWindow, *, partial_month: PartialMonthMode = "same_elapsed_days"
+) -> ComparisonWindow:
     """The same window with the previous full month as the only baseline.
 
     Same contract rules as the median baseline (T057): only a month before the
     target, never before the first full data month (``first_full_period``,
     so a mid-month first month is excluded) or the user's baseline start, and
     never a month without effective transactions. An in-progress target keeps
-    its same-elapsed-days cut. Without a usable month the baseline is empty
+    its same-elapsed-days cut by default. Without a usable month the baseline is empty
     and every baseline value is withheld (null) with
     ``baseline_unavailable_reason``.
     """
@@ -328,6 +333,8 @@ def previous_month_window(window: ComparisonWindow) -> ComparisonWindow:
     return replace(
         window,
         baseline_periods=baseline,
+        full_previous_month=window.is_partial
+        and partial_month == "full_previous_month",
         skipped_periods=skipped,
         baseline_months_requested=1,
         limited_by=limited_by,
@@ -339,10 +346,17 @@ async def resolve_window_for_baseline(
     *,
     target_period: str | None,
     baseline: BaselineMethod,
+    partial_month: PartialMonthMode = "same_elapsed_days",
 ) -> ComparisonWindow:
+    if partial_month == "full_previous_month" and baseline != "previous_month":
+        raise query_error(
+            "partial_month",
+            "full_previous_month는 baseline=previous_month일 때만 사용할 수 있습니다.",
+            value=partial_month,
+        )
     window = await resolve_comparison_window(db_session, target_period=target_period)
     if baseline == "previous_month":
-        return previous_month_window(window)
+        return previous_month_window(window, partial_month=partial_month)
     return window
 
 
@@ -364,7 +378,13 @@ def build_comparison_basis(
     else:
         baseline_status = "full"
     in_progress = window.is_in_progress
-    if not window.target_has_data:
+    if window.full_previous_month:
+        note = f"진행월은 거래 기준일 {window.target_end}까지의 누적이고 기준은 직전 달 전체입니다."
+        if not window.target_has_data:
+            note += " 대상 월에 관측된 거래가 없어 증감을 계산하지 않았습니다."
+        elif not periods:
+            note += " 직전 달을 기준으로 쓸 수 없어 증감은 계산하지 않았습니다."
+    elif not window.target_has_data:
         note = "대상 월에 관측된 거래가 없어 증감을 계산하지 않았습니다."
     elif window.is_partial:
         reason = "진행월이라" if in_progress else "요청한 종료일이 말일이 아니어서"
@@ -397,7 +417,7 @@ def build_comparison_basis(
         unavailable_reason = window.limited_by
     else:
         unavailable_reason = "no_data" if window.skipped_periods else "data_start"
-    return ComparisonBasis(
+    basis = ComparisonBasis(
         definition=COMPARISON_DEFINITION,
         target_period=window.target_period,
         target_month_status=window.target_status,  # type: ignore[arg-type]
@@ -412,7 +432,9 @@ def build_comparison_basis(
         target_end_date=window.target_end,
         baseline_method=method,
         baseline_method_label=(
-            "전월(같은 경과일)"
+            "전월 전체"
+            if window.full_previous_month
+            else "전월(같은 경과일)"
             if method == "previous_month" and window.is_partial
             else "전월"
             if method == "previous_month"
@@ -437,9 +459,13 @@ def build_comparison_basis(
             for period in window.skipped_periods
         ],
         partial_month_handling=(
-            "same_elapsed_days" if window.is_partial else "closed_month_full"
+            "baseline_full_month"
+            if window.full_previous_month
+            else "same_elapsed_days"
+            if window.is_partial
+            else "closed_month_full"
         ),
-        elapsed_day=window.cutoff_day,
+        elapsed_day=None if window.full_previous_month else window.cutoff_day,
         partial_month_note=note,
         ratio_metrics_available=not in_progress and window.target_period is not None,
         previous_full_month_delta_available=(
@@ -452,6 +478,9 @@ def build_comparison_basis(
         target_data_coverage=target_data_coverage,  # type: ignore[arg-type]
         target_data_coverage_reasons=coverage_reasons,  # type: ignore[arg-type]
     )
+    if window.full_previous_month:
+        basis.median_rule = "기준은 직전 달 전체 한 달이며, 기준값이 있으면 항목별 증감 합계가 전체 증감과 같습니다."
+    return basis
 
 
 def window_line_filters(
@@ -461,7 +490,7 @@ def window_line_filters(
     filters: list[ColumnElement[bool]] = [_LINES.c.period.in_(periods)]
     if window.target_end is not None:
         filters.append(_LINES.c.date <= window.target_end)
-    if window.cutoff_day is not None:
+    if window.cutoff_day is not None and not window.full_previous_month:
         filters.append(day_of_month(_LINES.c.date) <= window.cutoff_day)
     return filters
 
@@ -472,7 +501,7 @@ def category_key(column: ColumnElement | None = None) -> ColumnElement:
 
 
 def merchant_key() -> ColumnElement:
-    return func.coalesce(func.nullif(_LINES.c.merchant, ""), UNCLASSIFIED)
+    return func.coalesce(_LINES.c.merchant, "")
 
 
 async def grouped_period_amounts(
@@ -652,10 +681,16 @@ def _sort_items(items: list[ContributionItem]) -> list[ContributionItem]:
             -item.target_amount,
             item.category,
             item.merchant or "",
+            item.merchant_key or "",
         )
     )
     without.sort(
-        key=lambda item: (-item.target_amount, item.category, item.merchant or "")
+        key=lambda item: (
+            -item.target_amount,
+            item.category,
+            item.merchant or "",
+            item.merchant_key or "",
+        )
     )
     return with_change + without
 
@@ -717,10 +752,11 @@ async def get_change_contributions(
     baseline: BaselineMethod = "median_of_recent_closed_months",
     one_off: OneOffMode = "exclude",
     spend_scope: SpendScope = "total",
+    partial_month: PartialMonthMode = "same_elapsed_days",
 ) -> ContributionResponse:
     """``limit=None`` returns every item (the read surface counts and cuts)."""
     window = await resolve_window_for_baseline(
-        db_session, target_period=period, baseline=baseline
+        db_session, target_period=period, baseline=baseline, partial_month=partial_month
     )
     # Against one previous month every item is compared month by month, so
     # the items add up to change_total; the 12-month view is reported as is.
@@ -767,7 +803,8 @@ async def get_change_contributions(
         active = stats["active_months"] if stats is not None else 0
         names = {
             "category": item_key[0],
-            "merchant": item_key[1] if level == "merchant" else None,
+            "merchant": (item_key[1] or UNCLASSIFIED) if level == "merchant" else None,
+            "merchant_key": item_key[1] if level == "merchant" else None,
         }
         annual_like = twelve_basis.target_window_complete and 1 <= active <= 2
         if annual_like and stats is not None:
@@ -850,6 +887,12 @@ async def get_change_contributions(
             "one_off": "같은 범위·카테고리·조정 가능성·경과일의 게시월 일회성 순지출",
         },
     )
+    if window.full_previous_month:
+        contract.scope = f"거래 기준일까지의 진행월 순지출과 직전 달 전체의 금액 기여 비교. {SPEND_SCOPE_LABELS[spend_scope]}, {ONE_OFF_MODE_LABELS[one_off]}."
+        contract.field_scopes["baseline_total"] = "직전 달 전체의 지출 순액"
+        contract.field_scopes["one_off"] = (
+            "동일한 분류 조건으로 진행월 누적과 직전 달 전체의 일회성 순지출을 비교"
+        )
     return ContributionResponse(
         contract=contract,
         comparison=build_comparison_basis(window, method=baseline),

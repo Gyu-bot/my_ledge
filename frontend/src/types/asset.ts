@@ -207,6 +207,13 @@ export interface NetWorthBreakdownItem {
   ratio: number | null
 }
 
+export interface NetWorthLiabilityItem {
+  id: number
+  category: string
+  product_name: string
+  amount: string
+}
+
 export interface NetWorthBreakdownResponse {
   snapshot_date: string | null
   asset_total: string
@@ -214,4 +221,6 @@ export interface NetWorthBreakdownResponse {
   liability_total: string
   net_worth: string
   items: NetWorthBreakdownItem[]
+  /** 같은 스냅샷의 부채 행. 합이 liability_total과 같다. 자산 행은 `/assets/snapshots`에만 있다. */
+  liability_items: NetWorthLiabilityItem[]
 }

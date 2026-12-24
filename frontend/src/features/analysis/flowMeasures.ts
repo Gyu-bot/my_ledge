@@ -22,6 +22,7 @@ export type FlowMeasureKey =
   | 'adjustable_spend'
   | 'transfer_investment_savings'
   | 'transfer_internal_move'
+  | 'transfer_card_payment'
   | 'transfer_undecided'
   | 'transfer_net'
 
@@ -234,6 +235,16 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
     source: { kind: 'transfer', purposes: ['internal_move'] },
     amountKind: 'signed',
   },
+  transfer_card_payment: {
+    key: 'transfer_card_payment',
+    label: '카드결제대금 (이미 지출로 셈)',
+    sign: '',
+    formula: '"카드결제대금"으로 정한 이체의 순액. 카드로 쓴 날 이미 지출로 셌으므로 나간 돈에 다시 넣지 않습니다.',
+    includes: [...COMMON_INCLUDES, '이체의 목적은 사람이 정합니다(거래 지정 → 거래처 규칙 → 카테고리 규칙).'],
+    excludes: ['수입·지출은 넣지 않습니다.'],
+    source: { kind: 'transfer', purposes: ['card_payment'] },
+    amountKind: 'signed',
+  },
   transfer_undecided: {
     key: 'transfer_undecided',
     label: '목적 미정 이체',
@@ -248,7 +259,7 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
     key: 'transfer_net',
     label: '이체 순액',
     sign: '',
-    formula: '이체 순액 = 투자·저축 이체 + 계좌 간 이동 + 목적 미정 이체',
+    formula: '이체 순액 = 투자·저축 이체 + 계좌 간 이동 + 카드결제대금 + 목적 미정 이체',
     includes: COMMON_INCLUDES,
     excludes: ['수입·지출은 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: null },
@@ -264,6 +275,8 @@ export function measureAmount(month: MonthlyFlowMonth, key: FlowMeasureKey): num
       return month.transfer_investment_savings_net
     case 'transfer_internal_move':
       return month.transfer_internal_move_net
+    case 'transfer_card_payment':
+      return month.transfer_card_payment_net
     case 'transfer_undecided':
       return month.transfer_undecided_net
     default:
@@ -289,7 +302,7 @@ export function formulaWithValues(month: MonthlyFlowMonth, key: FlowMeasureKey):
     case 'living_spend':
       return `나간 돈 ${w(month.total_outflow)} − 대출 원리금 ${w(month.committed_loan_total)} = ${w(month.living_spend)}`
     case 'transfer_net':
-      return `투자·저축 ${formatSignedWon(month.transfer_investment_savings_net)} + 계좌 간 이동 ${formatSignedWon(month.transfer_internal_move_net)} + 목적 미정 ${formatSignedWon(month.transfer_undecided_net)} = ${formatSignedWon(month.transfer_net)}`
+      return `투자·저축 ${formatSignedWon(month.transfer_investment_savings_net)} + 계좌 간 이동 ${formatSignedWon(month.transfer_internal_move_net)} + 카드결제대금 ${formatSignedWon(month.transfer_card_payment_net)} + 목적 미정 ${formatSignedWon(month.transfer_undecided_net)} = ${formatSignedWon(month.transfer_net)}`
     default:
       return null
   }

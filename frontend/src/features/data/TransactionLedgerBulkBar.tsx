@@ -12,7 +12,7 @@ import { useBulkDeletePreview, useBulkDeleteTransactions, useBulkRestorePreview,
 import type { AdjustabilityValue, TransferPurposeValue } from '../../types/nature'
 import type { TransactionBulkMutationPreview, TransactionBulkUpdateRequest, TransactionResponse } from '../../types/transaction'
 import { writeErrorMessage } from '../analysis/text'
-import { ADJUSTABILITY_TEXT, TRANSFER_PURPOSE_TEXT } from '../classification/labels'
+import { ADJUSTABILITY_TEXT, TRANSFER_PURPOSES, TRANSFER_PURPOSE_TEXT } from '../classification/labels'
 import { OneOffBulkPanel } from '../one-off/OneOffBulkPanel'
 import { BulkRejections } from '../transactions/BulkRejections'
 
@@ -23,7 +23,6 @@ type ConfirmRequest =
 
 const CONFIRM_LABEL = { category: '수정', delete: '삭제', restore: '복원' }
 const ADJUSTABILITIES: AdjustabilityValue[] = ['protected', 'adjustable']
-const PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_move']
 
 function previewText(count: number, preview: TransactionBulkMutationPreview | null) {
   if (!preview) return `선택한 거래 ${count}건`
@@ -190,7 +189,7 @@ export function TransactionLedgerBulkBar({
           {mode === 'purpose' && (
             <NativeSelect aria-label="일괄 이체 목적" value={purpose} disabled={!canEdit} onChange={(event) => setPurpose(event.target.value as typeof purpose)}>
               <option value="">값 선택</option>
-              {PURPOSES.map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
+              {TRANSFER_PURPOSES.map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
               <option value="clear">거래 단위 목적 지우기</option>
             </NativeSelect>
           )}

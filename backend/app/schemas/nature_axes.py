@@ -327,9 +327,14 @@ class RecurringRenamedCandidateTransaction(BaseModel):
     amount: int
 
 
+RecurringMatchBasis = Literal["similar_name", "continued_monthly"]
+
+
 class RecurringRenamedCandidateEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    match_basis: RecurringMatchBasis
+    match_basis_label: str
     reference_payment_method: str
     reference_amount_median: float
     candidate_amount_median: float

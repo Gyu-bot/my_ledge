@@ -112,12 +112,14 @@ export function monthFixture(period: string, status: 'closed' | 'in_progress', s
     transfer_savings_net: 0,
     transfer_investment_savings_net: s(-80_000),
     transfer_internal_move_net: 0,
+    transfer_card_payment_net: 0,
     transfer_undecided_net: s(-20_000),
     transfer_undecided_activity_total: s(20_000),
     transfer_undecided_share: 0.0667,
     transfer_rows: [
       { row: 'transfer_investment_savings', label: '투자·저축 이체', signed_amount: s(-80_000) },
       { row: 'transfer_internal_move', label: '계좌 간 이동', signed_amount: 0 },
+      { row: 'transfer_card_payment', label: '카드결제대금', signed_amount: 0 },
       { row: 'transfer_undecided', label: '목적 미정 이체', signed_amount: s(-20_000) },
     ],
   }
@@ -196,8 +198,8 @@ export function contributionsFixture(adjustability: 'all' | 'protected' | 'adjus
     change_total: 50_000,
     one_off: { mode: 'exclude', target_total: 0, target_events: [], baseline_values: [] },
     items: [
-      { category: '샘플 식비', merchant: null, cadence: 'monthly', window: 'monthly', target_amount: 200_000, target_period_amount: 200_000, baseline_amount: 140_000, change_amount: 60_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
-      { category: '샘플 교통', merchant: null, cadence: 'monthly', window: 'monthly', target_amount: 40_000, target_period_amount: 40_000, baseline_amount: 50_000, change_amount: -10_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
+      { category: '샘플 식비', merchant: null, merchant_key: null, cadence: 'monthly', window: 'monthly', target_amount: 200_000, target_period_amount: 200_000, baseline_amount: 140_000, change_amount: 60_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
+      { category: '샘플 교통', merchant: null, merchant_key: null, cadence: 'monthly', window: 'monthly', target_amount: 40_000, target_period_amount: 40_000, baseline_amount: 50_000, change_amount: -10_000, baseline_observed_month_count: 5, baseline_zero_month_count: 0, active_months_in_window: 6, baseline_note: null },
     ],
     twelve_month_window: {
       rule: '',
@@ -227,15 +229,21 @@ export function reviewItemsFixture(): ReadReviewItemsResponse {
       end_date: '2026-07-31',
       total: 2,
       truncated: false,
+      groups: [
+        { code: 'one_time_large', label: '처음 간 곳의 큰 지출', description: '기준 기간에 없던 거래처에서 큰 금액을 썼습니다.', item_count: 1, transaction_count: 1, pending_count: 1, transaction_amount_total: 300_000 },
+        { code: 'category_change', label: '평소와 다른 카테고리', description: '카테고리별 지출이 기준과 크게 달라진 거래나 월입니다.', item_count: 1, transaction_count: 0, pending_count: 0, transaction_amount_total: null },
+      ],
       comparison: null,
       items: [
         {
+          review_group: 'one_time_large', review_group_label: '처음 간 곳의 큰 지출',
           subject: 'transaction', subject_label: '거래', period: '2026-07', date: '2026-07-20', transaction_id: 901,
           category: '샘플 쇼핑', merchant: '샘플 상점', amount: 300_000, baseline_amount: null, change_amount: null,
           review_status: 'pending',
           listed_because: [{ source: 'purchase_review_candidate', source_label: '구매 단위 사후 검토 후보', code: 'large_oneoff', code_label: '큰 일회성 지출', detail: '큰 지출 기준을 넘었습니다.', signals: { large_oneoff_threshold: 100_000 } }],
         },
         {
+          review_group: 'category_change', review_group_label: '평소와 다른 카테고리',
           subject: 'category_month', subject_label: '카테고리·월', period: '2026-07', date: null, transaction_id: null,
           category: '샘플 식비', merchant: null, amount: 200_000, baseline_amount: 140_000, change_amount: 60_000,
           review_status: null,

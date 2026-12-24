@@ -22,7 +22,7 @@ const candidate: RecurringRenamedCandidate = {
   evidence: {
     reference_payment_method: '합성 결제수단', reference_amount_median: 1000, candidate_amount_median: 1025,
     amount_diff_pct: 2.5, reference_day_of_month: 15, max_day_diff: 0, last_member_date: '2026-02-15',
-    observed_count: 2, summary: '결제 금액 중앙값 1,000원 → 1,025원 (+2.5%) · 결제일 차이 최대 0일 · 후보 거래 2건',
+    observed_count: 2, match_basis: 'similar_name', match_basis_label: '거래처 이름이 이어짐', summary: '거래처 이름이 이어짐 · 결제 금액 중앙값 1,000원 → 1,025원 (+2.5%) · 결제일 차이 최대 0일 · 후보 거래 2건',
   },
 }
 
@@ -78,6 +78,7 @@ describe('RecurringRenamedCandidates', () => {
     expect(screen.getByText('합성 정기 묶음')).toBeVisible()
     expect(screen.getByText('합성 결제수단')).toBeVisible()
     expect(screen.getByText(/^결제 금액 .*원 → .*원/)).toHaveTextContent(`결제일 차이 최대 ${candidate.evidence.max_day_diff}일`)
+    expect(screen.getByText('거래처 이름이 이어짐')).toBeVisible()
     fireEvent.click(screen.getByText('후보 거래 2건 보기'))
     expect(screen.getByText('2026년 4월 15일')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: '묶음에 넣기' }))

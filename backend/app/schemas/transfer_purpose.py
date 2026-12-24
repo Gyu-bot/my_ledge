@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.bulk_transaction_edit import BulkTransactionEditRequest
 
-TransferPurposeValue = Literal["investment", "savings", "internal_move"]
-ResolvedTransferPurpose = Literal["investment", "savings", "internal_move", "undecided"]
+TransferPurposeValue = Literal["investment", "savings", "internal_move", "card_payment"]
+ResolvedTransferPurpose = Literal[TransferPurposeValue, "undecided"]
 TransferPurposeSource = Literal["transaction", "rule_merchant", "rule_category", "none"]
 TransferRuleScope = Literal["merchant", "category"]
 
@@ -18,7 +18,7 @@ class TransferPurposeRequest(BaseModel):
         description=(
             "investment: to/from a holding in the investments snapshot; savings: "
             "to/from a savings deposit that is not an investments row; "
-            "internal_move: any other move between own accounts."
+            "internal_move: any other move between own accounts. card_payment: 카드결제대금."
         )
     )
 

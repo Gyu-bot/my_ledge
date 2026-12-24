@@ -8,6 +8,7 @@ Purposes (set only by a human, never inferred or suggested):
   that is an asset snapshot row but not an ``investments`` row (저축 이체).
 - ``internal_move``: any other move between the person's own accounts
   (그 밖의 계좌 간 이동).
+- "card_payment": settlement of already recorded card spending (카드결제대금).
 
 A transfer with no transaction-level purpose and no matching rule is
 ``undecided``. New tables only, as in T056: no column is added to
@@ -26,7 +27,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 
-TRANSFER_PURPOSES = ("investment", "savings", "internal_move")
+TRANSFER_PURPOSES = ("investment", "savings", "internal_move", "card_payment")
 TRANSFER_RULE_SCOPES = ("merchant", "category")
 
 

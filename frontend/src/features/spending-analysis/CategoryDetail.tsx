@@ -18,7 +18,7 @@ import { TransactionRows } from '../transactions/TransactionRows'
 import { cn } from '../../lib/utils'
 import { QueryMessage } from './AnalysisPrimitives'
 import { DeltaText } from './CategoryRows'
-import { baselineName, categoryLabel, cubeParams, signedWon, won, type AnalysisBasis } from './analysisModel'
+import { baselineName, categoryLabel, comparisonParams, cubeParams, signedWon, won, type AnalysisBasis } from './analysisModel'
 import { Gap } from '../../ds/layout'
 
 const normalizedText = (value: string) => value.trim().replace(/\s+/g, ' ')
@@ -41,19 +41,19 @@ export function CategoryDetail({ basis, baseline, dates, category, color }: {
   const [merchant, setMerchant] = useState<string | null>(null)
   const [all, setAll] = useState(false)
   const cube = useReadSpendCube({ ...cubeParams(basis), effective_category_major: category, group_by: ['merchant'], limit: 2000 })
-  const changes = useReadContributions({ period, ...scope, category, baseline, lists: 'monthly', level: 'merchant', limit: 1000 })
-  const items = new Map(changes.data?.data.items.map((item) => [item.merchant ?? '', item]))
+  const changes = useReadContributions({ period, ...scope, category, ...comparisonParams(baseline), lists: 'monthly', level: 'merchant', limit: 1000 })
+  const items = new Map(changes.data?.data.items.map((item) => [item.merchant_key ?? '', item]))
   const merchants = new Map<string, typeof emptyMerchantCell>((cube.data?.data.rows ?? []).map((row) => [row.merchant ?? '', row]))
   if (cube.data && !cube.data.data.truncated) {
     for (const item of changes.data?.data.items ?? []) {
-      const name = item.merchant ?? ''
+      const name = item.merchant_key ?? ''
       if (!merchants.has(name) && item.target_amount === 0) merchants.set(name, emptyMerchantCell)
     }
   }
   const list = [...merchants.entries()].sort((a, b) => b[1].amount - a[1].amount)
   const shown = all ? list : list.slice(0, MERCHANTS_SHOWN)
   const max = Math.max(1, ...list.map(([, row]) => row.amount))
-  const base = baselineName(baseline, changes.data?.data.comparison.partial_month_handling === 'same_elapsed_days')
+  const base = baselineName(baseline, changes.data?.data.comparison.partial_month_handling)
 
   return <section aria-label={`${categoryLabel(category)} 상세`} className="grid gap-5 border-t border-ui-border bg-muted/40 px-4 py-4 lg:grid-cols-2 [&>*]:min-w-0">
     <div className="grid content-start gap-3">

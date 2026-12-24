@@ -43,6 +43,8 @@ from app.schemas.net_worth import (
     EmergencyFundStatus,
     KindChangeWithheldReason,
     KindPairStatus,
+    NetWorthMonth,
+    NetWorthMonthsResponse,
     NetWorthPoint,
     NetWorthReconciliationResponse,
     OtherKindAsOf,
@@ -105,7 +107,7 @@ NETTING_RULE = (
     "다리(−X, +X)가 모두 internal_move로 표시되어 그 줄 안에서 0으로 상쇄되므로 두 번 "
     "세지 않는다. investment/savings는 장부 쪽 계좌에서 투자 보유분·저축 예금으로 "
     "나가거나 들어오는 다리에 표시한다. 상대 다리도 장부에 있으면 그 쌍은 장부 안의 "
-    "이동이므로 internal_move로 표시한다. 순투자 유입 = −investment_net."
+    "이동이므로 internal_move로 표시한다. 순투자 유입 = −investment_net. 카드결제대금(card_payment)은 이미 지출로 센 돈이라 잔여의 행방과 순투자 유입에서 제외한다."
 )
 INTERVAL_RULE = (
     "구간은 자산(순자산) 스냅샷 날짜 두 개로 정한다. 대출·투자 스냅샷이 두 날짜 모두에 "
@@ -407,6 +409,7 @@ def _reconcile(
         savings_net=totals["transfer_savings_net"],
         investment_savings_net=totals["transfer_investment_savings_net"],
         internal_move_net=totals["transfer_internal_move_net"],
+        card_payment_net=totals["transfer_card_payment_net"],
         undecided_net=totals["transfer_undecided_net"],
         activity_total=totals["transfer_activity_total"],
         undecided_activity_total=totals["transfer_undecided_activity_total"],
@@ -551,6 +554,7 @@ RECONCILIATION_FIELD_SCOPES = {
         "complete는 대조 항목을 모두 계산할 수 있었다는 뜻이지 변화가 설명되었다는 "
         "뜻이 아니다"
     ),
+    "transfers.card_payment_net": "카드결제대금 순액(이체에만 포함)",
     "transfers.undecided_share": "목적 미정 이체 |금액| ÷ 전체 이체 |금액|",
 }
 
@@ -649,6 +653,50 @@ async def get_net_worth_reconciliation(
         transfers=result.transfers,
         items=result.items,
         contract=contract,
+    )
+
+
+async def list_net_worth_months(db_session: AsyncSession) -> NetWorthMonthsResponse:
+    last_closed = (await load_as_of(db_session)).last_closed_period
+    threshold = 7
+    points: dict[str, NetWorthPoint] = {}
+    if last_closed:
+        snapshots = NET_WORTH_SNAPSHOTS_VIEW
+        rows = await db_session.execute(
+            select(snapshots)
+            .where(snapshots.c.snapshot_date <= period_end(last_closed))
+            .order_by(snapshots.c.snapshot_date)
+        )
+        # The last observed asset point wins within each month. Missing months
+        # have no point, so the next pair spans the whole gap.
+        for row in rows.mappings():
+            day = _as_date(row["snapshot_date"])
+            points[period_of(day)] = _net_worth_point(dict(row), day)
+    months = []
+    periods = list(points)
+    for previous, period in zip(periods, periods[1:], strict=False):
+        start, end = points[previous], points[period]
+        start_gap = (period_end(previous) - start.snapshot_date).days
+        end_gap = (period_end(period) - end.snapshot_date).days
+        months.append(
+            NetWorthMonth(
+                period=period,
+                covers_periods=period_range(shift_period(previous, 1), period),
+                start_snapshot_date=start.snapshot_date,
+                end_snapshot_date=end.snapshot_date,
+                start_days_before_month_end=start_gap,
+                end_days_before_month_end=end_gap,
+                far_from_month_end=max(start_gap, end_gap) > threshold,
+                net_worth_start=start.net_worth,
+                net_worth_end=end.net_worth,
+                net_worth_change=end.net_worth - start.net_worth,
+            )
+        )
+    return NetWorthMonthsResponse(
+        months=months[::-1],
+        last_closed_period=last_closed,
+        far_from_month_end_days=threshold,
+        month_rule="거래 마감월마다 마지막 자산 스냅샷을 사용합니다. 직전 스냅샷 월의 마지막 기록 다음 날부터 해당 월의 마지막 기록일까지이며, 기록이 없는 달은 다음 구간에 포함합니다.",
     )
 
 
@@ -776,6 +824,7 @@ async def get_emergency_fund(db_session: AsyncSession) -> EmergencyFundResponse:
                 await db_session.execute(
                     select(
                         summary_columns["protected_spend"],
+                        summary_columns["ongoing_outflow"],
                         summary_columns["adjustability_undecided_total"],
                         summary_columns["total_outflow"],
                         func.count(
@@ -799,6 +848,7 @@ async def get_emergency_fund(db_session: AsyncSession) -> EmergencyFundResponse:
                 )
             ).mappings()
         ]
+    ongoing = median_won([int(row["ongoing_outflow"]) for row in months])
     protected = median_won([int(row["protected_spend"]) for row in months])
     undecided = median_won(
         [int(row["adjustability_undecided_total"]) for row in months]
@@ -828,7 +878,7 @@ async def get_emergency_fund(db_session: AsyncSession) -> EmergencyFundResponse:
         reasons.append(
             "기준으로 사용할 마감월이 없어 비상금 개월 수를 계산할 수 없다."
             if protected is None
-            else f"기준 기간의 월 보호 지급 중앙값이 {protected:,}원으로 0 이하라 비상금 개월 수를 계산할 수 없다."
+            else f"기준 기간의 월 보호 지급 중앙값이 {protected:,}원으로 0 이하라 보호 지급 기준 개월 수를 계산할 수 없다."
         )
     elif undecided_count:
         state = "incomplete_classification"
@@ -854,12 +904,15 @@ async def get_emergency_fund(db_session: AsyncSession) -> EmergencyFundResponse:
         definition=EMERGENCY_FUND_DEFINITION,
         scope=(
             "비상금 개월 수 = 최신 자산 스냅샷의 현금성 자산 ÷ 자료가 있는 최근 완전한 마감월(최대 6개) 보호 "
-            "지급의 중앙값. 보호 지급 = 조정 가능성 protected 지출(대출·할부 포함)"
+            "지급의 중앙값. 보호 지급 = 조정 가능성 protected 지출(대출·할부 포함). "
+            "경상 기준은 같은 현금성 자산을 같은 기간의 월별 총지급에서 일회성을 뺀 금액의 중앙값으로 나눈다."
         ),
         start_date=period_start(baseline.periods[0]) if baseline.periods else None,
         end_date=period_end(baseline.periods[-1]) if baseline.periods else None,
         include_undecided=False,
         field_scopes={
+            "monthly_ongoing_outflow": "같은 기준 마감월 ongoing_outflow의 중앙값",
+            "ongoing_fund_months": "cash_like_total ÷ monthly_ongoing_outflow, 소수 둘째 자리",
             "monthly_protected_outflow": "기준 마감월 protected_spend의 중앙값 (vw_monthly_flow_summary)",
             "cash_like_total": "최신 자산 스냅샷 현금성 자산 (vw_net_worth_snapshots)",
             "adjustability_undecided_transaction_count": "기준 마감월의 조정 가능성 미정 지출 거래 건수 (환불·상쇄 포함)",
@@ -878,6 +931,10 @@ async def get_emergency_fund(db_session: AsyncSession) -> EmergencyFundResponse:
         cash_like_total=cash,
         cash_like_name_rule_total=name_rule,
         cash_like_basis=CASH_LIKE_BASIS,
+        monthly_ongoing_outflow=ongoing,
+        ongoing_fund_months=round(cash / ongoing, 2)
+        if cash is not None and ongoing is not None and ongoing > 0
+        else None,
         monthly_protected_outflow=protected,
         monthly_adjustability_undecided_outflow=undecided,
         adjustability_undecided_share=undecided_share,

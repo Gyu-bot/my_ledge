@@ -122,7 +122,7 @@ async def get_transactions(
         description=(
             "Adds `summary`: KRW totals over every page, whole-day totals for the "
             "dates on this page, and transaction counts per major category with "
-            "only the category filters removed."
+            "only the category filters removed. Type/category counts also remove the type filter."
         ),
     ),
     db_session: AsyncSession = Depends(get_db_session),

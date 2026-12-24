@@ -46,7 +46,7 @@ export function RecurringRenamedCandidates() {
   if (query.isLoading || (!query.error && !showDismissed && pendingCount === 0 && dismissedCount === 0)) return null
 
   return (
-    <Section level={3} title="이름이 바뀐 정기 결제 후보" help="이전 묶음과 결제수단, 금액, 결제일이 비슷한 거래입니다. 직접 넣기 전에는 소속이나 규칙이 바뀌지 않습니다."
+    <Section level={3} title="이름이 바뀐 정기 결제 후보" help="묶음의 마지막 결제 뒤에 다른 이름으로 이어진 것으로 보이는 거래입니다. 후보마다 올라온 이유를 적습니다. 직접 넣기 전에는 소속이나 규칙이 바뀌지 않습니다."
       action={<>
         {query.data && (dismissedCount > 0 || showDismissed) ? <label className="flex w-fit items-center gap-2 text-caption text-muted-foreground">
           <Checkbox checked={showDismissed} onCheckedChange={(checked) => setShowDismissed(checked === true)} />
@@ -85,6 +85,7 @@ export function RecurringRenamedCandidates() {
                   </div>
                 </div>
                 <p className="tnum text-text-secondary"><Meta parts={[
+                  <strong key="basis" className="font-semibold text-foreground">{item.evidence.match_basis_label}</strong>,
                   `결제 금액 ${formatNetWon(item.evidence.reference_amount_median)} → ${formatNetWon(item.evidence.candidate_amount_median)}`,
                   `결제일 차이 최대 ${item.evidence.max_day_diff}일`,
                 ]} /></p>

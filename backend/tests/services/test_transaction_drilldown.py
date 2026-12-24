@@ -235,6 +235,17 @@ async def test_split_refund_drilldown_matches_each_cube_cell(ledger, api_headers
         # The refund matches multiple groups but still only one posting row.
         assert await list_ids(client, **basis, **february) == ([refund.id], 1)
 
+    # A split refund counts under each category but once for its type.
+    summary = (
+        await client.get(
+            "/api/v1/transactions",
+            params=february | {"one_off": "include", "include_summary": "true"},
+            headers=api_headers,
+        )
+    ).json()["summary"]
+    assert sum(r["transaction_count"] for r in summary["type_category_counts"]) == 3
+    assert summary["type_counts"] == [{"type": "지출", "transaction_count": 1}]
+
     # A filter from the first allocation combined with a filter from the
     # second allocation or the refund's raw row must never match.
     for wrong_line in (

@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '../../components/ui/button'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Gap, ItemTitle, Panel, Section } from '../../ds/layout'
 import { EM_DASH, formatNetWon, formatPct, formatWonCompact } from '../../ds/format'
@@ -8,13 +10,15 @@ import { ListSkeleton } from '../../ds/Skeleton'
 import { EmptyState, ErrorState } from '../../ds/States'
 import { useInsuranceSummary, useLoanSummary } from '../../hooks/useAssets'
 import { useAnalyticsSettings } from '../../hooks/useSettings'
-import type { LoanItem } from '../../types/asset'
+import type { AssetSnapshotItemResponse, LoanItem, NetWorthBreakdownResponse } from '../../types/asset'
 import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage } from '../analysis/text'
 import { loanIcon } from '../commitments/commitmentText'
+import { BalanceOverview } from './BalanceOverview'
 import { CurrentInvestments } from './CurrentInvestments'
 import { loanRepaymentLabel, monthlyPaymentEvidence, monthlyPaymentMissingLabel, monthlyPaymentSourceLabel } from './loanPresentation'
 import { decimal } from './netWorthSeries'
+import { cn } from '../../lib/utils'
 
 const TABS = [{ value: 'loans', label: '대출' }, { value: 'investments', label: '투자' }, { value: 'insurance', label: '보험' }] as const
 const ROW = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-ui-border px-4 py-3 first:border-t-0 md:px-[18px]'
@@ -90,19 +94,38 @@ function Insurance() {
   </div>
 }
 
-/** 대출·투자·보험 목록. 고른 목록은 주소(`tab`)에 남는다. */
-export function Holdings() {
+/** 가진 것과 갚을 것의 크기를 먼저 보이고, 대출·투자·보험 목록은 펼쳤을 때만 읽는다. 펼친 목록은 주소(`tab`)에 남는다. */
+export function Holdings({ breakdown, summaryDate, rows }: {
+  /** 화면 위 요약 숫자의 기준일. 마감월끼리 비교하면 최신 스냅샷과 다르다. */
+  summaryDate: string | null
+  breakdown: { data?: NetWorthBreakdownResponse; isLoading: boolean; error: unknown; refetch: () => unknown }
+  rows: { data: AssetSnapshotItemResponse[]; isLoading: boolean; error: unknown; refetch: () => unknown }
+}) {
   const [params, setParams] = useSearchParams()
+  const listId = useId()
   const raw = params.get('tab')
+  const open = raw != null
   const tab = raw === 'investments' || raw === 'insurance' ? raw : 'loans'
+  const show = (value: string | null) => setParams((current) => {
+    const next = new URLSearchParams(current)
+    if (value == null) next.delete('tab')
+    else next.set('tab', value)
+    return next
+  }, { replace: true })
+  const date = breakdown.data?.snapshot_date
   return (
-    <Section title="가진 것과 갚을 것" action={<SegmentedControl ariaLabel="대출·투자·보험" options={TABS} value={tab} onChange={(value) => setParams((current) => {
-      const next = new URLSearchParams(current)
-      if (value === 'loans') next.delete('tab')
-      else next.set('tab', value)
-      return next
-    }, { replace: true })} />}>
-      {tab === 'loans' ? <Loans /> : tab === 'investments' ? <CurrentInvestments /> : <Insurance />}
+    <Section title="가진 것과 갚을 것" description={date ? <span className="tnum">{formatDateKo(date)} 스냅샷{summaryDate && summaryDate !== date ? ` (가장 최근). 위 요약은 ${formatDateKo(summaryDate)} 기준입니다.` : ''}</span> : undefined}
+      help="막대는 모두 같은 눈금입니다. 가진 것에서 갚을 것을 빼면 순자산입니다.">
+      <BalanceOverview breakdown={breakdown} rows={rows} />
+      <Button variant="outline" size="sm" className="w-fit" aria-expanded={open} aria-controls={listId} onClick={() => show(open ? null : 'loans')}>
+        {open ? '대출·투자·보험 목록 접기' : '대출·투자·보험 목록 보기'} <ChevronDown aria-hidden="true" className={cn('size-4', open && 'rotate-180')} />
+      </Button>
+      <div id={listId} hidden={!open}>
+        {open ? <div className="grid gap-3.5 [&>*]:min-w-0">
+          <SegmentedControl ariaLabel="대출·투자·보험" options={TABS} value={tab} onChange={show} />
+          {tab === 'loans' ? <Loans /> : tab === 'investments' ? <CurrentInvestments /> : <Insurance />}
+        </div> : null}
+      </div>
     </Section>
   )
 }

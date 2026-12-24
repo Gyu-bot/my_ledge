@@ -52,6 +52,8 @@ from app.schemas.transaction import (
     TransactionBulkMutationRequest,
     TransactionBulkMutationResponse,
     TransactionCategoryCount,
+    TransactionTypeCategoryCount,
+    TransactionTypeCount,
     TransactionCommitmentKindFilter,
     TransactionCreateRequest,
     TransactionDayTotal,
@@ -123,19 +125,21 @@ async def list_transactions(
         or spend_scope is not None
         or any(value is not None for value in flow_filters.values())
     )
-    # Category conditions are kept apart: the category counts of the summary
-    # drop them and keep every other filter.
+    # Summary facets drop either the category alone or both type and category.
+    basis = lines if use_flow_lines else canonical
+    types = _included_transaction_types(tx_type) if tx_type != "all" else None
+    type_condition = basis.c.type.in_(types) if types else true()
     conditions = _transaction_field_conditions(
-        lines if use_flow_lines else canonical,
+        basis,
         start_date=start_date,
         end_date=end_date,
-        tx_type=tx_type,
+        tx_type="all",
         category_major=None,
         merchant=merchant,
         payment_method=payment_method,
     )
     category_conditions = _transaction_field_conditions(
-        lines if use_flow_lines else canonical,
+        basis,
         start_date=None,
         end_date=None,
         tx_type="all",
@@ -172,13 +176,14 @@ async def list_transactions(
             .select_from(lines)
             .where(
                 lines.c.transaction_id == canonical.c.id,
+                type_condition,
                 *conditions,
                 *category_conditions,
             )
         )
         base_query = base_query.where(exists(matching_line))
     else:
-        base_query = base_query.where(*conditions, *category_conditions)
+        base_query = base_query.where(type_condition, *conditions, *category_conditions)
     total = (
         await db_session.scalar(select(func.count()).select_from(base_query.subquery()))
         or 0
@@ -200,6 +205,7 @@ async def list_transactions(
             lines=lines if use_flow_lines else None,
             conditions=conditions,
             category_conditions=category_conditions,
+            types=types,
             canonical=canonical,
             total=total,
             dates=sorted({item.date for item in items}, reverse=True),
@@ -216,6 +222,7 @@ async def _list_summary(
     lines: FromClause | None,
     conditions: list[ColumnElement[bool]],
     category_conditions: list[ColumnElement[bool]],
+    types: list[str] | None,
     canonical: FromClause,
     total: int,
     dates: list[date],
@@ -273,8 +280,10 @@ async def _list_summary(
             source.c.is_deleted.is_(False),
             source.c.merged_into_id.is_(None),
         )
+    in_type = source.c.type.in_(types) if types else true()
     in_category = [
-        source.c[f"category_{index}"] for index in range(len(category_conditions))
+        in_type,
+        *(source.c[f"category_{index}"] for index in range(len(category_conditions))),
     ]
 
     def amount(condition: ColumnElement[bool], value: ColumnElement) -> ColumnElement:
@@ -316,8 +325,21 @@ async def _list_summary(
     category = func.coalesce(source.c.category, "")
     category_rows = await db_session.execute(
         select(category.label("category"), func.count(source.c.id.distinct()))
+        .where(in_type)
         .group_by(category)
         .order_by(func.count(source.c.id.distinct()).desc(), category.asc())
+    )
+    type_category_rows = await db_session.execute(
+        select(source.c.type, category, func.count(source.c.id.distinct()))
+        .group_by(source.c.type, category)
+        .order_by(
+            source.c.type, func.count(source.c.id.distinct()).desc(), category.asc()
+        )
+    )
+    type_rows = await db_session.execute(
+        select(source.c.type, func.count(source.c.id.distinct()))
+        .group_by(source.c.type)
+        .order_by(source.c.type)
     )
     return TransactionListSummary(
         amount_basis="transactions" if lines is None else "matching_flow_lines",
@@ -337,6 +359,16 @@ async def _list_summary(
                 transaction_count=int(day.counted),
             )
             for day in day_rows
+        ],
+        type_category_counts=[
+            TransactionTypeCategoryCount(
+                type=kind, category_major=name, transaction_count=int(count)
+            )
+            for kind, name, count in type_category_rows
+        ],
+        type_counts=[
+            TransactionTypeCount(type=kind, transaction_count=int(count))
+            for kind, count in type_rows
         ],
         category_counts=[
             TransactionCategoryCount(category_major=name, transaction_count=int(count))

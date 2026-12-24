@@ -38,6 +38,7 @@ import {
   ADJUSTABILITY_SOURCE_TEXT,
   ADJUSTABILITY_TEXT,
   COMMITMENT_KIND_TEXT,
+  TRANSFER_PURPOSES,
   TRANSFER_PURPOSE_TEXT,
   categoryText,
 } from '../classification/labels'
@@ -217,7 +218,7 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
         >
           <Select value={draft.purpose} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, purpose: event.target.value as PurposeChoice }))}>
             <option value="inherit">이 거래에서 따로 정하지 않음</option>
-            {(['investment', 'savings', 'internal_move'] as const).map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
+            {TRANSFER_PURPOSES.map((value) => <option key={value} value={value}>{TRANSFER_PURPOSE_TEXT[value]}</option>)}
           </Select>
         </Field>
       ) : null}

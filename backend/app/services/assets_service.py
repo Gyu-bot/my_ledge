@@ -37,6 +37,7 @@ from app.schemas.asset import (
     NetWorthPointResponse,
     NetWorthBreakdownItemResponse,
     NetWorthBreakdownResponse,
+    NetWorthLiabilityItemResponse,
     SnapshotComparisonMode,
     TossAssetGroup,
     TossLiquidityPatchRequest,
@@ -338,28 +339,30 @@ async def get_net_worth_breakdown(
             AssetSnapshot.side,
             AssetSnapshot.category,
             AssetSnapshot.amount,
+            AssetSnapshot.id,
+            AssetSnapshot.product_name,
         )
         .where(AssetSnapshot.snapshot_date == resolved_snapshot_date)
-        .order_by(AssetSnapshot.side, AssetSnapshot.category)
+        .order_by(AssetSnapshot.side, AssetSnapshot.category, AssetSnapshot.id)
     )
     raw_rows = result.all()
     asset_total = sum(
         Decimal(amount or 0)
-        for side, _category, amount in raw_rows
+        for side, _category, amount, *_ in raw_rows
         if side == "asset" and Decimal(amount or 0) >= 0
     )
     negative_asset_excluded_total = sum(
         Decimal(amount or 0)
-        for side, _category, amount in raw_rows
+        for side, _category, amount, *_ in raw_rows
         if side == "asset" and Decimal(amount or 0) < 0
     )
     liability_total = sum(
         Decimal(amount or 0)
-        for side, _category, amount in raw_rows
+        for side, _category, amount, *_ in raw_rows
         if side == "liability"
     )
     grouped_rows: dict[tuple[str, str], Decimal] = {}
-    for side, category, amount in raw_rows:
+    for side, category, amount, *_ in raw_rows:
         amount_value = Decimal(amount or 0)
         if side == "asset" and amount_value < 0:
             continue
@@ -386,6 +389,16 @@ async def get_net_worth_breakdown(
                 ),
             )
             for side, category, amount in rows
+        ],
+        liability_items=[
+            NetWorthLiabilityItemResponse(
+                id=row_id,
+                category=category,
+                product_name=product_name,
+                amount=Decimal(amount or 0),
+            )
+            for side, category, amount, row_id, product_name in raw_rows
+            if side == "liability"
         ],
     )
 

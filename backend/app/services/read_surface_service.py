@@ -28,6 +28,7 @@ from app.schemas.comparison import (
     ComparisonAdjustabilityView,
     ContributionItem,
     OneOffMode,
+    PartialMonthMode,
 )
 from app.schemas.read_surface import (
     ADJUSTABILITY_LABELS,
@@ -105,6 +106,7 @@ MAX_PERIOD_SPAN = 240
 MONTHLY_FLOW_FIELD_LABELS: dict[str, str] = {
     **dict(FLOW_MEASURES),
     "residual_rate": "현금 잔여율",
+    "transfer_card_payment_net": "카드결제대금",
     "transfer_activity_total": "이체 총액(양방향)",
     "other_type_total": "기타 유형 합계",
     "refund_total": "환불 합계",
@@ -867,6 +869,7 @@ async def read_contributions(
     category: str | None,
     limit: int,
     baseline: str = "median_of_recent_closed_months",
+    partial_month: PartialMonthMode = "same_elapsed_days",
     lists: str = "both",
     one_off: OneOffMode = "exclude",
     spend_scope: SpendScope = "total",
@@ -878,6 +881,7 @@ async def read_contributions(
         level=level,  # type: ignore[arg-type]
         category=category,
         limit=None,
+        partial_month=partial_month,
         baseline=baseline,  # type: ignore[arg-type]
         one_off=one_off,
         spend_scope=spend_scope,
@@ -929,6 +933,17 @@ async def read_contributions(
         classification=classification,
         non_krw_count=result.contract.non_krw_transaction_count,
     )
+    basis = comparison_basis_for(result.contract, baseline, contributions=True)
+    if result.comparison.partial_month_handling == "baseline_full_month":
+        basis.rules["baseline"] = (
+            PREVIOUS_MONTH_ASSUMPTIONS[0] + " 기준 월은 말일까지 포함한다."
+        )
+        basis.assumptions = [
+            *FLOW_ASSUMPTIONS,
+            PREVIOUS_MONTH_ASSUMPTIONS[0],
+            result.comparison.partial_month_note,
+            PREVIOUS_MONTH_ASSUMPTIONS[-1],
+        ]
     return ReadContributionsResponse(
         surface="comparison_contributions",
         surface_label="변화 기여",
@@ -939,7 +954,7 @@ async def read_contributions(
         as_of=read_as_of(as_of),
         period_scope=scope,
         classification=classification,
-        basis=comparison_basis_for(result.contract, baseline, contributions=True),
+        basis=basis,
         labels={**flow_labels(), **axis_labels(), **spend_basis_labels()},
         data=ReadContributionsData(
             comparison=result.comparison,
