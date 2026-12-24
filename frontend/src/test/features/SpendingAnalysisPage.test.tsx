@@ -6,7 +6,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { SpendingAnalysisPage } from '../../features/spending-analysis/SpendingAnalysisPage'
 import { WaterfallCard } from '../../features/spending-analysis/WaterfallCard'
 import { waterfallSteps } from '../../features/spending-analysis/analysisModel'
-import type { MetricDataStatusResponse, SpendCubeQuery } from '../../types/metrics'
+import type { MetricDataStatusResponse, ReadReviewItemsResponse, ReviewItem, SpendCubeQuery } from '../../types/metrics'
 import type { ReadContributionQuery, ReadContributionsResponse } from '../../types/readSurface'
 import type { TransactionListParams } from '../../types/transaction'
 import { basisFixture, contractFixture, contributionsFixture, cubeFixture, dataStatusFixture, failed, monthFixture, query, reviewItemsFixture } from './metricsFixtures'
@@ -14,6 +14,7 @@ import { basisFixture, contractFixture, contributionsFixture, cubeFixture, dataS
 let status: ReturnType<typeof query<MetricDataStatusResponse>> | ReturnType<typeof failed>
 let refund: boolean
 let unavailable: boolean
+let review: ReadReviewItemsResponse
 const cubeCalls: SpendCubeQuery[] = []
 const contributionCalls: ReadContributionQuery[] = []
 const transactionCalls: TransactionListParams[] = []
@@ -44,10 +45,12 @@ function contributionData(params: ReadContributionQuery): ReadContributionsRespo
     comparison: basisFixture({
       baseline_method: params.baseline,
       baseline_status: missing ? 'none' : 'full',
+      baseline_periods: prev ? [params.period === '2026-08' ? '2026-07' : '2026-06'] : original.comparison.baseline_periods,
+      target_period: params.period,
       target_month_status: inProgress ? 'in_progress' : 'closed',
       target_start_date: `${params.period}-01`,
       target_end_date: `${params.period}-${inProgress ? '14' : '31'}`,
-      partial_month_handling: inProgress ? 'same_elapsed_days' : 'closed_month_full',
+      partial_month_handling: !inProgress ? 'closed_month_full' : params.partial_month === 'full_previous_month' ? 'baseline_full_month' : 'same_elapsed_days',
     }),
     level: params.level ?? 'category',
     spend_scope: params.spend_scope ?? 'total',
@@ -100,7 +103,7 @@ vi.mock('../../hooks/useMetrics', () => ({
     contributionCalls.push(params)
     return query({ data: contributionData(params) })
   },
-  useReviewItems: () => query(reviewItemsFixture()),
+  useReviewItems: () => query(review),
 }))
 
 function Url() {
@@ -122,6 +125,7 @@ beforeEach(() => {
   status = query(dataStatusFixture())
   refund = false
   unavailable = false
+  review = reviewItemsFixture()
   cubeCalls.length = contributionCalls.length = transactionCalls.length = 0
 })
 
@@ -138,7 +142,7 @@ describe('지출 분석', () => {
     renderPage(`/analysis?period=2026-07&spend_scope=${spend_scope}&one_off=${one_off}&baseline=previous_month&category=`)
     const scope = { spend_scope, one_off }
     expect(cubeCalls).toContainEqual(expect.objectContaining({ ...scope, start_period: '2026-02', end_period: '2026-07', group_by: ['period', 'effective_category_major'] }))
-    expect(contributionCalls).toContainEqual({ ...scope, period: '2026-07', baseline: 'previous_month', lists: 'monthly', limit: 1000 })
+    expect(contributionCalls).toContainEqual({ ...scope, period: '2026-07', baseline: 'previous_month', partial_month: 'full_previous_month', lists: 'monthly', limit: 1000 })
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ ...scope, category_major: '', sort: 'abs_amount_desc', start_date: '2026-07-01', end_date: '2026-07-31', type: '지출' })
     expect(row('식비')).toHaveAccessibleName(expect.stringContaining(amount))
     expect(row('미분류\\(빈 값\\)')).toHaveAttribute('aria-expanded', 'true')
@@ -193,7 +197,7 @@ describe('지출 분석', () => {
     expect(screen.getByRole('option', { name: '2026년 8월 (진행월)' })).toBeInTheDocument()
     expect(contributionCalls).toContainEqual(expect.objectContaining({ baseline: 'median_of_recent_closed_months' }))
     fireEvent.click(screen.getByRole('tab', { name: '직전 달과' }))
-    expect(contributionCalls[contributionCalls.length - 1]).toMatchObject({ baseline: 'previous_month' })
+    expect(contributionCalls[contributionCalls.length - 1]).toMatchObject({ baseline: 'previous_month', partial_month: 'full_previous_month' })
     fireEvent.click(screen.getByRole('tab', { name: '일회성만' }))
     fireEvent.click(screen.getByRole('tab', { name: '대출 빼고' }))
     fireEvent.keyDown(screen.getByRole('tab', { name: '줄일 수 있는 돈' }), { key: 'Enter' })
@@ -241,26 +245,64 @@ describe('지출 분석', () => {
     expect(row('식비')).not.toHaveTextContent('%')
   })
 
-  it('draws changes from zero and ends with the sum, listing the same values as a table', () => {
+  it('starts at last month, joins the category changes and ends at this month, listing the same values as a table', () => {
     const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
     render(<WaterfallCard data={data} retry={vi.fn()} />)
     const chart = screen.getByRole('region', { name: '무엇이 달라졌나' })
-    expect(chart).toHaveTextContent('늘어난 지출 (+)')
-    expect(chart).toHaveTextContent('줄어든 지출 (-)')
-    expect(chart).not.toHaveTextContent('워터폴')
+    expect(chart).toHaveTextContent('6월 한 달과 7월 한 달')
+    for (const name of ['달 합계', '늘어난 지출 (+)', '줄어든 지출 (-)']) expect(chart).toHaveTextContent(name)
     fireEvent.click(screen.getByText(/^카테고리별 차이/, { selector: 'summary' }))
     const table = within(screen.getByRole('table', { name: '카테고리별 차이' }))
-    expect(table.getByRole('row', { name: /^기타/ })).toHaveTextContent('+6,000원+6,000원')
-    expect(table.getByRole('row', { name: /^미분류/ })).toHaveTextContent('-2,000원+4,000원')
-    expect(table.getByRole('row', { name: /^더한 값/ })).toHaveTextContent('+25,000원+25,000원')
+    expect(table.getByRole('row', { name: /^6월 한 달/ })).toHaveTextContent('100,000원100,000원')
+    expect(table.getByRole('row', { name: /^기타/ })).toHaveTextContent('+6,000원106,000원')
+    expect(table.getByRole('row', { name: /^미분류/ })).toHaveTextContent('-2,000원104,000원')
+    expect(table.getByRole('row', { name: /^그 밖의 3개/ })).toHaveTextContent('+21,000원125,000원')
+    expect(table.getByRole('row', { name: /^7월 한 달/ })).toHaveTextContent('125,000원125,000원')
   })
 
-  it('compares elapsed days and uses the server range for in-progress drilldown', () => {
+  it('compares an unfinished month with the whole previous month and says how far it is counted', () => {
     renderPage('/analysis?period=2026-08&category=&baseline=previous_month')
-    expect(screen.getByRole('note')).toHaveTextContent('같은 날짜까지만 셉니다')
+    expect(screen.getByRole('note')).toHaveTextContent('6개월 중앙값은 같은 날짜까지만 세고, 직전 달은 한 달 전체를 셉니다')
     expect(figure('8월 14일까지 나간 돈')).toBeInTheDocument()
-    expect(figure('지난달 같은 기간')).toBeInTheDocument()
+    expect(figure('직전 달 전체')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '무엇이 달라졌나' })).toHaveTextContent('7월 한 달과 8월 14일까지')
+    expect(screen.getByRole('region', { name: '카테고리별 비중' })).toHaveTextContent('8월 14일까지 나간 돈')
+    expect(contributionCalls.every((call) => call.partial_month === 'full_previous_month')).toBe(true)
     expect(transactionCalls[transactionCalls.length - 1]).toMatchObject({ start_date: '2026-08-01', end_date: '2026-08-14' })
+  })
+
+  it('keeps the median comparison on the same elapsed days while the change chart stays on last month', () => {
+    renderPage('/analysis?period=2026-08')
+    const median = contributionCalls.filter((call) => call.baseline === 'median_of_recent_closed_months')
+    expect(median.length).toBeGreaterThan(0)
+    expect(median.every((call) => call.partial_month === undefined)).toBe(true)
+    expect(contributionCalls).toContainEqual(expect.objectContaining({ baseline: 'previous_month', partial_month: 'full_previous_month' }))
+    expect(figure('6개월 같은 기간 중앙값')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '무엇이 달라졌나' })).toHaveTextContent('7월 한 달과 8월 14일까지')
+  })
+
+  it('ranks category shares from large to small with the same values as the list, and opens the row', () => {
+    renderPage()
+    const table = within(screen.getByRole('region', { name: '카테고리별 비중' })).getByRole('table', { hidden: true })
+    const shares = within(table).getAllByRole('row', { hidden: true }).slice(1).map((line) => within(line).getAllByRole('cell', { hidden: true }).map((cell) => cell.textContent ?? ''))
+    expect(shares).toEqual([['식비', '68.0%', '85,000원'], ['미분류(빈 값)', '16.0%', '20,000원'], ['기타', '12.0%', '15,000원'], ['미분류', '4.0%', '5,000원']])
+    for (const [name, share, amount] of shares) {
+      const listed = row(name.replace(/[()]/g, '\\$&'))
+      expect(listed).toHaveTextContent(share)
+      expect(listed).toHaveTextContent(amount)
+    }
+    const bars = screen.getByRole('region', { name: '카테고리별 비중' }).querySelectorAll('.recharts-bar-rectangle')
+    expect(bars).toHaveLength(4)
+    fireEvent.click(bars[0])
+    expect(row('식비')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('leaves the share empty in a net-refund month and keeps the amounts', () => {
+    refund = true
+    renderPage()
+    const shares = within(screen.getByRole('region', { name: '카테고리별 비중' })).getByRole('table', { hidden: true })
+    expect(shares).not.toHaveTextContent('%')
+    expect(shares).toHaveTextContent('-3,000원')
   })
 
   it('withholds the change chart when the previous month is missing', () => {
@@ -276,23 +318,49 @@ describe('지출 분석', () => {
     const steps = waterfallSteps(data)
     expect(steps.find((step) => step.id === '__synthetic_other__')).toMatchObject({ label: '그 밖의 3개', amount: 21000 })
     expect(steps.find((step) => step.id === 'category:기타')).toMatchObject({ label: '기타', amount: 6000 })
-    expect(steps[steps.length - 2]?.end).toBe(data.change_total)
-    expect(steps.slice(0, -1).reduce((sum, step) => sum + step.amount, 0)).toBe(data.change_total)
+    expect(steps[0]).toMatchObject({ kind: 'total', label: '6월 한 달', amount: data.baseline_total })
+    expect(steps[steps.length - 1]).toMatchObject({ kind: 'total', label: '7월 한 달', amount: data.target_total })
+    expect(steps[steps.length - 2]?.end).toBe(data.target_total)
+    expect(steps.slice(1, -1).reduce((sum, step) => sum + step.amount, 0)).toBe(data.change_total)
   })
 
-  it('keeps a median gap out of the bars and withholds totals that do not reconcile', () => {
-    const data = contributionData({ period: '2026-07', baseline: 'median_of_recent_closed_months' })
-    const gapped = { ...data, sum_item_changes: 28_000, non_additive_gap: -3_000 }
-    expect(waterfallSteps(gapped).slice(-1)[0]).toMatchObject({ kind: 'total', amount: 28_000 })
-    render(<WaterfallCard data={gapped} retry={vi.fn()} />)
-    expect(screen.getByText(/더한 값이 위의 전체 차이와 다릅니다/)).toBeInTheDocument()
-    expect(waterfallSteps({ ...data, sum_item_changes: 28_000 })).toEqual([])
+  it('does not draw the chart when the parts miss the end by one won', () => {
+    const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
+    const off = { ...data, target_total: (data.target_total ?? 0) + 1 }
+    expect(waterfallSteps(off)).toEqual([])
+    render(<WaterfallCard data={off} retry={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('차이를 더한 값이 합계와 맞지 않아 그리지 않습니다.')
   })
 
   it('keeps the post-hoc review actions', () => {
     renderPage()
     const review = within(screen.getByRole('region', { name: '다시 볼 만한 거래' }))
-    expect(review.getByText(/큰 일회성 지출/)).toBeInTheDocument()
     for (const name of ['이 거래 고치기', '봤음으로 표시', '14일 뒤 다시', '넘기기']) expect(review.getByRole('button', { name })).toBeEnabled()
+  })
+
+  it('groups review items into cards with server counts, largest first, and only the other reasons per row', () => {
+    const base = reviewItemsFixture()
+    const reason = (code: string) => ({ ...base.data.items[0].listed_because[0], code, code_label: `이유 ${code}` })
+    const items = [100, 400, 200, 300].map((amount, index): ReviewItem => ({
+      ...base.data.items[0], transaction_id: index + 1, merchant: `합성 상점 ${amount}`, amount, review_group: 'large_amount', review_group_label: '금액이 큰 지출',
+      listed_because: [reason('large_oneoff'), ...(amount === 400 ? [reason('merchant_spike'), reason('unknown_reason')] : [])],
+    }))
+    review = { ...base, data: { ...base.data, items, total: 9, truncated: true, groups: [
+      { code: 'large_amount', label: '금액이 큰 지출', description: '한 번에 쓴 금액이 큰 지출 기준을 넘었습니다.', item_count: 9, transaction_count: 9, pending_count: 7, transaction_amount_total: 9_000 },
+      { code: 'new_merchant', label: '처음 간 곳', description: '', item_count: 0, transaction_count: 0, pending_count: 0, transaction_amount_total: null },
+    ] } }
+    renderPage()
+    const section = within(screen.getByRole('region', { name: '다시 볼 만한 거래' }))
+    expect(section.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['금액이 큰 지출 9건'])
+    expect(section.getByText('9,000원')).toBeInTheDocument()
+    expect(section.getByText(/아직 안 본 거래 7건/)).toBeInTheDocument()
+    const list = section.getByRole('list', { name: '금액이 큰 지출 목록' })
+    const names = () => within(list).getAllByText(/^합성 상점/).map((node) => node.textContent)
+    expect(names()).toEqual(['합성 상점 400', '합성 상점 300', '합성 상점 200'])
+    expect(within(list).getByRole('list', { name: '다른 이유' })).toHaveTextContent(/^평소보다 많이 씀$/)
+    expect(section.queryByText(/이유 /)).not.toBeInTheDocument()
+    fireEvent.click(section.getByRole('button', { name: '금액이 큰 지출 나머지 보기' }))
+    expect(names()).toHaveLength(4)
+    expect(section.getByText(/전체 9건 가운데 4건까지/)).toBeInTheDocument()
   })
 })

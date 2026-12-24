@@ -51,6 +51,8 @@ export interface TransactionListSummary {
   }
   day_totals: Array<{ date: string; expense_net: number; income: number; transaction_count: number }>
   category_counts: Array<{ category_major: string; transaction_count: number }>
+  /** 유형·카테고리 조건만 뺀 나머지 조건의 거래 수 (T096) */
+  type_category_counts: Array<{ type: string; category_major: string; transaction_count: number }>
 }
 
 export interface TransactionFilterOptionsResponse {

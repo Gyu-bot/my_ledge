@@ -40,6 +40,9 @@ export interface RecurringRenamedCandidate {
     max_day_diff: number
     last_member_date: string
     observed_count: number
+    /** 왜 후보로 올라왔는지 (T097) */
+    match_basis: 'similar_name' | 'continued_monthly'
+    match_basis_label: string
     summary: string
   }
 }
@@ -205,7 +208,7 @@ export interface TransactionNature {
 }
 
 // T061 이체 목적 (거래 한 건)
-export type TransferPurposeValue = 'investment' | 'savings' | 'internal_move'
+export type TransferPurposeValue = 'investment' | 'savings' | 'internal_move' | 'card_payment'
 
 export type TransferPurposeSource = 'transaction' | 'rule_merchant' | 'rule_category' | 'none'
 

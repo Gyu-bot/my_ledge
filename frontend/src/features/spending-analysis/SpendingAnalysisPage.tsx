@@ -66,7 +66,7 @@ export function SpendingAnalysisPage() {
             </div>
             {view === 'category' && <SegmentedControl ariaLabel="비교 기준" options={BASELINES} value={baseline} onChange={(next) => set('baseline', next)} />}
           </div>}
-          {basis.period === inProgress && <Notice role="note">{view === 'flow' ? '마감된 달까지만 보입니다.' : '아직 끝나지 않은 달입니다. 비교할 때는 지난 달들도 같은 날짜까지만 셉니다.'}</Notice>}
+          {basis.period === inProgress && <Notice role="note">{view === 'flow' ? '마감된 달까지만 보입니다.' : view === 'category' ? '아직 끝나지 않은 달입니다. 6개월 중앙값은 같은 날짜까지만 세고, 직전 달은 한 달 전체를 셉니다.' : '아직 끝나지 않은 달입니다. 비교할 때는 지난 달들도 같은 날짜까지만 셉니다.'}</Notice>}
         </div>
         <TabsContent value="category" className={CONTENT}>{view === 'category' && <PageBody><CategoryView basis={basis} baseline={baseline} selected={selected} observed={new Set(periods)} asOf={status.data?.as_of.transaction_as_of ?? null} onSelect={(category) => set('category', category)} /><ReviewItemsCard period={basis.period} /></PageBody>}</TabsContent>
         <TabsContent value="flow" className={CONTENT}>{view === 'flow' && (lastClosed ? <PageBody><MonthlyFlowView closedPeriod={basis.period === inProgress ? lastClosed : basis.period} basis={basis} /></PageBody> : <Panel className="p-5 text-label text-muted-foreground">마감된 달의 자료가 없습니다.</Panel>)}</TabsContent>

@@ -17,7 +17,7 @@ const VIEW_TEXT: Record<string, ViewText> = {
   vw_asset_snapshot_canonical: { label: '자산 스냅샷', note: '쓸 수 있는 때로 나눈 자산과 대출 잔액', icon: Wallet },
   vw_loan_account_canonical: { label: '대출 계좌 구조', note: '계좌, 상환 방식, 만기', icon: Landmark },
   vw_loan_repayment_monthly: { label: '대출 상환 월별', note: '대출 계좌별 상환 거래 합계', icon: Landmark },
-  vw_transfer_purpose: { label: '이체 목적', note: '저축, 투자, 계좌 간 이동', icon: Wallet },
+  vw_transfer_purpose: { label: '이체 목적', note: '저축, 투자, 계좌 간 이동, 카드결제대금', icon: Wallet },
   vw_income_monthly_by_category: { label: '월별 수입 카테고리', note: '급여와 그 밖의 수입', icon: Wallet },
   vw_category_monthly_spend: { label: '월별 카테고리 지출', note: '환불을 뺀 달별 합계', icon: Receipt },
   vw_merchant_monthly_baseline: { label: '거래처별 이전 평균', note: '앞선 석 달과 비교한 거래처 지출', icon: Store },

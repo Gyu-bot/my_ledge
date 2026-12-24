@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Gap, Panel, Section, ShareBar, type SharePart } from '../../ds/layout'
+import { Panel, Section, ShareBar, type SharePart } from '../../ds/layout'
 import { formatNetWon, formatPct } from '../../ds/format'
 import { SegmentedControl } from '../../ds/SegmentedControl'
 import { ListSkeleton } from '../../ds/Skeleton'
@@ -42,7 +42,6 @@ export function AssetMix({ breakdown, rows }: {
   const source = view === 'kind' ? breakdown : rows
   const items = (breakdown.data?.items ?? []).map((item) => ({ ...item, value: Math.abs(decimal(item.amount) ?? 0) })).sort((a, b) => b.value - a.value)
   const kinds = items.filter((item) => item.side === 'asset').map((item, index): Part => ({ label: item.category, amount: item.value, color: COLORS[index] ?? OTHER }))
-  const debts = items.filter((item) => item.side !== 'asset')
   const tierOf = (tier: string | null) => rows.data.filter((row) => displayTier(row.liquidity_tier) === tier)
   const sum = (list: AssetSnapshotItemResponse[]) => list.reduce((total, row) => total + (decimal(row.amount) ?? 0), 0)
   const unassigned = tierOf(null)
@@ -56,12 +55,7 @@ export function AssetMix({ breakdown, rows }: {
       action={<SegmentedControl ariaLabel="자산 묶는 기준" options={VIEW} value={view} onChange={setView} />}>
       <Panel className="grid content-start gap-4 p-4 md:p-5">
         {source.isLoading ? <ListSkeleton rows={5} /> : source.error ? <ErrorState message={loadErrorMessage(source.error)} onRetry={() => void source.refetch()} />
-          : view === 'kind' ? (kinds.length === 0 ? <EmptyState message="구성 데이터가 없습니다" /> : <>
-            <Mix parts={kinds} label="종류별 자산" />
-            {debts.length > 1 ? <dl aria-label="종류별 부채" className="tnum grid gap-2 border-t border-ui-border pt-3 text-caption">
-              {debts.map((item) => <div key={item.category} className="flex justify-between gap-3"><dt className="text-muted-foreground">부채<Gap />{item.category}</dt><dd>{formatNetWon(item.value)}</dd></div>)}
-            </dl> : null}
-          </>)
+          : view === 'kind' ? (kinds.length === 0 ? <EmptyState message="구성 데이터가 없습니다" /> : <Mix parts={kinds} label="종류별 자산" />)
           : rows.data.length === 0 ? <EmptyState message="유동성을 정할 자산이 없습니다." /> : <>
             <Mix parts={tiers} label="쓸 수 있는 때별 자산" />
             <Link to="/cleanup/assets" className="w-fit text-caption font-medium text-accent hover:underline">쓸 수 있는 때 정하기</Link>

@@ -1,5 +1,5 @@
 import { formatNetWon } from '../../ds/format'
-import type { BaselineMethod, OneOffMode, SpendCubeRow, SpendScope } from '../../types/metrics'
+import type { BaselineMethod, ComparisonBasis, OneOffMode, SpendCubeRow, SpendScope } from '../../types/metrics'
 import type { ReadContributionsResponse } from '../../types/readSurface'
 
 export type AnalysisBasis = { period: string; one_off: OneOffMode; spend_scope: SpendScope }
@@ -21,38 +21,61 @@ export function percent(rate: number | null | undefined) {
 export type ContributionData = ReadContributionsResponse['data']
 export type WaterfallStep = { id: string; label: string; start: number; end: number; amount: number; kind: 'total' | 'delta' }
 
+/** 비교 기준의 요청 값. 직전 달은 진행월이어도 한 달 전체와 비교하고, 중앙값은 같은 경과일끼리 비교한다. */
+export function comparisonParams(baseline: BaselineMethod) {
+  return baseline === 'previous_month' ? { baseline, partial_month: 'full_previous_month' as const } : { baseline }
+}
+
 /**
- * 0에서 시작해 카테고리별 차이를 이어 붙이고 "더한 값"으로 끝낸다.
- * 돌려받은 일부가 아니라 서버가 전체로 낸 합계(sum_item_changes)를 쓴다.
- * 중앙값 기준은 카테고리마다 따로 구하므로 전체 차이와 non_additive_gap만큼 다를 수 있다.
+ * 직전 달 합계에서 시작해 카테고리별 차이를 이어 붙이고 이번 달 합계로 끝낸다.
+ * 차이가 큰 다섯 개만 이름을 적고 나머지는 "그 밖"으로 더한다.
+ * 시작 + 차이의 합이 끝과 1원이라도 다르면 그리지 않는다.
  */
 export function waterfallSteps(data: ContributionData): WaterfallStep[] {
-  const { baseline_total: base, target_total: target, change_total: change, sum_item_changes: sum } = data
-  if (data.comparison.baseline_status === 'none' || base == null || target == null || change == null || sum == null
-    || base + change !== target || sum + (data.non_additive_gap ?? 0) !== change) return []
+  const { baseline_total: base, target_total: target, comparison } = data
+  if (comparison.baseline_status === 'none' || base == null || target == null) return []
   const changes = data.items.flatMap((item) => item.change_amount == null || item.change_amount === 0 ? [] : [
     { id: `category:${item.category}`, label: categoryLabel(item.category), amount: item.change_amount },
   ]).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount))
+  const summary = data.items_summary
   const visible = changes.slice(0, 5)
-  const truncatedCount = Math.max(0, (data.items_summary?.total_count ?? data.items.length) - data.items.length)
-  const omitted = changes.length - visible.length + truncatedCount
-  const remainder = sum - visible.reduce((total, item) => total + item.amount, 0)
+  const rest = changes.slice(5)
+  const omitted = rest.length + Math.max(0, (summary?.total_count ?? data.items.length) - data.items.length)
+  const remainder = rest.reduce((total, item) => total + item.amount, summary?.not_returned_change_amount_sum ?? 0)
   if (remainder !== 0) visible.push({ id: '__synthetic_other__', label: `그 밖의 ${omitted}개`, amount: remainder })
 
-  let running = 0
-  const steps: WaterfallStep[] = visible.map((item) => {
+  let running = base
+  const deltas: WaterfallStep[] = visible.map((item) => {
     const start = running
     running += item.amount
     return { ...item, start, end: running, kind: 'delta' }
   })
-  steps.push({ id: '__total__', label: '더한 값', start: 0, end: sum, amount: sum, kind: 'total' })
-  return steps
+  if (running !== target) return []
+  const names = comparedMonths(comparison)
+  return [
+    { id: '__start__', label: names.from, start: 0, end: base, amount: base, kind: 'total' },
+    ...deltas,
+    { id: '__end__', label: names.to, start: 0, end: target, amount: target, kind: 'total' },
+  ]
 }
 
-/** 비교 기준의 짧은 이름. 진행월은 같은 날짜까지만 비교한다. */
-export function baselineName(method: BaselineMethod, sameElapsedDays = false) {
-  if (method === 'previous_month') return sameElapsedDays ? '지난달 같은 기간' : '직전 달'
-  return sameElapsedDays ? '6개월 같은 기간 중앙값' : '6개월 중앙값'
+/** 진행월이면 며칠까지의 기록인지. 마감월이면 null. */
+export function countedThrough(comparison: ComparisonBasis): number | null {
+  return comparison.partial_month_handling === 'closed_month_full' || !comparison.target_end_date ? null : Number(comparison.target_end_date.slice(8))
+}
+
+/** 비교하는 두 달의 이름. "11월 한 달" → "12월 18일까지" */
+export function comparedMonths(comparison: ComparisonBasis): { from: string; to: string } {
+  const month = (period: string | null | undefined) => period ? `${Number(period.slice(5))}월` : null
+  const day = countedThrough(comparison)
+  const to = month(comparison.target_period) ?? '이번 달'
+  return { from: `${month(comparison.baseline_periods[0]) ?? '직전 달'} 한 달`, to: day == null ? `${to} 한 달` : `${to} ${day}일까지` }
+}
+
+/** 비교 기준의 짧은 이름. 진행월이면 기준을 며칠까지 세었는지 함께 적는다. */
+export function baselineName(method: BaselineMethod, handling: ComparisonBasis['partial_month_handling'] = 'closed_month_full') {
+  if (method === 'previous_month') return handling === 'baseline_full_month' ? '직전 달 전체' : handling === 'same_elapsed_days' ? '지난달 같은 기간' : '직전 달'
+  return handling === 'same_elapsed_days' ? '6개월 같은 기간 중앙값' : '6개월 중앙값'
 }
 
 export function rankCategories(rows: SpendCubeRow[]) {

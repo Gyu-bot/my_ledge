@@ -7,7 +7,7 @@ import { SegmentedControl } from '../../ds/SegmentedControl'
 import { EM_DASH, formatNetWon, formatPct, formatSignedWon, formatWonCompact } from '../../ds/format'
 import { PageHeader } from '../../shell/PageHeader'
 import { useAssetSnapshotCompare, useAssetSnapshots, useNetWorthBreakdown, useNetWorthHistory } from '../../hooks/useAssets'
-import { useNetWorthIntervals } from '../../hooks/useNetWorth'
+import { useNetWorthIntervals, useNetWorthMonths } from '../../hooks/useNetWorth'
 import { useProfile } from '../../hooks/useProfile'
 import { formatDateKo } from '../analysis/periods'
 import { AssetMix } from './AssetMix'
@@ -34,6 +34,8 @@ export function NetWorthPage() {
   const endParam = searchParams.get('end')
   const pair: SnapshotPair | null = startParam && endParam ? { start_date: startParam, end_date: endParam } : null
   const intervals = useNetWorthIntervals()
+  const months = useNetWorthMonths()
+  const monthParam = searchParams.get('month')
   const snapshots = useAssetSnapshots()
   const history = useNetWorthHistory()
   const compare = useAssetSnapshotCompare(compareMode === 'closed' ? 'last_closed_month_vs_previous_closed_month' : 'latest_available_vs_previous_available')
@@ -50,6 +52,17 @@ export function NetWorthPage() {
         params.delete('start')
         params.delete('end')
       }
+      params.delete('month')
+      return params
+    }, { replace: true })
+  }
+
+  function selectMonth(period: string) {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current)
+      params.delete('start')
+      params.delete('end')
+      params.set('month', period)
       return params
     }, { replace: true })
   }
@@ -69,7 +82,14 @@ export function NetWorthPage() {
 
   const slots = useMemo(() => snapshotSlots(history.data?.items ?? [], snapshots.data?.items ?? []), [history.data?.items, snapshots.data?.items])
   const recent = intervals.data?.intervals[0]
-  const shownPair = pair ?? (recent ? { start_date: recent.start_snapshot_date, end_date: recent.end_snapshot_date } : null)
+  // 주소에 스냅샷 구간이 있으면 그 구간을, 없으면 고른 달(기본은 가장 최근 마감월)을 본다.
+  const monthList = months.data?.months ?? []
+  const month = pair
+    ? monthList.find((item) => item.start_snapshot_date === pair.start_date && item.end_snapshot_date === pair.end_date) ?? null
+    : monthList.find((item) => item.period === monthParam) ?? monthList[0] ?? null
+  const chosen = pair ?? (month ? { start_date: month.start_snapshot_date, end_date: month.end_snapshot_date } : null)
+  const shownPair = chosen ?? (recent && !months.isLoading ? { start_date: recent.start_snapshot_date, end_date: recent.end_snapshot_date } : null)
+  const snapshotRows = (snapshots.data?.asset_items ?? []).filter((item) => item.snapshot_date === breakdown.data?.snapshot_date)
   const liquidityRows = (snapshots.data?.asset_items ?? []).filter((asset) => asset.side === 'asset' && asset.snapshot_date === latest?.snapshot_date && (decimal(asset.amount) ?? -1) >= 0)
 
   const changeText = change == null ? '비교 가능한 기준 스냅샷이 없습니다' : `${formatSignedWon(change, { compact: true })}${changePct != null ? ` (${formatPct(changePct * 100)})` : ''}`
@@ -112,12 +132,13 @@ export function NetWorthPage() {
         {snapshots.isLoading ? <FiguresSkeleton labels={['순자산', '자산', '부채']} /> : <Figures label="자산·부채 핵심 지표" items={figures} />}
         <NetWorthHistory slots={slots} loading={history.isLoading} error={history.error} onRetry={() => void history.refetch()} selected={shownPair} onPick={selectPair} />
         <ReconciliationSection intervals={intervals.data} intervalsLoading={intervals.isLoading} intervalsError={intervals.error}
-          onRetryIntervals={() => void intervals.refetch()} pair={pair} onSelect={selectPair} />
+          onRetryIntervals={() => void intervals.refetch()} pair={chosen} onSelect={selectPair}
+          months={months} month={month} staleMonth={!pair && monthParam != null && month?.period !== monthParam && months.data != null} onSelectMonth={selectMonth} />
         <div className={cn('grid gap-7 lg:grid-cols-2 lg:gap-4', PAIRED_SECTIONS)}>
           <AssetMix breakdown={breakdown} rows={{ data: liquidityRows, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
           <EmergencyFundCard />
         </div>
-        <Holdings />
+        <Holdings breakdown={breakdown} rows={{ data: snapshotRows, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
       </PageBody>
     </>
   )

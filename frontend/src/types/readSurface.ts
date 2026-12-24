@@ -107,6 +107,8 @@ export interface CommitmentItem {
   repayment_method: string | null
   loan_balance: number | null
   loan_balance_as_of: string | null
+  /** 연 %. 잔액과 같은 스냅샷의 기록값, 없으면 null (T096) */
+  loan_interest_rate: number | null
   history: CommitmentHistory | null
   attributes_confirmed_at: string | null
   needs_attribute_confirmation: boolean

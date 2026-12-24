@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import type { RowSelectionState } from '@tanstack/react-table'
+import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
 import { InfoTooltip } from '../../components/ui/info-tooltip'
 import { Skeleton } from '../../components/ui/skeleton'
-import { categoryIcon } from '../../ds/categoryIcon'
 import { formatNetWon, formatSignedWon, formatWon } from '../../ds/format'
-import { Chips, Figures, FiguresSkeleton, PageBody, Panel, type Figure } from '../../ds/layout'
+import { Figures, FiguresSkeleton, PageBody, Panel, type Figure } from '../../ds/layout'
 import { useTransactionFilterOptions, useTransactionList } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import { cn } from '../../lib/utils'
@@ -16,12 +16,11 @@ import { formatDateKo } from '../analysis/periods'
 import { loadErrorMessage } from '../analysis/text'
 import { TransactionEditor } from '../transactions/TransactionEditor'
 import { useTransactionSheet } from '../transactions/transactionSheetContext'
+import { LedgerCategoryChips, LedgerTypeControl } from './LedgerTypeCategories'
 import { TransactionLedgerBulkBar } from './TransactionLedgerBulkBar'
 import { TransactionLedgerFilters } from './TransactionLedgerFilters'
 import { TransactionLedgerTable } from './TransactionLedgerTable'
 import { LEDGER_PAGE_SIZE, isLedgerFlagOn, ledgerListParams, readLedgerFilters, positiveLedgerInteger, writeLedgerFilters, type LedgerFilters } from './transactionLedgerQuery'
-
-const ALL_CATEGORIES = 'all'
 
 function periodText(applied: LedgerFilters) {
   if (applied.start_date && applied.end_date) return `${formatDateKo(applied.start_date)} ~ ${formatDateKo(applied.end_date)}`
@@ -52,27 +51,6 @@ function LedgerFigures({ summary, selected }: { summary?: TransactionListSummary
     })
   }
   return <Figures label="조건 합계" items={items} />
-}
-
-/** 카테고리별 건수. 누르면 바로 그 카테고리만 본다. */
-function CategoryChips({ counts, applied, onApply }: {
-  counts: TransactionListSummary['category_counts']; applied: LedgerFilters; onApply: (filters: LedgerFilters) => void
-}) {
-  const current = applied.category_major
-  const listed = current !== undefined && !counts.some((item) => item.category_major === current)
-    ? [...counts, { category_major: current, transaction_count: 0 }] : counts
-  return (
-    <Chips
-      label="카테고리로 좁히기"
-      className="max-sm:no-scrollbar max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-0.5 [&>button]:shrink-0"
-      value={current === undefined ? ALL_CATEGORIES : `=${current}`}
-      onChange={(value) => onApply({ ...applied, category_major: value === ALL_CATEGORIES ? undefined : value.slice(1), category_minor: undefined })}
-      options={[
-        { value: ALL_CATEGORIES, label: '전체', count: counts.reduce((sum, item) => sum + item.transaction_count, 0) },
-        ...listed.map((item) => ({ value: `=${item.category_major}`, label: item.category_major || '대분류 없음', count: item.transaction_count, icon: categoryIcon(item.category_major) })),
-      ]}
-    />
-  )
 }
 
 function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
@@ -150,8 +128,13 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
   return (
     <PageBody className="gap-5 md:gap-6 xl:gap-6">
       <div className="grid gap-3">
-        {list.isLoading ? <div aria-hidden="true" className="flex h-[34px] gap-2 overflow-hidden sm:h-[76px] sm:flex-wrap">{Array.from({ length: 14 }, (_, index) => <Skeleton key={index} className="h-[34px] w-24 shrink-0 rounded-full" />)}</div>
-          : list.data?.summary ? <CategoryChips counts={list.data.summary.category_counts} applied={applied} onApply={applyFilters} /> : null}
+        <LedgerTypeControl applied={applied} onApply={applyFilters} />
+        {list.isLoading ? <div aria-hidden="true" className={cn('flex gap-2 overflow-hidden sm:flex-wrap', applied.type ? 'h-[34px] sm:h-[76px]' : 'h-[200px] content-start sm:h-[156px]')}>{Array.from({ length: 14 }, (_, index) => <Skeleton key={index} className="h-[34px] w-24 shrink-0 rounded-full" />)}</div>
+          : list.data?.summary && !isLedgerFlagOn(applied.uncategorized_major) ? <LedgerCategoryChips counts={list.data.summary.type_category_counts} applied={applied} onApply={applyFilters} /> : null}
+        {!applied.type && applied.category_major !== undefined ? <div className="flex flex-wrap items-center gap-1">
+          <Badge>모든 유형의 {applied.category_major || '대분류 없음'}</Badge>
+          <Button size="sm" variant="ghost" aria-label="카테고리 필터 해제" onClick={() => applyFilters({ ...applied, category_major: undefined, category_minor: undefined })}>필터 해제</Button>
+        </div> : null}
         <TransactionLedgerFilters applied={applied} options={filterOptions.data} onApply={applyFilters} disabled={bulkBusy} />
       </div>
       {list.isLoading ? <FiguresSkeleton labels={['지출 합계', '수입 합계', '이체']} /> : list.data ? <LedgerFigures summary={list.data.summary} selected={selectedRows} /> : null}

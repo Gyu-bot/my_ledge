@@ -86,10 +86,10 @@
 | 화면 | 주소 | 출처 |
 | --- | --- | --- |
 | 홈 | `/` | `features/monthclose/MonthClosePage.tsx` + `HomeOverview`, `MoneyFlow`, `FlowTable`, `TrendCard`, `MonthToDate`, `ForecastBreakdown` |
-| 지출 분석 | `/analysis` | `features/spending-analysis/SpendingAnalysisPage.tsx` + `CategoryView`, `CategoryCharts`, `WaterfallCard`, `CategoryRows`, `CategoryDetail`, `ReviewItemsCard`, `MonthlyFlowView`, `LeversView`, `NewPurchaseCard` |
-| 자산·부채 | `/net-worth` | `features/networth/NetWorthPage.tsx` + `NetWorthHistory`, `ChangeWaterfall`, `ReconciliationSection`, `AssetMix`, `EmergencyFundCard`, `Holdings`, `CurrentInvestments`, `SnapshotDates` |
+| 지출 분석 | `/analysis` | `features/spending-analysis/SpendingAnalysisPage.tsx` + `CategoryView`, `CategoryCharts`, `WaterfallCard`, `CategoryShare`, `CategoryRows`, `CategoryDetail`, `ReviewItemsCard`, `MonthlyFlowView`, `LeversView`, `NewPurchaseCard` |
+| 자산·부채 | `/net-worth` | `features/networth/NetWorthPage.tsx` + `NetWorthHistory`, `ChangeWaterfall`, `ReconciliationSection`, `AssetMix`, `EmergencyFundCard`, `BalanceOverview`, `Holdings`, `CurrentInvestments`, `SnapshotDates` |
 | 약정 | `/commitments` | `features/commitments/CommitmentsPage.tsx` + `CommitmentSections`, `CommitmentDetails`, `commitmentText` |
-| 거래 원장 | `/ledger` | `features/data/TransactionsPage.tsx` + `TransactionLedgerFilters`, `TransactionLedgerTable`, `TransactionLedgerBulkBar` |
+| 거래 원장 | `/ledger` | `features/data/TransactionsPage.tsx` + `LedgerTypeCategories`, `TransactionLedgerFilters`, `TransactionLedgerTable`, `TransactionLedgerBulkBar` |
 | 지출 분류 | `/cleanup/inbox` | `features/workbench/ClassificationPage.tsx` + `ClassificationQueue` |
 | 카테고리 기본값 · 정기 지급 묶음 | `/cleanup/defaults`, `/cleanup/recurring` | `features/workbench/NatureSettingsPages.tsx` + `CategoryDefaultsEditor`, `RecurringCommitmentsEditor`, `RecurringCommitmentMembers`, `RecurringCleanupControls`, `RecurringRenamedCandidates` |
 | 이체 목적 | `/cleanup/transfers` | `features/workbench/TransferPurposePage.tsx` + `TransferChart` |
@@ -109,7 +109,7 @@
 | --- | --- | --- |
 | `MonthStepper` | `features/analysis/MonthStepper.tsx` | 앞뒤로 한 달씩, 또는 목록에서 바로 고르는 달 선택. 홈, 지출 분석, 약정이 함께 쓴다 |
 | `AmountDrilldown` · `flowMeasures` | `features/analysis/` | 금액 근거 패널과, 월 흐름 금액별 이름·산식·포함/제외 문장·거래 조회 조건 |
-| `intervalMeasures` · `netWorthText` · `pairs` | `features/networth/` | 대조 구간 금액의 같은 내용, 상태 말, 이체 목적 화면과 오가는 주소 |
+| `intervalMeasures` · `netWorthText` · `monthText` · `pairs` | `features/networth/` | 대조 구간 금액의 같은 내용, 상태 말, 달 이름과 월말에서 먼 스냅샷 안내, 이체 목적 화면과 오가는 주소 |
 | `MonthStepper` · `ComparisonBasis` · `MonthCoverageLabel` | `features/analysis/` | 달 옮기기, 비교 기준과 불가 사유, 부분 자료 표시 |
 | `SpendingReferenceCard` | `features/analysis/` | 드물게 나가는 지출과 한도 대비. 지출 합계에 더하지 않는 참고값 |
 | `TransactionSheetHost` · `TransactionEditor` · `TransactionRows` | `features/transactions/` | 어느 화면에서든 여는 거래 편집창과 거래 목록 |
@@ -124,7 +124,7 @@
 | 영역 | 클라이언트 · 훅 | 주요 주소 |
 | --- | --- | --- |
 | 지표와 읽기 표면 | `api/metrics.ts` · `hooks/useMetrics.ts` | `/metrics/*`, `/read/commitments?include_history=true`, `/read/daily-flow`, `/read/review-items`, `/read/data-status`, `/read/hygiene-summary`, `/read/spending-reference` |
-| 거래 | `api/transactions.ts` · `hooks/useTransactions.ts` | `/transactions` (`include_summary=true`이면 조건 전체의 합계·일별 소계·카테고리 건수) |
+| 거래 | `api/transactions.ts` · `hooks/useTransactions.ts` | `/transactions` (`include_summary=true`이면 조건 전체의 합계·일별 소계·유형과 카테고리별 건수) |
 | 분류와 이체 목적 | `api/nature.ts` · `hooks/useNature.ts` | `/nature/*`, `/transfer-purposes/*` |
 | 자산·부채 | `api/netWorth.ts`, `api/assets.ts` | `/metrics/net-worth/*`, `/assets/*` |
 | 일회성 · 한도 · 설정 · 출처 | `api/oneOffEvents.ts`, `spendingLimits.ts`, `settings.ts`, `sourcePolicy.ts`, `tossIntegration.ts` | 각 이름의 주소 |

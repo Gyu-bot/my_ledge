@@ -73,6 +73,8 @@ export interface TransferBreakdown {
   savings_net: number
   investment_savings_net: number
   internal_move_net: number
+  /** 이미 지출로 센 카드 대금을 카드사에 낸 이체 (T094) */
+  card_payment_net: number
   undecided_net: number
   activity_total: number
   undecided_activity_total: number
@@ -149,6 +151,28 @@ export interface SnapshotIntervalsResponse {
   interval_rule: string
 }
 
+/** 달 단위 순자산 구간 (T092). 앞선 달의 마지막 스냅샷에서 그 달의 마지막 스냅샷까지. 최신순. */
+export interface NetWorthMonth {
+  period: string
+  /** 스냅샷이 없어 함께 묶인 달까지, 이른 달부터 */
+  covers_periods: string[]
+  start_snapshot_date: string
+  end_snapshot_date: string
+  start_days_before_month_end: number
+  end_days_before_month_end: number
+  far_from_month_end: boolean
+  net_worth_start: number
+  net_worth_end: number
+  net_worth_change: number
+}
+
+export interface NetWorthMonthsResponse {
+  months: NetWorthMonth[]
+  last_closed_period: string | null
+  far_from_month_end_days: number
+  month_rule: string
+}
+
 export type EmergencyFundStatus = 'complete' | 'incomplete_classification' | 'no_baseline' | 'no_asset_snapshot'
 
 export interface EmergencyFundBaseline {
@@ -176,6 +200,10 @@ export interface EmergencyFundResponse {
   adjustability_undecided_share: number | null
   adjustability_undecided_transaction_count?: number
   emergency_fund_months: number | null
+  /** 같은 기준 달의 평소 지출(일회성 제외) 중앙값과 그것으로 나눈 달 수 (T095) */
+  monthly_ongoing_outflow: number | null
+  ongoing_fund_months: number | null
+  ongoing_formula: string
   baseline: EmergencyFundBaseline
   legacy_surface: string
   contract: MetricContract

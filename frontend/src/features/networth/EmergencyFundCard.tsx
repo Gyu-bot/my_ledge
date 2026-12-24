@@ -25,9 +25,20 @@ function MonthCells({ months }: { months: number }) {
     <div aria-hidden="true" className="flex flex-wrap items-center gap-1">
       {Array.from({ length: cells }, (_, index) => {
         const fill = Math.max(0, Math.min(1, shown - index))
-        return <i key={index} className="h-7 w-7 rounded-[5px]" style={{ background: fill >= 0.95 ? 'var(--ds-accent-fg)' : `linear-gradient(90deg, var(--ds-accent-fg) ${fill * 100}%, var(--ds-cell-rest) 0)` }} />
+        return <i key={index} className="size-5 rounded-[4px]" style={{ background: fill >= 0.95 ? 'var(--ds-accent-fg)' : `linear-gradient(90deg, var(--ds-accent-fg) ${fill * 100}%, var(--ds-cell-rest) 0)` }} />
       })}
       {months > MAX_CELLS ? <span className="text-caption text-muted-foreground">…</span> : null}
+    </div>
+  )
+}
+
+/** 같은 현금성 자산을 무엇으로 나눴는지 이름에 적은 달 수 하나. 칸 하나가 한 달이다. */
+function FundMonths({ label, months }: { label: string; months: number | null }) {
+  return (
+    <div role="group" aria-label={label} className="grid content-start gap-2">
+      <p className="text-caption text-muted-foreground">{label}</p>
+      <p className="tnum text-kpi font-medium">{months != null ? <>{months.toFixed(1)}<span className="text-section">개월치</span></> : '계산 보류'}</p>
+      {months != null && months > 0 ? <MonthCells months={months} /> : null}
     </div>
   )
 }
@@ -39,14 +50,14 @@ export function EmergencyFundCard() {
   const reasons = data ? emergencyFundReasons(data, data.contract.as_of.transaction_as_of) : []
   return (
     <Section title="현금으로 버틸 수 있는 달" className="grid-rows-[auto_1fr]"
-      help="현금성 자산을 한 달 보호 지급으로 나눈 값입니다.">
+      help="같은 현금성 자산을 한 달 보호 지급으로 나눈 값과, 일회성을 뺀 한 달 평소 지출로 나눈 값입니다.">
       <Panel className="grid content-start gap-4 p-4 md:p-5">
         {fund.isLoading ? <ListSkeleton rows={6} /> : fund.error || !data ? <ErrorState message={loadErrorMessage(fund.error)} onRetry={() => void fund.refetch()} /> : <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <p className="tnum text-kpi font-medium">{data.emergency_fund_months != null ? <>{data.emergency_fund_months.toFixed(1)}<span className="text-section">개월치</span></> : '계산 보류'}</p>
-            {data.status !== 'complete' ? <Badge variant="warn">! {STATUS_LABEL[data.status]}</Badge> : null}
+          {data.status !== 'complete' ? <Badge variant="warn" className="w-fit">! {STATUS_LABEL[data.status]}</Badge> : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FundMonths label="꼭 나가는 돈으로 나누면" months={data.emergency_fund_months} />
+            <FundMonths label="일회성을 뺀 평소 지출로 나누면" months={data.ongoing_fund_months} />
           </div>
-          {data.emergency_fund_months != null && data.emergency_fund_months > 0 ? <MonthCells months={data.emergency_fund_months} /> : null}
           <dl className="tnum grid gap-2.5 text-label">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-muted-foreground">현금성 자산<span className="block text-caption">{data.asset_snapshot_date ? `${formatDateKo(data.asset_snapshot_date)} 스냅샷` : '스냅샷 없음'}{(data.cash_like_name_rule_total ?? 0) > 0 ? `, 그중 이름으로 판단 ${formatNetWon(data.cash_like_name_rule_total ?? 0)}` : ''}</span></dt>
@@ -55,6 +66,10 @@ export function EmergencyFundCard() {
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-muted-foreground"><span className="inline-flex items-center gap-0.5">한 달 보호 지급<InfoTooltip label="한 달 보호 지급" content={<>대출·할부를 포함해 조정 가능성이 ‘보호’인 지출입니다. {baselineText(data)}.</>} /></span></dt>
               <dd className="shrink-0 font-semibold">{data.monthly_protected_outflow != null ? formatNetWon(data.monthly_protected_outflow) : EM_DASH}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-muted-foreground"><span className="inline-flex items-center gap-0.5">한 달 평소 지출<InfoTooltip label="한 달 평소 지출" content={<>나간 돈 전체에서 일회성 지출을 뺀 값입니다. 보호 지급과 같은 달을 씁니다. {baselineText(data)}.</>} /></span></dt>
+              <dd className="shrink-0 font-semibold">{data.monthly_ongoing_outflow != null ? formatNetWon(data.monthly_ongoing_outflow) : EM_DASH}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-muted-foreground">조정 가능성을 정하지 않은 지출{hasUndecidedExpenses(data) ? <><Gap /><Link to="/cleanup/inbox" className="text-caption font-medium text-accent hover:underline">분류하기</Link></> : null}</dt>

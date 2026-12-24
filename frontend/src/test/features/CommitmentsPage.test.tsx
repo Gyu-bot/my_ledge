@@ -77,6 +77,7 @@ describe('CommitmentsPage — 약정', () => {
   it('대출 기간을 달마다 한 칸으로 나누고 칸의 뜻과 개월 수를 글로도 알린다', () => {
     renderPage()
     const loan = row('샘플 대출')
+    expect(loan).toHaveTextContent('연 3.5%')
     const grid = within(loan).getByRole('img', { name: /샘플 대출 전체 51개월 중 10개월 지남/ })
     expect(grid).toHaveAccessibleName(/상환 거래 연결됨 6개월, 거래 기록 시작 전 2개월, 연결된 거래 없음 1개월, 아직 판단할 수 없음 1개월, 남은 기간 41개월/)
     expect(grid.querySelectorAll('[data-state]')).toHaveLength(51)
@@ -95,6 +96,8 @@ describe('CommitmentsPage — 약정', () => {
     ]))
     renderPage()
     expect(row('샘플 한도')).toHaveTextContent('월 상환 회차가 없어 칸으로 나누지 않습니다.700,000원2026년 7월 31일 잔액')
+    // 금리 기록이 없으면 뱃지를 붙이지 않는다
+    expect(row('샘플 날짜 없는 대출')).not.toHaveTextContent('연 ')
     expect(row('샘플 날짜 없는 대출')).toHaveTextContent('시작일이나 만기일 기록이 없어 칸으로 나누지 않습니다.')
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })

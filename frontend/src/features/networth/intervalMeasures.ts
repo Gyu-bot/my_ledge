@@ -11,6 +11,7 @@ export type IntervalMeasureKey =
   | 'total_outflow'
   | 'transfer_investment_savings'
   | 'transfer_internal_move'
+  | 'transfer_card_payment'
   | 'transfer_undecided'
 
 /** 구간: 거래는 시작 스냅샷 다음 날부터 끝 스냅샷일까지 */
@@ -29,6 +30,7 @@ export interface IntervalValues {
   transaction_count: number
   investment_savings_net: number
   internal_move_net: number
+  card_payment_net: number
   undecided_net: number
 }
 
@@ -127,6 +129,17 @@ export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> =
     excludes: ['목적이 정해지지 않은 이체는 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: ['internal_move'] },
     amount: (v) => v.internal_move_net,
+    signed: true,
+  },
+  transfer_card_payment: {
+    key: 'transfer_card_payment',
+    label: '카드결제대금',
+    formula: '카드결제대금 = 사람이 목적을 "카드결제대금"으로 정한 이체의 합계',
+    withValues: () => null,
+    includes: [...TRANSFER_INCLUDES, '카드로 쓴 날 이미 지출로 셌으므로 나간 돈에 다시 넣지 않습니다.'],
+    excludes: ['목적이 정해지지 않은 이체는 넣지 않습니다.'],
+    source: { kind: 'transfer', purposes: ['card_payment'] },
+    amount: (v) => v.card_payment_net,
     signed: true,
   },
   transfer_undecided: {
