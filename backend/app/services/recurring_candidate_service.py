@@ -65,6 +65,28 @@ _MARKER_SUFFIXES = (
 )
 _NUMBERED_BRANCH = re.compile(r"제?\d+호점")
 _MARKERS = {"점", *_MARKER_SUFFIXES}
+_PROCESSOR_NAMES = {
+    "이니시스",
+    "kg이니시스",
+    "케이지이니시스",
+    "inicis",
+    "kginicis",
+    "페이코",
+    "payco",
+    "모빌리언스",
+    "kg모빌리언스",
+    "케이지모빌리언스",
+    "mobilians",
+    "kgmobilians",
+    "케이씨피",
+    "엔에이치엔케이씨피",
+    "kcp",
+    "nhnkcp",
+    "스마트로",
+    "smartro",
+    "헥토파이낸셜",
+    "hectofinancial",
+}
 _COMMON_WORDS = {
     *_MARKERS,
     "주식회사",
@@ -147,9 +169,17 @@ def _name_parts(name: str) -> tuple[set[str], bool]:
     for i, word in enumerate(words):
         if _is_common_word(word) or word.endswith(_MARKER_SUFFIXES):
             continue
+        # Exclude both parts of "NHN KCP" without treating "NHN" alone as a processor.
+        previous = words[i - 1] if i else ""
+        following = words[i + 1] if i + 1 < len(words) else ""
+        if (
+            word in _PROCESSOR_NAMES
+            or previous + word in _PROCESSOR_NAMES
+            or word + following in _PROCESSOR_NAMES
+        ):
+            continue
         # Only the immediately following marker can qualify this word.
         # A second marker in "가상나루페이(PG)" cannot reach back to the brand.
-        following = words[i + 1] if i + 1 < len(words) else ""
         if following in _MARKERS or _NUMBERED_BRANCH.fullmatch(following):
             marked.append((word, following))
         else:
