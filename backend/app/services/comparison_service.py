@@ -681,10 +681,16 @@ def _sort_items(items: list[ContributionItem]) -> list[ContributionItem]:
             -item.target_amount,
             item.category,
             item.merchant or "",
+            item.merchant_key or "",
         )
     )
     without.sort(
-        key=lambda item: (-item.target_amount, item.category, item.merchant or "")
+        key=lambda item: (
+            -item.target_amount,
+            item.category,
+            item.merchant or "",
+            item.merchant_key or "",
+        )
     )
     return with_change + without
 

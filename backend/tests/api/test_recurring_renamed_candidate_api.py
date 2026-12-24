@@ -487,6 +487,40 @@ def test_name_evidence(old, new, expected):
 
 
 @pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("달내음", "바다꽃"),
+        ("나비", "파도"),
+        ("파도상점", "바다서점"),
+        ("Lunar", "Solar"),
+    ],
+)
+@pytest.mark.parametrize("separator", [" ", "-", "_", "*", "/", ".", " - "])
+def test_shared_place_or_processor_is_never_name_evidence(old, new, separator):
+    from app.services.recurring_candidate_service import _similar_name
+
+    branches = [
+        separator.join(["강남역", mark])
+        for mark in ("지점", "본점", "직영점", "1호점", "제2호점", "branch")
+    ]
+    processors = [
+        separator.join(["가상나루", mark])
+        for mark in ("PG", "페이", "페이먼츠", "페이먼트", "결제대행사", "payments")
+    ]
+    shared = [*branches, *processors, "강남역점", "강남1호점", "가상나루(PG)"]
+    shared += ["가상나루페이", f"{branches[0]} {processors[0]}"]
+    for tail in shared:
+        name = separator.join([old, tail]), separator.join([new, tail])
+        assert not _similar_name(*name), name
+        assert not _similar_name(*reversed(name)), name
+        if len(old) > 2:  # 두 글자 상호는 비교하지 않는다.
+            assert _similar_name(old, name[0]), name
+    for tail in processors:
+        name = f"{tail}{separator}{old}", f"{tail}{separator}{new}"
+        assert not _similar_name(*name), name
+
+
+@pytest.mark.parametrize(
     ("case", "expected"),
     [
         ("consecutive", True),

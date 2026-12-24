@@ -132,57 +132,57 @@ _MATCH_LABELS: dict[RecurringMatchBasis, str] = {
 }
 
 
+_PROCESSOR_MARKERS = (
+    "페이",
+    "페이먼츠",
+    "페이먼트",
+    "결제대행",
+    "결제대행사",
+    "payment",
+    "payments",
+    "pay",
+    "pg",
+)
+_BRANCH_MARKER = re.compile(r"점|지점|본점|직영점|branch|제?\d*호점")
+
+
 def _name_parts(name: str) -> tuple[set[str], bool]:
-    """Comparable brand words, and whether only a processor name was left."""
-    # "_" counts as a word character in regex, so it would hide the boundaries.
-    text = unicodedata.normalize("NFKC", name).casefold().replace("_", " ")
+    """Comparable brand words, and whether a processor name was all there was."""
+    text = unicodedata.normalize("NFKC", name).casefold()
     text = re.sub(r"주식회사|유한회사|\(\s*[주유]\s*\)", " ", text)
-    # The word before a branch or processor marker names the place or the
-    # processor ("강남역 1호점", "가상나루-PG"), so it is not brand evidence.
-    bare = re.sub(r"[a-z0-9가-힣]+\s*(?:지점|본점|직영점|branch)\b", " ", text)
-    bare = re.sub(r"[a-z0-9가-힣]+\s+\d+\s*호점\b", " ", bare)
-    bare, processors = re.subn(
-        r"\b[a-z0-9가-힣]+[\s\-./]*(?:결제대행사?|페이먼[츠트]|페이|payments?|pay|pg)\b",
-        " ",
-        bare,
-    )
-    words = _brand_words(bare)
-    if words:
-        # A brand that is too short to compare still counts as the brand: do
-        # not fall back to the place or processor it shares with others.
-        return _comparable(words), False
-    # Nothing else is left, so that word is the only name we have
-    # ("별빛나루 결제대행사").
-    return _comparable(_brand_words(text)), processors > 0
-
-
-def _brand_words(text: str) -> list[str]:
-    words = [
-        word
-        for word in re.findall(r"[a-z0-9가-힣]+", text)
-        if not _is_common_word(word)
-        and not word.endswith(
-            (
-                "페이",
-                "페이먼츠",
-                "페이먼트",
-                "결제대행",
-                "payment",
-                "payments",
-                "pay",
-                "pg",
-            )
-        )
-        and not re.fullmatch(r"\d+(?:호점)?", word)
-    ]
-    # "서쪽나루점" next to a brand is a branch; alone, "파도상점" is the brand.
-    return [word for word in words if not word.endswith("점")] or words
+    # Split first so every separator ("-", "_", "*", "(") behaves the same.
+    words: list[str] = []
+    brand: list[str] = []
+    processor = False
+    for word in re.findall(r"[a-z0-9가-힣]+", text):
+        if word.isdigit():
+            continue
+        is_processor = word in _PROCESSOR_MARKERS
+        if is_processor or _BRANCH_MARKER.fullmatch(word):
+            # The word before the marker names the processor or the place
+            # ("가상나루-PG", "강남역 1호점"), so it is not brand evidence.
+            processor = processor or is_processor
+            del brand[-1:]
+        elif word.endswith(_PROCESSOR_MARKERS):
+            processor = True
+        elif not _is_common_word(word):
+            words.append(word)
+            brand.append(word)
+    # "서쪽나루점" next to a brand is a branch of it.
+    named = [word for word in brand if not word.endswith("점")]
+    if named:
+        # A brand too short to compare is still the brand: never fall back to
+        # the place or processor it shares with other merchants.
+        return _comparable([*named, "".join(named)]), False
+    # Which word is the brand is unknown ("파도상점 강남역점"), so only the
+    # whole name counts, not one word of it.
+    return _comparable(["".join(brand or words)]), processor and not brand
 
 
 def _comparable(words: list[str]) -> set[str]:
     return {
         word
-        for word in [*words, "".join(words)]
+        for word in words
         if len(re.findall("[가-힣]", word)) >= 3 or len(re.findall("[a-z]", word)) >= 4
     }
 

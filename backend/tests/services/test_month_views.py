@@ -9,7 +9,9 @@ from sqlalchemy import event
 from app.models.loan import Loan
 from app.models.one_off_event import OneOffEvent, OneOffEventMember
 from app.services.read_review_items_service import _purchase_group
+from app.schemas.comparison import ContributionItem
 from app.schemas.read_surface import ReviewListedBecause
+from app.services.comparison_service import _sort_items
 from net_worth_scenarios import asset_rows, tx, build_net_worth_scenario, D0, D1
 from read_surface_ledger import build_read_surface_ledger
 
@@ -104,6 +106,29 @@ async def test_blank_merchant_is_not_the_merchant_named_unclassified(get, db_ses
         for i in data["items"]
     } == {("", "미분류", 1000, 2000), ("미분류", "미분류", 0, 3000)}
     assert data["non_additive_gap"] == 0
+
+
+def test_same_display_name_items_have_a_fixed_order():
+    items = [
+        ContributionItem(
+            category="cat",
+            merchant="미분류",
+            merchant_key=key,
+            cadence="monthly",
+            window="monthly",
+            target_amount=1000,
+            target_period_amount=1000,
+            baseline_amount=1000 - change if change is not None else None,
+            change_amount=change,
+            active_months_in_window=1,
+        )
+        for key, change in (("", -1000), ("미분류", 1000), ("", None), ("미분류", None))
+    ]
+    expected = [("", -1000), ("미분류", 1000), ("", None), ("미분류", None)]
+    for rows in (items, items[::-1]):
+        assert [(i.merchant_key, i.change_amount) for i in _sort_items(rows)] == (
+            expected
+        )
 
 
 async def test_invalid_month_mode(async_client, api_headers):
