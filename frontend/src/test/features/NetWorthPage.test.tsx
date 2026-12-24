@@ -100,8 +100,9 @@ vi.mock('../../hooks/useAssets', async (importOriginal) => ({
       net_worth: '421000000',
       items: [
         { side: 'asset', category: '부동산', amount: '650000000', ratio: 0.95 },
-        { side: 'liability', category: '주택담보대출', amount: '240000000', ratio: 0.91 },
+        { side: 'liability', category: '장기대출', amount: '263000000', ratio: 1 },
       ],
+      liability_items: [{ id: 30, category: '장기대출', product_name: '합성 담보대출', amount: '263000000' }],
     }),
   useLoanSummary: () =>
     query({
@@ -475,11 +476,10 @@ describe('NetWorthPage (재무상태)', () => {
   })
 
   it('가진 것·갚을 것·순자산을 같은 눈금으로 보이고, 큰 항목과 막대에 없는 항목을 적는다', () => {
-    const item = (id: number, side: string, category: string, product_name: string, amount: string) => ({ id, snapshot_date: '2026-06-07', side, category, product_name, amount, liquidity_tier: null, is_cash_equivalent: null, cash_equivalent_effective: false, cash_equivalent_basis: 'unknown' })
+    const item = (id: number, category: string, product_name: string, amount: string) => ({ id, snapshot_date: '2026-06-07', side: 'asset', category, product_name, amount, liquidity_tier: null, is_cash_equivalent: null, cash_equivalent_effective: false, cash_equivalent_basis: 'unknown' })
     state.extraItems = [
-      ...[5, 4, 3, 2, 1].map((n) => item(10 + n, 'asset', '예금', `합성 예금 ${n}`, String(n * 100_000))),
-      item(20, 'asset', '자유입출금', '합성 마이너스 통장', '-1200000'), item(21, 'asset', '예금', '합성 빈 통장', '0'),
-      item(30, 'liability', '장기대출', '합성 담보대출', '263000000'),
+      ...[5, 4, 3, 2, 1].map((n) => item(10 + n, '예금', `합성 예금 ${n}`, String(n * 100_000))),
+      item(20, '자유입출금', '합성 마이너스 통장', '-1200000'), item(21, '예금', '합성 빈 통장', '0'),
     ]
     renderPage()
     const region = within(screen.getByRole('region', { name: '가진 것과 갚을 것' }))
@@ -497,7 +497,7 @@ describe('NetWorthPage (재무상태)', () => {
   })
 
   it('갚을 것이 더 많으면 순자산을 음수로 적고 막대의 뜻을 알린다', () => {
-    state.breakdown = { snapshot_date: '2026-06-07', asset_total: '100', negative_asset_excluded_total: '0', liability_total: '250', net_worth: '-150', items: [] }
+    state.breakdown = { snapshot_date: '2026-06-07', asset_total: '100', negative_asset_excluded_total: '0', liability_total: '250', net_worth: '-150', items: [], liability_items: [] }
     renderPage()
     const region = screen.getByRole('region', { name: '가진 것과 갚을 것' })
     expect(region).toHaveTextContent('순자산-150원')

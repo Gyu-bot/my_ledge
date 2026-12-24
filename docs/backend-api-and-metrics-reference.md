@@ -1016,6 +1016,7 @@ Returns 404 since the owner-approved T060 removal (2026-11-17). See [the final m
     - `category`
     - `amount`
     - `ratio`
+  - `liability_items[]` (T093): `id`, `category`, `product_name`, `amount`; every liability row of the same snapshot, so the amounts sum to `liability_total`
 - Notes:
   - excludes `side='asset' AND amount < 0` rows from `asset_total` and exposes the excluded sum as `negative_asset_excluded_total`
   - `aggregation_basis='nonnegative_asset_rows_minus_liability_rows'` also applies to snapshot/history/comparison/health totals

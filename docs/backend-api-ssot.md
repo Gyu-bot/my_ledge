@@ -252,7 +252,7 @@ posted refund can therefore match a different event than its direct membership.
 | `GET` | `/api/v1/insurance/summary` | live | optional `snapshot_date`; omitted면 latest; latest insurance contracts + recent closed-month insurance premium estimate + empty-state metadata |
 | `GET` | `/api/v1/loans/summary` | live | optional `snapshot_date`; omitted면 latest; active-loans-only scope metadata; user-hidden accounts are excluded |
 | `GET` | `/api/v1/loan-accounts` | live | stable loan account candidates from mapped accounts + loan snapshots, with active/historical/user-hidden lifecycle metadata; `include_hidden` optional |
-| `GET` | `/api/v1/analytics/net-worth-breakdown` | live | optional `snapshot_date`; latest if omitted |
+| `GET` | `/api/v1/analytics/net-worth-breakdown` | live | optional `snapshot_date`; latest if omitted; `liability_items[]` = 같은 스냅샷의 부채 행 (합 = `liability_total`, T093) |
 | `GET` | `/api/v1/analytics/liquidity-health` | live | optional `snapshot_date`, `monthly_required_spend`, `monthly_income`; omitted spend/income derive from closed-month data and expose source metadata. Derived required spend = `protected` expense lines (`vw_metric_flow_lines.adjustability`; loan lines are always protected) plus loan lines not protected (always 0 since T056). Legacy since T061 for 비상금 개월 수: unchanged, see `/metrics/net-worth/emergency-fund` |
 | `PATCH` | `/api/v1/assets/snapshots/toss-group/liquidity` | T078 | API key required, atomically edit the displayed group after checking membership and revision |
 | `PATCH` | `/api/v1/assets/snapshots/{asset_snapshot_id}/liquidity` | live | API key required, update `liquidity_tier` and `is_cash_equivalent` |

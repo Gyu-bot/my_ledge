@@ -92,7 +92,9 @@ export function BalanceOverview({ breakdown, rows }: {
   if (!data?.snapshot_date || owned == null || owed == null || net == null) return <Panel className="p-4 md:p-5"><EmptyState message="스냅샷 데이터가 없습니다" actionLabel="가져오기" actionTo="/records/import" /></Panel>
 
   const max = Math.max(owned, owed, 1)
-  const all = rows.data.map((row) => ({ key: String(row.id), side: row.side, name: row.product_name || row.category, kind: row.category, amount: decimal(row.amount) }))
+  // `/assets/snapshots`는 자산 행만 준다. 부채 행은 합계와 같은 응답에서 읽는다.
+  const all = [...rows.data.map((row) => ({ ...row, side: 'asset' })), ...data.liability_items.map((row) => ({ ...row, side: 'liability' }))]
+    .map((row) => ({ key: String(row.id), side: row.side, name: row.product_name || row.category, kind: row.category, amount: decimal(row.amount) }))
   const positive = (side: 'asset' | 'liability') => all.flatMap((row) => row.side === side && row.amount != null && row.amount > 0 ? [{ ...row, amount: row.amount }] : []).sort((a, b) => b.amount - a.amount)
   const negative = all.filter((row) => row.amount != null && row.amount < 0)
   const empty = all.filter((row) => row.amount == null || row.amount === 0)

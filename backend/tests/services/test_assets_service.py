@@ -304,6 +304,11 @@ async def test_net_worth_and_liquidity_exclude_negative_asset_rows(
     assert breakdown.negative_asset_excluded_total == Decimal("-5000000.00")
     assert breakdown.liability_total == Decimal("5000000.00")
     assert breakdown.net_worth == Decimal("-3689901.00")
+    assert breakdown.liability_items
+    assert (
+        sum(item.amount for item in breakdown.liability_items)
+        == breakdown.liability_total
+    )
     assert health.asset_total == breakdown.asset_total
     assert health.cash_equivalent_total == Decimal("310099.00")
     assert health.emergency_fund_months == 0.310099
