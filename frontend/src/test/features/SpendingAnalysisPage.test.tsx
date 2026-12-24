@@ -306,6 +306,9 @@ describe('지출 분석', () => {
     const shares = within(screen.getByRole('region', { name: '카테고리별 비중' })).getByRole('table', { hidden: true })
     expect(shares).not.toHaveTextContent('%')
     expect(shares).toHaveTextContent('-3,000원')
+    // 막대가 없는 환불 카테고리도 그래프에서 금액을 읽을 수 있다
+    const drawn = [...screen.getByRole('region', { name: '카테고리별 비중' }).querySelectorAll('svg text')].map((text) => text.textContent)
+    expect(drawn).toContain('-3,000원')
   })
 
   it('withholds the change chart when the previous month is missing', () => {

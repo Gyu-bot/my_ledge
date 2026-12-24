@@ -51,7 +51,8 @@ export function CategoryShare({ rows, colors, when, loading, onSelect }: {
             <XAxis type="number" hide domain={[0, Math.max(1, listed[0].amount)]} />
             <YAxis type="category" dataKey="category" interval={0} width={wide ? 132 : 88} axisLine={false} tickLine={false} tick={({ y, payload }: { y: number | string; payload: { value: string } }) => <text x={0} y={y} dy="0.35em" className="fill-foreground text-label">{nameOf(payload.value)}</text>} />
             <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<ShareTip />} />
-            <Bar dataKey="length" barSize={16} radius={[0, 4, 4, 0]} minPointSize={(_, index) => (shown[index]?.amount ?? 0) > 0 ? 2 : 0} isAnimationActive={false} background={{ fill: 'transparent' }} className="cursor-pointer" onClick={(_, index) => onSelect(shown[index].category)}>
+            {/* 폭이 0인 막대는 금액 글자까지 빠지므로, 환불이 더 많은 카테고리도 보이지 않는 폭을 준다. */}
+            <Bar dataKey="length" barSize={16} radius={[0, 4, 4, 0]} minPointSize={(_, index) => (shown[index]?.amount ?? 0) > 0 ? 2 : 0.01} isAnimationActive={false} background={{ fill: 'transparent' }} className="cursor-pointer" onClick={(_, index) => onSelect(shown[index].category)}>
               {shown.map((row) => <Cell key={row.category} fill={colors.get(row.category) ?? 'var(--ds-chart-axis)'} />)}
               <LabelList content={({ x, y, width, height, index }) => {
                 const row = shown[index ?? -1]
