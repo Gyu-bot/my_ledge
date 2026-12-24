@@ -134,14 +134,15 @@ _MATCH_LABELS: dict[RecurringMatchBasis, str] = {
 
 def _name_parts(name: str) -> tuple[set[str], bool]:
     """Comparable brand words, and whether only a processor name was left."""
-    text = unicodedata.normalize("NFKC", name).casefold()
+    # "_" counts as a word character in regex, so it would hide the boundaries.
+    text = unicodedata.normalize("NFKC", name).casefold().replace("_", " ")
     text = re.sub(r"주식회사|유한회사|\(\s*[주유]\s*\)", " ", text)
     # The word before a branch or processor marker names the place or the
     # processor ("강남역 1호점", "가상나루-PG"), so it is not brand evidence.
     bare = re.sub(r"[a-z0-9가-힣]+\s*(?:지점|본점|직영점|branch)\b", " ", text)
     bare = re.sub(r"[a-z0-9가-힣]+\s+\d+\s*호점\b", " ", bare)
     bare, processors = re.subn(
-        r"\b[a-z0-9가-힣]+[\s\-_./]*(?:결제대행사?|페이먼츠|페이|payments?|pay|pg)\b",
+        r"\b[a-z0-9가-힣]+[\s\-./]*(?:결제대행사?|페이먼[츠트]|페이|payments?|pay|pg)\b",
         " ",
         bare,
     )
@@ -160,7 +161,18 @@ def _brand_words(text: str) -> list[str]:
         word
         for word in re.findall(r"[a-z0-9가-힣]+", text)
         if not _is_common_word(word)
-        and not word.endswith(("페이", "페이먼츠", "결제대행", "payments", "pay", "pg"))
+        and not word.endswith(
+            (
+                "페이",
+                "페이먼츠",
+                "페이먼트",
+                "결제대행",
+                "payment",
+                "payments",
+                "pay",
+                "pg",
+            )
+        )
         and not re.fullmatch(r"\d+(?:호점)?", word)
     ]
     # "서쪽나루점" next to a brand is a branch; alone, "파도상점" is the brand.
