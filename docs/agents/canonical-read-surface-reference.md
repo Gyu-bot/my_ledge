@@ -631,7 +631,7 @@ T056 확인 보완: `/read/commitments` 상세 행은 `attributes_confirmed_at`�
 ## 대시보드 집계 범위와 정리 요약 (T073)
 
 - `/read/spend-cube`의 기본은 `one_off=include&spend_scope=total`이다. `exclude`는 경상 지급, `only`는 일회성에 해당하고 `spend_scope=living`은 대출 원리금 줄만 뺀다. 선택값은 `data.one_off`와 `data.spend_scope`에 있다. `data.total_amount`, `data.total_group_count`와 `classification`은 반환된 줄만이 아니라 같은 필터의 전체 집계를 담는다.
-- `/read/comparison/contributions`에도 같은 두 범위를 명시해 차트와 비교를 맞춘다. 여기서는 `one_off=exclude`가 기본이다. 월별 `items[].target_amount` 또는 12개월 창 항목의 `target_period_amount`가 큐브와 맞는 대상 월 금액이다. 12개월 `target_amount`를 월 큐브와 비교하지 않는다. `data.one_off`는 경상 보기에서도 동일 범위의 게시월 일회성 순액을 참고용으로 보여 준다.
+- `/read/comparison/contributions`에도 같은 두 범위를 명시해 차트와 비교를 맞춘다. 여기서는 `one_off=exclude`가 기본이다. 월별 `items[].target_amount` 또는 12개월 창 항목의 `target_period_amount`가 큐브와 맞는 대상 월 금액이다. 12개월 `target_amount`를 월 큐브와 비교하지 않는다. `level=merchant` 항목은 `merchant_key`로 구분하고 큐브의 `merchant`와 잇는다. 빈 거래처의 `merchant_key`는 `""`이고 `merchant`는 `미분류`로 보이므로, 이름이 `미분류`인 거래처와 표시 이름이 같은 두 항목이 있을 수 있다(T090부터. 그 전에는 한 항목으로 합쳐졌다). `data.one_off`는 경상 보기에서도 동일 범위의 게시월 일회성 순액을 참고용으로 보여 준다.
 - 큐브 행의 `transaction_count`는 그 칸에 해당하는 원본 게시 거래 ID 수다. 거래 목록에서 `type=지출`, 게시일 범위, 각 차원과 두 범위를 명시하면 같은 거래를 얻는다. 분할 환불의 거래 응답 금액은 원본 전체 금액이므로 큐브 금액을 목록에서 다시 합산하지 않는다.
 - `GET /api/v1/read/hygiene-summary`는 인자 없이 인증하여 호출한다. `data.items`는 조정 가능성 미정, 대분류 미분류, 저장된 할부 연결 미확인(종료 확인 제외), 예전 분류에서 옮겨 온 뒤 확인하지 않은 정기 지급 묶음(끝난 것 포함), 이체 목적 미정, 대출 상환 정보 누락, 자산 유동성 등급 누락·미지원을 각각 돌려준다. `label`은 화면에 그대로 쓰는 말이라 바뀔 수 있으니 항목은 `key`로 구분한다. 행마다 건수의 단위, 금액의 의미, 기준일과 작업대 경로를 읽는다. 항목은 서로 겹칠 수 있으므로 총건수로 합치지 않는다. 잔액·자산 금액·이체 활동액·지출 순액은 서로 다른 의미의 금액이다.
 - 미분류 원장은 `/transactions?uncategorized_major=true`를 쓴다. 정산 환불의 분할 귀속 금액과 원장에 표시된 환불 거래 전체 금액은 다를 수 있다.

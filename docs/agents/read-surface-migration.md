@@ -38,7 +38,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 | `monthly_cashflow[]` | `/read/monthly-flow.data.items[]` | `expense_total` → `total_outflow`, `non_loan_expense_total` → `living_spend`, `loan_repayment_total` → `committed_loan_total`, `net_cashflow` → `residual`, `savings_rate` → `residual_rate`(마감월만). 고정/변동 분해 대신 약정/수시와 보호/조정 가능/미정을 쓴다. |
 | `true_spendable_monthly[]` | 제거. `/read/monthly-flow.data.items[].residual`, `adjustable_spend` | 실제 잔액·구매 가능액으로 대응시키지 않는다. |
 | `loan_repayment_monthly[]`, `recurring_merchant_monthly[]` | `/read/commitments.data.items[]` | 등록한 약정과 선택 월의 관측. 대출의 원금·이자를 추정해서 나누지 않는다. |
-| `merchant_monthly_baseline[]` | `/read/comparison/contributions?level=merchant`의 `data.items[]` | 카테고리를 유지한 거래처 비교. 예전 앞선 3행 평균과 정의가 다르다. |
+| `merchant_monthly_baseline[]` | `/read/comparison/contributions?level=merchant`의 `data.items[]` | 카테고리를 유지한 거래처 비교. 예전 앞선 3행 평균과 정의가 다르다. 항목은 `merchant`가 아니라 `merchant_key`로 구분한다(빈 거래처는 `""`). |
 | `unclassified_work_queue[]`와 페이지 정보 | `/read/data-status.data.classification`, 작업대 `/metrics/spend-cube?adjustability=undecided`, 필요 거래 `/transactions` | 옛 분류 큐는 제거. 사람이 분류하며 시스템이 값을 제안하거나 미리 고르지 않는다. |
 | `generated_at` | 없음 | 요청 생성 시각을 자료 기준일로 쓰지 않는다. |
 

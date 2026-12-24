@@ -46,36 +46,42 @@ def _normalize(value: str | None) -> str:
 
 
 # Name evidence is deliberately separate from the stable dismissal key.
-# Strip generic wrappers *before* looking for a shared brand, including
-# payment processor tokens with an attached prefix (e.g. a fictional PG).
+# A standalone 점 is a marker, but a word like 파도상점 can be a brand.
+_MARKER_SUFFIXES = (
+    "페이",
+    "페이먼츠",
+    "페이먼트",
+    "결제대행",
+    "결제대행사",
+    "payment",
+    "payments",
+    "pay",
+    "pg",
+    "지점",
+    "본점",
+    "직영점",
+    "branch",
+    "호점",
+)
+_NUMBERED_BRANCH = re.compile(r"제?\d+호점")
+_MARKERS = {"점", *_MARKER_SUFFIXES}
 _COMMON_WORDS = {
+    *_MARKERS,
     "주식회사",
     "유한회사",
     "법인",
     "결제",
-    "결제대행",
-    "결제대행사",
     "정기결제",
     "온라인",
     "가맹점",
     "서비스",
-    "지점",
-    "본점",
     "본사",
-    "직영점",
-    "페이",
     "카드",
-    "페이먼츠",
-    "페이먼트",
     "전자결제",
     "정기구독",
     "정기",
     "자동결제",
     "결제서비스",
-    "payment",
-    "payments",
-    "pay",
-    "pg",
     "inc",
     "corp",
     "corporation",
@@ -84,7 +90,6 @@ _COMMON_WORDS = {
     "limited",
     "llc",
     "company",
-    "branch",
     "store",
     "online",
     "service",
@@ -132,51 +137,34 @@ _MATCH_LABELS: dict[RecurringMatchBasis, str] = {
 }
 
 
-_PROCESSOR_MARKERS = (
-    "페이",
-    "페이먼츠",
-    "페이먼트",
-    "결제대행",
-    "결제대행사",
-    "payment",
-    "payments",
-    "pay",
-    "pg",
-)
-_BRANCH_MARKER = re.compile(r"점|지점|본점|직영점|branch|제?\d*호점")
-
-
 def _name_parts(name: str) -> tuple[set[str], bool]:
-    """Comparable brand words, and whether a processor name was all there was."""
+    """Return comparable words and whether they need an unambiguous counterpart."""
     text = unicodedata.normalize("NFKC", name).casefold()
     text = re.sub(r"주식회사|유한회사|\(\s*[주유]\s*\)", " ", text)
-    # Split first so every separator ("-", "_", "*", "(") behaves the same.
-    words: list[str] = []
+    words = [w for w in re.findall(r"[a-z0-9가-힣]+", text) if not w.isdigit()]
     brand: list[str] = []
-    processor = False
-    for word in re.findall(r"[a-z0-9가-힣]+", text):
-        if word.isdigit():
+    marked: list[tuple[str, str]] = []
+    for i, word in enumerate(words):
+        if _is_common_word(word) or word.endswith(_MARKER_SUFFIXES):
             continue
-        is_processor = word in _PROCESSOR_MARKERS
-        if is_processor or _BRANCH_MARKER.fullmatch(word):
-            # The word before the marker names the processor or the place
-            # ("가상나루-PG", "강남역 1호점"), so it is not brand evidence.
-            processor = processor or is_processor
-            del brand[-1:]
-        elif word.endswith(_PROCESSOR_MARKERS):
-            processor = True
-        elif not _is_common_word(word):
-            words.append(word)
+        # Only the immediately following marker can qualify this word.
+        # A second marker in "가상나루페이(PG)" cannot reach back to the brand.
+        following = words[i + 1] if i + 1 < len(words) else ""
+        if following in _MARKERS or _NUMBERED_BRANCH.fullmatch(following):
+            marked.append((word, following))
+        else:
             brand.append(word)
-    # "서쪽나루점" next to a brand is a branch of it.
+
+    if not brand and len(marked) == 1:
+        # A number already identifies the branch ("Lunar 1호점"). A generic
+        # label ("CloudWave Payments") needs a clear brand on the other side.
+        word, marker = marked[0]
+        return _comparable([word]), not _NUMBERED_BRANCH.fullmatch(marker)
+
+    # A bare 점 is ambiguous. If all words end in 점, compare only the
+    # complete name so a shared branch cannot stand in for a short brand.
     named = [word for word in brand if not word.endswith("점")]
-    if named:
-        # A brand too short to compare is still the brand: never fall back to
-        # the place or processor it shares with other merchants.
-        return _comparable([*named, "".join(named)]), False
-    # Which word is the brand is unknown ("파도상점 강남역점"), so only the
-    # whole name counts, not one word of it.
-    return _comparable(["".join(brand or words)]), processor and not brand
+    return _comparable([*named, "".join(named or brand)]), False
 
 
 def _comparable(words: list[str]) -> set[str]:
@@ -188,9 +176,9 @@ def _comparable(words: list[str]) -> set[str]:
 
 
 def _similar_name(old: str, new: str) -> bool:
-    previous, old_processor = _name_parts(old)
-    current, new_processor = _name_parts(new)
-    if old_processor and new_processor:
+    previous, old_ambiguous = _name_parts(old)
+    current, new_ambiguous = _name_parts(new)
+    if old_ambiguous and new_ambiguous:
         return False
     return any(a in b or b in a for a in previous for b in current)
 

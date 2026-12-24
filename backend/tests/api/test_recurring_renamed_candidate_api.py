@@ -473,6 +473,17 @@ def test_review_table_follows_installment_review_upload_scope():
         ("가상나루_페이_달내음", "가상나루_페이_바다꽃", False),
         ("달내음 가상나루 페이먼트", "바다꽃 가상나루 페이먼트", False),
         ("달내음 강남역 직영점", "바다꽃 강남역 직영점", False),
+        ("달내음 강남역-직영점", "바다꽃 강남역-직영점", False),
+        ("파도상점 강남역점", "바다서점 강남역점", False),
+        ("나비 가상나루(PG)", "파도 가상나루(PG)", False),
+        ("나비 가상나루*PG", "파도 가상나루*PG", False),
+        ("나비 가상나루페이(PG)", "나비 가상나루-PG", False),
+        ("Lunar 1호점", "Lunar 제2호점", True),
+        ("강남역 지점", "강남역 본점", False),
+        ("Lunar GangnamBranch", "Solar GangnamBranch", False),
+        ("달내음 강남역Branch", "바다꽃 강남역Branch", False),
+        ("파도상점 강남역지점", "파도상점 홍대입구지점", True),
+        ("달내음 가상나루페이(PG)", "달내음 은하수페이(PG)", True),
         ("가상나루_PG_달내음", "달내음", True),
         ("달내음 강남역 본점", "달내음", True),
         ("파도상점", "파도상점 정기결제", True),
@@ -515,9 +526,44 @@ def test_shared_place_or_processor_is_never_name_evidence(old, new, separator):
         assert not _similar_name(*reversed(name)), name
         if len(old) > 2:  # 두 글자 상호는 비교하지 않는다.
             assert _similar_name(old, name[0]), name
+            assert _similar_name(name[0], old), name
     for tail in processors:
         name = f"{tail}{separator}{old}", f"{tail}{separator}{new}"
         assert not _similar_name(*name), name
+        assert not _similar_name(*reversed(name)), name
+
+
+@pytest.mark.parametrize(
+    "pattern", ["{} {}", "{}-{}", "{}_{}", "{}*{}", "{}/{}", "{}.{}", "{}({})"]
+)
+def test_attached_and_repeated_markers_preserve_only_the_brand(pattern):
+    from app.services.recurring_candidate_service import _similar_name
+
+    join = pattern.format
+
+    def check(old, new, expected):
+        assert _similar_name(old, new) is expected, (old, new)
+        assert _similar_name(new, old) is expected, (new, old)
+
+    for mark in ("지점", "본점", "직영점", "1호점", "Branch"):
+        for old, new, place in (
+            ("Lunar", "Solar", "Gangnam"),
+            ("달내음", "바다꽃", "강남역"),
+        ):
+            check(join(old, place + mark), join(new, place + mark), False)
+        check(
+            join("파도상점", "강남역" + mark), join("파도상점", "홍대입구" + mark), True
+        )
+        check(
+            join("파도상점", join("강남역", mark)),
+            join("파도상점", join("홍대입구", mark)),
+            True,
+        )
+
+    for suffix in ("{}페이(PG)", join("{}페이", "PG"), join(join("{}", "페이"), "PG")):
+        old = join("달내음", suffix.format("가상나루"))
+        check(old, join("바다꽃", suffix.format("가상나루")), False)
+        check(old, join("달내음", suffix.format("은하수")), True)
 
 
 @pytest.mark.parametrize(
