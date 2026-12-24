@@ -527,6 +527,7 @@ async def _loan_items(
                 repayment_method=method,
                 loan_balance=_won(account.last_observed_balance),
                 loan_balance_as_of=account.last_observed_snapshot_date,
+                loan_interest_rate=account.latest_interest_rate,
                 source_id=account.loan_account_id,
                 name=account.display_name,
                 lifecycle=lifecycle,  # type: ignore[arg-type]
@@ -1077,6 +1078,7 @@ async def read_commitments(
             "adjustability_source.category_commitment": ADJUSTABILITY_SOURCE_LABELS[
                 "category_commitment"
             ],
+            "field.loan_interest_rate": "대출 잔액 기준일에 기록된 연 금리(%)",
             "totals.monthly_burden_recorded": "기록된 월 부담 합계(진행 중 약정)",
             "totals.observed_committed_total": "이 기간 관측된 약정 지급 합계(월 흐름표)",
         },

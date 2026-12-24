@@ -333,9 +333,9 @@ def build_comparison_settings_guide(
                 key="partial_month_handling",
                 label="진행 중인 달",
                 description=(
-                    "자료가 말일까지 오지 않은 달은 기준 달들도 같은 날짜까지의 누적만 "
-                    "비교합니다. 이 달에는 현금 잔여율 같은 비율과 전월 전체 대비 증감을 "
-                    "내지 않습니다."
+                    "기본은 기준 달도 같은 날짜까지의 누적을 비교합니다. 지출 변화에서 "
+                    "직전 달을 고르면 지난달 전체와 비교할 수 있습니다. 진행월에는 "
+                    "현금 잔여율 같은 비율을 내지 않습니다."
                 ),
                 editable=False,
                 value_label="같은 경과일까지의 누적끼리 비교",

@@ -140,14 +140,17 @@ class MonthlyFlowRow(BaseModel):
 
 
 TransferFlowRowKey = Literal[
-    "transfer_investment_savings", "transfer_internal_move", "transfer_undecided"
+    "transfer_investment_savings",
+    "transfer_internal_move",
+    "transfer_card_payment",
+    "transfer_undecided",
 ]
 
 
 class TransferFlowRow(BaseModel):
-    """T061 잔여의 행방: the transfer row split by the human-set purpose.
+    """Transfers by human-set purpose, including card settlement separately.
 
-    The three rows partition the ``transfer_undetermined`` row of ``rows``
+    The four rows partition the ``transfer_undetermined`` row of ``rows``
     (whose key is kept for compatibility and still means "all transfers"):
     their ``signed_amount`` sum equals ``transfer_net``.
     """
@@ -198,6 +201,9 @@ class MonthlyFlowMonth(BaseModel):
     )
     transfer_internal_move_net: int = Field(
         description="T061 그 밖의 계좌 간 이동 (internal_move); both legs net out."
+    )
+    transfer_card_payment_net: int = Field(
+        description="카드결제대금 순액. 이미 지출로 센 금액이므로 잔여의 행방에서 제외."
     )
     transfer_undecided_net: int = Field(
         description="T061: signed 이체 with no purpose."

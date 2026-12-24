@@ -214,6 +214,7 @@ async def test_transfer_rows_split_the_transfer_row_exactly(
     assert split == {
         "transfer_investment_savings": -1_300_000,
         "transfer_internal_move": 0,
+        "transfer_card_payment": 0,
         "transfer_undecided": 90_000,
     }
     assert sum(split.values()) == month["transfer_net"]

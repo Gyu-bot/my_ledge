@@ -1118,6 +1118,9 @@ def flow_summary_columns(lines: TableClause = FLOW_LINES_VIEW) -> list[ColumnEle
         one_off_total.label("one_off_total"),
         (total_outflow - one_off_total).label("ongoing_outflow"),
         (total_outflow - committed_loan - one_off_total).label("ongoing_living_spend"),
+        _signed_sum(lines.c.transfer_purpose == "card_payment").label(
+            "transfer_card_payment_net"
+        ),
     ]
 
 
@@ -1132,13 +1135,15 @@ def _monthly_flow_summary_select() -> Select:
         .subquery("monthly")
     )
     as_of = AS_OF_VIEW
+    # Preserve the position of every existing PostgreSQL view column.
+    trailing = (*ONE_OFF_SUMMARY_COLUMNS, "transfer_card_payment_net")
     return select(
-        *(column for column in monthly.c if column.name not in ONE_OFF_SUMMARY_COLUMNS),
+        *(column for column in monthly.c if column.name not in trailing),
         case(
             (monthly.c.period <= as_of.c.last_closed_period, literal("closed")),
             else_=literal("in_progress"),
         ).label("month_status"),
-        *(monthly.c[name] for name in ONE_OFF_SUMMARY_COLUMNS),
+        *(monthly.c[name] for name in trailing),
     ).select_from(monthly.join(as_of, true()))
 
 

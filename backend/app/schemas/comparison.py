@@ -22,7 +22,10 @@ from app.schemas.metrics import OneOffMode as OneOffMode
 ComparisonAdjustabilityView = Literal["all", "protected", "adjustable"]
 ComparisonLevel = Literal["category", "merchant"]
 BaselineMethod = Literal["median_of_recent_closed_months", "previous_month"]
-PartialMonthHandling = Literal["closed_month_full", "same_elapsed_days"]
+PartialMonthMode = Literal["same_elapsed_days", "full_previous_month"]
+PartialMonthHandling = Literal[
+    "closed_month_full", "same_elapsed_days", "baseline_full_month"
+]
 TargetCoverage = Literal["observed", "no_data"]
 BaselineStatus = Literal["full", "fewer_than_requested", "none"]
 BaselineLimitedBy = Literal["baseline_start_date", "data_start"]
@@ -118,7 +121,7 @@ class ComparisonBasis(BaseModel):
             "이 응답의 증감(change_amount)이 월 전체끼리의 비교로 실제로 들어 있으면 "
             "true: 대상 월이 마감월이고 자료가 있으며 기준 월이 하나 이상 있을 때. "
             "기준은 baseline_method를 따른다(previous_month면 직전 마감월 하나, "
-            "기본이면 최근 마감월 중앙값). 진행월 대상(같은 경과일 비교), 기준 기간 "
+            "기본이면 최근 마감월 중앙값). 진행월 대상(기준 월 전체를 쓰더라도), 기준 기간 "
             "없음, 대상 월 자료 없음이면 false."
         )
     )

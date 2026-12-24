@@ -122,6 +122,10 @@ class TransactionCategoryCount(BaseModel):
     transaction_count: int
 
 
+class TransactionTypeCategoryCount(TransactionCategoryCount):
+    type: str
+
+
 class TransactionListSummary(BaseModel):
     """``include_summary=true``일 때만 채우는 조건 전체의 요약."""
 
@@ -140,6 +144,9 @@ class TransactionListSummary(BaseModel):
         description=(
             "이 페이지에 나온 날짜들의 하루 전체 합계(다른 페이지의 거래 포함), 같은 조건."
         )
+    )
+    type_category_counts: list[TransactionTypeCategoryCount] = Field(
+        description="유형과 카테고리 조건만 뺀 유형·유효 대분류별 거래 수."
     )
     category_counts: list[TransactionCategoryCount] = Field(
         description="카테고리 조건만 빼고 나머지 조건은 그대로 둔 대분류별 거래 수."

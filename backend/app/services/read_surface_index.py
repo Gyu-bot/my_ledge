@@ -141,6 +141,7 @@ def build_index() -> ReadSurfaceIndexResponse:
                 parameters=[
                     "period",
                     "adjustability",
+                    "partial_month",
                     "level",
                     "category",
                     "limit",
@@ -196,6 +197,18 @@ def build_index() -> ReadSurfaceIndexResponse:
                 ),
             ),
             ReadSurfaceEntry(
+                key="net_worth_months",
+                name="마감월 순자산 변화",
+                path="/api/v1/metrics/net-worth/months",
+                questions=["Q5"],
+                definition=RECONCILIATION_DEFINITION,
+                availability="live",
+                availability_label=live,
+                provided_by="T092",
+                response_field="months",
+                notes="월별 마지막 자산 스냅샷 사이의 변화. 빈 달은 다음 구간에 포함하고 두 날짜로 대조를 조회한다.",
+            ),
+            ReadSurfaceEntry(
                 key="net_worth_intervals",
                 name="스냅샷 구간 목록",
                 path="/api/v1/metrics/net-worth/intervals",
@@ -238,7 +251,7 @@ def build_index() -> ReadSurfaceIndexResponse:
                 provided_by="T061",
                 parameters=[],
                 notes=(
-                    "현금성 자산 ÷ 월 보호 지급. "
+                    "현금성 자산을 월 보호 지급 또는 일회성을 뺀 월 총지급의 중앙값으로 나눈다. "
                     "공통 봉투 없이 지표 응답을 그대로 준다. 상태 어휘가 따로 있다 "
                     "(응답의 status, status_reasons)."
                 ),

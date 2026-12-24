@@ -319,7 +319,7 @@ async def test_index_lists_surface_with_questions_and_versions(
     paths = {entry["path"] for entry in body["entries"] if entry["path"]}
     net_worth = {
         f"/api/v1/metrics/net-worth/{name}"
-        for name in ("intervals", "reconciliation", "emergency-fund")
+        for name in ("months", "intervals", "reconciliation", "emergency-fund")
     }
     projection = {
         "/api/v1/read/month-projection",

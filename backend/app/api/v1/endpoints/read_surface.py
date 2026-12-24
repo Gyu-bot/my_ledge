@@ -23,6 +23,7 @@ from app.schemas.comparison import (
     ComparisonAdjustabilityView,
     ComparisonLevel,
     OneOffMode,
+    PartialMonthMode,
 )
 from app.schemas.hygiene_summary import ReadHygieneSummaryResponse
 from app.schemas.metrics import SpendCubeDimension, SpendScope
@@ -260,6 +261,10 @@ async def get_read_contributions(
     ),
     one_off: OneOffMode = Query(default="exclude"),
     spend_scope: SpendScope = Query(default="total"),
+    partial_month: PartialMonthMode = Query(
+        default="same_elapsed_days",
+        description="full_previous_month는 baseline=previous_month에서만 진행월 누적과 직전 달 전체를 비교한다.",
+    ),
     lists: ContributionLists = Query(
         default="both",
         description=(
@@ -280,6 +285,7 @@ async def get_read_contributions(
             category=category,
             limit=limit,
             baseline=baseline,
+            partial_month=partial_month,
             lists=lists,
             one_off=one_off,
             spend_scope=spend_scope,

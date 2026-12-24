@@ -121,7 +121,7 @@ class TransactionCoverage(BaseModel):
 
 
 class TransferBreakdown(BaseModel):
-    """잔여의 행방 over the interval, signed (received +, paid −)."""
+    """Transfers over the interval, signed (received +, paid −)."""
 
     transfer_net: int
     investment_net: int
@@ -130,6 +130,9 @@ class TransferBreakdown(BaseModel):
         description="투자·저축 이체 = investment_net + savings_net."
     )
     internal_move_net: int = Field(description="그 밖의 계좌 간 이동.")
+    card_payment_net: int = Field(
+        description="카드결제대금 순액. 잔여의 행방에서 제외."
+    )
     undecided_net: int
     activity_total: int = Field(description="Sum of |amount| of every transfer leg.")
     undecided_activity_total: int
@@ -252,6 +255,26 @@ class SnapshotIntervalsResponse(BaseModel):
     status_note: str = COMPLETE_STATUS_NOTE
 
 
+class NetWorthMonth(BaseModel):
+    period: str
+    covers_periods: list[str]
+    start_snapshot_date: date
+    end_snapshot_date: date
+    start_days_before_month_end: int
+    end_days_before_month_end: int
+    far_from_month_end: bool
+    net_worth_start: int
+    net_worth_end: int
+    net_worth_change: int
+
+
+class NetWorthMonthsResponse(BaseModel):
+    months: list[NetWorthMonth]
+    last_closed_period: str | None
+    far_from_month_end_days: int
+    month_rule: str
+
+
 class EmergencyFundBaseline(BaseModel):
     method: Literal["median_of_recent_closed_months"] = "median_of_recent_closed_months"
     months_requested: int
@@ -289,6 +312,13 @@ class EmergencyFundResponse(BaseModel):
     adjustability_undecided_transaction_count: int = Field(
         default=0,
         description="Distinct transactions with undecided expense lines over the baseline months.",
+    )
+    monthly_ongoing_outflow: int | None = Field(
+        description="같은 기준 마감월의 경상 지급(총지급 − 일회성) 중앙값."
+    )
+    ongoing_fund_months: float | None
+    ongoing_formula: str = (
+        "ongoing_fund_months = cash_like_total ÷ monthly_ongoing_outflow"
     )
     emergency_fund_months: float | None
     baseline: EmergencyFundBaseline

@@ -139,7 +139,7 @@ FLOW_SECTION_LABELS: dict[str, str] = {
     "committed": "약정 지급",
     "ad_hoc": "수시 지출",
     "undecided": "미정",
-    "transfer": "잔여의 행방(이체)",
+    "transfer": "이체(카드결제대금 포함)",
     "other": "기타 유형",
 }
 # Values the spend cube (expense lines only) can hold per filter dimension.
@@ -163,7 +163,7 @@ FLOW_ROW_LABELS: dict[str, str] = {
     "ad_hoc_protected": "수시 지출 · 보호",
     "ad_hoc_adjustable": "수시 지출 · 조정 가능",
     "undecided": "미정",
-    "transfer_undetermined": "이체 (투자·저축 구분 전)",
+    "transfer_undetermined": "이체 (목적 구분 전)",
     "other_type": "기타 유형",
 }
 
@@ -507,7 +507,38 @@ class ReviewListedBecause(BaseModel):
     )
 
 
+ReviewGroupCode = Literal[
+    "possible_cancellation",
+    "one_time_large",
+    "large_amount",
+    "merchant_increase",
+    "new_merchant",
+    "category_change",
+]
+
+REVIEW_GROUP_LABELS: dict[ReviewGroupCode, str] = {
+    "possible_cancellation": "취소됐는지 볼 거래",
+    "one_time_large": "처음 간 곳의 큰 지출",
+    "large_amount": "금액이 큰 지출",
+    "merchant_increase": "평소보다 많이 쓴 곳",
+    "new_merchant": "처음 간 곳",
+    "category_change": "평소와 다른 카테고리",
+}
+
+
+class ReviewGroup(BaseModel):
+    code: ReviewGroupCode
+    label: str
+    description: str
+    item_count: int
+    transaction_count: int
+    pending_count: int
+    transaction_amount_total: int | None
+
+
 class ReviewItem(BaseModel):
+    review_group: ReviewGroupCode
+    review_group_label: str
     subject: ReviewItemSubject
     subject_label: str
     period: str
@@ -542,6 +573,9 @@ class ReadReviewItemsData(BaseModel):
     ordering: Literal["subject_then_amount_desc"] = "subject_then_amount_desc"
     total: int
     truncated: bool
+    groups: list[ReviewGroup] = Field(
+        description="limit 적용 전 전체 목록 기준. 카테고리·월 항목은 거래 건수와 금액에서 제외."
+    )
     items: list[ReviewItem]
     comparison: ComparisonBasis | None = Field(
         default=None, description="카테고리 지출 변화가 쓴 비교 계약."
@@ -889,6 +923,9 @@ class CommitmentItem(BaseModel):
         default=None, description="마지막으로 관측된 대출 잔액(원)."
     )
     loan_balance_as_of: date | None = None
+    loan_interest_rate: float | None = Field(
+        default=None, description="대출 잔액과 같은 스냅샷의 기록 금리(연 %)."
+    )
     last_observed_period: str | None = None
     last_observed_amount: int | None = None
     observation: CommitmentObservation

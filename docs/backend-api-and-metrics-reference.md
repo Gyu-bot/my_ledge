@@ -1948,6 +1948,9 @@ Plan reference: `Implentation-plan.md` section 2.2 and task `T056`. Code: `backe
 - `GET /api/v1/nature/recurring-commitments/renamed-candidates` accepts `commitment_id` (optional) and `include_dismissed` (default false). Discovery only reads. Target merchant bundles must have `cycle=monthly`, or unset cycle with resolved negative KRW expense members in at least two calendar months. They need at least two resolved negative KRW expense members with a nonempty payment method. Use `vw_transaction_nature` for resolved members, latest member payment date and occupied months.
 - Compare with the six most recent such payments with known methods (or all if fewer). Normalize method and merchant strings with casefolding and whitespace collapse. The reference method is the most frequent normalized method in that window, with ties resolved by the most recent payment. Reference amount is the median of absolute payments in the same window. The candidate must be a negative effective KRW expense eligible for the PR1 membership writer, with no resolved recurring membership and no exclusion. Its merchant must not be the normalized exact merchant or match the normalized prefix of the target, even across different categories.
 - The candidate must be later than the latest observed payment, have no member payment in its calendar month, and fall on or before the bundle end date if set. The candidate method must match the reference method and each transaction must satisfy `abs(abs(amount) - reference_amount_median) * 10 <= reference_amount_median`. The reference day is the median of recent days unwrapped around their central observed day on the 31-day cycle. Day difference uses the nearest reference day in the candidate or adjacent calendar months and clips the day to the last available day of each month. Each candidate must be within five days, inclusive.
+- T097 adds two possible reasons. `similar_name` requires shared or contained meaningful text in the registered merchant and candidate name. Apply NFKC and case folding, remove corporate and processor terms and branch names, then compare individual words and joined forms with at least three Korean syllables or four Latin letters. The ±10% amount test applies per payment.
+- Without a name match, `continued_monthly` requires the same effective major/minor category as the bundle or an uncategorized candidate, and a difference within 5% for every payment. All effective expense postings for the normalized merchant must be accounted for by the candidates, regardless of method, amount or membership. There must be one posting per calendar month for at least two consecutive months starting the month immediately after the last member payment, including across year boundaries.
+- A merchant can appear under only one bundle. Prefer name evidence, then the smallest absolute median difference percentage, smallest maximum day difference and lowest commitment ID. Apply `commitment_id` and dismissal visibility only after this assignment. Dismissal revalidates the winning key. `evidence.match_basis`, `match_basis_label` and `summary` state the reason.
 - Group by commitment ID, normalized method and normalized candidate merchant. `candidate_key` is SHA-256 of the UTF-8 JSON array of those three values (Python `json.dumps(..., ensure_ascii=False)`). Transaction IDs and summaries are not inputs to the key. The result includes the target and candidate display names, `transaction_ids` and `transactions` (newest date and ID first), and `evidence` with `reference_payment_method`, `reference_amount_median`, `candidate_amount_median`, signed `amount_diff_pct` (candidate median minus reference, divided by reference, times 100), `reference_day_of_month`, `max_day_diff`, `last_member_date`, `observed_count` (candidate transactions), and a Korean `summary`.
 - Both endpoints require an API key. `PUT …/renamed-candidates/{candidate_key}/review` records `dismissed` for an existing candidate, or removes that dismissal with `pending`. The table has a cascading foreign key to the bundle and no transaction foreign key, so replacing transaction IDs preserves dismissal while deleting the bundle removes its reviews. `dismissed_count` counts currently matching reviewed groups, even when hidden. Migration `20261208_0048` only adds the review table and index, with no view or membership changes. Reviews participate in the existing upload review digest and rollback table scope.
 - Human acceptance reuses the PR1 atomic add-members call, not the review endpoint. Success assigns explicit members and they disappear from discovery. If the writer rejects any transaction the entire batch stays unchanged. No candidate creates rules or automatically assigns transactions.
@@ -2027,11 +2030,11 @@ Plan reference: `Implentation-plan.md` section 2.4. Code: `backend/app/services/
 
 - Data facts come from `vw_metric_as_of` (`transaction_as_of`, `first_transaction_date`, `last_closed_period`) and the set of periods present in `vw_monthly_flow_summary` (a period is "with data" when it has at least one effective KRW line).
 - Target: `period` if given, else `last_closed_period` (or the as-of month when no month is closed yet). A target after the as-of month is rejected (`422`) on `/metrics/comparison/*`.
-- Target dates: `target_start_date` = 1st; `target_end_date` = month end for a closed target, the transaction as-of date for the in-progress month, or an earlier explicit end date passed by a legacy endpoint. `elapsed_day = target_end_date.day` when that is not the month end.
+- Target dates: `target_start_date` = 1st; `target_end_date` = month end for a closed target, the transaction as-of date for the in-progress month, or an earlier explicit end date passed by a legacy endpoint. By default `elapsed_day = target_end_date.day` when that is not the month end.
 - Baseline months: walk back from the month before the target. Stop at the first data month (`baseline_limited_by=data_start`) or before `baseline_start_period` (`baseline_limited_by=baseline_start_date`). Skip months without data (`skipped_periods`, reason `no_data`) and keep walking. Collect up to `baseline_months_requested` (6 by default; `spending-anomalies` passes its own `baseline_months`).
 - `baseline_start_period`: month of `baseline_start_date` when it is the 1st, otherwise the next month.
 - Day cut: when `elapsed_day` is set, all lines in scope satisfy `day_of_month(date) <= elapsed_day` (target and baseline months alike).
-- A first data month whose data starts mid-month (`first_data_period_starts_mid_month`) is not a full month: the median baseline and the 12-month windows stop before it (`baseline_limited_by=data_start`). It can still be a target month or the explicit previous month of a previous-month comparison, where `partial_month_note` says so. (Decided 2026-11-15.)
+- A first data month whose data starts mid-month (`first_data_period_starts_mid_month`) is not a full month: the median baseline and the 12-month windows stop before it (`baseline_limited_by=data_start`). It can still be a target month. It cannot serve as the previous month baseline.
 
 ### Median
 
@@ -2110,6 +2113,7 @@ A snapshot is the balance at the end of its date (it includes that day's transac
 |---|---|
 | `investment` | The leg moves money between a ledger account and a holding reported in the `investments` snapshot. |
 | `savings` | The leg moves money between a ledger account and a savings deposit that is an asset row but not an `investments` row. |
+| `card_payment` | Card settlement (카드결제대금). Spending was already counted at purchase. Exclude this leg from residual allocation and investment transfers. |
 | `internal_move` | Any other move between the person's own accounts (그 밖의 계좌 간 이동). |
 | `undecided` | Nothing set. Never inferred. |
 
@@ -2120,17 +2124,27 @@ A snapshot is the balance at the end of its date (it includes that day's transac
 
 ### Monthly flow split (잔여의 행방)
 
-`vw_metric_flow_lines` gains `transfer_purpose`, `transfer_purpose_source` (non-null exactly for 이체 lines). `vw_monthly_flow_summary` / `flow_summary_columns` gain `transfer_investment_net`, `transfer_savings_net`, `transfer_investment_savings_net`, `transfer_internal_move_net`, `transfer_undecided_net`, `transfer_undecided_activity_total`. Invariants (tested on SQLite and PostgreSQL): `transfer_net = investment + savings + internal_move + undecided`; `investment_savings = investment + savings`; every 이체 line has exactly one purpose. `/metrics/monthly-flow` adds these fields, `transfer_undecided_share`, and `transfer_rows[]`; the existing `rows[]` keeps its single `transfer_undetermined` row (meaning all transfers) so no existing value changes.
+`vw_metric_flow_lines` gains `transfer_purpose`, `transfer_purpose_source` (non-null exactly for 이체 lines). `vw_monthly_flow_summary` / `flow_summary_columns` gain `transfer_investment_net`, `transfer_savings_net`, `transfer_investment_savings_net`, `transfer_internal_move_net`, `transfer_card_payment_net`, `transfer_undecided_net`, `transfer_undecided_activity_total`. Invariants (tested on SQLite and PostgreSQL): `transfer_net = investment + savings + internal_move + card_payment + undecided`; `investment_savings = investment + savings`; every 이체 line has exactly one purpose. `/metrics/monthly-flow` adds these fields, `transfer_undecided_share`, and `transfer_rows[]`; the existing `rows[]` keeps its single `transfer_undetermined` row (meaning all transfers) so no existing value changes.
+
+The monthly response also has a signed `transfer_card_payment` row. Reconciliation uses `transfers.card_payment_net`. Migration 0051 appends the column, preserves existing purposes, and refuses to downgrade while any card settlement rule or override exists. Both purpose columns are strings without a CHECK.
+
+### Monthly net worth — `GET /api/v1/metrics/net-worth/months`
+
+Read `last_closed_period` and the asset points from `vw_net_worth_snapshots` through that month. Keep the latest date per month and pair adjacent observed months, omitting the first point as a destination. Return `months[]` newest first. Each `period` is the ending month and `covers_periods` lists months from the month after the start through the end in ascending order. No points are imputed. `month_rule` describes the interval.
+
+Use `start_snapshot_date` and `end_snapshot_date` for the existing reconciliation (start exclusive, end inclusive). `start_days_before_month_end` and `end_days_before_month_end` measure each date against its own month end. `far_from_month_end` is true if either exceeds `far_from_month_end_days` (7). `net_worth_change = net_worth_end − net_worth_start` uses the same rounded snapshot values as reconciliation, with no transaction aggregation per pair.
 
 ### Emergency fund months (`GET /api/v1/metrics/net-worth/emergency-fund`)
 
 ```
-emergency_fund_months = cash_like_total ÷ monthly_protected_outflow   (2 decimals; null when the denominator ≤ 0)
+emergency_fund_months = cash_like_total ÷ monthly_protected_outflow
+ongoing_fund_months = cash_like_total ÷ monthly_ongoing_outflow
 ```
 
 - `cash_like_total`: latest asset snapshot, rule of `vw_asset_snapshot_canonical.cash_equivalent_total` (non-negative asset rows with `is_cash_equivalent IS TRUE` or `liquidity_tier IN ('immediate','cash','cash_equivalent')`, or with neither set and the existing name rule). `cash_like_name_rule_total` is the part decided by the name rule only. Equality with the canonical view is tested on PostgreSQL. Note: the canonical rule counts a cash `liquidity_tier` even when `is_cash_equivalent` is false; the legacy Python rule of `liquidity-health` checks the flag first. This existing difference is kept, not resolved here.
+- `ongoing_formula` states the second formula. `monthly_ongoing_outflow` is the median of each baseline month's `ongoing_outflow = total_outflow − one_off_total`, after netting refunds. Both formulas use the same cash and periods, round to two decimals and return null for missing cash or a missing or nonpositive denominator. Existing status fields describe the protected calculation.
 - `monthly_protected_outflow`: median (`median_won`) of `vw_monthly_flow_summary.protected_spend` over the baseline months: walk back from `last_closed_period` (inclusive), skip months without data, exclude a first data month that starts mid-month (`limited_by=data_start`) or before the comparison baseline start month (`baseline_start_date`), up to 6 months. Same rules as the comparison contract, except that the last closed month itself is included (nothing is compared against it).
-- `adjustability_undecided_share` = Σ `adjustability_undecided_total` ÷ Σ `total_outflow` over those months; `monthly_adjustability_undecided_outflow` = their median. The denominator uses only protected spend. `adjustability_undecided_transaction_count` counts distinct undecided expense postings per month, including refunds. A nonzero count signals incomplete classification even when the net share rounds to zero. An absent baseline or nonpositive denominator withholds the months value.
+- `adjustability_undecided_share` = Σ `adjustability_undecided_total` ÷ Σ `total_outflow` over those months; `monthly_adjustability_undecided_outflow` = their median. The original emergency fund denominator uses only protected spend. `adjustability_undecided_transaction_count` counts distinct undecided expense postings per month, including refunds. A nonzero count signals incomplete classification even when the net share rounds to zero. An absent baseline or nonpositive denominator withholds the months value.
 - The asset snapshot date and the transaction as-of date are reported separately.
 
 ### Import contract and rollback impact
@@ -2176,7 +2190,8 @@ Comparison `target_data_coverage` applies it to the target month. The projection
 
 ### Comparison baseline `previous_month`
 
-- `previous_month_window(window)`: P = target − 1 month. `data_start` when P < `first_full_period`; `baseline_start_date` when P is before the user's baseline start period; `no_data` when P has no effective transaction (`skipped_periods=[P]`); otherwise the baseline is `[P]`. The in-progress target keeps the same-elapsed-days cut on P. Unusable → `baseline_status=none`, every baseline value null.
+- `previous_month_window(window)`: P = target − 1 month. `data_start` when P < `first_full_period`; `baseline_start_date` when P is before the user's baseline start period; `no_data` when P has no effective transaction (`skipped_periods=[P]`); otherwise the baseline is `[P]`. The default for an in-progress target is a same-elapsed-days cut on P, clipped at the end of a shorter month. Unusable → `baseline_status=none`, every baseline value null.
+- Only `GET /read/comparison/contributions` accepts `partial_month=same_elapsed_days|full_previous_month`. The latter requires `baseline=previous_month` (422 otherwise). For an in-progress target, monthly totals, category and merchant contributions, category filters and one-off references use the entire P while the target ends on `transaction_as_of`. The response has `partial_month_handling=baseline_full_month`, `elapsed_day=null` and a dated `partial_month_note`. Closed targets retain `closed_month_full`. The separate 12-month comparison still cuts both final months at the target day.
 - `baseline_unavailable_reason` is set for both methods whenever no baseline month was used.
 - `previous_full_month_delta_available` = target set ∧ target not cut to a partial day range ∧ target has data ∧ ≥1 baseline month.
 - Contributions under `previous_month`: annual-like items are not split out of `items` (they keep `cadence=annual_like`, `window=monthly`), so Σ item `change_amount` = `change_total`. `twelve_month_items` and `twelve_month_window` are the same 12-month view as with the default baseline.
@@ -2260,6 +2275,19 @@ The scope-specific alias table and compatibility exceptions are in [SSOT](backen
 ### Purchase review
 
 `_load_purchase_net_rows` reads effective KRW per-purchase nets from `vw_metric_transactions` with axes from `vw_transaction_nature`. `_purchase_review_totals` SQL-groups `-purchase_net_amount` by month and merchant/category for ad hoc, adjustable purchases with negative purchase net; standalone positive refunds and zero/over-refunded purchases do not enter candidate totals. Python no longer re-sums these records. It keeps novelty, minimum/large-purchase thresholds, spike threshold tests, cancellation evidence and persisted human review state. The SQL total is a purchase-economic total, not a monthly-flow or spend-cube total: a cross-month allocated refund changes the purchase net, while posting-month cashflow remains in its posting month.
+
+On `/read/review-items`, keep every reason in `listed_because`. Assign each item the first matching `review_group` and its `review_group_label` in this order.
+
+| Group | Condition |
+|---|---|
+| `possible_cancellation` | Possible cancellation evidence |
+| `one_time_large` | Both `large_oneoff` and `new_merchant` |
+| `large_amount` | `large_oneoff` |
+| `merchant_increase` | `merchant_spike` |
+| `new_merchant` | `new_merchant` |
+| `category_change` | Only `discretionary_spike`, or a category-month item |
+
+`data.groups[]` includes only nonempty groups in this order, before `limit`. Each includes `code`, `label`, `description`, and `item_count`. Only purchase items contribute to `transaction_count`, `pending_count` (status pending), and `transaction_amount_total` (null without purchases). The original list order and detectors remain unchanged.
 
 On `/read/review-items`, both detectors use the same `ComparisonWindow` rules (default six recent closed months, shared baseline start, same elapsed days). Purchase baselines are medians of the SQL monthly totals, including zero-purchase months with ledger data and excluding missing-data months / first partial month. Novelty uses this same baseline window. `new_merchant_lookback_months` is retained as the legacy configured value; the new `new_merchant_baseline_month_count` and `data.comparison` state the actual baseline used by the successor. A zero/absent baseline does not generate a spike ratio. Category detection uses posting-month flow-line totals and monthly medians; annual-like 12-month totals are available on `/read/comparison/contributions.twelve_month_items`. These are different scoped amounts under the same period contract, not interchangeable amounts. In-progress purchase signals omit computed `*_ratio`; `*_threshold_ratio` is a configured detector threshold and remains. Read-item reasons express won differences. Deprecated purchase endpoints still use their old lookback/mean and return the same candidate values as before.
 
@@ -2424,6 +2452,8 @@ Contributions apply the same predicates in their target and baseline monthly sum
 
 No schema change, no new view. Everything below reads `vw_metric_flow_lines`, `vw_transactions_effective` and the recorded commitments. Defaults leave existing responses unchanged (`summary` and `history` are `null`, `section` and `section_totals` are added fields).
 
+The loan item on `GET /read/commitments` includes `loan_interest_rate`, the annual percentage from the same snapshot as `loan_balance` at `loan_balance_as_of`. Preserve a recorded zero. Missing rates and non-loan rows return null.
+
 ### Ledger summary — `GET /transactions?include_summary=true`
 
 Computed over the whole filter, never over the page.
@@ -2434,6 +2464,7 @@ Computed over the whole filter, never over the page.
 | `totals.income`, `transfer_in`, `transfer_out` | `SUM(amount)` of `수입`; positive and sign-flipped negative `이체`. Transfers stay outside income and expense |
 | `totals.transaction_count`, `excluded_transaction_count` | Distinct summed transactions, and `total − transaction_count` (deleted, merged, non-KRW rows that the list still shows) |
 | `day_totals[]` | The same sums per date for the dates on this page, including that date's rows on other pages |
+| `type_category_counts[]` | Distinct transaction IDs per `type` and `category_major`, reported as `transaction_count`. Remove only the type and category filters. Keep every other predicate on the same matching line, including for split refunds. |
 | `category_counts[]` | Distinct transactions per effective major category (blank = empty string) with only the category filters removed |
 | `amount_basis` | `transactions`: the listed transactions' own amounts. `matching_flow_lines`: with `flow_row`, `payment_form`, `adjustability` or another flow-line filter, only the matching lines are summed, so the total equals the drill-down amount the filter came from |
 
