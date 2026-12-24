@@ -37,7 +37,9 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
   const steps = data ? waterfallSteps(data) : []
   const names = data ? comparedMonths(data.comparison) : null
   const day = data ? countedThrough(data.comparison) : null
-  const missing = !data || data.comparison.baseline_status === 'none'
+  const withheld = data?.comparison.target_coverage === 'no_data' ? '고른 달에 기록된 거래가 없어 비교하지 않습니다.'
+    : !data || data.comparison.baseline_status === 'none' ? '직전 달 자료가 없어 비교하지 않습니다.'
+      : '차이를 더한 값이 합계와 맞지 않아 그리지 않습니다.'
   const values = steps.flatMap((step) => [step.start, step.end])
   const ticks = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 3)
   /** 양 끝은 달 이름이고, 진행월이면 둘째 줄에 며칠까지인지 적는다. 좁으면 긴 항목 이름을 두 줄로 나눈다. */
@@ -53,7 +55,7 @@ export function WaterfallCard({ data, loading, error, retry }: { data?: Contribu
     help="직전 달 한 달 합계에서 시작해 카테고리마다 늘고 준 금액을 이어 붙이면 고른 달의 합계가 됩니다. 위의 비교 기준을 바꿔도 여기는 직전 달과 비교합니다.">
     <Panel className="flex flex-col gap-3.5 p-4 md:p-5">
       {loading ? <ChartSkeleton height={288} /> : error ? <QueryMessage error={error} retry={retry} /> : !steps.length ? (
-        <p role="status" className="text-label text-muted-foreground">{missing ? '직전 달 자료가 없어 비교하지 않습니다.' : '차이를 더한 값이 합계와 맞지 않아 그리지 않습니다.'}</p>
+        <p role="status" className="text-label text-muted-foreground">{withheld}</p>
       ) : <>
         <SwatchLegend label="막대 색 설명" items={[[SUM, '달 합계'], [UP, '늘어난 지출 (+)'], [DOWN, '줄어든 지출 (-)']]} />
         <ChartContainer config={{}} className="h-72">

@@ -136,7 +136,7 @@ export function emergencyFundReasons(data: EmergencyFundResponse, transactionAsO
   if (data.status === 'no_baseline') {
     reasons.push(data.monthly_protected_outflow == null
       ? '기준으로 사용할 마감월이 없어 비상금 개월 수를 계산할 수 없습니다.'
-      : `월 보호 지급 중앙값이 ${formatNetWon(data.monthly_protected_outflow)}으로 0원 이하라 비상금 개월 수를 계산할 수 없습니다.`)
+      : `월 보호 지급 중앙값이 ${formatNetWon(data.monthly_protected_outflow)}으로 0원 이하라 꼭 나가는 돈으로 나눈 개월 수를 계산할 수 없습니다.`)
   }
   if (hasUndecidedExpenses(data)) {
     const count = data.adjustability_undecided_transaction_count

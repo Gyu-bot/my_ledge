@@ -95,7 +95,9 @@ function Insurance() {
 }
 
 /** 가진 것과 갚을 것의 크기를 먼저 보이고, 대출·투자·보험 목록은 펼쳤을 때만 읽는다. 펼친 목록은 주소(`tab`)에 남는다. */
-export function Holdings({ breakdown, rows }: {
+export function Holdings({ breakdown, summaryDate, rows }: {
+  /** 화면 위 요약 숫자의 기준일. 마감월끼리 비교하면 최신 스냅샷과 다르다. */
+  summaryDate: string | null
   breakdown: { data?: NetWorthBreakdownResponse; isLoading: boolean; error: unknown; refetch: () => unknown }
   rows: { data: AssetSnapshotItemResponse[]; isLoading: boolean; error: unknown; refetch: () => unknown }
 }) {
@@ -112,7 +114,7 @@ export function Holdings({ breakdown, rows }: {
   }, { replace: true })
   const date = breakdown.data?.snapshot_date
   return (
-    <Section title="가진 것과 갚을 것" description={date ? <span className="tnum">{formatDateKo(date)} 스냅샷</span> : undefined}
+    <Section title="가진 것과 갚을 것" description={date ? <span className="tnum">{formatDateKo(date)} 스냅샷{summaryDate && summaryDate !== date ? ` (가장 최근). 위 요약은 ${formatDateKo(summaryDate)} 기준입니다.` : ''}</span> : undefined}
       help="막대는 모두 같은 눈금입니다. 가진 것에서 갚을 것을 빼면 순자산입니다.">
       <BalanceOverview breakdown={breakdown} rows={rows} />
       <Button variant="outline" size="sm" className="w-fit" aria-expanded={open} aria-controls={listId} onClick={() => show(open ? null : 'loans')}>

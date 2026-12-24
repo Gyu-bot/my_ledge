@@ -53,7 +53,7 @@ export function EmergencyFundCard() {
       help="같은 현금성 자산을 한 달 보호 지급으로 나눈 값과, 일회성을 뺀 한 달 평소 지출로 나눈 값입니다.">
       <Panel className="grid content-start gap-4 p-4 md:p-5">
         {fund.isLoading ? <ListSkeleton rows={6} /> : fund.error || !data ? <ErrorState message={loadErrorMessage(fund.error)} onRetry={() => void fund.refetch()} /> : <>
-          {data.status !== 'complete' ? <Badge variant="warn" className="w-fit">! {STATUS_LABEL[data.status]}</Badge> : null}
+          {data.status !== 'complete' ? <Badge variant="warn" className="w-fit">! {data.status === 'no_baseline' && data.ongoing_fund_months != null ? '보호 지급 기준만 보류' : STATUS_LABEL[data.status]}</Badge> : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <FundMonths label="꼭 나가는 돈으로 나누면" months={data.emergency_fund_months} />
             <FundMonths label="일회성을 뺀 평소 지출로 나누면" months={data.ongoing_fund_months} />

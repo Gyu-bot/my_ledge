@@ -14,6 +14,7 @@ import { basisFixture, contractFixture, contributionsFixture, cubeFixture, dataS
 let status: ReturnType<typeof query<MetricDataStatusResponse>> | ReturnType<typeof failed>
 let refund: boolean
 let unavailable: boolean
+let emptyTarget: boolean
 let review: ReadReviewItemsResponse
 const cubeCalls: SpendCubeQuery[] = []
 const contributionCalls: ReadContributionQuery[] = []
@@ -47,6 +48,7 @@ function contributionData(params: ReadContributionQuery): ReadContributionsRespo
       baseline_status: missing ? 'none' : 'full',
       baseline_periods: prev ? [params.period === '2026-08' ? '2026-07' : '2026-06'] : original.comparison.baseline_periods,
       target_period: params.period,
+      target_coverage: emptyTarget ? 'no_data' : 'observed',
       target_month_status: inProgress ? 'in_progress' : 'closed',
       target_start_date: `${params.period}-01`,
       target_end_date: `${params.period}-${inProgress ? '14' : '31'}`,
@@ -55,7 +57,7 @@ function contributionData(params: ReadContributionQuery): ReadContributionsRespo
     level: params.level ?? 'category',
     spend_scope: params.spend_scope ?? 'total',
     category: params.category ?? null,
-    target_total: target,
+    target_total: emptyTarget ? null : target,
     baseline_total: missing ? null : previous,
     change_total: missing ? null : 25_000,
     items: [
@@ -125,6 +127,7 @@ beforeEach(() => {
   status = query(dataStatusFixture())
   refund = false
   unavailable = false
+  emptyTarget = false
   review = reviewItemsFixture()
   cubeCalls.length = contributionCalls.length = transactionCalls.length = 0
 })
@@ -313,6 +316,21 @@ describe('지출 분석', () => {
     expect(screen.queryByText(/그 밖의 3개/)).not.toBeInTheDocument()
   })
 
+  it('says the chosen month is empty instead of blaming the totals', () => {
+    emptyTarget = true
+    renderPage()
+    expect(screen.getByText('고른 달에 기록된 거래가 없어 비교하지 않습니다.')).toBeInTheDocument()
+    expect(screen.queryByText(/합계와 맞지 않아/)).not.toBeInTheDocument()
+  })
+
+  it('opens on a month the picker offers when the last closed month has no records', () => {
+    const data = dataStatusFixture()
+    status = query({ ...data, closed_periods: ['2026-04', '2026-06'], as_of: { ...data.as_of, last_closed_period: '2026-07' } })
+    renderPage()
+    expect(screen.getByRole('combobox', { name: '분석할 달' })).toHaveValue('2026-06')
+    expect(contributionCalls.every((call) => call.period === '2026-06')).toBe(true)
+  })
+
   it('reconciles an omitted 21,000 won delta and separates literal 기타 from the synthetic bucket', () => {
     const data = contributionData({ period: '2026-07', baseline: 'previous_month' })
     const steps = waterfallSteps(data)
@@ -362,5 +380,14 @@ describe('지출 분석', () => {
     fireEvent.click(section.getByRole('button', { name: '금액이 큰 지출 나머지 보기' }))
     expect(names()).toHaveLength(4)
     expect(section.getByText(/전체 9건 가운데 4건까지/)).toBeInTheDocument()
+    expect(section.getByText('9건 가운데 4건만 받아 왔습니다.')).toBeInTheDocument()
+  })
+
+  it('explains a card whose items were all cut by the list limit', () => {
+    const base = reviewItemsFixture()
+    const items = base.data.items.filter((item) => item.review_group !== 'category_change')
+    review = { ...base, data: { ...base.data, items, truncated: true } }
+    renderPage()
+    expect(screen.getByText('이달 항목이 많아 이 묶음의 거래는 받아 오지 못했습니다.')).toBeInTheDocument()
   })
 })

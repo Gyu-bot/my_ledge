@@ -135,10 +135,20 @@ _MATCH_LABELS: dict[RecurringMatchBasis, str] = {
 def _name_parts(name: str) -> set[str]:
     text = unicodedata.normalize("NFKC", name).casefold()
     text = re.sub(r"주식회사|유한회사|\(\s*[주유]\s*\)", " ", text)
-    text = re.sub(r"[a-z0-9가-힣]+\s*(?:지점|branch)\b", " ", text)
-    text = re.sub(
-        r"\b[a-z0-9가-힣]+\s*(?:결제대행사?|페이먼츠|payments?|pg)\b", " ", text
+    # The word before a branch or processor marker names the place or the
+    # processor ("강남역 1호점", "가상나루-PG"). When nothing else is left, that
+    # word is the only name we have ("별빛나루 결제대행사"), so keep it.
+    bare = re.sub(r"[a-z0-9가-힣]+\s*(?:지점|branch)\b", " ", text)
+    bare = re.sub(r"[a-z0-9가-힣]+\s+\d+\s*호점\b", " ", bare)
+    bare = re.sub(
+        r"\b[a-z0-9가-힣]+[\s\-_./]*(?:결제대행사?|페이먼츠|페이|payments?|pay|pg)\b",
+        " ",
+        bare,
     )
+    return _brand_words(bare) or _brand_words(text)
+
+
+def _brand_words(text: str) -> set[str]:
     words = [
         word
         for word in re.findall(r"[a-z0-9가-힣]+", text)

@@ -110,6 +110,7 @@ function ReviewGroupCard({ group, items }: { group: ReviewGroup; items: ReviewIt
       </div>
       <p className="tnum text-caption text-muted-foreground">{group.description}{group.pending_count > 0 ? ` 아직 안 본 거래 ${group.pending_count.toLocaleString('ko-KR')}건.` : ''}</p>
     </div>
+    {items.length < group.item_count ? <p className="tnum px-4 pt-3 text-caption text-muted-foreground">{items.length ? `${group.item_count.toLocaleString('ko-KR')}건 가운데 ${items.length.toLocaleString('ko-KR')}건만 받아 왔습니다.` : '이달 항목이 많아 이 묶음의 거래는 받아 오지 못했습니다.'}</p> : null}
     <ul aria-label={`${group.label} 목록`}>{shown.map((item) => <ReviewRow key={`${item.subject}-${item.transaction_id ?? item.category}`} item={item} />)}</ul>
     {sorted.length > SHOWN ? <div className="border-t border-ui-border px-4 py-2.5"><Button size="sm" variant="outline" aria-expanded={all} aria-label={`${group.label} ${all ? '접기' : '나머지 보기'}`} onClick={() => setAll(!all)}>{all ? '금액이 큰 거래만 보기' : `나머지 ${sorted.length - SHOWN}건 보기`}</Button></div> : null}
   </Panel>

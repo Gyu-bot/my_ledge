@@ -53,6 +53,7 @@ from app.schemas.transaction import (
     TransactionBulkMutationResponse,
     TransactionCategoryCount,
     TransactionTypeCategoryCount,
+    TransactionTypeCount,
     TransactionCommitmentKindFilter,
     TransactionCreateRequest,
     TransactionDayTotal,
@@ -335,6 +336,11 @@ async def _list_summary(
             source.c.type, func.count(source.c.id.distinct()).desc(), category.asc()
         )
     )
+    type_rows = await db_session.execute(
+        select(source.c.type, func.count(source.c.id.distinct()))
+        .group_by(source.c.type)
+        .order_by(source.c.type)
+    )
     return TransactionListSummary(
         amount_basis="transactions" if lines is None else "matching_flow_lines",
         totals=TransactionListTotals(
@@ -359,6 +365,10 @@ async def _list_summary(
                 type=kind, category_major=name, transaction_count=int(count)
             )
             for kind, name, count in type_category_rows
+        ],
+        type_counts=[
+            TransactionTypeCount(type=kind, transaction_count=int(count))
+            for kind, count in type_rows
         ],
         category_counts=[
             TransactionCategoryCount(category_major=name, transaction_count=int(count))

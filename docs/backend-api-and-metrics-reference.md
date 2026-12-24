@@ -2466,6 +2466,7 @@ Computed over the whole filter, never over the page.
 | `totals.transaction_count`, `excluded_transaction_count` | Distinct summed transactions, and `total − transaction_count` (deleted, merged, non-KRW rows that the list still shows) |
 | `day_totals[]` | The same sums per date for the dates on this page, including that date's rows on other pages |
 | `type_category_counts[]` | Distinct transaction IDs per `type` and `category_major`, reported as `transaction_count`. Remove only the type and category filters. Keep every other predicate on the same matching line, including for split refunds. |
+| `type_counts[]` | Distinct transaction IDs per `type` with the same filters removed. A refund split across several categories counts once here, so this can be smaller than the sum of `type_category_counts[]`. Use it for a type total. |
 | `category_counts[]` | Distinct transactions per effective major category (blank = empty string) with only the category filters removed |
 | `amount_basis` | `transactions`: the listed transactions' own amounts. `matching_flow_lines`: with `flow_row`, `payment_form`, `adjustability` or another flow-line filter, only the matching lines are summed, so the total equals the drill-down amount the filter came from |
 

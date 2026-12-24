@@ -27,7 +27,9 @@ export function SpendingAnalysisPage() {
   const lastClosed = status.data?.as_of.last_closed_period ?? null
   const periods = [...(inProgress ? [inProgress] : []), ...closed.slice().reverse()]
   const requested = params.get('period')
-  const period = requested != null && periods.includes(requested) ? requested : (lastClosed ?? inProgress)
+  // 마지막 마감월에 기록이 없으면 고를 수 있는 가장 최근 마감월을 본다.
+  const latestClosed = lastClosed != null && closed.includes(lastClosed) ? lastClosed : closed[closed.length - 1]
+  const period = requested != null && periods.includes(requested) ? requested : (latestClosed ?? inProgress)
   const selected = params.get('category')
   const requestedView = params.get('view')
   const view = requestedView === 'flow' || requestedView === 'levers' ? requestedView : 'category'

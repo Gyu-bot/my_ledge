@@ -138,7 +138,7 @@ export function NetWorthPage() {
           <AssetMix breakdown={breakdown} rows={{ data: liquidityRows, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
           <EmergencyFundCard />
         </div>
-        <Holdings breakdown={breakdown} rows={{ data: snapshotRows, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
+        <Holdings breakdown={breakdown} summaryDate={current?.snapshot_date ?? null} rows={{ data: snapshotRows, isLoading: snapshots.isLoading, error: snapshots.error, refetch: snapshots.refetch }} />
       </PageBody>
     </>
   )

@@ -496,6 +496,12 @@ describe('NetWorthPage (재무상태)', () => {
     expect(missing).toHaveTextContent('금액이 0원이거나 비어 있는 항목 1개는 막대가 없습니다: 합성 빈 통장.')
   })
 
+  it('위 요약과 스냅샷 날짜가 다르면 카드가 밝힌다', () => {
+    state.breakdown = { snapshot_date: '2026-06-20', asset_total: '100', negative_asset_excluded_total: '0', liability_total: '50', net_worth: '50', items: [], liability_items: [] }
+    renderPage()
+    expect(screen.getByRole('region', { name: '가진 것과 갚을 것' })).toHaveTextContent('2026년 6월 20일 스냅샷 (가장 최근). 위 요약은 2026년 6월 7일 기준입니다.')
+  })
+
   it('갚을 것이 더 많으면 순자산을 음수로 적고 막대의 뜻을 알린다', () => {
     state.breakdown = { snapshot_date: '2026-06-07', asset_total: '100', negative_asset_excluded_total: '0', liability_total: '250', net_worth: '-150', items: [], liability_items: [] }
     renderPage()
@@ -587,6 +593,14 @@ describe('NetWorthPage (재무상태)', () => {
     for (const name of ['꼭 나가는 돈으로 나누면', '일회성을 뺀 평소 지출로 나누면']) expect(screen.getByRole('group', { name })).toHaveTextContent('계산 보류')
     expect(screen.getByText(/기준으로 사용할 마감월이 없어/)).toBeInTheDocument()
     expect(screen.getByText('! 개월 수 산정 보류')).toBeInTheDocument()
+  })
+
+  it('보호 지급만 0원이면 그 기준만 보류하고 평소 지출 기준은 보인다', () => {
+    state.emergency = emergencyFundFixture({ status: 'no_baseline', emergency_fund_months: null, monthly_protected_outflow: 0, ongoing_fund_months: 7.5, monthly_ongoing_outflow: 100 })
+    renderPage()
+    expect(screen.getByRole('group', { name: '일회성을 뺀 평소 지출로 나누면' })).toHaveTextContent('7.5개월치')
+    expect(screen.getByText('! 보호 지급 기준만 보류')).toBeInTheDocument()
+    expect(screen.getByText(/꼭 나가는 돈으로 나눈 개월 수를 계산할 수 없습니다/)).toBeInTheDocument()
   })
 })
 

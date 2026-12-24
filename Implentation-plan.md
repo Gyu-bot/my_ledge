@@ -372,10 +372,11 @@ T062의 월 환산 참고는 T057 대분류 기여 목록과 별도로 대상 �
 #### 작업 T093. 가진 것과 갚을 것을 한눈에 보기
 
 - **쉽게 말하면**: 표로만 읽어야 했던 자산과 부채를 그래프와 카드로 보여 준다. 세부 목록은 남긴다.
-- 상태: 구현 중. 새 API는 없다.
+- 상태: 구현 중
+- 서버 계약: `GET /analytics/net-worth-breakdown`에 `liability_items[]`(`id`, `category`, `product_name`, `amount`)를 더한다. 합은 `liability_total`과 같다. 자산 행은 지금처럼 `GET /assets/snapshots`에서 읽는다.
 - 화면: 가진 것과 갚을 것을 같은 눈금의 막대로 나란히 두어 크기와 순자산을 바로 견주게 하고, 종류별 구성과 큰 항목을 카드로 보인다. 숫자와 이름을 항상 함께 적는다.
 - 완료 기준:
-  - [ ] 총자산·총부채·순자산이 같은 화면의 다른 구역과 일치한다.
+  - [ ] 총자산·총부채·순자산이 같은 스냅샷을 쓰는 다른 구역과 일치한다. 이 카드는 항상 가장 최근 스냅샷을 보이고, `마감월끼리 비교`처럼 위 요약의 기준일이 다르면 두 날짜를 함께 적는다.
   - [ ] 값이 비어 있거나 음수인 항목이 그래프를 왜곡하지 않고 무엇이 빠졌는지 적힌다.
 
 #### 작업 T094. 이체 목적에 카드결제대금 추가
@@ -404,7 +405,7 @@ T062의 월 환산 참고는 T057 대분류 기여 목록과 별도로 대상 �
 - 상태: 구현 중
 - 서버 계약:
   - `GET /read/commitments`의 `items[]`에 `loan_interest_rate`(연 %, 잔액과 같은 스냅샷의 기록값, 없으면 `null`)를 더한다.
-  - `GET /transactions?include_summary=true`의 `summary`에 `type_category_counts[]`(`type`, `category_major`, `transaction_count`)를 더한다. 유형 조건과 카테고리 조건만 빼고 나머지 조건을 그대로 둔 거래 수다. 기존 `category_counts`는 그대로다.
+  - `GET /transactions?include_summary=true`의 `summary`에 `type_category_counts[]`(`type`, `category_major`, `transaction_count`)를 더한다. 유형 조건과 카테고리 조건만 빼고 나머지 조건을 그대로 둔 거래 수다. `type_counts[]`(`type`, `transaction_count`)는 같은 조건의 유형별 거래 수이고, 여러 카테고리에 나뉜 환불도 한 번만 센다. 기존 `category_counts`는 그대로다.
 - 화면: 대출 카드에 `연 0.0%` 뱃지를 붙이고 기록이 없으면 붙이지 않는다. 원장에는 유형 고르기를 두고, `모두`에서는 카테고리 뱃지를 유형별로 묶어 보인다. 뱃지를 누르면 적힌 건수와 같은 거래가 나온다.
 - 완료 기준:
   - [ ] 뱃지의 건수와 눌렀을 때의 거래 수가 같다.
