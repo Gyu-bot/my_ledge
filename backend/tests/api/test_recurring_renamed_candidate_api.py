@@ -459,6 +459,8 @@ def test_review_table_follows_installment_review_upload_scope():
         ("달내음 가상나루-PG", "달내음 물결바다 페이", True),
         ("별빛나루 강남역 1호점", "별빛나루 2호점", True),
         ("별빛나루 구독료", "별빛나루 결제대행사", True),
+        ("CloudWave", "CloudWave Payments", True),
+        ("별빛나루", "별빛나루 지점", True),
     ],
 )
 def test_name_evidence(old, new, expected):

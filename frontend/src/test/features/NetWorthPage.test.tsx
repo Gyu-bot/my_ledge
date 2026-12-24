@@ -496,6 +496,15 @@ describe('NetWorthPage (재무상태)', () => {
     expect(missing).toHaveTextContent('금액이 0원이거나 비어 있는 항목 1개는 막대가 없습니다: 합성 빈 통장.')
   })
 
+  it('마이너스로 적힌 부채가 있어도 항목 막대가 눈금을 넘지 않는다', () => {
+    const debt = (id: number, amount: string) => ({ id, category: '장기대출', product_name: `합성 대출 ${id}`, amount })
+    state.breakdown = { snapshot_date: '2026-06-20', asset_total: '40', negative_asset_excluded_total: '0', liability_total: '40', net_worth: '0', items: [], liability_items: [debt(31, '50'), debt(32, '-10')] }
+    renderPage()
+    const list = screen.getByRole('list', { name: '갚을 것 가운데 큰 항목' })
+    expect(list.querySelector('i')).toHaveStyle({ width: '100%' })
+    expect(screen.getByRole('list', { name: '막대에 없는 항목' })).toHaveTextContent('마이너스로 적힌 부채는 막대가 없습니다: 합성 대출 32.')
+  })
+
   it('위 요약과 스냅샷 날짜가 다르면 카드가 밝힌다', () => {
     state.breakdown = { snapshot_date: '2026-06-20', asset_total: '100', negative_asset_excluded_total: '0', liability_total: '50', net_worth: '50', items: [], liability_items: [] }
     renderPage()

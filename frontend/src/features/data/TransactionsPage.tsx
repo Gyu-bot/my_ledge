@@ -136,8 +136,8 @@ function RowsView({ applied, page }: { applied: LedgerFilters; page: number }) {
         <LedgerTypeControl applied={applied} onApply={chooseGroup} />
         {list.isLoading ? <div aria-hidden="true" className={cn('flex gap-2 overflow-hidden sm:flex-wrap', applied.type ? 'h-[34px] sm:h-[76px]' : 'h-[200px] content-start sm:h-[156px]')}>{Array.from({ length: 14 }, (_, index) => <Skeleton key={index} className="h-[34px] w-24 shrink-0 rounded-full" />)}</div>
           : list.data?.summary && !isLedgerFlagOn(applied.uncategorized_major) ? <LedgerCategoryChips counts={list.data.summary.type_category_counts} typeCounts={list.data.summary.type_counts} applied={applied} onApply={chooseGroup} /> : null}
-        {!applied.type && applied.category_major !== undefined ? <div className="flex flex-wrap items-center gap-1">
-          <Badge>모든 유형의 {applied.category_major || '대분류 없음'}</Badge>
+        {!['지출', '수입', '이체'].includes(applied.type ?? '') && applied.category_major !== undefined ? <div className="flex flex-wrap items-center gap-1">
+          <Badge>{applied.type === 'income_expense' ? '수입·지출' : '모든 유형'}의 {applied.category_major || '대분류 없음'}</Badge>
           <Button size="sm" variant="ghost" aria-label="카테고리 필터 해제" onClick={() => applyFilters({ ...applied, category_major: undefined, category_minor: undefined })}>필터 해제</Button>
         </div> : null}
         <TransactionLedgerFilters applied={applied} options={filterOptions.data} onApply={applyFilters} disabled={bulkBusy} />

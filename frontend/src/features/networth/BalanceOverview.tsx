@@ -29,13 +29,13 @@ function SizeTip({ active, payload }: { active?: boolean; payload?: ReadonlyArra
 }
 
 /** 세 값을 한 눈금에 놓는다. 순자산은 갚을 것이 끝나는 자리에서 시작한다. */
-function SizeChart({ bars, max }: { bars: SizeBar[]; max: number }) {
+function SizeChart({ bars, min, max }: { bars: SizeBar[]; min: number; max: number }) {
   const wide = useMediaQuery('(min-width: 560px)', true)
   return <>
     <p className="sr-only">{bars.map((bar) => `${bar.label} ${formatNetWon(bar.amount)}`).join(', ')}</p>
     <ChartContainer config={{}} className="h-28">
       <BarChart layout="vertical" data={bars} accessibilityLayer={false} margin={{ top: 0, right: wide ? 132 : 92, bottom: 0, left: 0 }}>
-        <XAxis type="number" hide domain={[0, max]} />
+        <XAxis type="number" hide domain={[min, max]} />
         <YAxis type="category" dataKey="label" interval={0} width={wide ? 76 : 52} axisLine={false} tickLine={false} tick={({ y, payload }: { y: number | string; payload: { value: string } }) => <text x={0} y={y} dy="0.35em" className="fill-foreground text-label">{payload.value}</text>} />
         <ChartTooltip cursor={{ fill: 'var(--ds-chart-grid)', fillOpacity: 0.5 }} content={<SizeTip />} />
         <Bar dataKey="range" barSize={20} radius={[0, 4, 4, 0]} isAnimationActive={false}>
@@ -91,23 +91,26 @@ export function BalanceOverview({ breakdown, rows }: {
   if (breakdown.error) return <Panel className="p-4 md:p-5"><ErrorState message={loadErrorMessage(breakdown.error)} onRetry={() => void breakdown.refetch()} /></Panel>
   if (!data?.snapshot_date || owned == null || owed == null || net == null) return <Panel className="p-4 md:p-5"><EmptyState message="스냅샷 데이터가 없습니다" actionLabel="가져오기" actionTo="/records/import" /></Panel>
 
-  const max = Math.max(owned, owed, 1)
   // `/assets/snapshots`는 자산 행만 준다. 부채 행은 합계와 같은 응답에서 읽는다.
   const all = [...rows.data.map((row) => ({ ...row, side: 'asset' })), ...data.liability_items.map((row) => ({ ...row, side: 'liability' }))]
     .map((row) => ({ key: String(row.id), side: row.side, name: row.product_name || row.category, kind: row.category, amount: decimal(row.amount) }))
   const positive = (side: 'asset' | 'liability') => all.flatMap((row) => row.side === side && row.amount != null && row.amount > 0 ? [{ ...row, amount: row.amount }] : []).sort((a, b) => b.amount - a.amount)
+  const assets = positive('asset')
+  const debts = positive('liability')
+  // 마이너스로 적힌 부채가 있으면 항목이 합계보다 클 수 있어, 양수 항목의 합까지 눈금에 넣는다.
+  const max = Math.max(owned, owed, ...[assets, debts].map((list) => list.reduce((sum, row) => sum + row.amount, 0)), 1)
   const negative = all.filter((row) => row.amount != null && row.amount < 0)
   const empty = all.filter((row) => row.amount == null || row.amount === 0)
   const excluded = decimal(data.negative_asset_excluded_total) ?? 0
   const bars: SizeBar[] = [
     { label: '가진 것', amount: owned, range: [0, owned], color: OWNED },
-    { label: '갚을 것', amount: owed, range: [0, owed], color: OWED },
+    { label: '갚을 것', amount: owed, range: [Math.min(0, owed), Math.max(0, owed)], color: OWED },
     { label: '순자산', amount: net, range: [Math.min(owned, owed), Math.max(owned, owed)], color: NET },
   ]
   const names = (list: typeof all) => list.map((row) => row.name).join(', ')
   return <>
     <Panel className="grid gap-3 p-4 md:p-5">
-      <SizeChart bars={bars} max={max} />
+      <SizeChart bars={bars} min={Math.min(0, owed)} max={max} />
       {net < 0 ? <p className="text-caption text-muted-foreground">갚을 것이 가진 것보다 많아, 순자산 막대는 모자라는 만큼입니다.</p> : null}
       {excluded < 0 || negative.length || empty.length ? <ul aria-label="막대에 없는 항목" className="tnum grid gap-0.5 text-caption text-muted-foreground">
         {excluded < 0 ? <li>마이너스로 적힌 자산 {formatSignedWon(excluded)}은 가진 것에 넣지 않았습니다{negative.some((row) => row.side === 'asset') ? `: ${names(negative.filter((row) => row.side === 'asset'))}` : ''}.</li> : null}
@@ -119,8 +122,8 @@ export function BalanceOverview({ breakdown, rows }: {
     {rows.isLoading ? <Panel className="p-4 md:p-5"><ListSkeleton rows={4} /></Panel>
       : rows.error ? <Panel className="p-4 md:p-5"><ErrorState message={loadErrorMessage(rows.error)} onRetry={() => void rows.refetch()} /></Panel>
         : <div className="grid gap-3.5 lg:grid-cols-2 [&>*]:min-w-0">
-          <BigItems title="가진 것 가운데 큰 항목" items={positive('asset')} max={max} color={OWNED} empty="자산 항목이 없습니다." />
-          <BigItems title="갚을 것 가운데 큰 항목" items={positive('liability')} max={max} color={OWED} empty="갚을 돈이 없습니다." />
+          <BigItems title="가진 것 가운데 큰 항목" items={assets} max={max} color={OWNED} empty="자산 항목이 없습니다." />
+          <BigItems title="갚을 것 가운데 큰 항목" items={debts} max={max} color={OWED} empty="갚을 돈이 없습니다." />
         </div>}
   </>
 }

@@ -106,7 +106,7 @@ function ReviewGroupCard({ group, items }: { group: ReviewGroup; items: ReviewIt
     <div className="grid gap-0.5 border-b border-ui-border bg-muted/50 px-4 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h3 className="text-label font-semibold">{group.label} <span className="tnum font-normal text-muted-foreground">{group.item_count.toLocaleString('ko-KR')}건</span></h3>
-        {group.transaction_amount_total != null ? <p className="tnum text-label font-semibold">{formatNetWon(group.transaction_amount_total)}</p> : null}
+        {group.transaction_amount_total != null ? <p className="tnum text-label font-semibold">{group.transaction_count < group.item_count ? <span className="mr-1.5 text-caption font-normal text-muted-foreground">거래 {group.transaction_count.toLocaleString('ko-KR')}건 합계</span> : null}{formatNetWon(group.transaction_amount_total)}</p> : null}
       </div>
       <p className="tnum text-caption text-muted-foreground">{group.description}{group.pending_count > 0 ? ` 아직 안 본 거래 ${group.pending_count.toLocaleString('ko-KR')}건.` : ''}</p>
     </div>

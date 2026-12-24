@@ -434,6 +434,14 @@ describe('TransactionsPage', () => {
     renderPage('/ledger?type=income_expense')
     expect(within(screen.getByRole('tablist', { name: '유형 고르기' })).getByRole('tab', { name: '수입·지출' })).toHaveAttribute('aria-selected', 'true')
     expect(mocks.listCalls[mocks.listCalls.length - 1]).toMatchObject({ type: 'income_expense' })
+    expect(screen.queryByRole('button', { name: '카테고리 필터 해제' })).not.toBeInTheDocument()
+  })
+
+  it('두 유형을 함께 볼 때 걸린 카테고리도 이름으로 보인다', () => {
+    renderPage('/ledger?type=income_expense&category_major=기타')
+    expect(screen.getByText('수입·지출의 기타')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '카테고리 필터 해제' }))
+    expect(renderPath().has('category_major')).toBe(false)
   })
 
   it('금액순이면 날짜로 묶지 않고 줄마다 날짜를 적는다', () => {

@@ -383,6 +383,13 @@ describe('지출 분석', () => {
     expect(section.getByText('9건 가운데 4건만 받아 왔습니다.')).toBeInTheDocument()
   })
 
+  it('names what a mixed card total covers', () => {
+    const base = reviewItemsFixture()
+    review = { ...base, data: { ...base.data, groups: base.data.groups.map((group) => group.code === 'category_change' ? { ...group, item_count: 3, transaction_count: 2, transaction_amount_total: 150_000 } : group) } }
+    renderPage()
+    expect(screen.getByText('거래 2건 합계')).toBeInTheDocument()
+  })
+
   it('explains a card whose items were all cut by the list limit', () => {
     const base = reviewItemsFixture()
     const items = base.data.items.filter((item) => item.review_group !== 'category_change')
