@@ -68,7 +68,7 @@ async def test_installment_suggestions_score_month_progression_and_conflict(
             tx_date=date(2026, 6, 10),
             description="애플 결제 2",
             merchant="애플",
-            amount=-120200,
+            amount=-120000,
         ),
         _transaction(
             tx_date=date(2026, 7, 12),

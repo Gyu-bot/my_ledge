@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.auto_classification import LoanMerchantRule
 from app.models.installment_completion_review import completed_installment_ids
 from app.models.installment_plan import InstallmentPlan
+from app.models.installment_plan_exclusion import excluded_plan_ids_by_transaction
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan import Loan
 from app.models.loan_account import LoanAccount
@@ -648,7 +649,8 @@ def _history_monthly_median(rows: list[dict[str, Any]]) -> int | None:
 
 def _plan_matches(row: dict[str, Any], plan: InstallmentPlan) -> bool:
     return (
-        match_installment_plan(
+        plan.id not in row.get("excluded_plan_ids", ())
+        and match_installment_plan(
             plan=plan,
             transaction_date=row["date"],
             amount=row["amount"],
@@ -1780,6 +1782,7 @@ async def _load_expense_lines(
     )
     if periods is None:
         query = query.where(lines.c.type == EXPENSE)
+    excluded_plan_ids = await excluded_plan_ids_by_transaction(db_session)
     result = await db_session.execute(query)
     rows = []
     for row in result.mappings():
@@ -1787,7 +1790,14 @@ async def _load_expense_lines(
         if periods is not None:
             periods.add(row["period"])
         if row["type"] == EXPENSE:
-            rows.append(_normalize_row(dict(row)))
+            rows.append(
+                _normalize_row(dict(row))
+                | {
+                    "excluded_plan_ids": excluded_plan_ids.get(
+                        row["attributed_transaction_id"], ()
+                    )
+                }
+            )
     return rows
 
 

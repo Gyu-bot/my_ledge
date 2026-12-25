@@ -123,6 +123,14 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 - `complete`는 계획에 연결되지 않은 유효 원화 지출 중 저장된 미확인 거래만 받는다. `series_key`를 공급한 경우에는 현재 기각되지 않은 계획 후보의 관측 거래 전체와 정확히 일치해야 한다. `restore`는 생략한 거래 ID만 받는다. 형식 오류는 422, 변경되었거나 부적격인 대상은 409로 요청 전체를 거절한다.
 - 0049의 `installment_completion_reviews`에는 확인한 거래마다 한 행을 둔다. 별도 계획은 만들지 않는다. 생략한 거래는 연결 목록, 추천, 미확인 집계에서 제외한다. 직접 연결을 시도하면 409를 반환하며 먼저 복원해야 한다. 기존 `not_installment` 기각 키는 바꾸지 않는다.
 
+#### 할부 추천의 금액 우선과 계획별 제외 (T098)
+
+- 정확히 같은 금액이고 회차가 비어 있는 쌍이 있으면, 그 거래의 다른 계획 추천과 그 회차의 금액이 다른 추천을 뺀다. 다른 거래가 이미 연결된 회차에는 금액이 같은 거래만 `installment_number_already_linked`로 남긴다. 삭제·병합 거래의 연결이 남은 회차는 빈 회차처럼 금액을 비교하고 `inactive_installment_link`로 알린다.
+- 금액이 같은 쌍이 여럿이거나, 같은 금액 없이 비슷한 금액만 여럿이면 자동으로 고르지 않고 `ambiguous_plan_match`·`competing_transactions`로 남긴다. `is_usable=false`는 일괄 수락 대상이 아니라는 뜻이다. 두 사유의 추천은 사람이 하나를 골라 `PUT /transactions/{id}/installment-link`로 연결할 수 있다.
+- `PUT /api/v1/installment-plan-exclusions`는 API 키 또는 로그인 쿠키를 요구한다. 본문은 `{action: exclude|restore, transaction_id, installment_plan_id}`, 응답은 `{updated: 0|1}`이다. `exclude`는 현재 추천에 있는 쌍만 받고 아니면 409, 형식 오류는 422다. 이미 제외했거나 되돌린 쌍을 다시 보내면 `updated=0`이다.
+- 0052의 `installment_plan_exclusions`에 거래와 계획 한 쌍마다 한 행을 둔다. 제외한 쌍은 추천·충돌 계산·일괄 수락·월말 전망의 계획 일치·새 계획 후보의 기존 계획 일치에서 빠진다. 같은 거래의 다른 계획과 같은 계획의 다른 거래에는 영향이 없다. 업로드에서 거래가 교체되면 함께 옮기고, 사람이 그 쌍을 직접 연결하면 제외를 지운다.
+- `GET /api/v1/installment-transaction-suggestions?include_dismissed=true`는 제외한 쌍을 목록 뒤에 `review_status=not_this_plan`, `is_usable=false`로 함께 준다. 기본값은 `false`이고 나머지 추천은 `review_status=pending`이다.
+
 ### Transactions Read
 
 | Method | Path | Status | Notes |
@@ -482,7 +490,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 - `GET /api/v1/loan-transaction-links` supports `review_status=all|pending|not_candidate` and returns default `pending` when omitted.
 - Installment transaction links live in `installment_transaction_links`; one transaction can link to one plan, and each `(installment_plan_id, installment_number)` can be used once.
 - `GET /api/v1/installment-transaction-suggestions` returns deterministic matching candidates for active installment plans only.
-- Suggestions respect payment method and can use confirmed alias continuity with exact amount evidence. Cross-plan ambiguity, competing transactions and occupied installments are flagged across all active plans before a plan filter is applied. Suggestions never create links automatically.
+- Suggestions respect payment method and can use confirmed alias continuity with exact amount evidence. Exact amounts take precedence over near amounts (T098, below). Remaining cross-plan ambiguity, competing transactions and occupied installments are flagged across all active plans before a plan filter is applied. Suggestions never create links automatically.
 - Deleted/merged transaction links stay stored but are excluded from plan linked counts and observed forecasts. `inactive_installment_link` exposes `conflicting_transaction_id/state`. Explicit unlink with `require_inactive=true` requires that transaction still be inactive (`409` if restored); there is no automatic link deletion.
 - `GET /api/v1/installment-transaction-links` returns expense candidates with installment classification, an existing link, or a read-only active-plan matching suggestion. It supports `linked`, `unconfirmed_only` (effective KRW unlinked expenses with a stored `installment_link_unconfirmed` flag and no completion review, skipping suggestion scans so it matches `/read/hygiene-summary`), date, search, plan, and pagination filters. `completed_only=true` lists only the effective unlinked KRW expenses marked complete. Combining it with `unconfirmed_only=true` returns 422.
 - The recurring-classification screen may classify a merchant group as `installment`, but the ledger, installment count, per-transaction installment number, and forecast are managed through installment plan/link APIs.

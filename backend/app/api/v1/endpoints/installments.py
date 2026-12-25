@@ -15,6 +15,8 @@ from app.schemas.installment import (
     InstallmentSuggestionAcceptRequest,
     InstallmentLinkStateFilter,
     InstallmentPlanCreateRequest,
+    InstallmentPlanExclusionRequest,
+    InstallmentPlanExclusionResponse,
     InstallmentPlanListResponse,
     InstallmentPlanPatchRequest,
     InstallmentPlanResponse,
@@ -27,6 +29,9 @@ from app.schemas.installment import (
     TransactionInstallmentLinkResponse,
 )
 from app.services.installment_completion_service import review_installment_completion
+from app.services.installment_exclusion_service import (
+    review_installment_plan_exclusion,
+)
 from app.services.installment_suggestion_service import (
     list_installment_transaction_suggestions,
 )
@@ -113,6 +118,7 @@ async def get_installment_transaction_links(
 )
 async def get_installment_transaction_suggestions(
     installment_plan_id: int | None = Query(default=None),
+    include_dismissed: bool = Query(default=False),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=40, ge=1, le=200),
     db_session: AsyncSession = Depends(get_db_session),
@@ -120,6 +126,7 @@ async def get_installment_transaction_suggestions(
     return await list_installment_transaction_suggestions(
         db_session,
         installment_plan_id=installment_plan_id,
+        include_dismissed=include_dismissed,
         page=page,
         per_page=per_page,
     )
@@ -251,3 +258,15 @@ async def put_installment_completion_reviews(
     db_session: AsyncSession = Depends(get_db_session),
 ) -> InstallmentCompletionReviewResponse:
     return await review_installment_completion(db_session, payload)
+
+
+@router.put(
+    "/installment-plan-exclusions",
+    response_model=InstallmentPlanExclusionResponse,
+    dependencies=[Depends(require_api_key)],
+)
+async def put_installment_plan_exclusion(
+    payload: InstallmentPlanExclusionRequest,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> InstallmentPlanExclusionResponse:
+    return await review_installment_plan_exclusion(db_session, payload)

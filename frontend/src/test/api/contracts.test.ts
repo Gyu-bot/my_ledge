@@ -193,6 +193,7 @@ describe('frontend query contract adapters', () => {
                 reason_labels: ['same_merchant', 'same_amount'],
                 conflict_reason: null,
                 is_usable: true,
+                review_status: 'pending',
               },
             ],
           }),
@@ -261,6 +262,7 @@ describe('frontend query contract adapters', () => {
           reason_labels: ['same_merchant', 'same_amount'],
           conflict_reason: null,
           is_usable: true,
+          review_status: 'pending',
         },
       ],
     })

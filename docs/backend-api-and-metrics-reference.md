@@ -116,6 +116,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 - `DELETE /api/v1/transactions/{transaction_id}/installment-link`
 - `PUT /api/v1/transactions/installment-links/bulk`
 - `PUT /api/v1/installment-completion-reviews`
+- `PUT /api/v1/installment-plan-exclusions`
 - `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
 - `PATCH /api/v1/assets/snapshots/toss-group/liquidity`
 - `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
@@ -846,6 +847,7 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
 - Auth: none
 - Query params:
   - `installment_plan_id` (optional, filters by active plan id)
+  - `include_dismissed` default `false`; `true` appends pairs a person excluded (T098)
   - `page` default `1`
   - `per_page` default `40`, max `200`
 - Response model: `InstallmentTransactionSuggestionListResponse`
@@ -865,15 +867,18 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
     - `conflict_reason`: `installment_number_already_linked`, `inactive_installment_link`, `ambiguous_plan_match`, `competing_transactions`, or null
     - nullable `conflicting_transaction_id`, `conflicting_transaction_state` (`deleted` or `merged`)
     - `is_usable: bool`
+    - `review_status: "pending" | "not_this_plan"`
 - Behavior:
   - only active installment plans are considered
   - all active plans participate in conflict detection before `installment_plan_id` filters returned suggestions
   - suggests only expense (`지출`) rows with `amount < 0`, not deleted, and not already linked
-  - ordering is deterministic: `expected_billing_date`, `plan.display_name`, `transaction.date`, `transaction.id`
+  - ordering is deterministic: open pairs before excluded pairs, then `expected_billing_date`, `plan.display_name`, `transaction.date`, `transaction.id`
   - 금액 허용 오차는 월 납부액의 ±10%(최소 10,000), 날짜는 예정일 ±7일이다. 날짜·거래처 정규화·월경계 처리는 전망과 같은 읽기 전용 predicate를 쓴다. 달 차이로 계산한 회차와 앞뒤 회차 중 1..총 횟수 내 가장 가까운 예정일을 고른다. 첫/마지막 예정일의 월경계 이동도 허용한다.
   - 기존 전망 숫자 보존을 위해 날짜 창은 전망의 ±7일을 유지하고 제안을 확장한다. ±4~7일 제안은 최대 medium(점수 89)이며 high 일괄 수락 대상이 아니다. 전망은 정확한 금액만 허용하는 부분집합이다. 거래처는 소문자·연속 공백 정규화를 공유한다.
   - KRW and a configured plan payment method must match. Normalized merchant matching is preferred; confirmed alias continuity can propose an alternate merchant only with exact amount/payment evidence, at most medium confidence. A similar amount alone is insufficient.
-  - ambiguous plans, competing transactions and occupied installments are unusable suggestions; no GET creates or changes links
+  - T098 precedence, before conflicts are counted: an exact pair whose installment is not linked to an effective transaction removes every near-amount pair of the same transaction or the same installment, and the same transaction's already-linked pairs. A near-amount pair on an already-linked installment is removed as well. Equal exact pairs, and near-amount pairs without an exact one, all stay
+  - ambiguous plans, competing transactions and occupied installments have `is_usable=false` and are refused by bulk accept; a person may still link one `ambiguous_plan_match` or `competing_transactions` pair explicitly. No GET creates or changes links
+  - pairs in `installment_plan_exclusions` are removed before precedence and conflicts. The forecast's exact plan match and the new-plan candidate scan skip them too
   - 제안은 advisory only이며, 제안된 회차를 UI가 수동 링크 payload(`installment_number`)로 전달할 수 있다
 
 #### `GET /api/v1/transactions/{transaction_id}/installment-link`

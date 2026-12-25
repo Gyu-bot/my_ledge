@@ -16,6 +16,7 @@ import type {
   LoanTransactionLinkBulkRequest,
   LoanTransactionMappingParams,
   InstallmentPlanCreateRequest,
+  InstallmentPlanExclusionRequest,
   InstallmentPlanPatchRequest,
   InstallmentTransactionLinkRequest,
   InstallmentTransactionLinkBulkRequest,
@@ -392,6 +393,15 @@ export function useReviewInstallmentCompletion() {
   return useMutation({
     mutationFn: (data: InstallmentCompletionReviewRequest) => transactionApi.reviewInstallmentCompletion(data),
     // A conflicting review can also change the visible targets and counts.
+    onSettled: () => invalidateLedger(qc, 'transactions'),
+  })
+}
+
+export function useReviewInstallmentPlanExclusion() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: InstallmentPlanExclusionRequest) => transactionApi.reviewInstallmentPlanExclusion(data),
+    // A refused request means the suggestions changed, so refresh them as well.
     onSettled: () => invalidateLedger(qc, 'transactions'),
   })
 }

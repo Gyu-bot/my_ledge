@@ -39,6 +39,7 @@ def test_expected_tables_exist() -> None:
         "loan_transaction_links",
         "installment_candidate_reviews",
         "installment_completion_reviews",
+        "installment_plan_exclusions",
         "installment_plans",
         "installment_transaction_links",
         "purchase_gate_reviews",

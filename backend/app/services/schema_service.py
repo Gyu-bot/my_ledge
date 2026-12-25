@@ -64,6 +64,7 @@ RAW_TABLE_DESCRIPTIONS = {
         "Write only via /api/v1/nature."
     ),
     "installment_completion_reviews": "Past installment payments explicitly marked complete without a plan. Restore via PUT /api/v1/installment-completion-reviews.",
+    "installment_plan_exclusions": "T098 human decisions that a transaction does not belong to one installment plan (transaction + plan pair). Restore via PUT /api/v1/installment-plan-exclusions.",
     "recurring_candidate_reviews": (
         "T069 human dismissals of renamed-payment candidates. Keys are scoped "
         "to a recurring commitment and survive transaction re-uploads. No row "

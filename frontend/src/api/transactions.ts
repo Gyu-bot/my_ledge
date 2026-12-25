@@ -27,6 +27,7 @@ import type {
   LoanTransactionMappingListResponse,
   LoanTransactionMappingParams,
   InstallmentPlansResponse,
+  InstallmentPlanExclusionRequest,
   InstallmentPlanCreateRequest,
   InstallmentPlanPatchRequest,
   InstallmentTransactionLinkItem,
@@ -182,6 +183,13 @@ export const transactionApi = {
 
   reviewInstallmentCompletion: (data: InstallmentCompletionReviewRequest) =>
     apiFetch<{ updated: number }>('/installment-completion-reviews', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+
+  reviewInstallmentPlanExclusion: (data: InstallmentPlanExclusionRequest) =>
+    apiFetch<{ updated: number }>('/installment-plan-exclusions', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),

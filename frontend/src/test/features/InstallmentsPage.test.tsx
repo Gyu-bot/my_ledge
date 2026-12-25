@@ -59,6 +59,7 @@ function buildSuggestion(
     installmentPlanDisplayName?: string
     installmentPlanMerchant?: string
     totalInstallments?: number
+    reviewStatus?: 'pending' | 'not_this_plan'
   },
 ): InstallmentTransactionSuggestionItem {
   const planId = options.installmentPlanId ?? 3
@@ -91,9 +92,10 @@ function buildSuggestion(
     billing_day_delta: 0,
     score: options.confidence === 'medium' ? 82 : 98,
     confidence: options.confidence ?? 'high',
-    reason_labels: ['same_merchant', 'same_amount'],
+    reason_labels: ['same_merchant', 'similar_amount', 'same_amount'],
     conflict_reason: options.conflictReason ?? null,
     is_usable: options.isUsable ?? true,
+    review_status: options.reviewStatus ?? 'pending',
   }
 }
 
@@ -209,10 +211,11 @@ describe('InstallmentsPage', () => {
     const { linkSpy } = installApiMocks()
 
     renderPage(queryClient)
-    await screen.findByLabelText('애플 스토어 회차')
+    await screen.findByLabelText(/^애플 스토어 .+ 회차$/)
 
-    expect(screen.getByLabelText('애플 스토어 회차')).toHaveValue(1)
+    expect(screen.getByLabelText(/^애플 스토어 .+ 회차$/)).toHaveValue(1)
     expect(screen.getAllByText(/거래처 일치/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/비슷한 금액/)).not.toBeInTheDocument()
     expect(linkSpy).not.toHaveBeenCalled()
   })
 
@@ -252,10 +255,10 @@ describe('InstallmentsPage', () => {
     installApiMocks()
 
     renderPage(queryClient)
-    await screen.findByRole('button', { name: '애플 케어 추천 연결' })
+    await screen.findByRole('button', { name: /^애플 케어 .+ 추천 연결$/ })
 
     expect(screen.getByText(/이미 다른 거래가 연결된 회차입니다/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '애플 케어 추천 연결' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^애플 케어 .+ 추천 연결$/ })).toBeDisabled()
   })
 
   it('links a suggestion with the suggested number and refetches suggestions and list', async () => {
@@ -267,11 +270,11 @@ describe('InstallmentsPage', () => {
     const { linkSpy, suggestionsSpy } = installApiMocks()
 
     renderPage(queryClient)
-    await screen.findByRole('button', { name: '애플 스토어 추천 연결' })
+    await screen.findByRole('button', { name: /^애플 스토어 .+ 추천 연결$/ })
 
     const initialSuggestionCalls = suggestionsSpy.mock.calls.length
 
-    fireEvent.click(screen.getByRole('button', { name: '애플 스토어 추천 연결' }))
+    fireEvent.click(screen.getByRole('button', { name: /^애플 스토어 .+ 추천 연결$/ }))
 
     await waitFor(() => {
       expect(linkSpy).toHaveBeenCalledWith(81, {
@@ -286,7 +289,7 @@ describe('InstallmentsPage', () => {
     })
 
     await waitFor(() => {
-      expect(screen.queryByLabelText('애플 스토어 회차')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(/^애플 스토어 .+ 회차$/)).not.toBeInTheDocument()
     })
 
     const invalidatedKeys = invalidateSpy.mock.calls.map(([filters]) => filters?.queryKey)
@@ -320,7 +323,7 @@ describe('InstallmentsPage', () => {
     })
 
     renderPage(queryClient)
-    await screen.findAllByRole('button', { name: '애플 스토어 추천 연결' })
+    await screen.findAllByRole('button', { name: /^애플 스토어 .+ 추천 연결$/ })
 
     const firstRow = screen.getByText('맥북 3개월', { selector: 'p' }).closest('li')
     const secondRow = screen.getByText('아이패드 6개월', { selector: 'p' }).closest('li')
@@ -328,13 +331,13 @@ describe('InstallmentsPage', () => {
     expect(firstRow).not.toBeNull()
     expect(secondRow).not.toBeNull()
 
-    fireEvent.change(within(firstRow!).getByLabelText('애플 스토어 회차'), {
+    fireEvent.change(within(firstRow!).getByLabelText(/^애플 스토어 .+ 회차$/), {
       target: { value: '4' },
     })
-    fireEvent.change(within(secondRow!).getByLabelText('애플 스토어 회차'), {
+    fireEvent.change(within(secondRow!).getByLabelText(/^애플 스토어 .+ 회차$/), {
       target: { value: '6' },
     })
-    fireEvent.click(within(secondRow!).getByRole('button', { name: '애플 스토어 추천 연결' }))
+    fireEvent.click(within(secondRow!).getByRole('button', { name: /^애플 스토어 .+ 추천 연결$/ }))
 
     await waitFor(() => {
       expect(linkSpy).toHaveBeenCalledWith(91, {
@@ -363,12 +366,49 @@ describe('InstallmentsPage', () => {
     expect(document.body.textContent).not.toContain('원원')
   })
 
-  it('서로 경쟁하는 추천을 한국어로 설명하고 자동 연결하지 않는다', async () => {
-    const queryClient = createQueryClient()
-    const { linkSpy } = installApiMocks({ suggestions: [buildSuggestion('모호한 거래처', 1, { transactionId: 99, conflictReason: 'competing_transactions', isUsable: false })] })
-    renderPage(queryClient)
-    expect(await screen.findByText(/같은 회차에 맞는 다른 거래가 있습니다/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '모호한 거래처 추천 연결' })).toBeDisabled()
+  it.each([
+    ['ambiguous_plan_match', /여러 계획과 맞습니다/],
+    ['competing_transactions', /같은 회차에 맞는 다른 거래가 있습니다/],
+  ] as const)('모호한 추천(%s)은 일괄 연결에서 빼고 사람이 고른 계획에만 연결한다', async (conflictReason, text) => {
+    const shared = { transactionId: 99, conflictReason, isUsable: false, confidence: 'low' } as const
+    const { linkSpy } = installApiMocks({ suggestions: [
+      buildSuggestion('모호한 거래처', 1, { ...shared, installmentPlanId: 3, installmentPlanDisplayName: '가 계획' }),
+      buildSuggestion('모호한 거래처', 2, { ...shared, installmentPlanId: 4, installmentPlanDisplayName: '나 계획' }),
+    ] })
+    renderPage(createQueryClient())
+    expect(await screen.findAllByText(text)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: /그대로 연결/ })).not.toBeInTheDocument()
+    expect(linkSpy).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '모호한 거래처 나 계획 추천 연결' }))
+    await waitFor(() => expect(linkSpy).toHaveBeenCalledTimes(1))
+    expect(linkSpy).toHaveBeenCalledWith(99, { installment_plan_id: 4, installment_number: 2, memo: null })
+  })
+
+  it('이 할부 아님은 그 거래와 계획만 넘기고 되돌릴 수 있다', async () => {
+    const pending = buildSuggestion('애플 스토어', 1, { transactionId: 81, conflictReason: 'installment_number_already_linked', isUsable: false })
+    const { linkSpy, suggestionsSpy } = installApiMocks()
+    let status: 'pending' | 'not_this_plan' = 'pending'
+    suggestionsSpy.mockImplementation(async (params) => {
+      const items = status === 'pending' ? [pending]
+        : params?.include_dismissed ? [{ ...pending, conflict_reason: null, review_status: status }] : []
+      return { total: items.length, page: 1, per_page: 10, items }
+    })
+    const reviewSpy = vi.spyOn(transactionApi, 'reviewInstallmentPlanExclusion').mockImplementation(async ({ action }) => {
+      status = action === 'exclude' ? 'not_this_plan' : 'pending'
+      return { updated: 1 }
+    })
+    renderPage(createQueryClient())
+    const exclude = await screen.findByRole('button', { name: '애플 스토어 계획 3 이 할부 아님' })
+    expect(screen.getByRole('button', { name: '애플 스토어 계획 3 추천 연결' })).toBeDisabled()
+    fireEvent.click(exclude)
+    await waitFor(() => expect(reviewSpy).toHaveBeenLastCalledWith({ action: 'exclude', transaction_id: 81, installment_plan_id: 3 }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /이 할부 아님/ })).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByLabelText('할부 아님도 보기'))
+    fireEvent.click(await screen.findByRole('button', { name: '애플 스토어 계획 3 되돌리기' }))
+    expect(screen.queryByRole('button', { name: /추천 연결/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(reviewSpy).toHaveBeenLastCalledWith({ action: 'restore', transaction_id: 81, installment_plan_id: 3 }))
+    expect(await screen.findByRole('button', { name: '애플 스토어 계획 3 이 할부 아님' })).toBeInTheDocument()
     expect(linkSpy).not.toHaveBeenCalled()
   })
 
@@ -378,7 +418,7 @@ describe('InstallmentsPage', () => {
     const unlinkSpy = vi.spyOn(transactionApi, 'unlinkTransactionFromInstallment').mockResolvedValue(undefined)
     renderPage(queryClient)
     const button = await screen.findByRole('button', { name: '연결 보류 거래처 남은 연결 풀기' })
-    expect(screen.getByRole('button', { name: '연결 보류 거래처 추천 연결' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^연결 보류 거래처 .+ 추천 연결$/ })).toBeDisabled()
     expect(screen.getByText(/삭제된 거래 #80의 연결만 풉니다/)).toBeInTheDocument()
     fireEvent.click(button)
     await waitFor(() => expect(unlinkSpy).toHaveBeenCalledWith(80, { require_inactive: true }))
