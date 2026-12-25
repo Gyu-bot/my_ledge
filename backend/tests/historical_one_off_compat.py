@@ -1,4 +1,4 @@
-"""Expose T067, T077 and T094 fields to HTTP readers in older migration tests.
+"""Expose T067, T077, T094 and T098 fields to HTTP readers in older migration tests.
 
 The adapters live only in a rolled-back transaction on each scratch database.
 The original historical views and their data remain under the catalog checks.
@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.models.installment_completion_review import InstallmentCompletionReview
+from app.models.installment_plan_exclusion import InstallmentPlanExclusion
 from app.models.one_off_event import OneOffEvent, OneOffEventMember
 
 
@@ -18,7 +19,12 @@ async def historical_read_factory(engine):
     async with engine.connect() as connection:
         transaction = await connection.begin()
         try:
-            for model in (OneOffEvent, OneOffEventMember, InstallmentCompletionReview):
+            for model in (
+                OneOffEvent,
+                OneOffEventMember,
+                InstallmentCompletionReview,
+                InstallmentPlanExclusion,
+            ):
                 await connection.run_sync(model.__table__.create)
             views = (
                 ("vw_metric_flow_lines", "NULL::integer AS one_off_event_id"),
