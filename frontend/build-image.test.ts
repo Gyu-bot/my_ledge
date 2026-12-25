@@ -39,7 +39,7 @@ describe('traceable frontend Docker build helper', () => {
     const result = run();
     expect(result.status, result.stderr).toBe(0);
     const args = readFileSync(resolve(root, 'capture/args'), 'utf8').trim().split('\n');
-    expect(args).toEqual(['build', '--build-arg', `SOURCE_COMMIT=${git('rev-parse', 'HEAD').trim()}`, '--build-arg', 'VITE_API_KEY', '-t', 'trace-test:latest', '-']);
+    expect(args).toEqual(['build', '--build-arg', `SOURCE_COMMIT=${git('rev-parse', 'HEAD').trim()}`, '-t', 'trace-test:latest', '-']);
     const archive = resolve(root, 'capture/context.tar');
     expect(execFileSync('tar', ['-tf', archive], { encoding: 'utf8' }).trim()).toBe('index.txt');
     expect(execFileSync('tar', ['-xOf', archive, 'index.txt'], { encoding: 'utf8' })).toBe('committed source\n');

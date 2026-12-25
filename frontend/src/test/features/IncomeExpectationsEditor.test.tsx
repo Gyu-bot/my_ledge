@@ -26,9 +26,8 @@ beforeEach(() => {
     return new Response(JSON.stringify({ items: savedItems }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   })
   vi.stubGlobal('fetch', fetchMock)
-  Object.defineProperty(window, '__MY_LEDGE_RUNTIME_CONFIG__', { configurable: true, value: { apiKey: 'synthetic-test-key' } })
 })
-afterEach(() => { vi.unstubAllGlobals(); Reflect.deleteProperty(window, '__MY_LEDGE_RUNTIME_CONFIG__') })
+afterEach(() => { vi.unstubAllGlobals() })
 
 function renderEditor() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -44,7 +43,7 @@ describe('IncomeExpectationsEditor', () => {
     await screen.findByRole('button', { name: '샘플 부수입 고치기' })
     expect(screen.getByRole('button', { name: '샘플 회사 직접 정하기' })).toBeInTheDocument()
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/settings/income-expectations')
-    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('X-API-Key')).toBe('synthetic-test-key')
+    expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get('X-My-Ledge-Client')).toBe('web')
     expect(patches()).toHaveLength(0)
   })
   it('후보를 추가한 뒤 저장할 때 기존 보정을 보존하고 전체 목록과 중단 상태를 전송한다', async () => {
@@ -58,7 +57,7 @@ describe('IncomeExpectationsEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
     await screen.findByText('들어올 돈을 저장했습니다.')
     expect(JSON.parse(String(patches()[0][1]?.body))).toEqual({ items: [savedItems[0], { source_key: 'income:샘플 회사', merchant: '샘플 회사', expected_amount: 3_200_000, expected_day: 25, stopped: true }] })
-    expect(new Headers(patches()[0][1]?.headers).get('X-API-Key')).toBe('synthetic-test-key')
+    expect(new Headers(patches()[0][1]?.headers).get('X-My-Ledge-Client')).toBe('web')
     for (const key of ['metrics', 'read', 'net-worth', 'canonical-views', 'spending-reference', 'assets', 'analytics', 'transactions']) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] })
     }

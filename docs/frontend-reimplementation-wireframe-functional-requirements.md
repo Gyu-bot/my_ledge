@@ -144,7 +144,8 @@
 - metric contract `/metrics/monthly-flow`, `/metrics/spend-cube`, `/metrics/comparison/*`
 - settings defaults/saved/effective
 - upload logs and schema/canonical reference
-- runtime config from `window.__MY_LEDGE_RUNTIME_CONFIG__`, then `import.meta.env`
+- runtime config (API base URL only, never a secret) from `window.__MY_LEDGE_RUNTIME_CONFIG__`
+- login cookie for auth; a 401 returns to the login screen
 
 ### Write APIs
 

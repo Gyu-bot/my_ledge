@@ -21,7 +21,7 @@ Scope: FastAPI application code under `backend/app`.
 - Every new or changed endpoint needs Pydantic v2 schemas.
 - Preserve async SQLAlchemy patterns; do not introduce sync DB access.
 - Schema changes require Alembic migrations outside this subtree.
-- Write APIs and schema/upload surfaces must respect `X-API-Key`.
+- Every route needs `X-API-Key` or the login cookie. Include new routers in `protected_router` (`api/v1/router.py`); only health and `/auth/*` are public.
 - Do not write raw SQL that skips transaction filters unless the task is explicitly about raw evidence.
 - Use canonical/read-model services for agent-facing values instead of duplicating formulas in endpoints.
 

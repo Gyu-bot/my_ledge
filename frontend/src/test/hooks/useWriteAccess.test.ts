@@ -1,20 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { afterEach, expect, it } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
+import { setSessionStatus } from '../../lib/session'
 
-describe('useWriteAccess', () => {
-  beforeEach(() => {
-    vi.stubEnv('VITE_API_KEY', '')
-  })
+afterEach(() => setSessionStatus('checking'))
 
-  it('returns false when no API key', () => {
-    const { result } = renderHook(() => useWriteAccess())
-    expect(result.current).toBe(false)
-  })
-
-  it('returns true when VITE_API_KEY is set', () => {
-    vi.stubEnv('VITE_API_KEY', 'test-key')
-    const { result } = renderHook(() => useWriteAccess())
-    expect(result.current).toBe(true)
-  })
+it('로그인한 동안에만 고칠 수 있다', () => {
+  const { result } = renderHook(() => useWriteAccess())
+  expect(result.current).toBe(false)
+  act(() => setSessionStatus('signed-in'))
+  expect(result.current).toBe(true)
+  act(() => setSessionStatus('signed-out'))
+  expect(result.current).toBe(false)
 })

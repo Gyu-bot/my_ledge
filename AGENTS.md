@@ -107,7 +107,7 @@ Backend tests often need a writable local `UV_CACHE_DIR` and test `DATABASE_URL`
 - Excel parsing must use `openpyxl(..., data_only=True)`.
 - Encrypted workbooks must be decrypted before parsing.
 - Upload tables are marker-driven; never hardcode BankSalad section row numbers.
-- `POST /api/v1/upload`, `GET /api/v1/schema`, and write APIs require `X-API-Key`.
+- Every `/api/v1` route except health and `/auth/*` requires `X-API-Key` or the browser login cookie. Add new routers to `protected_router`. Never send a secret to the browser.
 - External agents may read through REST or readonly PostgreSQL. Direct DB writes are forbidden.
 
 ## Finance Rules

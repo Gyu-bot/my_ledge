@@ -8,15 +8,9 @@ import { TransactionSheetProvider } from '../features/transactions/TransactionSh
 import { HeaderStatus } from './HeaderStatus'
 import { HeaderStatusContext } from './headerContext'
 import { MAIN_NAV, isNavActive, type NavItem } from './navigation'
+import { THEME_KEY, readTheme, type Theme } from './theme'
 
-type Theme = 'dark' | 'light'
-const THEME_KEY = 'ds-theme'
 const SIDEBAR_KEY = 'ds-sidebar-collapsed'
-
-function readTheme(): Theme {
-  if (typeof window === 'undefined') return 'dark'
-  return window.localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'
-}
 
 function readSidebarCollapsed(): boolean {
   if (typeof window === 'undefined') return false

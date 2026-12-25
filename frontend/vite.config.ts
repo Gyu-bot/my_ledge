@@ -9,18 +9,9 @@ export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, rootEnvDir, '');
   const apiProxyTarget =
     rootEnv.VITE_PROXY_TARGET ?? process.env.VITE_PROXY_TARGET ?? 'http://127.0.0.1:8000';
-  const clientApiKey =
-    rootEnv.VITE_API_KEY ??
-    rootEnv.API_KEY ??
-    process.env.VITE_API_KEY ??
-    process.env.API_KEY ??
-    '';
 
   return {
     envDir: rootEnvDir,
-    define: {
-      'import.meta.env.VITE_API_KEY': JSON.stringify(clientApiKey),
-    },
     plugins: [react()],
     resolve: {
       alias: {

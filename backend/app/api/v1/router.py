@@ -1,9 +1,10 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from app.api.v1.endpoints.toss import router as toss_router
 from app.api.v1.endpoints.asset_sources import router as asset_sources_router
 
 from app.api.v1.endpoints.analytics import router as analytics_router
 from app.api.v1.endpoints.assets import router as assets_router
+from app.api.v1.endpoints.auth import router as auth_router
 from app.api.v1.endpoints.auto_classification import (
     router as auto_classification_router,
 )
@@ -26,30 +27,37 @@ from app.api.v1.endpoints.transactions import router as transactions_router
 from app.api.v1.endpoints.transfer_purpose import router as transfer_purpose_router
 from app.api.v1.endpoints.upload import router as upload_router
 from app.api.v1.endpoints.upload_review import router as upload_review_router
+from app.core.security import require_login
+
+# T063: everything except health and login needs an API key or a login cookie.
+# New routers go on ``protected_router``.
+protected_router = APIRouter(dependencies=[Depends(require_login)])
+protected_router.include_router(upload_router)
+protected_router.include_router(upload_review_router)
+protected_router.include_router(schema_router)
+protected_router.include_router(canonical_views_router)
+protected_router.include_router(settings_router)
+protected_router.include_router(auto_classification_router)
+protected_router.include_router(analytics_router)
+protected_router.include_router(metrics_router)
+protected_router.include_router(nature_axes_router)
+protected_router.include_router(net_worth_router)
+protected_router.include_router(transfer_purpose_router)
+protected_router.include_router(assets_router)
+protected_router.include_router(asset_sources_router)
+protected_router.include_router(profile_router)
+protected_router.include_router(installments_router)
+protected_router.include_router(loan_mapping_router)
+protected_router.include_router(data_management_router)
+protected_router.include_router(settlement_matches_router)
+protected_router.include_router(transactions_router)
+protected_router.include_router(one_off_events_router)
+protected_router.include_router(spending_limits_router)
+protected_router.include_router(read_surface_router)
+
+protected_router.include_router(toss_router)
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health_router)
-api_router.include_router(upload_router)
-api_router.include_router(upload_review_router)
-api_router.include_router(schema_router)
-api_router.include_router(canonical_views_router)
-api_router.include_router(settings_router)
-api_router.include_router(auto_classification_router)
-api_router.include_router(analytics_router)
-api_router.include_router(metrics_router)
-api_router.include_router(nature_axes_router)
-api_router.include_router(net_worth_router)
-api_router.include_router(transfer_purpose_router)
-api_router.include_router(assets_router)
-api_router.include_router(asset_sources_router)
-api_router.include_router(profile_router)
-api_router.include_router(installments_router)
-api_router.include_router(loan_mapping_router)
-api_router.include_router(data_management_router)
-api_router.include_router(settlement_matches_router)
-api_router.include_router(transactions_router)
-api_router.include_router(one_off_events_router)
-api_router.include_router(spending_limits_router)
-api_router.include_router(read_surface_router)
-
-api_router.include_router(toss_router)
+api_router.include_router(auth_router)
+api_router.include_router(protected_router)

@@ -35,7 +35,7 @@ MY_LEDGE_DB_PASSWORD=<DB_READONLY_PASSWORD>
 
 - 읽기: REST API 또는 PostgreSQL readonly 유저를 사용한다.
 - 쓰기: 반드시 REST API만 사용한다. DB 직접 write는 금지한다.
-- `GET /api/v1/schema`, 업로드, 거래 편집, 대출 연결, analytics settings, reset은 `X-API-Key`가 필요하다.
+- `GET /api/v1/health`를 뺀 모든 API 호출에 `X-API-Key`가 필요하다. 읽기도 같다.
 - readonly DB role은 `SELECT` 권한과 `statement_timeout=30s`를 가져야 한다.
 
 ## Canonical View 우선 규칙

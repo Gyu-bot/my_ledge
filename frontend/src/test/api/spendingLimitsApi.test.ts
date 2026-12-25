@@ -3,8 +3,6 @@ import { spendingLimitsApi } from '../../api/spendingLimits'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 it('T062 reads use period and writes append an authenticated JSON revision', async () => {
-  const runtimeWindow = window as Window & { __MY_LEDGE_RUNTIME_CONFIG__?: { apiKey: string } }
-  runtimeWindow.__MY_LEDGE_RUNTIME_CONFIG__ = { apiKey: 'synthetic-key' }
   const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })))
   vi.stubGlobal('fetch', fetchMock)
   const payload = { target_kind: 'adjustability' as const, target_value: 'adjustable', effective_from_period: '2031-01', amount: 0 }
@@ -15,6 +13,5 @@ it('T062 reads use period and writes append an authenticated JSON revision', asy
   const init = fetchMock.mock.calls[2][1] as RequestInit
   expect(init.method).toBe('POST')
   expect(init.body).toBe(JSON.stringify(payload))
-  expect(new Headers(init.headers).get('X-API-Key')).toBe('synthetic-key')
-  delete runtimeWindow.__MY_LEDGE_RUNTIME_CONFIG__
+  expect(new Headers(init.headers).get('X-My-Ledge-Client')).toBe('web')
 })

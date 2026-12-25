@@ -1,34 +1,28 @@
+import { getSessionStatus, setSessionStatus } from './session'
+
 interface RuntimeConfig {
-  apiKey?: string
   apiBaseUrl?: string
 }
 
-function getRuntimeConfig(): RuntimeConfig | undefined {
-  return (window as Window & {
-    __MY_LEDGE_RUNTIME_CONFIG__?: RuntimeConfig
-  }).__MY_LEDGE_RUNTIME_CONFIG__ ?? undefined
-}
-
 function getApiBase(): string {
-  return getRuntimeConfig()?.apiBaseUrl ?? '/api/v1'
-}
-
-function getApiKey(): string | undefined {
-  const runtimeConfig = getRuntimeConfig()
-  return runtimeConfig?.apiKey ?? import.meta.env.VITE_API_KEY
+  const runtimeConfig = (window as Window & {
+    __MY_LEDGE_RUNTIME_CONFIG__?: RuntimeConfig
+  }).__MY_LEDGE_RUNTIME_CONFIG__
+  return runtimeConfig?.apiBaseUrl ?? '/api/v1'
 }
 
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const apiKey = getApiKey()
   const headers = new Headers(options.headers)
-  if (apiKey) headers.set('X-API-Key', apiKey)
+  // 로그인 쿠키로 하는 쓰기에는 서버가 이 머리글을 요구한다(다른 사이트가 대신 보내는 요청 차단).
+  headers.set('X-My-Ledge-Client', 'web')
 
   const res = await fetch(`${getApiBase()}${path}`, { ...options, headers })
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
+    if (res.status === 401) setSessionStatus('signed-out')
     throw new Error(`${res.status}: ${text}`)
   }
   if (res.status === 204) return undefined as T
@@ -36,6 +30,5 @@ export async function apiFetch<T>(
 }
 
 export function hasWriteAccess(): boolean {
-  const key = getApiKey()
-  return !!key && key.length > 0
+  return getSessionStatus() === 'signed-in'
 }

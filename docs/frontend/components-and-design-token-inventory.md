@@ -17,6 +17,7 @@
 
 | 부품 | 출처 | 역할 |
 | --- | --- | --- |
+| `AuthGate` | `features/auth/AuthGate.tsx` | 로그인을 확인한 뒤에만 앱을 그린다. 로그인 화면, 비밀번호 미설정·서버 끊김 안내, 로그인이 풀리면 받아 둔 자료 지우기 |
 | `AppShell` | `shell/AppShell.tsx` | 사이드바(1161px부터 이름, 711px부터 아이콘)와 좁은 화면의 위쪽 메뉴, 밝은·어두운 화면 전환, 사이드바 접기, 앱에 하나뿐인 `TransactionSheetProvider`·Sonner, 뒤로 갈 때 스크롤 되살리기 |
 | `navigation` | `shell/navigation.ts` | 메뉴 여덟 개(`MAIN_NAV`)와 정리·자료·설정의 하위 화면(`SECTIONS`) |
 | `PageHeader` | `shell/PageHeader.tsx` | 제목, 도움말, 자료 기준일, 오른쪽 조작. 정리·자료·설정 안에서는 작은 제목으로 바뀐다 |
