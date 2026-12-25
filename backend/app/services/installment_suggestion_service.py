@@ -9,6 +9,7 @@ from app.models.auto_classification import MerchantAliasRule
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.models.installment_completion_review import completed_installment_ids
 from app.models.installment_plan import InstallmentPlan
+from app.models.installment_plan_exclusion import excluded_plan_ids_by_transaction
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.transaction import Transaction
 from app.schemas.installment import (
@@ -37,10 +38,13 @@ async def list_installment_transaction_suggestions(
     installment_plan_id: int | None,
     page: int,
     per_page: int,
+    include_dismissed: bool = False,
 ) -> InstallmentTransactionSuggestionListResponse:
     if installment_plan_id is not None:
         await _ensure_plan_exists(db_session, installment_plan_id)
-    suggestions = await load_installment_suggestion_candidates(db_session)
+    suggestions = await load_installment_suggestion_candidates(
+        db_session, include_excluded=include_dismissed
+    )
     if installment_plan_id is not None:
         suggestions = [
             item for item in suggestions if item.plan.id == installment_plan_id
@@ -58,9 +62,13 @@ async def list_installment_transaction_suggestions(
 
 
 async def load_installment_suggestion_candidates(
-    db_session: AsyncSession,
+    db_session: AsyncSession, *, include_excluded: bool = False
 ) -> list[InstallmentSuggestionCandidate]:
-    """Read-only candidates with conflicts computed across every active plan."""
+    """Read-only candidates with conflicts computed across every active plan.
+
+    Pairs a person excluded never compete with the rest. They are returned after
+    the open ones, and only on request, so they can be restored.
+    """
     plans = await _load_active_plans(db_session, None)
     if not plans:
         return []
@@ -89,6 +97,8 @@ async def load_installment_suggestion_candidates(
         occupied_numbers=occupied_numbers,
         linked_evidence=linked_evidence,
         alias_rules=alias_rules,
+        excluded_plan_ids=await excluded_plan_ids_by_transaction(db_session),
+        include_excluded=include_excluded,
     )
 
 
@@ -173,8 +183,11 @@ def _build_suggestions(
     occupied_numbers: dict[tuple[int, int], tuple[int, str | None]],
     linked_evidence: dict[int, list[Transaction]],
     alias_rules: list[MerchantAliasRule],
+    excluded_plan_ids: dict[int, set[int]],
+    include_excluded: bool,
 ) -> list[InstallmentSuggestionCandidate]:
     suggestions: list[InstallmentSuggestionCandidate] = []
+    excluded: list[InstallmentSuggestionCandidate] = []
     for plan in plans:
         for transaction in transactions:
             suggestion = _match_transaction_to_plan(
@@ -184,8 +197,21 @@ def _build_suggestions(
                 linked_evidence=linked_evidence.get(plan.id, []),
                 alias_rules=alias_rules,
             )
-            if suggestion is not None:
+            if suggestion is None:
+                continue
+            if plan.id in excluded_plan_ids.get(transaction.id, ()):
+                excluded.append(
+                    replace(
+                        suggestion,
+                        excluded=True,
+                        conflict_reason=None,
+                        conflicting_transaction_id=None,
+                        conflicting_transaction_state=None,
+                    )
+                )
+            else:
                 suggestions.append(suggestion)
+    suggestions = _prefer_exact_amounts(suggestions)
     plans_per_transaction = Counter(item.transaction.id for item in suggestions)
     transactions_per_slot = Counter(
         (item.plan.id, item.installment_number) for item in suggestions
@@ -203,14 +229,49 @@ def _build_suggestions(
                 item, conflict_reason=conflict_reason, confidence="low"
             )
     return sorted(
-        suggestions,
+        suggestions + excluded if include_excluded else suggestions,
         key=lambda item: (
+            item.excluded,
             item.expected_billing_date,
             item.plan.display_name,
             item.transaction.date,
             item.transaction.id,
         ),
     )
+
+
+def _prefer_exact_amounts(
+    suggestions: list[InstallmentSuggestionCandidate],
+) -> list[InstallmentSuggestionCandidate]:
+    """Drop near-amount pairs once the exact amount already explains them.
+
+    An exact pair whose installment is still open settles both its transaction
+    and its installment. Without one, a taken installment only keeps the exact
+    duplicate a person must look at. Several exact pairs all stay: choosing
+    between equal amounts, or between two near amounts, is left to a person.
+    """
+
+    def taken(item: InstallmentSuggestionCandidate) -> bool:
+        return item.conflict_reason == "installment_number_already_linked"
+
+    open_exact = [
+        item for item in suggestions if item.amount_delta == 0 and not taken(item)
+    ]
+    exact_transactions = {item.transaction.id for item in open_exact}
+    exact_slots = {(item.plan.id, item.installment_number) for item in open_exact}
+    kept = []
+    for item in suggestions:
+        if item.amount_delta == 0:
+            keep = not taken(item) or item.transaction.id not in exact_transactions
+        else:
+            keep = (
+                not taken(item)
+                and item.transaction.id not in exact_transactions
+                and (item.plan.id, item.installment_number) not in exact_slots
+            )
+        if keep:
+            kept.append(item)
+    return kept
 
 
 def _match_transaction_to_plan(

@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 import test_nature_axes_migration_postgresql as helpers
+from app.models.installment_plan_exclusion import InstallmentPlanExclusion
 from app.models.nature_axes import TransactionNatureOverride
 from app.schemas.installment import InstallmentCompletionReviewRequest
 from app.services.installment_completion_service import review_installment_completion
@@ -21,6 +22,10 @@ def test_completion_and_replacement_round_trip(scratch_url: str):
     async def exercise(step):
         engine = create_async_engine(scratch_url)
         try:
+            if step == "seed":
+                # 현재 코드가 읽는 T098(0052) 표를 옛 스키마에 빈 채로 준비한다.
+                async with engine.begin() as connection:
+                    await connection.run_sync(InstallmentPlanExclusion.__table__.create)
             async with AsyncSession(engine, expire_on_commit=False) as db:
                 if step == "seed":
                     tx = helpers._tx("synthetic", -300, helpers.JAN, id=1)

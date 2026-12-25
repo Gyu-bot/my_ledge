@@ -2,7 +2,7 @@ import calendar
 from datetime import date
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, delete, func, or_, select
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from app.models.installment_completion_review import (
     completed_installment_ids,
 )
 from app.models.installment_plan import InstallmentPlan
+from app.models.installment_plan_exclusion import InstallmentPlanExclusion
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.nature_axes import TransactionNatureOverride
 from app.models.transaction import Transaction
@@ -215,6 +216,7 @@ async def upsert_transaction_installment_link(
     link.memo = payload.memo
 
     try:
+        await _clear_exclusions(db_session, plan.id, [transaction_id])
         await db_session.commit()
     except IntegrityError as exc:
         await db_session.rollback()
@@ -273,6 +275,7 @@ async def bulk_upsert_transaction_installment_links(
         link.memo = payload.memo
 
     try:
+        await _clear_exclusions(db_session, plan.id, payload.transaction_ids)
         await db_session.commit()
     except IntegrityError as exc:
         await db_session.rollback()
@@ -431,6 +434,18 @@ async def _get_transaction_or_404(
             detail="Transaction not found.",
         )
     return transaction
+
+
+async def _clear_exclusions(
+    db_session: AsyncSession, plan_id: int, transaction_ids: list[int]
+) -> None:
+    """A person linking the pair overrides their earlier "not this plan"."""
+    await db_session.execute(
+        delete(InstallmentPlanExclusion).where(
+            InstallmentPlanExclusion.installment_plan_id == plan_id,
+            InstallmentPlanExclusion.transaction_id.in_(transaction_ids),
+        )
+    )
 
 
 async def _reject_completed(db_session: AsyncSession, ids: list[int]) -> None:

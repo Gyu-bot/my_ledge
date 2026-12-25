@@ -376,6 +376,12 @@ export interface InstallmentCompletionReviewRequest {
   series_key?: string
 }
 
+export interface InstallmentPlanExclusionRequest {
+  action: 'exclude' | 'restore'
+  transaction_id: number
+  installment_plan_id: number
+}
+
 export interface InstallmentTransactionMappingParams {
   completed_only?: boolean
   unconfirmed_only?: boolean
@@ -421,7 +427,9 @@ export interface InstallmentTransactionSuggestionItem {
   conflict_reason: InstallmentSuggestionConflictReason | null
   conflicting_transaction_id?: number | null
   conflicting_transaction_state?: 'deleted' | 'merged' | null
+  /** 추천을 그대로(일괄로도) 받아도 되는지. 모호한 추천은 false지만 사람이 하나를 골라 연결할 수 있다. */
   is_usable: boolean
+  review_status: 'pending' | 'not_this_plan'
 }
 
 export interface InstallmentTransactionSuggestionListResponse {
@@ -433,6 +441,7 @@ export interface InstallmentTransactionSuggestionListResponse {
 
 export interface InstallmentTransactionSuggestionParams {
   installment_plan_id?: number
+  include_dismissed?: boolean
   page?: number
   per_page?: number
 }

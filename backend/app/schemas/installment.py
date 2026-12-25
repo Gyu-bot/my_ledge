@@ -149,6 +149,7 @@ class InstallmentTransactionSuggestionItem(BaseModel):
     is_usable: bool
     conflicting_transaction_id: int | None = None
     conflicting_transaction_state: Literal["deleted", "merged"] | None = None
+    review_status: Literal["pending", "not_this_plan"] = "pending"
 
 
 class InstallmentTransactionSuggestionListResponse(PaginatedResponse):
@@ -219,4 +220,16 @@ class InstallmentCompletionReviewRequest(BaseModel):
 
 
 class InstallmentCompletionReviewResponse(BaseModel):
+    updated: int
+
+
+class InstallmentPlanExclusionRequest(BaseModel):
+    model_config = {"extra": "forbid", "strict": True}
+
+    action: Literal["exclude", "restore"]
+    transaction_id: PositiveInt
+    installment_plan_id: PositiveInt
+
+
+class InstallmentPlanExclusionResponse(BaseModel):
     updated: int

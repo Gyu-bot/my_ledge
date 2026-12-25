@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.installment_completion_review import completed_installment_ids
 from app.models.installment_candidate_review import InstallmentCandidateReview
 from app.models.installment_plan import InstallmentPlan
+from app.models.installment_plan_exclusion import excluded_plan_ids_by_transaction
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.models.transaction import Transaction
@@ -216,11 +217,13 @@ async def list_installment_plan_candidates(
             )
         ).all()
     )
+    excluded_plan_ids = await excluded_plan_ids_by_transaction(db_session)
     rows = [
         row
         for row in rows
         if not any(
-            match_installment_plan(
+            plan.id not in excluded_plan_ids.get(row.id, ())
+            and match_installment_plan(
                 plan=plan,
                 transaction_date=row.date,
                 amount=row.amount,

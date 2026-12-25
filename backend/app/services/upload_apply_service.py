@@ -13,6 +13,7 @@ from app.services.auto_classification_service import (
     apply_enabled_auto_classification_after_upload,
 )
 from app.models.installment_completion_review import InstallmentCompletionReview
+from app.models.installment_plan_exclusion import InstallmentPlanExclusion
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan_transaction_link import LoanTransactionLink
 from app.models.one_off_event import OneOffEventMember
@@ -396,6 +397,15 @@ async def _move_transaction_relationships(
         )
         if link is not None:
             link.transaction_id = new_transaction_id
+    # T098: one transaction may be excluded from several plans.
+    for exclusion in (
+        await db_session.scalars(
+            select(InstallmentPlanExclusion).where(
+                InstallmentPlanExclusion.transaction_id == old_transaction_id
+            )
+        )
+    ).all():
+        exclusion.transaction_id = new_transaction_id
     reviews = list(
         (
             await db_session.scalars(

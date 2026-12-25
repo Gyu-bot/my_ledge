@@ -17,6 +17,7 @@ from app.models.base import Base, TimestampMixin
 from app.models.installment_completion_review import InstallmentCompletionReview
 from app.models.installment_candidate_review import InstallmentCandidateReview
 from app.models.installment_plan import InstallmentPlan
+from app.models.installment_plan_exclusion import InstallmentPlanExclusion
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.insurance_contract import InsuranceContract
 from app.models.investment import Investment
@@ -56,6 +57,7 @@ __all__ = [
     "InstallmentCandidateReview",
     "InstallmentCompletionReview",
     "InstallmentPlan",
+    "InstallmentPlanExclusion",
     "InstallmentTransactionLink",
     "InsuranceContract",
     "Loan",
