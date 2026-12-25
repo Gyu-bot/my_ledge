@@ -26,7 +26,8 @@ The response exposes all eight change classes, full existing/incoming source fie
 - New: default add unless there is matching/overlap uncertainty.
 - Unchanged: default keep.
 - Unique source-field/time change: default source-only update of the existing ID; shared targets default keep.
-- Replacement/duplicate/ambiguous: default keep, never silently safe; a human may explicitly add a distinct occurrence or select a permitted target.
+- Repeated workbook row with no ledger candidate: default add for the first occurrence, keep for every further copy. The preview lane does the same (first `new`, rest `possible_duplicate`). A client shows the repeats and asks whether the extra copies are real.
+- Other replacement/duplicate/ambiguous rows: default keep, never silently safe; a human may explicitly add a distinct occurrence or select a permitted target.
 - Missing from latest export: **keep exactly unchanged**, not deletion or retirement.
 
 Update preserves user category overrides, memo, normalized merchant overrides, classification and stable transaction ID. Loan/installment/settlement/review relationships are therefore retained rather than moved to a replacement row. Deleted/merged/superseded targets, duplicate update targets and targets protected by kept entries are rejected.

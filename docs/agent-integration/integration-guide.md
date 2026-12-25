@@ -231,6 +231,7 @@ backend가 제공하지 않은 안정/위험/구매 가능 label을 에이전트
 - 에이전트/툴 운영 규칙:
   - 먼저 `safe_changes`의 `preserved_user_fields`와 `preservation_summary`로 사용자 값 보존이 선행됨을 확인한다.
   - `review_required_changes`는 사용자 승인 없이 apply하지 않는다. 승인 후 apply 가능한 review-required 타입은 `possible_replacement`뿐이며, `possible_duplicate`/`ambiguous`는 apply에서 거부되므로 별도 수동 해소 대상으로 남긴다.
+  - `possible_duplicate`는 기간으로 나눈다. 장부가 이미 담고 있던 기간(기존 거래의 마지막 날짜·시각까지)이면 중복으로 보고 넘어간다. 그 뒤에 새로 들어온 기간이면 사용자에게 묻는다. 현재 봇은 첫 1건을 반영한 뒤 나머지가 실제 거래인지 묻는다. 나머지는 사용자가 실제라고 답한 경우에만 `POST /api/v1/transactions`로 추가할 수 있다.
   - 승인할 때는 `POST /api/v1/upload/apply`에 동일 파일, `snapshot_date`, `apply_request`(JSON form) 를 전달하고 `confirmation=true`를 설정한다.
   - apply 응답의 `applied_changes`와 `summary`를 로그로 저장해 감사 추적한다.
 - 직접 DB write 금지 규칙:
