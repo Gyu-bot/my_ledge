@@ -42,10 +42,10 @@ cd backend && uv run python -m app.tools.hash_web_password
 
 나온 `WEB_PASSWORD_HASH=...` 한 줄을 `.env`에 넣고 위와 같이 `backend frontend`를 다시 올린다. 비밀번호 원문은 서버 어디에도 저장하지 않는다.
 
-`uv`가 없는 서버에서는 실행 중인 백엔드로 만든다.
+`uv`가 없는 서버에서는 백엔드 이미지로 만든다. 처음 배포할 때도 새 이미지를 먼저 빌드해 이 명령으로 해시를 만든 뒤 컨테이너를 올린다.
 
 ```bash
-docker compose exec backend python -m app.tools.hash_web_password
+docker run --rm -it <백엔드 이미지> python -m app.tools.hash_web_password
 ```
 
 확인: 새 비밀번호로 로그인되고, 전에 로그인해 둔 브라우저는 로그인 화면이 나온다.
@@ -72,7 +72,7 @@ docker compose up -d --no-build --wait db backend frontend
 ## 접속 범위
 
 - `docker-compose.yml`은 기본으로 세 포트를 모두 `127.0.0.1`에만 연다.
-- 앞단 프록시나 에이전트가 다른 기기에 있으면 `WEB_BIND_ADDRESS`, `API_BIND_ADDRESS`, `DB_BIND_ADDRESS`에 서버의 **사설망 주소**를 넣는다. `0.0.0.0`은 쓰지 않는다. 쓰지 않는 포트는 비워 둔다.
+- 앞단 프록시나 에이전트가 다른 기기에 있으면 `WEB_BIND_ADDRESS`, `API_BIND_ADDRESS`, `DB_BIND_ADDRESS`에 서버의 **사설망 주소**를 넣는다. `0.0.0.0`은 쓰지 않는다. 쓰지 않는 포트는 비워 둔다. 바꾼 주소는 그 컨테이너를 다시 만들어야 적용된다. DB 포트를 바꾸면 DB도 잠깐 다시 시작한다.
 - Docker가 연 포트는 일반 호스트 방화벽 규칙을 건너뛸 수 있다. 방화벽으로 막을 때는 `DOCKER-USER` 체인에 규칙을 둔다.
 - 공유기에서 이 포트들을 외부로 넘기지 않는다. 외부 접속은 인증을 거치는 HTTPS 프록시로만 받고, 프록시도 허용한 경로가 아닌 직접 접속은 거절하게 둔다.
 
