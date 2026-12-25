@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     database_url: str = Field(validation_alias="DATABASE_URL")
     excel_password: str | None = Field(default=None, validation_alias="EXCEL_PASSWORD")
     api_key: str | None = Field(default=None, validation_alias="API_KEY")
+    web_password_hash: SecretStr | None = Field(
+        default=None, validation_alias="WEB_PASSWORD_HASH"
+    )
     toss_client_id: SecretStr | None = Field(
         default=None, validation_alias="TOSS_CLIENT_ID"
     )
@@ -32,9 +35,11 @@ class Settings(BaseSettings):
         validation_alias="CORS_ORIGINS",
     )
 
-    @field_validator("toss_client_id", "toss_client_secret", mode="before")
+    @field_validator(
+        "web_password_hash", "toss_client_id", "toss_client_secret", mode="before"
+    )
     @classmethod
-    def empty_toss_credentials_are_unconfigured(cls, value: object) -> object:
+    def empty_secrets_are_unconfigured(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         if isinstance(value, SecretStr) and not value.get_secret_value().strip():

@@ -518,10 +518,19 @@ const ROUTES = [
   }],
 ]
 
+// 로그인 흉내: 켜면 로그인된 상태이고, 로그아웃하면 아무 비밀번호로나 다시 들어간다.
+let signedIn = true
+
 createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost')
   const match = ROUTES.find(([prefix]) => url.pathname === prefix)
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
+  if (url.pathname.startsWith('/api/v1/auth/')) {
+    if (url.pathname.endsWith('/login')) signedIn = true
+    if (url.pathname.endsWith('/logout')) signedIn = false
+    res.end(JSON.stringify({ authenticated: signedIn, password_configured: true }))
+    return
+  }
   if (!match) {
     res.statusCode = 404
     res.end(JSON.stringify({ detail: `mock 미구현: ${url.pathname}` }))

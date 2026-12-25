@@ -171,16 +171,21 @@ cp .env.example .env
 DB_PASSWORD=
 DB_READONLY_PASSWORD=
 API_KEY=
+WEB_PASSWORD_HASH=
 EXCEL_PASSWORD=
 CORS_ORIGINS=
+WEB_BIND_ADDRESS=
+API_BIND_ADDRESS=
+DB_BIND_ADDRESS=
 ```
 
 권장:
 
 - `DB_PASSWORD`: PostgreSQL 앱 계정 비밀번호
 - `DB_READONLY_PASSWORD`: Hermes, Codex, Claude, OpenClaw 등 readonly DB 접근용 비밀번호
-- `API_KEY`: 업로드, 스키마 조회, 거래 편집 API 인증용 비밀값
-- `API_KEY`: backend write API 인증용 비밀값이며, compose/frontend container 시작 시 `runtime-config.js`로도 같은 값이 주입된다
+- `API_KEY`: 외부 에이전트용 API 비밀값. 브라우저에는 전달하지 않는다
+- `WEB_PASSWORD_HASH`: 웹 화면 로그인 비밀번호의 해시. 비어 있으면 화면에 들어갈 수 없다. `cd backend && uv run python -m app.tools.hash_web_password`로 만든다
+- `WEB_BIND_ADDRESS`, `API_BIND_ADDRESS`, `DB_BIND_ADDRESS`: 각 포트를 여는 주소. 비우면 `127.0.0.1`. 다른 기기의 프록시나 에이전트가 접속하면 서버의 사설망 주소를 넣는다
 - `EXCEL_PASSWORD`: 실제 BankSalad 암호화 파일을 사용할 경우 필요
 - `CORS_ORIGINS`: 실제 프론트엔드 도메인으로 설정
 
@@ -266,7 +271,7 @@ docker compose up -d --build db migrate backend frontend
 
 주의:
 
-- `API_KEY` 값을 바꾼 경우 frontend는 재빌드까지는 필요 없고, container 재시작으로 `runtime-config.js`를 다시 생성하면 된다
+- 비밀값을 바꾸는 절차와 접속 제한은 [docs/secret-rotation.md](docs/secret-rotation.md)를 따른다
 - `POST /api/v1/upload` 는 `snapshot_date` 를 필수로 받는다. 업로드 시 기준일을 반드시 함께 보내야 한다
 
 ### 프론트엔드 빌드 커밋 확인
@@ -284,8 +289,7 @@ bash scripts/build-frontend-image.sh my_ledge-frontend
 
 이 helper는 frontend의 미커밋 변경이 있으면 중단하고, 현재 커밋의
 `frontend/` Git archive만 Docker에 전달한다. 로컬 `.env`, 미추적 파일과 기존
-빌드 산출물은 빌드에 섞이지 않는다. 선택적인 `VITE_API_KEY`는 호출 환경에서
-전달하며, 일반 Compose 운영에서는 기존 `runtime-config.js` 주입을 사용한다.
+빌드 산출물은 빌드에 섞이지 않는다. 이미지와 `runtime-config.js`에는 비밀값을 넣지 않는다.
 다른 Compose 프로젝트 이름을 쓴다면 해당 frontend 이미지 태그를 인자로 전달한다.
 helper는 이미지만 빌드하며 실행 중인 컨테이너를 바꾸지 않는다.
 
@@ -336,11 +340,12 @@ npm install
 npm run dev
 ```
 
-프론트엔드 단독 실행으로 데이터 관리 write 기능까지 테스트하려면 backend `API_KEY`와 같은 값을 `VITE_API_KEY`로 넘겨야 한다.
+화면에 들어가려면 백엔드에 `WEB_PASSWORD_HASH`가 있어야 한다. 백엔드 없이 화면만 볼 때는 mock API를 쓴다(이미 로그인된 상태로 시작한다).
 
 ```bash
 cd frontend
-VITE_API_KEY=<API_KEY> npm run dev
+node scripts/mock-api.mjs
+VITE_PROXY_TARGET=http://127.0.0.1:8943 npm run dev
 ```
 
 ## 주요 환경 변수
@@ -353,11 +358,12 @@ DATABASE_URL=
 EXCEL_PASSWORD=
 
 API_KEY=
+WEB_PASSWORD_HASH=
 CORS_ORIGINS=
 ```
 
-- `API_KEY`: 업로드, 스키마 조회, 거래 편집 API 인증에 사용
-- `API_KEY`: compose 배포 시 frontend container 시작 시점의 `runtime-config.js`에도 같은 값이 자동 주입된다
+- `API_KEY`: 외부 에이전트의 API 인증에 사용(읽기 포함)
+- `WEB_PASSWORD_HASH`: 웹 화면 로그인에 사용
 - `DB_READONLY_PASSWORD`: 외부 에이전트의 readonly DB 접근에 사용
 - `EXCEL_PASSWORD`: 실제 암호화된 BankSalad 파일 복호화에 사용
 
@@ -418,6 +424,7 @@ npm run build
 - repo 운영 규칙: [AGENTS.md](AGENTS.md)
 - 사용자용 구현 현황 / roadmap: [Implentation-plan.md](Implentation-plan.md)
 - Backend/API live contract: [docs/backend-api-ssot.md](docs/backend-api-ssot.md)
+- 비밀값 교체와 접속 제한: [docs/secret-rotation.md](docs/secret-rotation.md)
 - Backend 상세 reference: [docs/backend-api-and-metrics-reference.md](docs/backend-api-and-metrics-reference.md)
 - 에이전트용 canonical README: [docs/agents/README.md](docs/agents/README.md)
 - 에이전트용 canonical/API 값 사전: [docs/agents/canonical-read-surface-reference.md](docs/agents/canonical-read-surface-reference.md)

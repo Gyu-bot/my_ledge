@@ -17,7 +17,6 @@ fi
 
 # The immutable Git archive is the build context. Ignored local files (including
 # .env), node_modules, and stale dist output cannot enter this image.
-# VITE_API_KEY is optional: Docker reads it from the caller's environment without
-# putting its value in command arguments. Compose also supplies runtime config.
+# No secret is passed to the build: everything in the image is public to browsers.
 git -C "$repo_root" archive --format=tar "$commit:frontend" |
-  docker build --build-arg "SOURCE_COMMIT=$commit" --build-arg VITE_API_KEY -t "$image" -
+  docker build --build-arg "SOURCE_COMMIT=$commit" -t "$image" -

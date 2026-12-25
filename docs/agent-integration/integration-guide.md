@@ -29,12 +29,16 @@ MY_LEDGE_DB_USER=readonly
 MY_LEDGE_DB_PASSWORD=<DB_READONLY_PASSWORD>
 ```
 
+다른 기기에서 접속하려면 서버의 `API_BIND_ADDRESS`·`DB_BIND_ADDRESS`가 사설망 주소로 열려 있어야 한다. 기본값은 서버 자신만 허용한다.
+
 ## 권한 모델
+
+`GET /api/v1/health`를 뺀 모든 API 호출에 `X-API-Key`가 필요하다. 읽기도 같다. 로그인 쿠키는 브라우저 전용이며 에이전트는 쓰지 않는다.
 
 | 작업 | 허용 경로 |
 |---|---|
-| schema/API/canonical dashboard 조회 | REST API |
-| 거래/분석/snapshot 조회 | REST API 또는 readonly DB |
+| schema/API/canonical dashboard 조회 | REST API with `X-API-Key` |
+| 거래/분석/snapshot 조회 | REST API with `X-API-Key` 또는 readonly DB |
 | ad-hoc SQL 분석 | PostgreSQL readonly user |
 | upload, reset, settings, transaction/loan/installment/purchase-review/asset-liquidity write | REST API with `X-API-Key` |
 | DB write | 금지 |

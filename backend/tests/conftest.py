@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_settings
 from app.core.database import get_db_session
+from app.core.security import require_login
 from app.main import app
 from app.models import Base
 from app.models.transaction import Transaction
@@ -109,6 +110,9 @@ async def async_client(
         yield db_session
 
     app.dependency_overrides[get_db_session] = override_db_session
+    # Most read tests predate the router-level login guard (T063) and are about
+    # values, not auth. tests/api/test_auth_api.py covers the guard itself.
+    app.dependency_overrides[require_login] = lambda: None
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,

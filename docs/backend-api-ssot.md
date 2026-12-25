@@ -31,76 +31,26 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 
 ## Auth Rules
 
-- 인증 없음
-  - `GET /api/v1/health`
-  - read-only 조회 endpoint 대부분
-- `X-API-Key` 필요
-  - `POST /api/v1/upload`
-  - `POST /api/v1/upload/preview`
-  - `POST /api/v1/upload/apply`
-  - `POST /api/v1/upload/review/prepare`
-  - `GET /api/v1/upload/review/{operation_id}`
-  - `POST /api/v1/upload/review/{operation_id}/decisions`
-  - `POST /api/v1/upload/review/{operation_id}/apply`
-  - `GET /api/v1/schema`
-  - `GET /api/v1/read/month-projection`
-  - `GET /api/v1/metrics/monthly-flow`
-  - `GET /api/v1/metrics/spend-cube`
-  - `GET /api/v1/metrics/data-status`
-  - `GET /api/v1/metrics/comparison/monthly-flow`
-  - `GET /api/v1/metrics/comparison/contributions`
-  - every `/api/v1/nature/*` route (T056; reads and writes)
-  - `GET /api/v1/settings/analytics`
-  - `PATCH /api/v1/settings/analytics`
-  - `GET /api/v1/settings/income-expectations`
-  - `PATCH /api/v1/settings/income-expectations`
-  - `GET /api/v1/auto-classification/settings`
-  - `PATCH /api/v1/auto-classification/settings`
-  - `GET /api/v1/auto-classification/category-rules`
-  - `POST /api/v1/auto-classification/category-rules`
-  - `DELETE /api/v1/auto-classification/category-rules/{id}`
-  - `POST /api/v1/auto-classification/apply/category-rules`
-  - `GET /api/v1/auto-classification/loan-merchant-rules`
-  - `POST /api/v1/auto-classification/loan-merchant-rules`
-  - `DELETE /api/v1/auto-classification/loan-merchant-rules/{id}`
-  - `POST /api/v1/auto-classification/apply/loan-merchant-rules`
-  - `GET /api/v1/auto-classification/merchant-alias-rules`
-  - `POST /api/v1/auto-classification/merchant-alias-rules`
-  - `DELETE /api/v1/auto-classification/merchant-alias-rules/{id}`
-  - `POST /api/v1/auto-classification/apply/merchant-alias-rules`
-  - `GET /api/v1/auto-classification/recurring-category-rules`
-  - `POST /api/v1/auto-classification/recurring-category-rules`
-  - `DELETE /api/v1/auto-classification/recurring-category-rules/{id}`
-  - `GET /api/v1/auto-classification/recurring-category-rules/dry-run`
-  - `POST /api/v1/auto-classification/apply/recurring-category-rules`
-  - `POST /api/v1/auto-classification/apply/recurring-dry-run`
-  - `POST /api/v1/transactions`
-  - `PATCH /api/v1/transactions/bulk-update`
-  - `POST /api/v1/transactions/bulk-delete/preview`
-  - `POST /api/v1/transactions/bulk-delete`
-  - `POST /api/v1/transactions/bulk-restore/preview`
-  - `POST /api/v1/transactions/bulk-restore`
-  - `PATCH /api/v1/transactions/{id}`
-  - `DELETE /api/v1/transactions/{id}`
-  - `POST /api/v1/transactions/{id}/restore`
-  - `POST /api/v1/transactions/merge`
-  - `PUT /api/v1/transactions/{id}/loan-link`
-  - `DELETE /api/v1/transactions/{id}/loan-link`
-  - `PUT /api/v1/transactions/loan-links/bulk`
-  - `PATCH /api/v1/loan-accounts`
-  - `POST /api/v1/loan-accounts/recalculate-estimates`
-  - `POST /api/v1/installment-plans`
-  - `PATCH /api/v1/installment-plans/{id}`
-  - `PATCH /api/v1/loan-transaction-links/{transaction_id}/review`
-  - `PUT /api/v1/transactions/{id}/installment-link`
-  - `DELETE /api/v1/transactions/{id}/installment-link`
-  - `PUT /api/v1/transactions/installment-links/bulk`
-  - `PUT /api/v1/installment-completion-reviews`
-  - `PATCH /api/v1/assets/snapshots/{asset_snapshot_id}/liquidity`
-  - `PATCH /api/v1/assets/snapshots/toss-group/liquidity`
-  - `PATCH /api/v1/loans/{loan_id}/repayment-metadata`
-  - `PATCH /api/v1/analytics/purchase-gate-candidates/{candidate_key}/review`
-  - `POST /api/v1/data/reset`
+- 인증 없음: `GET /api/v1/health`, `GET /api/v1/auth/session`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`
+- 그 밖의 **모든** `/api/v1` 경로는 읽기와 쓰기 모두 인증이 필요하다(T063). 새 라우터는 `router.py`의 `protected_router`에 넣는다.
+- 인증 방법은 둘 중 하나다.
+  - 에이전트·스크립트: `X-API-Key`. 키를 보내면 쿠키는 보지 않는다. 틀린 키는 쿠키가 있어도 401.
+  - 브라우저: 로그인 쿠키 `my_ledge_session`. 쿠키로 하는 쓰기(`GET`·`HEAD`·`OPTIONS` 외)는 `X-My-Ledge-Client: web` 머리글도 필요하고, 없으면 403.
+- 이 문서의 다른 곳에서 "`X-API-Key` 필요"라고 한 경로는 로그인 쿠키도 받는다. 사람의 승인 증명이 아닌 것은 둘 다 같다.
+- 실패 응답: 인증 없음·틀린 키·끝난 로그인은 401 `{"detail": "Invalid API key."}`. 서버에 `API_KEY`가 없으면 500.
+
+### 브라우저 로그인
+
+| Method | Path | 응답 |
+|---|---|---|
+| GET | `/api/v1/auth/session` | `{authenticated, password_configured}`. 항상 200, `no-store` |
+| POST | `/api/v1/auth/login` | 요청 `{password}`. 200이면 쿠키 발급. 틀리면 401, 5분 안에 10번을 넘기면 429와 `Retry-After`, 비밀번호 미설정이면 503 |
+| POST | `/api/v1/auth/logout` | 200, 그 브라우저의 쿠키 삭제 |
+
+- 쿠키는 `HttpOnly`, `SameSite=Strict`, `Path=/api`, 30일이다. 앞단이 HTTPS(`X-Forwarded-Proto: https`)면 `Secure`도 붙는다.
+- 서버는 로그인 기록을 저장하지 않는다. 서명 키가 `API_KEY`와 `WEB_PASSWORD_HASH`에서 나오므로 둘 중 하나를 바꾸면 모든 브라우저가 로그아웃된다.
+- 시도 횟수는 프로세스 메모리에서 전체를 함께 센다. 성공하거나 백엔드를 다시 시작하면 0이 된다.
+- 비밀값 교체는 [secret-rotation.md](secret-rotation.md)를 따른다.
 
 ## Live Endpoints
 
@@ -693,8 +643,8 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   - `first_seen_import_id`, `last_seen_import_id`: 최초/최종 확인 upload 로그 id.
   - `source_first_seen_at`, `source_last_seen_at`: 최초/최종 확인 시각.
   - `superseded_by_transaction_id`: superseded된 경우 대체 대상 id.
-- 공개 read 경계:
-  - 비인증 `GET /api/v1/transactions` 응답은 `source`만 공개하고 위 lineage 필드는 포함하지 않는다.
+- read 경계:
+  - `GET /api/v1/transactions` 응답은 `source`만 포함하고 위 lineage 필드는 포함하지 않는다.
 - 업로드 흐름:
   - `POST /api/v1/upload/preview`: 파일 파싱만 수행하고 DB를 변경하지 않는 reconciliation plan(변경안)만 반환한다. 거래 sheet뿐 아니라 required snapshot sheet/marker도 함께 검증하고, workbook 구조가 맞지 않으면 `422 invalid_workbook`을 반환한다.
   - `safe` 변경(`new`, `unchanged`, `source_fields_changed`, `time_shifted`, `missing_from_latest_export`)은 기본 자동 적용 후보로 분리.

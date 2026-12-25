@@ -9,6 +9,7 @@ Scope: project documentation under `docs`.
 | Live backend/API contract | `backend-api-ssot.md` | Keep aligned with current code |
 | Detailed formulas/reference | `backend-api-and-metrics-reference.md` | Use for implementer/reviewer details |
 | Agent docs | `agents/**`, `agent-integration/**` | Preserve read/write boundary and value semantics |
+| Operations | `secret-rotation.md` | Secret rotation and network exposure; never write real values or addresses |
 | Frontend contract | `frontend-design-tokens.md`, `frontend/**`, `frontend-reimplementation-wireframe-functional-requirements.md` | Keep aligned with current frontend |
 | Deprecated status | `STATUS.md` | Pointer only; do not revive as handoff |
 | Archive/history | `archive/**`, `daily/**`, `superpowers/**`, `frontend-remake/**` | Reference only |

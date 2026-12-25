@@ -82,7 +82,7 @@ MY_LEDGE_UPLOAD_LOGS_ENDPOINT=/upload/logs
 
 - 모든 write는 REST API만 사용한다.
 - DB write는 금지한다.
-- write endpoint에는 `X-API-Key`를 사용한다.
+- 읽기와 쓰기 모두 `X-API-Key`를 보낸다. 예외는 `GET /api/v1/health`뿐이다.
 - 거래 수정 후에는 read API 또는 canonical view로 결과를 재확인한다.
 - `POST /api/v1/transactions/merge`는 현재 `501 Not Implemented` stub이므로 사용하지 않는다.
 

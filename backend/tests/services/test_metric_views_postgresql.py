@@ -103,7 +103,9 @@ async def pg_client(
 
     app.dependency_overrides[get_db_session] = override
     async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://testserver"
+        transport=ASGITransport(app=app),
+        base_url="http://testserver",
+        headers=HEADERS,
     ) as client:
         yield client
     app.dependency_overrides.clear()

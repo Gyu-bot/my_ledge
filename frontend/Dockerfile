@@ -2,8 +2,6 @@ ARG SOURCE_COMMIT=unknown
 FROM node:20-alpine AS build
 WORKDIR /app
 ARG SOURCE_COMMIT
-ARG VITE_API_KEY
-ENV VITE_API_KEY=${VITE_API_KEY}
 
 COPY package.json package-lock.json* ./
 RUN npm ci

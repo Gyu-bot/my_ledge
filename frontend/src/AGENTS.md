@@ -40,5 +40,5 @@ Scope: Vite React application source under `frontend/src`.
 ## Runtime
 
 - API calls normally go through the Vite proxy or deployed `/api` proxy.
-- `VITE_API_KEY` may come from runtime config or env fallback.
+- The browser holds no API key. `features/auth/AuthGate.tsx` gates the app on the login cookie, and `apiFetch` turns a 401 into the login screen. Never put a secret in `VITE_*`, `runtime-config.js`, or a Docker build argument.
 - Local browser targets must use explicit `http://...` URLs.

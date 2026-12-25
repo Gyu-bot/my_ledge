@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { LogoutButton } from '../features/auth/LogoutButton'
 import { useReadHygieneSummary } from '../hooks/useMetrics'
 import { cn } from '../lib/utils'
 import { InSectionContext } from './headerContext'
@@ -44,6 +45,7 @@ export function SectionLayout({ section }: { section: SectionDefinition }) {
         </nav>
         <div className="min-w-0">
           <InSectionContext.Provider value><Outlet /></InSectionContext.Provider>
+          {section.path === '/settings' && <div className="mt-8 border-t border-ui-border pt-4"><LogoutButton /></div>}
         </div>
       </div>
     </>

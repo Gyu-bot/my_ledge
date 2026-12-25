@@ -4,12 +4,10 @@ import { transactionApi } from '../../api/transactions'
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  delete (window as Window & { __MY_LEDGE_RUNTIME_CONFIG__?: unknown }).__MY_LEDGE_RUNTIME_CONFIG__
 })
 
 describe('일회성 지출 API 요청', () => {
   it('새 묶음 생성은 거래 목록을 받고, 소속 해제는 인증된 DELETE 본문을 보낸다', async () => {
-    Object.assign(window, { __MY_LEDGE_RUNTIME_CONFIG__: { apiKey: 'synthetic-api-key' } })
     const fetcher = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ id: 7 })))
     vi.stubGlobal('fetch', fetcher)
     await oneOffEventsApi.create({ name: '합성', transaction_ids: [2, 3] })
@@ -21,7 +19,7 @@ describe('일회성 지출 API 요청', () => {
       method: 'DELETE', body: JSON.stringify({ transaction_ids: [3] }),
     }))
     const headers = new Headers(fetcher.mock.calls[1][1].headers)
-    expect(headers.get('X-API-Key')).toBe('synthetic-api-key')
+    expect(headers.get('X-My-Ledge-Client')).toBe('web')
     expect(headers.get('Content-Type')).toBe('application/json')
   })
 
