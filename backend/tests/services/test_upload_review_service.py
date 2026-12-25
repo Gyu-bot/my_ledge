@@ -438,12 +438,26 @@ async def test_duplicate_update_targets_and_partial_invalid_batch_rejected(
     assert await db_session.scalar(select(func.count()).select_from(Transaction)) == 1
 
 
+async def test_default_plan_adds_first_repeated_row_once(db_session, tmp_path):
+    db_session.add(tx(name="known", amount=-5))
+    await db_session.commit()
+    data = workbook([row("known", -5), row("known", -5), *[row("fresh", -9)] * 3])
+    p = await prepare(db_session, data)
+    assert p.counts.possible_duplicate == 5
+    assert [d.action for d in p.decisions] == ["keep", "keep", "add", "keep", "keep"]
+    done = await apply(db_session, p, tmp_path, data)
+    assert len(done.result.applied) == 1
+    names = (await db_session.scalars(select(Transaction.description))).all()
+    assert sorted(names) == ["fresh", "known"]
+
+
 async def test_explicit_distinct_duplicate_adds_preserve_occurrences(
     db_session, tmp_path
 ):
     data = workbook([row(), row()])
     p = await prepare(db_session, data)
     assert p.counts.possible_duplicate == 2
+    assert [d.action for d in p.decisions] == ["add", "keep"]
     revised = await svc.revise_review(
         db_session,
         p.operation_id,

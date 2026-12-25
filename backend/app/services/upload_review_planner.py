@@ -55,6 +55,7 @@ async def build_review_entries(db, rows):
     replacement_buckets = matching.build_replacement_buckets(existing)
     entries = []
     referenced = set()
+    seen = set()
     for row in rows:
         incoming = source(row)
         exact = exact_buckets.get(tuple(incoming.values()), [])
@@ -90,7 +91,12 @@ async def build_review_entries(db, rows):
         else:
             kind, reason = "new", "No existing imported source candidate."
         mutable = [tx for tx in candidates if active_target(tx)]
-        action = "add" if kind == "new" else "keep"
+        # Like the preview lane: a repeated row the ledger has no candidate for still
+        # adds its first occurrence; only the extra copies need a person's answer.
+        signature = tuple(incoming.values())
+        first_copy = not candidates and signature not in seen
+        seen.add(signature)
+        action = "add" if kind == "new" or first_copy else "keep"
         target = None
         if kind in ("source_fields_changed", "time_shifted") and primary in mutable:
             action, target = "update", primary.id
