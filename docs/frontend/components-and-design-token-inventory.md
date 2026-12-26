@@ -114,6 +114,7 @@
 | `MonthStepper` · `ComparisonBasis` · `MonthCoverageLabel` | `features/analysis/` | 달 옮기기, 비교 기준과 불가 사유, 부분 자료 표시 |
 | `SpendingReferenceCard` | `features/analysis/` | 드물게 나가는 지출과 한도 대비. 지출 합계에 더하지 않는 참고값 |
 | `TransactionSheetHost` · `TransactionEditor` · `TransactionRows` | `features/transactions/` | 어느 화면에서든 여는 거래 편집창과 거래 목록 |
+| `TransactionTypeField` | `features/transactions/` | 거래 편집창의 유형 선택, 원본 유형과 되돌리기, 저장 전 부호 안내와 풀리거나 새로 적용되는 연결 |
 | `labels` · `membership` | `features/classification/` | 조정 가능성·근거·약정 종류·주기·이체 목적의 화면 말 |
 | `HygieneList` | `features/data/` | 홈의 정리할 것. 단위가 달라 건수를 더하지 않는다 |
 | `CashDecision` · `InvestmentSourceNotes` · `SourceSelectionDetails` | `features/assets/` | 현금성 판정 근거, 투자 값의 출처·시점·대체 사유 |

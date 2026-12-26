@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import date, time
 from hashlib import sha256
 from typing import Final, assert_never
@@ -53,6 +54,21 @@ def fallback_signature_from_transaction(
         transaction.currency,
         transaction.payment_method,
     )
+
+
+def import_match_signature(
+    transaction: Transaction, incoming: Collection[FallbackSignature]
+) -> FallbackSignature:
+    """Where to look for this stored transaction in a new export.
+
+    A person may correct the type here (T101) and at the source too. Then the
+    export no longer holds the old source type and a row already carrying the
+    corrected type is this transaction, not a second one.
+    """
+    signature = fallback_signature_from_transaction(transaction)
+    if transaction.type_user is None or signature in incoming:
+        return signature
+    return (signature[0], transaction.type_user, *signature[2:])
 
 
 def seconds_since_midnight_from_row(row: TransactionRow) -> int:

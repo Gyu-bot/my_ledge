@@ -11,6 +11,7 @@ import type {
   ResolvedAdjustability,
   TransferPurposeValue,
 } from '../../types/nature'
+import type { TransactionTypeValue } from '../../types/transaction'
 
 export const ADJUSTABILITY_TEXT: Record<ResolvedAdjustability, string> = {
   protected: '보호',
@@ -81,6 +82,9 @@ export const TRANSFER_PURPOSE_TEXT: Record<TransferPurposeValue | 'undecided', s
   loan_principal: '대출 원금 상환',
   undecided: '목적 미정',
 }
+
+/** 사람이 고를 수 있는 거래 유형 */
+export const TRANSACTION_TYPES: TransactionTypeValue[] = ['지출', '수입', '이체']
 
 export function categoryText(major: string | null | undefined, minor: string | null | undefined): string {
   if (!major) return '미분류'

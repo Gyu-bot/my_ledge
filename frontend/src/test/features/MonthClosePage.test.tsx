@@ -53,7 +53,7 @@ const txCalls: TransactionListParams[] = []
 
 function tx(id: number, merchant: string, category: string, amount: number, type = '지출'): TransactionResponse {
   return {
-    id, date: '2026-07-10', time: '12:00:00', type, category_major: category, category_minor: null,
+    id, date: '2026-07-10', time: '12:00:00', type, type_original: type, type_user: null, category_major: category, category_minor: null,
     category_major_user: null, category_minor_user: null, effective_category_major: category, effective_category_minor: null,
     description: merchant, merchant, amount, currency: 'KRW', payment_method: null, cost_kind: null,
     fixed_cost_necessity: null, spend_necessity: null, cost_classification_source: null, recurring_payment_kind: null,

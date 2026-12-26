@@ -191,7 +191,7 @@ async def list_installment_plan_candidates(
                 select(Transaction)
                 .join(canonical, canonical.c.transaction_id == Transaction.id)
                 .where(
-                    Transaction.type == "지출",
+                    Transaction.effective_type == "지출",
                     Transaction.id.not_in(completed_installment_ids()),
                     Transaction.amount < 0,
                     Transaction.currency == "KRW",

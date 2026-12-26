@@ -1,8 +1,10 @@
 from datetime import date as date_type, datetime, time as time_type
 from enum import StrEnum, unique
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, false
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, false, func
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.base import Base, TimestampMixin
 
@@ -17,6 +19,16 @@ class TransactionSourceLifecycleStatus(StrEnum):
     AMBIGUOUS = "ambiguous"
 
 
+def effective_type_expression(columns) -> ColumnElement[str]:  # type: ignore[no-untyped-def]
+    """지출·수입·이체: the user's correction first, then the source value (T101).
+
+    ``columns`` is the ORM class, a table's ``.c`` or a preview CTE's ``.c``.
+    Everything that analyses transactions uses this; only import identity and
+    source parity read the raw ``type``.
+    """
+    return func.coalesce(columns.type_user, columns.type)
+
+
 class Transaction(TimestampMixin, Base):
     __tablename__ = "transactions"
     __table_args__ = (
@@ -28,7 +40,9 @@ class Transaction(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     date: Mapped[date_type] = mapped_column(nullable=False)
     time: Mapped[time_type] = mapped_column(nullable=False)
+    # Source value. Never edited by the user; see ``effective_type``.
     type: Mapped[str] = mapped_column(String(10), nullable=False)
+    type_user: Mapped[str | None] = mapped_column(String(10))
     category_major: Mapped[str] = mapped_column(String(50), nullable=False)
     category_minor: Mapped[str | None] = mapped_column(String(50))
     category_major_user: Mapped[str | None] = mapped_column(String(50))
@@ -88,3 +102,12 @@ class Transaction(TimestampMixin, Base):
     superseded_by_transaction_id: Mapped[int | None] = mapped_column(
         ForeignKey("transactions.id"),
     )
+
+    @hybrid_property
+    def effective_type(self) -> str:
+        return self.type if self.type_user is None else self.type_user
+
+    @effective_type.inplace.expression
+    @classmethod
+    def _effective_type_expression(cls) -> ColumnElement[str]:
+        return effective_type_expression(cls)

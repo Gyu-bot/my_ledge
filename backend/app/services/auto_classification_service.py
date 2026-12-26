@@ -219,7 +219,7 @@ async def apply_loan_merchant_rules(
             LoanTransactionLink,
             LoanTransactionLink.transaction_id == Transaction.id,
         )
-        .where(Transaction.type == "지출")
+        .where(Transaction.effective_type == "지출")
         .where(Transaction.is_deleted.is_(False))
         .where(Transaction.merged_into_id.is_(None))
         .where(or_(*match_clauses))

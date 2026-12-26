@@ -28,6 +28,7 @@ Scope: FastAPI application code under `backend/app`.
 ## Finance Gotchas
 
 - Effective transaction category is user override first.
+- Effective transaction type is user override first. Read `Transaction.effective_type` or the views; raw `Transaction.type` is for import identity only.
 - Exclude deleted and merged transactions from analysis surfaces.
 - Positive expense rows are refunds/cancellations, not income.
 - Preserve raw upload evidence and user-managed metadata during re-import flows.

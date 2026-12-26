@@ -368,6 +368,7 @@ def _copy_user_managed_fields(
     replacement: Transaction,
 ) -> None:
     for field_name in (
+        "type_user",
         "category_major_user",
         "category_minor_user",
         "memo",

@@ -51,7 +51,7 @@ async def build_review_entries(db, rows):
     exact_buckets = {}
     for tx in existing:
         exact_buckets.setdefault(tuple(stored_source(tx).values()), []).append(tx)
-    fallback_buckets = matching.build_fallback_buckets(existing)
+    fallback_buckets = matching.build_fallback_buckets(existing, rows)
     replacement_buckets = matching.build_replacement_buckets(existing)
     entries = []
     referenced = set()

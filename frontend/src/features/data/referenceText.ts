@@ -42,7 +42,8 @@ export function orderViews(views: SchemaRelation[]): SchemaRelation[] {
 
 const COLUMN_NOTES: Array<[name: string, note: string]> = [
   ['date', '거래일'],
-  ['type', '수입, 지출, 이체'],
+  ['type', '가져온 유형. 수입, 지출, 이체'],
+  ['type_user', '직접 고친 유형. 있으면 먼저 씀'],
   ['amount', '원 단위. 지출은 음수이고 환불은 양수'],
   ['merchant', '분석용으로 정리한 거래처'],
   ['description', '가져온 원문'],

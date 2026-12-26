@@ -43,6 +43,7 @@ class SchemaViewDefinition:
 def transaction_is_edited_clause() -> ColumnElement[bool]:
     return or_(
         Transaction.legacy_classification_edited.is_(True),
+        Transaction.type_user.is_not(None),
         Transaction.category_major_user.is_not(None),
         Transaction.category_minor_user.is_not(None),
         Transaction.merchant != Transaction.description,
@@ -90,7 +91,7 @@ def build_transactions_effective_select(
             Transaction.id.label("id"),
             Transaction.date.label("date"),
             Transaction.time.label("time"),
-            Transaction.type.label("type"),
+            Transaction.effective_type.label("type"),
             Transaction.category_major.label("category_major"),
             Transaction.category_minor.label("category_minor"),
             Transaction.category_major_user.label("category_major_user"),
@@ -136,6 +137,8 @@ def build_transactions_effective_select(
             ),
             Transaction.created_at.label("created_at"),
             Transaction.updated_at.label("updated_at"),
+            Transaction.type.label("type_original"),
+            Transaction.type_user.label("type_user"),
         )
         .select_from(Transaction)
         .outerjoin(
@@ -366,8 +369,9 @@ CANONICAL_VIEWS: tuple[SchemaViewDefinition, ...] = (
         name="vw_transactions_effective",
         description=(
             "Canonical transaction read model. It excludes deleted or merged rows while "
-            "preserving effective category columns, but keeps superseded rows and every "
-            "currency for lineage. For totals use vw_metric_flow_lines or the monthly "
+            "exposing the effective type (user correction first; type_original and "
+            "type_user show both inputs) and effective category columns, but keeps "
+            "superseded rows and every currency for lineage. For totals use vw_metric_flow_lines or the monthly "
             "views built on it. Use raw transactions when auditing import fidelity."
         ),
         recommended_for_ai=True,
@@ -424,6 +428,8 @@ CANONICAL_VIEWS: tuple[SchemaViewDefinition, ...] = (
             SchemaColumnDefinition(
                 "updated_at", DateTime(timezone=True), nullable=False
             ),
+            SchemaColumnDefinition("type_original", String(length=10), nullable=False),
+            SchemaColumnDefinition("type_user", String(length=10), nullable=True),
         ),
     ),
     SchemaViewDefinition(

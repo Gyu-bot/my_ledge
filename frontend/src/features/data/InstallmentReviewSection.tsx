@@ -24,7 +24,7 @@ const CONFLICT_TEXT: Record<InstallmentSuggestionConflictReason, string> = {
   installment_number_already_linked: '이미 다른 거래가 연결된 회차입니다',
   ambiguous_plan_match: '여러 계획과 맞습니다. 이 계획이 맞을 때만 연결하세요',
   competing_transactions: '같은 회차에 맞는 다른 거래가 있습니다. 이 거래가 맞을 때만 연결하세요',
-  inactive_installment_link: '삭제하거나 합친 거래의 연결이 남아 있습니다',
+  inactive_installment_link: '지금은 할부로 세지 않는 거래의 연결이 남아 있습니다',
 }
 /** 어느 쪽이 맞는지만 모르는 추천. 일괄 연결에서는 빠지지만 사람이 하나를 골라 연결할 수 있다. */
 const CHOOSABLE = new Set<InstallmentSuggestionConflictReason>(['ambiguous_plan_match', 'competing_transactions'])
@@ -33,7 +33,7 @@ const REASON_TEXT: Record<string, string> = {
   same_billing_day: '청구일 일치', near_billing_day: '청구일 인접', same_payment_method: '결제수단 일치',
   same_linked_description: '기존 연결의 원본 설명 일치', confirmed_merchant_alias: '기존 연결로 확인한 거래처 별칭', merchant_alias_rule: '거래처 별칭 규칙 일치',
 }
-const INACTIVE_TEXT = { deleted: '삭제된', merged: '합쳐진' } as const
+const INACTIVE_TEXT = { deleted: '삭제된', merged: '합쳐진', not_expense: '지출이 아닌 유형으로 고친' } as const
 
 const suggestionKey = (item: InstallmentTransactionSuggestionItem) => `${item.transaction.transaction_id}:${item.installment_plan_id}`
 

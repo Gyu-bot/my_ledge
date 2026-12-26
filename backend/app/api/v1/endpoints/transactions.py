@@ -33,6 +33,8 @@ from app.schemas.transaction import (
     TransactionSourceFilter,
     TransactionSummaryResponse,
     TransactionTypeFilter,
+    TransactionTypePreviewResponse,
+    TransactionTypeValue,
     TransactionUpdateRequest,
 )
 from app.services.transactions_service import (
@@ -52,6 +54,7 @@ from app.services.transactions_service import (
     summarize_transactions,
     update_transaction,
 )
+from app.services.transaction_type_service import preview_transaction_type
 
 router = APIRouter()
 
@@ -339,6 +342,21 @@ async def get_transaction_detail(
     db_session: AsyncSession = Depends(get_db_session),
 ) -> TransactionResponse:
     return await get_transaction(db_session, transaction_id)
+
+
+@router.get(
+    "/transactions/{transaction_id}/type-preview",
+    response_model=TransactionTypePreviewResponse,
+)
+async def get_transaction_type_preview(
+    transaction_id: int,
+    type_user: TransactionTypeValue | None = Query(
+        default=None,
+        description="바꿔 볼 유형. 생략하면 원본 유형으로 되돌리는 경우를 본다.",
+    ),
+    db_session: AsyncSession = Depends(get_db_session),
+) -> TransactionTypePreviewResponse:
+    return await preview_transaction_type(db_session, transaction_id, type_user)
 
 
 @router.patch(

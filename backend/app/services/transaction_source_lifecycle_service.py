@@ -11,9 +11,7 @@ from app.models.upload_log import UploadLog
 from app.parsers.transactions import TransactionRow
 from app.services.transaction_source_identity import FallbackSignature
 from app.services.transaction_source_identity import fallback_signature_from_row
-from app.services.transaction_source_identity import (
-    fallback_signature_from_transaction,
-)
+from app.services.transaction_source_identity import import_match_signature
 from app.services.transaction_source_identity import seconds_since_midnight_from_row
 from app.services.transaction_source_identity import (
     seconds_since_midnight_from_transaction,
@@ -134,7 +132,7 @@ def _build_reconciliation_plan(
         unmatched_rows.append(row)
 
     remaining_existing_rows = _remaining_hash_bucket_rows(exact_hash_buckets)
-    fallback_buckets = _build_fallback_buckets(remaining_existing_rows)
+    fallback_buckets = _build_fallback_buckets(remaining_existing_rows, parsed_rows)
     new_transactions: list[Transaction] = []
     tx_skipped = len(parsed_rows) - len(unmatched_rows)
 
@@ -202,10 +200,12 @@ def _remaining_hash_bucket_rows(
 
 def _build_fallback_buckets(
     existing_rows: list[Transaction],
+    parsed_rows: list[TransactionRow],
 ) -> dict[FallbackSignature, list[Transaction]]:
+    incoming = {fallback_signature_from_row(row) for row in parsed_rows}
     buckets: dict[FallbackSignature, list[Transaction]] = {}
     for row in existing_rows:
-        key = fallback_signature_from_transaction(row)
+        key = import_match_signature(row, incoming)
         buckets.setdefault(key, []).append(row)
     for rows in buckets.values():
         rows.sort(key=seconds_since_midnight_from_transaction)
@@ -255,6 +255,8 @@ def apply_source_managed_row_update(
     transaction.date = row["date"]
     transaction.time = row["time"]
     transaction.type = row["type"]
+    if transaction.type_user == transaction.type:
+        transaction.type_user = None  # The source caught up; nothing is corrected.
     transaction.category_major = row["category_major"]
     transaction.category_minor = row["category_minor"]
     transaction.description = row["description"]

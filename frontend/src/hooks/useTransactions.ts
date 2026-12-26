@@ -7,6 +7,7 @@ import type {
   InstallmentCompletionReviewRequest,
   InstallmentSuggestionAcceptRequest,
   TransactionListParams,
+  TransactionTypeValue,
   TransactionUpdateRequest,
   TransactionBulkUpdateRequest,
   TransactionBulkMutationRequest,
@@ -66,6 +67,16 @@ export function useTransactionDetail(id: number | null) {
     queryKey: ['transactions', 'detail', id],
     queryFn: () => transactionApi.detail(id!),
     enabled: id !== null,
+  })
+}
+
+/** 저장 전에 보는 값이라 묵은 결과를 다시 쓰지 않는다. */
+export function useTransactionTypePreview(id: number, typeUser: TransactionTypeValue | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['transactions', 'typePreview', id, typeUser],
+    queryFn: () => transactionApi.typePreview(id, typeUser),
+    enabled,
+    staleTime: 0,
   })
 }
 

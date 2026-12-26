@@ -147,6 +147,25 @@ async def test_safe_apply_rollback_restores_exact_pre_state(pg, tmp_path):
         assert again.value.code == "not_latest"
 
 
+async def test_rollback_restores_a_corrected_type(pg, tmp_path):
+    """T101: undoing an import gives back the type a person had chosen."""
+    async with pg() as db:
+        db.add(tx(name="existing", amount=-50, type_user="이체"))
+        await db.commit()
+        before = await state(db)
+        # The source now says 이체 as well, so the import absorbs the correction.
+        result = await safe_apply(
+            db, workbook([row("existing", -50, type="이체")]), tmp_path
+        )
+    types = select(Transaction.type, Transaction.type_user)
+    async with pg() as db:
+        assert [tuple(r) for r in await db.execute(types)] == [("이체", None)]
+        await rb.rollback_upload(db, result.upload_id, accept_changes=False)
+    async with pg() as db:
+        assert [tuple(r) for r in await db.execute(types)] == [("지출", "이체")]
+        assert await state(db) == before
+
+
 async def test_reviewed_apply_creates_point_and_rolls_back(pg, tmp_path):
     data = workbook([row("reviewed")], full_snapshots=True)
     async with pg() as db:

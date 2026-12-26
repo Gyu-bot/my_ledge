@@ -24,6 +24,7 @@ vi.mock('../../hooks/useTransactions', () => ({
   useTransactionList: () => query({ total: 2, page: 1, per_page: 200, items: [rows[21], rows[22]] }),
   useTransactionDetail: (id: number | null) => query(id ? rows[id] : undefined),
   useTransactionFilterOptions: () => query({ category_options: ['샘플 식비'], category_minor_options: [], category_minor_options_by_major: {}, payment_method_options: [] }),
+  useTransactionTypePreview: () => query(undefined),
   useUpdateTransaction: () => ({ mutateAsync: mocks.update, isPending: false }),
   useDeleteTransaction: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRestoreTransaction: () => ({ mutateAsync: vi.fn(), isPending: false }),

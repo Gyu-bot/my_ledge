@@ -69,7 +69,13 @@ class TransactionRecord(BaseModel):
     id: int
     date: date
     time: time
-    type: str
+    type: str = Field(
+        description="유효 유형. 사용자가 고친 유형(type_user)이 있으면 그 값, 없으면 원본 유형."
+    )
+    type_original: str = Field(description="가져온(또는 처음 입력한) 원본 유형.")
+    type_user: str | None = Field(
+        description="사용자가 고친 유형. 고치지 않았으면 null."
+    )
     category_major: str
     category_minor: str | None
     category_major_user: str | None
@@ -242,13 +248,81 @@ class TransactionCreateRequest(BaseModel):
     memo: str | None = None
 
 
+TransactionTypeValue = Literal["지출", "수입", "이체"]
+
+
 class TransactionUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    type_user: TransactionTypeValue | None = Field(
+        default=None,
+        description=(
+            "사용자 유형(T101). null이거나 원본과 같으면 원본 유형으로 되돌린다. "
+            "원본 유형·금액·날짜·거래 ID는 바뀌지 않는다."
+        ),
+    )
     category_major_user: str | None = None
     category_minor_user: str | None = None
     merchant: str | None = None
     memo: str | None = None
+
+
+TransactionTypeEffectKind = Literal[
+    "loan",
+    "installment",
+    "recurring",
+    "adjustability",
+    "one_off",
+    "refund",
+    "transfer_purpose",
+]
+
+
+class TransactionTypeEffect(BaseModel):
+    """One link that stops or starts applying when the type changes."""
+
+    kind: TransactionTypeEffectKind
+    origin: Literal["stored", "rule"] = Field(
+        description=(
+            "stored: 사람이 정했거나 저장된 연결. 유형을 바꿔도 지우지 않으며, "
+            "유형을 되돌리면 다시 적용된다. rule: 등록된 규칙으로 정해지는 값."
+        )
+    )
+    label: str = Field(description="대출·할부·묶음 이름, 상대 거래처 또는 값의 코드.")
+    installment_number: int | None = None
+    amount: int | None = Field(
+        default=None, description="refund일 때 구매에 배분된 금액(원)."
+    )
+    related_transaction_id: int | None = Field(
+        default=None, description="refund일 때 함께 영향을 받는 상대 거래."
+    )
+
+
+SignNotice = Literal["expense_refund", "income_negative"]
+
+
+class TransactionTypePreviewResponse(BaseModel):
+    """Read-only answer to "what happens if this type changes" (T101)."""
+
+    transaction_id: int
+    amount: int
+    type_original: str
+    type_current: str
+    type_next: str
+    changes_type: bool
+    in_analysis: bool = Field(
+        description="삭제·병합·대체된 거래는 false. 유형을 바꿔도 합계가 변하지 않는다."
+    )
+    sign_notice: SignNotice | None = Field(
+        description=(
+            "바꾼 뒤의 유형과 금액 부호. expense_refund: 양수 지출이라 환불로 계산. "
+            "income_negative: 음수 수입이라 수입 합계가 줄어듦. 저장을 막지는 않는다."
+        )
+    )
+    stops: list[TransactionTypeEffect] = Field(
+        description="바꾸면 더는 적용되지 않는 연결."
+    )
+    starts: list[TransactionTypeEffect] = Field(description="바꾸면 적용되는 연결.")
 
 
 class TransactionBulkUpdateRequest(BaseModel):

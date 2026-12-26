@@ -24,6 +24,7 @@ import {
   useRestoreTransaction,
   useTransactionDetail,
   useTransactionFilterOptions,
+  useTransactionTypePreview,
   useUpdateTransaction,
 } from '../../hooks/useTransactions'
 import { useOneOffEventActions, useOneOffEvents } from '../../hooks/useOneOffEvents'
@@ -38,11 +39,13 @@ import {
   ADJUSTABILITY_SOURCE_TEXT,
   ADJUSTABILITY_TEXT,
   COMMITMENT_KIND_TEXT,
+  TRANSACTION_TYPES,
   TRANSFER_PURPOSES,
   TRANSFER_PURPOSE_TEXT,
   categoryText,
 } from '../classification/labels'
 import { Gap } from '../../ds/layout'
+import { TransactionTypeField } from './TransactionTypeField'
 
 type AdjustabilityChoice = 'inherit' | AdjustabilityValue
 type PurposeChoice = 'inherit' | TransferPurposeValue
@@ -139,23 +142,26 @@ interface EditorBodyProps {
   draft: Draft
   setDraft: (update: (draft: Draft) => Draft) => void
   hasWrite: boolean
+  /** 저장된 유형 그대로일 때만 유형에 딸린 값을 고친다. */
+  typeChanged: boolean
+  typeField: React.ReactNode
   recurringMembership: React.ReactNode
 }
 
-function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, setDraft, hasWrite, recurringMembership }: EditorBodyProps) {
+function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, setDraft, hasWrite, typeChanged, typeField, recurringMembership }: EditorBodyProps) {
   const filterOptions = useTransactionFilterOptions()
   const majors = filterOptions.data?.category_options ?? []
   const minors = filterOptions.data?.category_minor_options_by_major?.[draft.category_major_user] ?? []
   const locked = nature?.levels.fixed != null
-  const isExpense = tx.type === '지출'
-  const isTransfer = tx.type === '이체'
+  const isExpense = !typeChanged && tx.type === '지출'
+  const isTransfer = !typeChanged && tx.type === '이체'
 
   return (
     <div className="flex flex-col gap-3">
       <div className="rounded-md border border-border-subtle bg-bg-inset px-3 py-2 text-caption text-text-muted">
         <div>결제수단: <span className="text-text-secondary">{tx.payment_method || '기록 없음'}</span></div>
         <div>원본 설명: <span className="text-text-secondary">{tx.description}</span></div>
-        <div>유형: <span className="text-text-secondary">{tx.type}</span><Gap />출처: {tx.source === 'manual' ? '직접 추가' : '가져오기'}{tx.is_edited ? ' → 고친 적 있음' : ''}</div>
+        <div>출처: {tx.source === 'manual' ? '직접 추가' : '가져오기'}{tx.is_edited ? ' → 고친 적 있음' : ''}</div>
         {tx.is_deleted ? <div className="mt-1 text-warn">삭제된 거래입니다. 분석에는 들어가지 않습니다.</div> : null}
       </div>
 
@@ -179,6 +185,8 @@ function EditorBody({ tx, nature, natureLoading, purpose, purposeIsOwn, draft, s
         </Field>
       </div>
 
+      {typeField}
+      {typeChanged ? <p className="text-caption text-text-secondary">조정 가능성, 정기 지급, 이체 목적은 유형을 저장한 뒤 다시 열어 정합니다. 카테고리도 바뀐 유형에 맞는지 확인하세요.</p> : null}
       {recurringMembership}
       {isExpense ? (
         <fieldset className="rounded-md border border-border px-3 py-2.5" disabled={!hasWrite || locked || !nature?.effective}>
@@ -241,7 +249,7 @@ interface TransactionEditorProps {
 
 /**
  * 거래 한 건 고치기 — 분석 화면에서도 그 자리에서 열린다(화면을 떠나지 않으므로
- * 필터와 위치가 그대로 남는다). 거래처·카테고리·메모와 조정 가능성(지출) 또는 이체 목적(이체).
+ * 필터와 위치가 그대로 남는다). 거래처·카테고리·유형·메모와 조정 가능성(지출) 또는 이체 목적(이체).
  * 예전 고정/변동·필수/재량·반복 입력은 쓰지 않는다(2.2).
  */
 export function TransactionEditor({ transactionId, onClose, allowDelete = false, trigger }: TransactionEditorProps) {
@@ -280,6 +288,13 @@ export function TransactionEditor({ transactionId, onClose, allowDelete = false,
 
 function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; onClose: () => void; allowDelete: boolean }) {
   const hasWrite = useWriteAccess()
+  const [typeDraft, setTypeDraft] = useState<string | null>(null)
+  const shownType = typeDraft ?? tx.type
+  const typeChanged = shownType !== tx.type
+  // 원본과 같은 유형을 고르면 따로 저장하지 않고 되돌린다.
+  const typeUser = shownType === tx.type_original ? null : TRANSACTION_TYPES.find((type) => type === shownType) ?? null
+  const typePreview = useTransactionTypePreview(tx.id, typeUser, typeChanged)
+  const typePending = typeChanged && (!typePreview.data || typePreview.isFetching)
   const isExpense = tx.type === '지출'
   const isTransfer = tx.type === '이체'
   const nature = useTransactionNature(tx.id, isExpense)
@@ -322,13 +337,15 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
   }
 
   const textChanges: TransactionUpdateRequest = {}
+  if (typeChanged) textChanges.type_user = typeUser
   if (shown.merchant !== original.merchant) textChanges.merchant = shown.merchant || null
   if (shown.category_major_user !== original.category_major_user) textChanges.category_major_user = shown.category_major_user || null
   if (shown.category_minor_user !== original.category_minor_user) textChanges.category_minor_user = shown.category_minor_user || null
   if (shown.memo !== original.memo) textChanges.memo = shown.memo || null
-  const adjustabilityChanged = isExpense && nature.data != null && nature.data.levels.fixed == null && shown.adjustability !== ownAdjustability
-  const purposeChanged = isTransfer && purposeDetail.data != null && shown.purpose !== ownPurpose
-  const membershipChanged = isExpense && nature.data?.membership_eligible === true
+  // 유형을 바꾸는 저장에서는 이전 유형에 딸린 값을 보내지 않는다.
+  const adjustabilityChanged = !typeChanged && isExpense && nature.data != null && nature.data.levels.fixed == null && shown.adjustability !== ownAdjustability
+  const purposeChanged = !typeChanged && isTransfer && purposeDetail.data != null && shown.purpose !== ownPurpose
+  const membershipChanged = !typeChanged && isExpense && nature.data?.membership_eligible === true
     && (membership.mode !== ownMembership.mode || membership.commitmentId !== ownMembership.commitmentId)
   const membershipIncomplete = membershipChanged && membership.mode === 'explicit' && membership.commitmentId === null
   const dirty = Object.keys(textChanges).length > 0 || adjustabilityChanged || purposeChanged || membershipChanged
@@ -336,7 +353,7 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
 
   async function save(event?: FormEvent) {
     event?.preventDefault()
-    if (!hasWrite || !dirty || pending || membershipIncomplete) return
+    if (!hasWrite || !dirty || pending || membershipIncomplete || typePending) return
     try {
       if (Object.keys(textChanges).length > 0) await update.mutateAsync({ id: tx.id, data: textChanges })
       if (adjustabilityChanged) {
@@ -396,12 +413,14 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
         draft={shown}
         setDraft={setDraft}
         hasWrite={hasWrite}
-        recurringMembership={isExpense && nature.data?.membership_eligible ? (
+        typeChanged={typeChanged}
+        typeField={<TransactionTypeField tx={tx} value={shownType} onChange={setTypeDraft} disabled={!hasWrite || pending} preview={typePreview} />}
+        recurringMembership={!typeChanged && isExpense && nature.data?.membership_eligible ? (
           <RecurringMembershipFields nature={nature.data} value={membership} onChange={setMembershipDraft} disabled={!hasWrite || pending} />
         ) : null}
       />
-      {tx.one_off_event_id != null ? (
-        <OneOffMembership id={tx.one_off_event_id} name={tx.one_off_event_name ?? '일회성 묶음'} transactionId={tx.id} hasWrite={hasWrite} />
+      {typeChanged ? null : tx.one_off_event_id != null ? (
+        <OneOffMembership id={tx.one_off_event_id} name={tx.one_off_event_name ?? '일회성 묶음'} transactionId={tx.id} hasWrite={hasWrite} counted={isExpense} />
       ) : hasWrite && tx.type === '지출' && tx.currency?.toUpperCase() === 'KRW' && !tx.is_deleted ? (
         <OneOffAttach transactionId={tx.id} />
       ) : null}
@@ -416,14 +435,14 @@ function LoadedEditor({ tx, onClose, allowDelete }: { tx: TransactionResponse; o
         ) : <span />}
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose}>닫기</Button>
-          <Button type="submit" variant="default" disabled={!hasWrite || !dirty || pending || membershipIncomplete}>{pending ? '저장 중…' : '저장'}</Button>
+          <Button type="submit" variant="default" disabled={!hasWrite || !dirty || pending || membershipIncomplete || typePending}>{pending ? '저장 중…' : '저장'}</Button>
         </div>
       </div>
     </form>
   )
 }
 
-function OneOffMembership({ id, name, transactionId, hasWrite }: { id: number; name: string; transactionId: number; hasWrite: boolean }) {
+function OneOffMembership({ id, name, transactionId, hasWrite, counted }: { id: number; name: string; transactionId: number; hasWrite: boolean; counted: boolean }) {
   const { editMembers } = useOneOffEventActions()
 
   async function detach() {
@@ -440,6 +459,7 @@ function OneOffMembership({ id, name, transactionId, hasWrite }: { id: number; n
       <div className="flex min-w-0 items-center gap-2">
         <Badge>일회성</Badge>
         <Link to={oneOffEventLink(id)} className="break-words text-caption text-transfer hover:underline">{name}</Link>
+        {counted ? null : <span className="text-micro text-text-muted">지출이 아니라 묶음에 세지 않음</span>}
       </div>
       <Button size="sm" variant="ghost" disabled={!hasWrite || editMembers.isPending} onClick={() => void detach()}>묶음에서 빼기</Button>
     </div>

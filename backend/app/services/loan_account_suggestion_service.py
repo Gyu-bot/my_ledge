@@ -112,7 +112,7 @@ async def load_history_suggestions(db_session: AsyncSession) -> dict[int, dict]:
         .where(
             Transaction.is_deleted.is_(False),
             Transaction.merged_into_id.is_(None),
-            Transaction.type == "지출",
+            Transaction.effective_type == "지출",
             Transaction.amount < 0,
             Transaction.currency == "KRW",
         )
@@ -125,7 +125,7 @@ async def load_history_suggestions(db_session: AsyncSession) -> dict[int, dict]:
         select(Transaction).where(
             Transaction.is_deleted.is_(False),
             Transaction.merged_into_id.is_(None),
-            Transaction.type == "지출",
+            Transaction.effective_type == "지출",
             Transaction.amount < 0,
             Transaction.currency == "KRW",
             ~select(LoanTransactionLink.id)

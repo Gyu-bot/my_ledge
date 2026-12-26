@@ -51,11 +51,13 @@ def build_exact_hash_buckets(
 
 def build_fallback_buckets(
     existing_rows: list[Transaction],
+    incoming_rows: list[TransactionRow],
 ) -> dict[source_identity.FallbackSignature, list[Transaction]]:
+    incoming = {source_identity.fallback_signature_from_row(r) for r in incoming_rows}
     buckets: dict[source_identity.FallbackSignature, list[Transaction]] = {}
     for row in existing_rows:
         buckets.setdefault(
-            source_identity.fallback_signature_from_transaction(row),
+            source_identity.import_match_signature(row, incoming),
             [],
         ).append(row)
     return buckets

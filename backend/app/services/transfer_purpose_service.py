@@ -89,7 +89,7 @@ async def set_transfer_purpose(
 ) -> TransferPurposeResponse:
     await lock_transaction_rows(db_session, [transaction_id])
     transaction = await _transaction_or_404(db_session, transaction_id)
-    if transaction.type != TRANSFER:
+    if transaction.effective_type != TRANSFER:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Transfer purpose applies only to 이체 transactions",
@@ -166,7 +166,7 @@ async def explain_transfer(
 ) -> TransferPurposeResponse:
     transaction = await _transaction_or_404(db_session, transaction_id)
     await db_session.refresh(transaction)
-    if transaction.type != TRANSFER:
+    if transaction.effective_type != TRANSFER:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Transfer purpose applies only to 이체 transactions",

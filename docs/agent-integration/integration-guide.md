@@ -103,6 +103,7 @@ readonly DB role 요구사항:
 - `PATCH /api/v1/settings/income-expectations`
 - `POST /api/v1/transactions`
 - `PATCH /api/v1/transactions/{id}`
+  - `type_user`는 사용자가 유형을 고치라고 했을 때만 보낸다. 먼저 `GET /api/v1/transactions/{id}/type-preview`로 풀리거나 새로 적용되는 연결과 부호 안내를 보여 준다. 유형을 추정해서 고치지 않는다.
 - `PATCH /api/v1/transactions/bulk-update`
 - `DELETE /api/v1/transactions/{id}`
 - `POST /api/v1/transactions/{id}/restore`
@@ -136,7 +137,7 @@ readonly DB role 요구사항:
 | 질문 | 우선 조회 | 부족할 때 | 주의 |
 |---|---|---|---|
 | 이번 달 현금흐름/가용액 | `GET /api/v1/canonical-views/dashboard` | `vw_monthly_cashflow`, `vw_true_spendable_monthly` | canonical은 관측값, `month_projection`은 별도 전망이다. 미확정 지출의 null과 알려진 부분합을 구분하고 `is_complete_month`를 완전한 수집 증명으로 쓰지 않는다. |
-| 특정 거래 설명/수정 | `GET /api/v1/transactions` | `vw_transactions_effective`, raw `transactions` | raw table은 감사용으로만 쓰고 수정은 API로 한다. |
+| 특정 거래 설명/수정 | `GET /api/v1/transactions` | `vw_transactions_effective`, raw `transactions` | raw table은 감사용으로만 쓰고 수정은 API로 한다. raw `transactions.type`은 고치기 전 원본 유형이므로 집계에 쓰지 않는다. |
 | 대출 상환 부담 | `GET /api/v1/analytics/liquidity-health` | `vw_loan_repayment_monthly`, `GET /api/v1/loan-transaction-links` | 연결 부족/추정값이면 confidence와 assumptions를 같이 말한다. |
 | 대출 구조/금리/만기 | `GET /api/v1/loans/summary` | `vw_loan_account_canonical` | 금리와 잔액은 snapshot 값이고, 상환 우선순위는 에이전트 해석이다. |
 | 보험 계약/보험료 추정 | `GET /api/v1/insurance/summary` | raw `insurance_contracts`, 거래 API의 보험 카테고리 지출 | 보험료 적정성 판단은 에이전트 해석이며, API는 계약과 최근 마감월 보험 지출 근거만 제공한다. |

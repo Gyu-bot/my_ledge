@@ -43,7 +43,7 @@ def _inactive_reason(tx: Transaction) -> InactiveReason | None:
         or tx.source_lifecycle_status == "superseded"
     ):
         return "superseded"
-    if tx.type != EXPENSE:
+    if tx.effective_type != EXPENSE:
         return "not_expense"
     if tx.currency.upper() != METRIC_CURRENCY:
         return "non_krw"

@@ -148,7 +148,9 @@ class InstallmentTransactionSuggestionItem(BaseModel):
     conflict_reason: InstallmentSuggestionConflictReason | None
     is_usable: bool
     conflicting_transaction_id: int | None = None
-    conflicting_transaction_state: Literal["deleted", "merged"] | None = None
+    conflicting_transaction_state: (
+        Literal["deleted", "merged", "not_expense"] | None
+    ) = None
     review_status: Literal["pending", "not_this_plan"] = "pending"
 
 
