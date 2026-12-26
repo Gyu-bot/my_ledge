@@ -459,6 +459,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 - A type change refreshes the loan estimates of the transaction and its refund counterparts. It does not recompute automatic refund matches: that job rebuilds matches across the ledger and would break exact restoration. If the ledger's matches are rebuilt for another reason while a type is corrected (for example by editing a manual match), the corrected transaction is left out of the new automatic matches.
 - The type is never inferred. Existing rows keep `type_user = NULL`.
 - Migration: upgrade adds the column and recreates the views that depend on it. No total changes. Downgrade is refused while any `type_user` exists; restore those types first. Downgrade recreates `vw_transactions_effective`, `vw_loan_repayment_monthly` and `vw_unclassified_work_queue`, so an explicit `GRANT` on them must be given again unless default privileges cover it. A rollback point captured before 0055 is refused with `schema_changed`, and a review prepared before it becomes `stale_plan`.
+- Migration `20261227_0056` adds extended statistics on `coalesce(type_user, type)` and analyzes `transactions`. Without them PostgreSQL expects 0.5% of the rows to match a type and picks nested loops over the whole ledger, which made `GET /nature/recurring-commitments/renamed-candidates` run for minutes. No value changes. The statistics match only that exact expression, so filter on `effective_type_expression` (or a view's `type`), not on a rewritten form.
 
 ### Recurring Payment Classification
 

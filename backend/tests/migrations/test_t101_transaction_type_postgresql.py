@@ -1,6 +1,8 @@
-"""0055 on real PostgreSQL: exact round trip, and no reader of the source type."""
+"""0055/0056 on real PostgreSQL: exact round trip, no reader of the source type,
+and a planner that knows how many rows have each effective type."""
 
 import asyncio
+import json
 import re
 import subprocess
 import sys
@@ -26,6 +28,7 @@ from transaction_type_scenarios import (  # noqa: E402
 scratch_url = helpers.scratch_url
 BEFORE = "20261227_0054"
 AFTER = "20261227_0055"
+STATISTICS = "20261227_0056"
 TYPE_VIEWS = {
     "vw_metric_refund_allocations",
     "vw_metric_transactions",
@@ -202,6 +205,57 @@ def test_every_api_read_uses_the_effective_type(scratch_url):
             app.dependency_overrides.pop(get_db_session, None)
 
     _run(scratch_url, exercise)
+
+
+def test_planner_knows_how_common_each_effective_type_is(scratch_url):
+    """Without 0056 it expects 0.5% of the rows and picks nested loops."""
+    helpers.run_alembic(scratch_url, "upgrade", AFTER)
+
+    async def seed(db):
+        await db.execute(
+            text(
+                """
+                INSERT INTO transactions
+                    (date, time, type, type_user, category_major, description,
+                     merchant, amount, currency, source, cost_classification_source,
+                     legacy_classification_edited, is_deleted)
+                SELECT date '2026-01-01' + n % 300, '10:00',
+                       CASE WHEN n % 10 = 0 THEN '이체' ELSE '지출' END,
+                       CASE WHEN n % 100 = 0 THEN '지출' END,
+                       '식비', 'FIXTURE ' || n, 'FIXTURE ' || n, -1000, 'KRW',
+                       'import', 'auto', false, false
+                FROM generate_series(1, 2000) n
+                """
+            )
+        )
+        await db.execute(text("ANALYZE transactions"))
+        await db.commit()
+
+    async def expected_rows(db, source):
+        plan = await db.scalar(
+            text(f"EXPLAIN (FORMAT JSON) SELECT * FROM {source} = '지출'")
+        )
+        plan = json.loads(plan) if isinstance(plan, str) else plan
+        return plan[0]["Plan"]["Plan Rows"]
+
+    async def estimates(db):
+        return [
+            await expected_rows(db, source)
+            for source in (
+                "transactions WHERE coalesce(type_user, type)",
+                "vw_metric_transactions WHERE type",
+            )
+        ]
+
+    _run(scratch_url, seed)
+    assert max(_run(scratch_url, estimates)) < 50
+    helpers.run_alembic(scratch_url, "upgrade", STATISTICS)
+    actual = 1820
+    for rows in _run(scratch_url, estimates):
+        assert actual * 0.8 < rows < actual * 1.2
+
+    helpers.run_alembic(scratch_url, "downgrade", AFTER)
+    assert max(_run(scratch_url, estimates)) < 50
 
 
 APP = Path(__file__).resolve().parents[2] / "app"
