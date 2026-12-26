@@ -51,6 +51,10 @@ class TransferPurposeRule(TimestampMixin, Base):
     merchant: Mapped[str | None] = mapped_column(String(500))
     category_major: Mapped[str | None] = mapped_column(String(50))
     category_minor: Mapped[str | None] = mapped_column(String(50))
+    # any | sent (amount < 0) | received (amount > 0) (T106)
+    direction: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="any", server_default="any"
+    )
     purpose: Mapped[str] = mapped_column(String(20), nullable=False)
     label: Mapped[str | None] = mapped_column(String(200))
     memo: Mapped[str | None] = mapped_column(Text)

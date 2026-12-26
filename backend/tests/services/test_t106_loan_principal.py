@@ -326,3 +326,99 @@ async def test_unknown_purpose_is_rejected(async_client, api_headers, db_session
         headers=api_headers,
     )
     assert response.status_code == 422
+
+
+@pytest.fixture
+def rules_api(async_client, api_headers):
+    async def request(method: str, status: int, rule_id: int | None = None, **json):
+        response = await async_client.request(
+            method,
+            f"{PURPOSES}/rules" + (f"/{rule_id}" if rule_id else ""),
+            json=json,
+            headers=api_headers,
+        )
+        assert response.status_code == status, response.text
+        return response.json()
+
+    return request
+
+
+async def test_sent_only_rule_leaves_reborrowing_out(get, rules_api, db_session):
+    """One 마이너스통장 counterparty, repaid and borrowed again in one month."""
+    await build_net_worth_scenario(db_session)
+    repay, reborrow = await _add(
+        db_session,
+        _leg(date(2026, 2, 16), -100_000, "overdraft"),
+        _leg(date(2026, 2, 17), 200_000, "overdraft"),
+    )
+    before = await _month(get, "2026-02")
+    key = {"match_scope": "merchant", "merchant": "overdraft"}
+
+    both = await rules_api("POST", 201, **key, purpose="loan_principal")
+    assert both["direction"] == "any"  # omitted means both, as before
+    assert both["matched_transfer_count"] == 2
+    month = await _month(get, "2026-02")
+    assert month["transfer_loan_principal_amount"] == 200_000  # re-borrowing inflates
+
+    sent = await rules_api("PATCH", 200, both["id"], direction="sent")
+    assert (sent["direction"], sent["purpose"]) == ("sent", "loan_principal")
+    assert sent["matched_transfer_count"] == 1
+    month = await _month(get, "2026-02")
+    assert month["transfer_loan_principal_sent_total"] == 100_000
+    assert month["transfer_loan_principal_received_total"] == 0
+    assert month["transfer_loan_principal_amount"] == 100_000
+    for field in FLOW_FIELDS:
+        assert month[field] == before[field], field
+    _assert_partition(month)
+    marked = await get(f"/transfer-purposes/transactions/{repay}")
+    assert (marked["purpose_source"], marked["rule_id"]) == (
+        "rule_merchant",
+        sent["id"],
+    )
+    left = await get(f"/transfer-purposes/transactions/{reborrow}")
+    assert (left["purpose"], left["rule_id"]) == ("undecided", None)
+
+
+async def test_direction_precedence_and_uniqueness(get, rules_api, db_session):
+    await build_net_worth_scenario(db_session)
+    sent_leg, received_leg = await _add(
+        db_session,
+        _leg(date(2026, 2, 16), -100_000, "overdraft"),
+        _leg(date(2026, 2, 17), 200_000, "overdraft"),
+    )
+
+    async def purposes() -> tuple[str, str]:
+        legs = [
+            await get(f"/transfer-purposes/transactions/{leg}")
+            for leg in (sent_leg, received_leg)
+        ]
+        return legs[0]["purpose"], legs[1]["purpose"]
+
+    category = {"match_scope": "category", "category_major": "cat-transfer"}
+    merchant = {"match_scope": "merchant", "merchant": "overdraft"}
+    await rules_api("POST", 201, **category, purpose="savings")
+    await rules_api("POST", 201, **category, purpose="investment", direction="received")
+    # One direction applies before "any", even though it was created later.
+    assert await purposes() == ("savings", "investment")
+    general = await rules_api("POST", 201, **merchant, purpose="internal_move")
+    # A merchant rule for both directions still beats a one-direction category rule.
+    assert await purposes() == ("internal_move", "internal_move")
+    sent = await rules_api(
+        "POST", 201, **merchant, purpose="loan_principal", direction="sent"
+    )
+    assert await purposes() == ("loan_principal", "internal_move")
+
+    # The key includes the direction.
+    await rules_api("POST", 409, **merchant, purpose="savings", direction="sent")
+    await rules_api("PATCH", 409, sent["id"], direction="any")
+    await rules_api("PATCH", 422, sent["id"], direction=None)
+    await rules_api("PATCH", 422, sent["id"], direction="outgoing")
+    await rules_api("POST", 422, **merchant, purpose="savings", direction="both")
+    await rules_api("PATCH", 200, general["id"], direction="received")
+    assert await purposes() == ("loan_principal", "internal_move")
+    listed = (await get("/transfer-purposes/rules"))["items"]
+    assert {
+        item["id"]: (item["direction"], item["matched_transfer_count"])
+        for item in listed
+        if item["merchant"] == "overdraft"
+    } == {general["id"]: ("received", 1), sent["id"]: ("sent", 1)}

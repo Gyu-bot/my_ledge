@@ -213,10 +213,10 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     expect(within(confirm).getByText(/이체 2건 중 1건의 목적이 이 규칙을 따릅니다/)).toBeInTheDocument()
     expect(state.createRule).not.toHaveBeenCalled()
     fireEvent.click(within(confirm).getByRole('button', { name: '규칙 만들기' }))
-    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'merchant', merchant: '가상증권', purpose: 'investment' }))
+    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'merchant', merchant: '가상증권', direction: 'any', purpose: 'investment' }))
   })
 
-  it('대출 원금 상환 규칙은 다시 빌린 이체에도 걸린다고 만들기 전에 알린다', () => {
+  it('대출 원금 상환 규칙은 고른 이체와 같은 방향으로 시작하고, 모두로 넓히면 다시 빌린 이체를 알린다', async () => {
     state.list = transferListFixture([
       transferItem({ transaction_id: 1, merchant: '가상통장', amount: -100_000, purpose: 'loan_principal', purpose_source: 'transaction', transaction_purpose: 'loan_principal' }),
       transferItem({ transaction_id: 2, merchant: '가상통장', amount: 200_000 }),
@@ -226,8 +226,42 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     expect(form).not.toHaveTextContent('다시 빌린 이체')
     fireEvent.change(within(form).getByLabelText('목적'), { target: { value: 'loan_principal' } })
     expect(form).toHaveTextContent('다시 빌린 이체')
+    fireEvent.change(within(form).getByLabelText('방향'), { target: { value: 'sent' } })
+    expect(form).not.toHaveTextContent('다시 빌린 이체')
     fireEvent.click(screen.getByRole('button', { name: '같은 거래처 2건에 규칙으로' }))
-    expect(screen.getByRole('group', { name: '같은 거래처 규칙 확인' })).toHaveTextContent(/다시 빌린 이체도 섞이는 곳이라면.*보낸 이체 1건, 받은 이체 1건/)
+    const confirm = screen.getByRole('group', { name: '같은 거래처 규칙 확인' })
+    expect(within(confirm).getByLabelText('방향')).toHaveValue('sent')
+    expect(confirm).toHaveTextContent(/거래처 '가상통장'의 보낸 이체를 '대출 원금 상환'\(으\)로 정하는 규칙/)
+    expect(confirm).toHaveTextContent(/보낸 이체 1건 중 바뀌는 이체는 없습니다/)
+    expect(confirm).not.toHaveTextContent('다시 빌린 이체')
+    fireEvent.change(within(confirm).getByLabelText('방향'), { target: { value: 'any' } })
+    expect(confirm).toHaveTextContent(/이체 2건 중 1건의 목적이 이 규칙을 따릅니다/)
+    expect(confirm).toHaveTextContent(/다시 빌린 이체도 섞이는 곳이라면.*보낸 이체 1건, 받은 이체 1건/)
+    fireEvent.change(within(confirm).getByLabelText('방향'), { target: { value: 'sent' } })
+    fireEvent.click(within(confirm).getByRole('button', { name: '규칙 만들기' }))
+    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'merchant', merchant: '가상통장', direction: 'sent', purpose: 'loan_principal' }))
+  })
+
+  it('방향이 다른 규칙은 따로 다룬다: 있는 방향은 바꾸고, 없는 방향은 새로 만들며, 한 방향 규칙이 먼저다', async () => {
+    state.list = transferListFixture([
+      transferItem({ transaction_id: 1, merchant: '가상통장', amount: -100_000, purpose: 'internal_move', purpose_source: 'transaction', transaction_purpose: 'internal_move' }),
+      transferItem({ transaction_id: 2, merchant: '가상통장', amount: -50_000, purpose: 'loan_principal', purpose_source: 'rule_merchant', rule_id: 8 }),
+      transferItem({ transaction_id: 3, merchant: '가상통장', amount: 200_000 }),
+    ])
+    state.rules = [transferRule({ id: 8, merchant: '가상통장', direction: 'sent', purpose: 'loan_principal' })]
+    renderPage()
+    expect(within(screen.getByRole('list', { name: '이체 목적 규칙 목록' })).getByRole('heading')).toHaveTextContent("거래처 '가상통장' · 보낸 이체만")
+    fireEvent.click(screen.getByRole('button', { name: '같은 거래처 3건에 규칙으로' }))
+    const confirm = screen.getByRole('group', { name: '같은 거래처 규칙 확인' })
+    expect(within(confirm).getByLabelText('방향')).toHaveValue('any')
+    expect(confirm).toHaveTextContent(/이체 3건 중 1건의 목적이 이 규칙을 따릅니다/)
+    expect(confirm).toHaveTextContent(/1건은 한 방향에만 거는 규칙이 먼저 적용됩니다/)
+    expect(within(confirm).getByRole('button', { name: '규칙 만들기' })).toBeInTheDocument()
+    fireEvent.change(within(confirm).getByLabelText('방향'), { target: { value: 'sent' } })
+    expect(confirm).toHaveTextContent(/보낸 이체에는 이미 '대출 원금 상환' 규칙이 있습니다/)
+    fireEvent.click(within(confirm).getByRole('button', { name: '규칙 바꾸기' }))
+    await waitFor(() => expect(state.updateRule).toHaveBeenCalledWith({ id: 8, data: { purpose: 'internal_move' } }))
+    expect(state.createRule).not.toHaveBeenCalled()
   })
 
   it('같은 거래처 규칙이 이미 있으면 그 규칙을 바꾼다', async () => {
@@ -249,7 +283,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     expect(submit).toBeDisabled()
     fireEvent.change(within(card).getByLabelText('목적'), { target: { value: 'investment' } })
     fireEvent.click(submit)
-    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'merchant', merchant: '가상증권', purpose: 'investment', label: null }))
+    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'merchant', merchant: '가상증권', direction: 'any', purpose: 'investment', label: null }))
   })
 
   it('카테고리 규칙: 대분류와 (선택) 소분류', async () => {
@@ -260,7 +294,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     fireEvent.change(within(card).getByLabelText('소분류'), { target: { value: '내계좌이체' } })
     fireEvent.change(within(card).getByLabelText('목적'), { target: { value: 'internal_move' } })
     fireEvent.click(within(card).getByRole('button', { name: '규칙 만들기' }))
-    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'category', category_major: '이체', category_minor: '내계좌이체', purpose: 'internal_move', label: null }))
+    await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'category', category_major: '이체', category_minor: '내계좌이체', direction: 'any', purpose: 'internal_move', label: null }))
   })
 
   it('규칙 고치기', async () => {
@@ -270,7 +304,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     fireEvent.click(within(list).getByRole('button', { name: /규칙 고치기/ }))
     fireEvent.change(within(list).getByLabelText('목적'), { target: { value: 'investment' } })
     fireEvent.click(within(list).getByRole('button', { name: '고친 내용 저장' }))
-    await waitFor(() => expect(state.updateRule).toHaveBeenCalledWith({ id: 7, data: { match_scope: 'merchant', merchant: '가상저축은행', purpose: 'investment', label: null } }))
+    await waitFor(() => expect(state.updateRule).toHaveBeenCalledWith({ id: 7, data: { match_scope: 'merchant', merchant: '가상저축은행', direction: 'any', purpose: 'investment', label: null } }))
   })
 
   it('규칙 지우기는 확인 문구를 입력해야 실행된다', async () => {

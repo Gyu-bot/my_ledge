@@ -246,6 +246,7 @@ export function transferRule(overrides: Partial<TransferPurposeRule> = {}): Tran
     merchant: '가상저축은행',
     category_major: null,
     category_minor: null,
+    direction: 'any',
     purpose: 'savings',
     label: null,
     memo: null,

@@ -100,6 +100,25 @@ def _tx(merchant: str, amount: int, day: date, **fields: object) -> Transaction:
     return Transaction(**values)
 
 
+async def add_transfer_rule(
+    session: AsyncSession, merchant: str, purpose: str, **columns: str
+) -> None:
+    """Raw insert: the ORM model carries columns newer than the tested revision."""
+    values = {
+        "match_scope": "merchant",
+        "merchant": merchant,
+        "purpose": purpose,
+        **columns,
+    }
+    await session.execute(
+        text(
+            f"INSERT INTO transfer_purpose_rules ({', '.join(values)}) "
+            f"VALUES ({', '.join(':' + name for name in values)})"
+        ),
+        values,
+    )
+
+
 JAN, FEB = date(2026, 1, 5), date(2026, 2, 5)
 ESS = {"cost_kind": "fixed", "fixed_cost_necessity": "essential"}
 

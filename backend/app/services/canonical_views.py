@@ -498,7 +498,9 @@ METRIC_VIEW_DESCRIPTIONS = {
         "loan_principal (T106 대출 원금 상환 the person chose; scheduled 원리금 and "
         "interest stay 지출), or "
         "undecided (nothing set). Precedence transaction > merchant rule > "
-        "category rule; purpose_source says which applied. Never inferred."
+        "category rule; a rule may cover one direction (sent/received) and then "
+        "applies before the rule for both directions with the same key. "
+        "purpose_source says which applied. Never inferred."
     ),
     "vw_metric_flow_lines": (
         "Every won of every effective KRW transaction assigned to exactly one "

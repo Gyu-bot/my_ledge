@@ -13,6 +13,7 @@ TransferPurposeValue = Literal[
 ResolvedTransferPurpose = Literal[TransferPurposeValue, "undecided"]
 TransferPurposeSource = Literal["transaction", "rule_merchant", "rule_category", "none"]
 TransferRuleScope = Literal["merchant", "category"]
+TransferRuleDirection = Literal["any", "sent", "received"]
 
 
 class TransferPurposeRequest(BaseModel):
@@ -68,6 +69,14 @@ def check_rule_scope(
 
 class TransferPurposeRuleCreateRequest(_RuleFields):
     match_scope: TransferRuleScope
+    direction: TransferRuleDirection = Field(
+        default="any",
+        description=(
+            "any: both directions. sent: only 이체 with amount < 0. received: only "
+            "이체 with amount > 0. Within a scope and key, a rule for one direction "
+            "is applied before the any rule."
+        ),
+    )
     purpose: TransferPurposeValue
 
     @model_validator(mode="after")
@@ -82,6 +91,7 @@ class TransferPurposeRuleUpdateRequest(_RuleFields):
     """Partial update; fields present change, ``null`` clears an optional one."""
 
     match_scope: TransferRuleScope | None = None
+    direction: TransferRuleDirection | None = None
     purpose: TransferPurposeValue | None = None
 
 
@@ -91,6 +101,7 @@ class TransferPurposeRuleResponse(BaseModel):
     merchant: str | None
     category_major: str | None
     category_minor: str | None
+    direction: TransferRuleDirection
     purpose: TransferPurposeValue
     label: str | None
     memo: str | None

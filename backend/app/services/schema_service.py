@@ -82,7 +82,8 @@ RAW_TABLE_DESCRIPTIONS = {
     ),
     "transfer_purpose_rules": (
         "T061 human-registered transfer purpose defaults: match_scope merchant "
-        "(exact merchant) or category (effective major, optional minor). purpose "
+        "(exact merchant) or category (effective major, optional minor). direction "
+        "any/sent (amount < 0)/received (amount > 0) limits either scope. purpose "
         "investment/savings/internal_move/card_payment/loan_principal. Read the resolved value from "
         "vw_transfer_purpose; write only via /api/v1/transfer-purposes."
     ),

@@ -289,6 +289,7 @@ def _serialize_rule(
         merchant=row.merchant,
         category_major=row.category_major,
         category_minor=row.category_minor,
+        direction=row.direction,  # type: ignore[arg-type]
         purpose=row.purpose,  # type: ignore[arg-type]
         label=row.label,
         memo=row.memo,
@@ -322,6 +323,7 @@ async def _ensure_unique_key(
         TransferPurposeRule.merchant.is_not_distinct_from(row.merchant),
         TransferPurposeRule.category_major.is_not_distinct_from(row.category_major),
         TransferPurposeRule.category_minor.is_not_distinct_from(row.category_minor),
+        TransferPurposeRule.direction == row.direction,
     )
     if row.id is not None:
         query = query.where(TransferPurposeRule.id != row.id)
@@ -350,6 +352,7 @@ async def create_rule(
         merchant=_clean(payload.merchant),
         category_major=_clean(payload.category_major),
         category_minor=_clean(payload.category_minor),
+        direction=payload.direction,
         purpose=payload.purpose,
         label=payload.label,
         memo=payload.memo,
@@ -373,7 +376,7 @@ async def update_rule(
 ) -> TransferPurposeRuleResponse:
     row = await _rule_or_404(db_session, rule_id)
     changes = payload.model_dump(exclude_unset=True)
-    for required in ("match_scope", "purpose"):
+    for required in ("match_scope", "direction", "purpose"):
         if changes.get(required, "set") is None:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, f"{required} cannot be null"

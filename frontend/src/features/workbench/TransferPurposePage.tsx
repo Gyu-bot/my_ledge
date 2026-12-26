@@ -24,7 +24,7 @@ import { useTransactionFilterOptions } from '../../hooks/useTransactions'
 import { useWriteAccess } from '../../hooks/useWriteAccess'
 import { PageHeader } from '../../shell/PageHeader'
 import type { TransferPurposeItem } from '../../types/metrics'
-import type { TransferPurposeRule, TransferPurposeRuleCreateRequest, TransferPurposeValue, TransferRuleScope } from '../../types/nature'
+import type { TransferPurposeRule, TransferPurposeRuleCreateRequest, TransferPurposeValue, TransferRuleDirection, TransferRuleScope } from '../../types/nature'
 import { formatDateKo, lastMonths } from '../analysis/periods'
 import { loadErrorMessage, writeErrorMessage } from '../analysis/text'
 import { TRANSFER_PURPOSES, TRANSFER_PURPOSE_TEXT, categoryText } from '../classification/labels'
@@ -59,26 +59,43 @@ function sameMerchant(a: string | null | undefined, b: string | null | undefined
   return (a ?? '').trim() !== '' && (a ?? '').trim() === (b ?? '').trim()
 }
 
-function ruleTarget(rule: Pick<TransferPurposeRule, 'match_scope' | 'merchant' | 'category_major' | 'category_minor'>): string {
-  if (rule.match_scope === 'merchant') return `거래처 '${rule.merchant ?? ''}'`
-  return rule.category_minor ? `카테고리 '${categoryText(rule.category_major, rule.category_minor)}'` : `카테고리 '${rule.category_major ?? ''}' (소분류 전체)`
+const DIRECTIONS: TransferRuleDirection[] = ['any', 'sent', 'received']
+const DIRECTION_TEXT: Record<TransferRuleDirection, string> = { any: '보낸·받은 모두', sent: '보낸 이체만', received: '받은 이체만' }
+
+function directionMatches(direction: TransferRuleDirection, amount: number): boolean {
+  return direction === 'any' || (direction === 'sent' ? amount < 0 : amount > 0)
+}
+
+function ruleTarget(rule: Pick<TransferPurposeRule, 'match_scope' | 'merchant' | 'category_major' | 'category_minor' | 'direction'>): string {
+  const direction = rule.direction === 'any' ? '' : ` · ${DIRECTION_TEXT[rule.direction]}`
+  if (rule.match_scope === 'merchant') return `거래처 '${rule.merchant ?? ''}'${direction}`
+  return (rule.category_minor ? `카테고리 '${categoryText(rule.category_major, rule.category_minor)}'` : `카테고리 '${rule.category_major ?? ''}' (소분류 전체)`) + direction
 }
 
 // ---------------------------------------------------------------------------
 // 거래 한 건
 // ---------------------------------------------------------------------------
 
-/** 규칙은 방향을 가리지 않아, 다시 빌린 이체까지 상환으로 셀 수 있다 (T106) */
-const LOAN_PRINCIPAL_RULE_WARNING = '이 규칙은 보낸 이체와 받은 이체에 모두 적용됩니다. 마이너스통장에서 다시 빌린 이체도 섞이는 곳이라면 상환액이 부풀려지니, 규칙 대신 거래마다 정하세요.'
+/** 방향을 고르지 않은 상환 규칙은 다시 빌린 이체까지 상환으로 셀 수 있다 (T106) */
+const LOAN_PRINCIPAL_RULE_WARNING = '보낸 이체와 받은 이체에 모두 적용됩니다. 마이너스통장에서 다시 빌린 이체도 섞이는 곳이라면 상환액이 부풀려지니, 갚은 쪽 방향만 고르세요.'
 
 interface MerchantRulePlan {
   merchant: string
   purpose: TransferPurposeValue
-  listed: number
-  ownMarked: number
-  /** 같은 거래처 이체 중 받은 건수 */
-  received: number
-  existing: TransferPurposeRule | undefined
+  /** 규칙을 만들려는 이체의 금액 (방향의 처음 값) */
+  amount: number
+  /** 지금 목록의 같은 거래처 이체 */
+  rows: TransferPurposeItem[]
+  /** 이 거래처의 규칙 (방향마다 하나까지) */
+  rules: TransferPurposeRule[]
+}
+
+function DirectionSelect({ id, value, disabled, onChange }: { id?: string; value: TransferRuleDirection; disabled: boolean; onChange: (value: TransferRuleDirection) => void }) {
+  return (
+    <Select id={id} value={value} disabled={disabled} onChange={(event) => onChange(DIRECTIONS.find((direction) => direction === event.target.value) ?? 'any')}>
+      {DIRECTIONS.map((direction) => <option key={direction} value={direction}>{DIRECTION_TEXT[direction]}</option>)}
+    </Select>
+  )
 }
 
 function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone: () => void }) {
@@ -86,13 +103,23 @@ function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone:
   const create = useCreateTransferPurposeRule()
   const update = useUpdateTransferPurposeRule()
   const pending = create.isPending || update.isPending
-  const changing = plan.listed - plan.ownMarked
+  // 상환은 다시 빌린 이체와 섞이기 쉬워, 고른 이체와 같은 방향만으로 시작한다.
+  const [direction, setDirection] = useState<TransferRuleDirection>(plan.purpose !== 'loan_principal' || plan.amount === 0 ? 'any' : plan.amount < 0 ? 'sent' : 'received')
+  const existing = plan.rules.find((rule) => rule.direction === direction)
+  const listed = plan.rows.filter((row) => directionMatches(direction, row.amount))
+  const ownMarked = listed.filter((row) => row.purpose_source === 'transaction').length
+  // 모두에 거는 규칙보다 한 방향 규칙이 먼저다.
+  const narrower = direction !== 'any' ? 0 : listed.filter((row) => row.purpose_source !== 'transaction'
+    && plan.rules.some((rule) => rule.direction !== 'any' && directionMatches(rule.direction, row.amount))).length
+  const changing = listed.length - ownMarked - narrower
+  const received = plan.rows.filter((row) => row.amount > 0).length
+  const directionPhrase = direction === 'any' ? '' : direction === 'sent' ? '보낸 ' : '받은 '
 
   async function apply() {
     if (!hasWrite || pending) return
     try {
-      if (plan.existing) await update.mutateAsync({ id: plan.existing.id, data: { purpose: plan.purpose } })
-      else await create.mutateAsync({ match_scope: 'merchant', merchant: plan.merchant, purpose: plan.purpose })
+      if (existing) await update.mutateAsync({ id: existing.id, data: { purpose: plan.purpose } })
+      else await create.mutateAsync({ match_scope: 'merchant', merchant: plan.merchant, direction, purpose: plan.purpose })
       toast.success(`거래처 '${plan.merchant}' 규칙을 '${TRANSFER_PURPOSE_TEXT[plan.purpose]}'(으)로 정했습니다`)
       onDone()
     } catch (error) {
@@ -103,23 +130,27 @@ function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone:
   return (
     <div role="group" aria-label="같은 거래처 규칙 확인" className="mt-3 rounded-md bg-accent-bg p-3 text-caption">
       <p className="text-text-primary">
-        {plan.existing
-          ? `거래처 '${plan.merchant}'에는 이미 '${TRANSFER_PURPOSE_TEXT[plan.existing.purpose]}' 규칙이 있습니다. 그 규칙을 '${TRANSFER_PURPOSE_TEXT[plan.purpose]}'(으)로 바꿉니다.`
-          : `거래처 '${plan.merchant}'의 이체를 '${TRANSFER_PURPOSE_TEXT[plan.purpose]}'(으)로 정하는 규칙을 만듭니다.`}
+        {existing
+          ? `거래처 '${plan.merchant}'의 ${directionPhrase}이체에는 이미 '${TRANSFER_PURPOSE_TEXT[existing.purpose]}' 규칙이 있습니다. 그 규칙을 '${TRANSFER_PURPOSE_TEXT[plan.purpose]}'(으)로 바꿉니다.`
+          : `거래처 '${plan.merchant}'의 ${directionPhrase}이체를 '${TRANSFER_PURPOSE_TEXT[plan.purpose]}'(으)로 정하는 규칙을 만듭니다.`}
       </p>
-      <ul className="mt-1 list-inside list-disc text-text-secondary">
+      <Field label="방향" className="mt-2 max-w-48">
+        <DirectionSelect value={direction} disabled={!hasWrite || pending} onChange={setDirection} />
+      </Field>
+      <ul className="mt-2 list-inside list-disc text-text-secondary">
         <li>
           {changing > 0
-            ? `지금 목록에서 거래처 이름이 같은 이체 ${plan.listed}건 중 ${changing}건의 목적이 이 규칙을 따릅니다.`
-            : `지금 목록에서 거래처 이름이 같은 이체 ${plan.listed}건은 모두 거래에서 직접 정한 값이 있어, 지금 목록에서 바뀌는 이체는 없습니다.`}
+            ? `지금 목록에서 거래처 이름이 같은 ${directionPhrase}이체 ${listed.length}건 중 ${changing}건의 목적이 이 규칙을 따릅니다.`
+            : `지금 목록에서 거래처 이름이 같은 ${directionPhrase}이체 ${listed.length}건 중 바뀌는 이체는 없습니다.`}
         </li>
-        {plan.ownMarked > 0 && changing > 0 ? <li>{plan.ownMarked}건은 거래에서 직접 정한 값이 있어 그 값을 그대로 둡니다.</li> : null}
-        {plan.purpose === 'loan_principal' ? <li>{LOAN_PRINCIPAL_RULE_WARNING} 지금 목록에는 보낸 이체 {plan.listed - plan.received}건, 받은 이체 {plan.received}건이 있습니다.</li> : null}
+        {ownMarked > 0 ? <li>{ownMarked}건은 거래에서 직접 정한 값이 있어 그 값을 그대로 둡니다.</li> : null}
+        {narrower > 0 ? <li>{narrower}건은 한 방향에만 거는 규칙이 먼저 적용됩니다.</li> : null}
+        {plan.purpose === 'loan_principal' && direction === 'any' ? <li>{LOAN_PRINCIPAL_RULE_WARNING} 지금 목록에는 보낸 이체 {plan.rows.length - received}건, 받은 이체 {received}건이 있습니다.</li> : null}
         <li>목록 밖의 같은 거래처 이체와 앞으로 가져올 이체에도 적용됩니다. 규칙은 이 화면 아래에서 고치거나 지울 수 있습니다.</li>
       </ul>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" disabled={!hasWrite || pending} onClick={() => void apply()}>
-          {pending ? '저장 중…' : plan.existing ? '규칙 바꾸기' : '규칙 만들기'}
+          {pending ? '저장 중…' : existing ? '규칙 바꾸기' : '규칙 만들기'}
         </Button>
         <Button size="sm" variant="secondary" disabled={pending} onClick={onDone}>취소</Button>
       </div>
@@ -144,7 +175,6 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
   const source = item.purpose_source ?? 'none'
   const decided = item.purpose && item.purpose !== 'undecided' ? item.purpose : null
   const sameRows = listed.filter((row) => sameMerchant(row.merchant, item.merchant))
-  const existing = rules.find((rule) => rule.match_scope === 'merchant' && sameMerchant(rule.merchant, item.merchant))
 
   async function change(next: '' | TransferPurposeValue) {
     if (!hasWrite || busy || next === (own ?? '')) return
@@ -198,10 +228,9 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
           plan={{
             merchant: item.merchant,
             purpose: own,
-            listed: sameRows.length,
-            ownMarked: sameRows.filter((row) => row.purpose_source === 'transaction').length,
-            received: sameRows.filter((row) => row.amount > 0).length,
-            existing,
+            amount: item.amount,
+            rows: sameRows,
+            rules: rules.filter((rule) => rule.match_scope === 'merchant' && sameMerchant(rule.merchant, item.merchant)),
           }}
           onDone={() => setPlanOpen(false)}
         />
@@ -291,11 +320,12 @@ interface RuleDraft {
   merchant: string
   category_major: string
   category_minor: string
+  direction: TransferRuleDirection
   purpose: '' | TransferPurposeValue
   label: string
 }
 
-const EMPTY_DRAFT: RuleDraft = { match_scope: 'merchant', merchant: '', category_major: '', category_minor: '', purpose: '', label: '' }
+const EMPTY_DRAFT: RuleDraft = { match_scope: 'merchant', merchant: '', category_major: '', category_minor: '', direction: 'any', purpose: '', label: '' }
 
 function draftFrom(rule: TransferPurposeRule): RuleDraft {
   return {
@@ -303,6 +333,7 @@ function draftFrom(rule: TransferPurposeRule): RuleDraft {
     merchant: rule.merchant ?? '',
     category_major: rule.category_major ?? '',
     category_minor: rule.category_minor ?? '',
+    direction: rule.direction,
     purpose: rule.purpose,
     label: rule.label ?? '',
   }
@@ -335,13 +366,13 @@ function RuleForm({
     if (keyMissing || draft.purpose === '') return
     const request: TransferPurposeRuleCreateRequest =
       draft.match_scope === 'merchant'
-        ? { match_scope: 'merchant', merchant: draft.merchant.trim(), purpose: draft.purpose, label: draft.label.trim() || null }
-        : { match_scope: 'category', category_major: draft.category_major, category_minor: draft.category_minor || null, purpose: draft.purpose, label: draft.label.trim() || null }
+        ? { match_scope: 'merchant', merchant: draft.merchant.trim(), direction: draft.direction, purpose: draft.purpose, label: draft.label.trim() || null }
+        : { match_scope: 'category', category_major: draft.category_major, category_minor: draft.category_minor || null, direction: draft.direction, purpose: draft.purpose, label: draft.label.trim() || null }
     await onSubmit(request)
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
+    <form onSubmit={(event) => void submit(event)} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-[auto_minmax(0,1fr)_auto_auto_minmax(0,1fr)_auto]">
       <Field label="범위">
         <Select value={draft.match_scope} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, match_scope: event.target.value as TransferRuleScope }))}>
           <option value="merchant">거래처</option>
@@ -374,6 +405,9 @@ function RuleForm({
           </Field>
         </div>
       )}
+      <Field label="방향">
+        <DirectionSelect value={draft.direction} disabled={!hasWrite} onChange={(direction) => setDraft((d) => ({ ...d, direction }))} />
+      </Field>
       <Field label="목적">
         <Select value={draft.purpose} disabled={!hasWrite} onChange={(event) => setDraft((d) => ({ ...d, purpose: event.target.value as '' | TransferPurposeValue }))}>
           <option value="">목적 고르기</option>
@@ -389,7 +423,7 @@ function RuleForm({
         </Button>
         <Button variant="ghost" onClick={onCancel}>취소</Button>
       </div>
-      {draft.purpose === 'loan_principal' ? <p className="text-caption text-muted-foreground sm:col-span-2 xl:col-span-full">{LOAN_PRINCIPAL_RULE_WARNING}</p> : null}
+      {draft.purpose === 'loan_principal' && draft.direction === 'any' ? <p className="text-caption text-muted-foreground sm:col-span-2 xl:col-span-full">{LOAN_PRINCIPAL_RULE_WARNING}</p> : null}
       <datalist id={listId}>
         {merchants.map((merchant) => <option key={merchant} value={merchant} />)}
       </datalist>
@@ -469,7 +503,7 @@ function RulesSection({ merchants }: { merchants: string[] }) {
       setCreating(false)
     } catch (error) {
       const message = error instanceof Error && error.message.startsWith('409')
-        ? '같은 거래처(또는 카테고리) 규칙이 이미 있습니다. 아래 목록에서 그 규칙을 고치세요.'
+        ? '같은 거래처(또는 카테고리)와 방향의 규칙이 이미 있습니다. 아래 목록에서 그 규칙을 고치세요.'
         : writeErrorMessage(error)
       toast.error('규칙을 만들지 못했습니다', { description: message })
     }
@@ -478,7 +512,7 @@ function RulesSection({ merchants }: { merchants: string[] }) {
   const items = rules.data?.items ?? []
   return (
     <Section level={3} title="이체 목적 규칙"
-      help="거래처나 카테고리 단위로 목적을 한 번에 정합니다. 사람이 만든 규칙만 적용되며, 앞으로 가져올 이체에도 적용됩니다. 적용 순서는 이 거래에서 정한 값, 거래처 규칙, 카테고리 규칙입니다."
+      help="거래처나 카테고리 단위로 목적을 한 번에 정합니다. 사람이 만든 규칙만 적용되며, 앞으로 가져올 이체에도 적용됩니다. 적용 순서는 이 거래에서 정한 값, 거래처 규칙, 카테고리 규칙이고, 대상이 같으면 한 방향에만 거는 규칙이 먼저입니다."
       action={creating ? null : <Button variant="outline" disabled={!hasWrite} onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-4" />새 규칙</Button>}>
       {creating ? <Panel className="p-4 md:p-5"><RuleForm initial={EMPTY_DRAFT} merchants={merchants} submitLabel="규칙 만들기" pending={create.isPending} onSubmit={add} onCancel={() => setCreating(false)} /></Panel> : null}
       {rules.isLoading ? (
