@@ -216,6 +216,20 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     await waitFor(() => expect(state.createRule).toHaveBeenCalledWith({ match_scope: 'merchant', merchant: '가상증권', purpose: 'investment' }))
   })
 
+  it('대출 원금 상환 규칙은 다시 빌린 이체에도 걸린다고 만들기 전에 알린다', () => {
+    state.list = transferListFixture([
+      transferItem({ transaction_id: 1, merchant: '가상통장', amount: -100_000, purpose: 'loan_principal', purpose_source: 'transaction', transaction_purpose: 'loan_principal' }),
+      transferItem({ transaction_id: 2, merchant: '가상통장', amount: 200_000 }),
+    ])
+    renderPage()
+    const form = openNewRule()
+    expect(form).not.toHaveTextContent('다시 빌린 이체')
+    fireEvent.change(within(form).getByLabelText('목적'), { target: { value: 'loan_principal' } })
+    expect(form).toHaveTextContent('다시 빌린 이체')
+    fireEvent.click(screen.getByRole('button', { name: '같은 거래처 2건에 규칙으로' }))
+    expect(screen.getByRole('group', { name: '같은 거래처 규칙 확인' })).toHaveTextContent(/다시 빌린 이체도 섞이는 곳이라면.*보낸 이체 1건, 받은 이체 1건/)
+  })
+
   it('같은 거래처 규칙이 이미 있으면 그 규칙을 바꾼다', async () => {
     state.list = transferListFixture([
       transferItem({ transaction_id: 9, merchant: '가상저축은행', purpose: 'internal_move', purpose_source: 'transaction', transaction_purpose: 'internal_move' }),

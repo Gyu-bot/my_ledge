@@ -160,7 +160,20 @@ const DESTINATIONS = [
   ['옮기지 않고 남음', 'var(--ds-chart-other)'],
 ] as const
 
-/** 남은 돈이 이체로 어디에 갔는지. 보낸 쪽이 모두 남은 돈 안에 들어올 때만 띠로 그린다. */
+/**
+ * 상환으로 정한 거래의 반대쪽이 다른 목적에 남아 있을 수 있는 금액의 상한.
+ * 거래를 짝짓지 않으므로 겹치는지 단정하지 않고, 한쪽이 남고 반대 방향의 미정·계좌 간 이동이 있을 때만 0보다 크다.
+ */
+function possibleRepaymentOverlap(transfers: NonNullable<NetWorthReconciliationResponse['transfers']>): { amount: number; hasInternalMove: boolean } {
+  const net = transfers.loan_principal_net
+  if (net === 0) return { amount: 0, hasInternalMove: false }
+  const opposite = net > 0 ? -1 : 1
+  const undecided = (transfers.undecided_activity_total + opposite * transfers.undecided_net) / 2
+  const internalMove = Math.max(opposite * transfers.internal_move_net, 0)
+  return { amount: Math.min(Math.abs(net), undecided + internalMove), hasInternalMove: internalMove > 0 }
+}
+
+/** 남은 돈이 이체로 어디에 갔는지. 보낸 쪽이 모두 남은 돈 안에 들어오고 상환이 겹칠 여지가 없을 때만 띠로 그린다. */
 function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResponse; pair: SnapshotPair | null }) {
   const transfers = data.transfers
   const residual = data.items?.residual
@@ -169,8 +182,10 @@ function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResp
   // 대출 원금 상환은 순액 대신 상환액(보낸 쪽과 받은 쪽 중 큰 값)으로 적고, 남음에서 같은 만큼 빼 합계가 남은 돈과 같게 둔다.
   const remaining = residual + transfers.transfer_net - transfers.card_payment_net - transfers.loan_principal_net - transfers.loan_principal_amount
   const amounts = [-transfers.investment_savings_net, -transfers.internal_move_net, transfers.loan_principal_amount, -transfers.undecided_net, remaining]
-  const rows = DESTINATIONS.map(([label, color], index) => ({ label, color, amount: amounts[index] })).filter((row) => row.amount !== 0)
-  const drawable = residual > 0 && rows.every((row) => row.amount > 0)
+  const overlap = possibleRepaymentOverlap(transfers)
+  const uncertain = overlap.amount > 0
+  const rows = DESTINATIONS.map(([label, color], index) => ({ label: uncertain && label === '옮기지 않고 남음' ? `${label} (확정 전)` : label, color, amount: amounts[index] })).filter((row, index) => row.amount !== 0 || (uncertain && index === DESTINATIONS.length - 1))
+  const drawable = residual > 0 && !uncertain && rows.every((row) => row.amount > 0)
   const range = { start_date: interval.transaction_start_date, end_date: interval.transaction_end_date }
   return (
     <div className="grid gap-2.5 border-t border-ui-border pt-4">
@@ -185,11 +200,14 @@ function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResp
           <dd>{formatNetWon(row.amount)}</dd>
         </div>)}
       </dl>
+      {uncertain ? <p className="text-caption text-muted-foreground">
+        대출 원금 상환의 보낸 쪽과 받은 쪽 합계가 다르고, 반대쪽일 수 있는 거래가 목적 미정이나 계좌 간 이동에 있습니다. 같은 상환이라면 ‘옮기지 않고 남음’이 실제보다 최대 {formatNetWon(overlap.amount)} {transfers.loan_principal_net > 0 ? '적습니다' : '많습니다'}. 양쪽 거래를 모두 대출 원금 상환으로 정하면 맞습니다.
+      </p> : null}
       {transfers.card_payment_net !== 0 ? <dl className="tnum border-t border-ui-border pt-2 text-caption text-muted-foreground">
         <div className="flex items-center justify-between gap-3"><dt>이미 지출로 센 카드 대금</dt><dd>{formatNetWon(-transfers.card_payment_net)}</dd></div>
       </dl> : null}
-      {transfers.undecided_activity_total > 0 ? <Button asChild variant="outline" size="sm" className="w-fit">
-        <Link to={transferPurposeLink(range, true, pair ?? { start_date: interval.start_snapshot_date, end_date: interval.end_snapshot_date })}>이체 목적 정하기</Link>
+      {transfers.undecided_activity_total > 0 || uncertain ? <Button asChild variant="outline" size="sm" className="w-fit">
+        <Link to={transferPurposeLink(range, !overlap.hasInternalMove, pair ?? { start_date: interval.start_snapshot_date, end_date: interval.end_snapshot_date })}>이체 목적 정하기</Link>
       </Button> : null}
     </div>
   )

@@ -281,7 +281,8 @@ function IncomeTransactions({ range, expectedCount }: { range: DateRange; expect
 }
 
 function TransferTransactions({ range, purposes }: { range: DateRange; purposes: TransferPurpose[] | null }) {
-  const list = useTransferTransactions({ start_date: range.start_date, end_date: range.end_date })
+  // 목적이 하나면 서버에서 거른다. 목록은 금액 큰 순 2,000건까지라 나중에 거르면 작은 거래가 빠질 수 있다.
+  const list = useTransferTransactions({ start_date: range.start_date, end_date: range.end_date, ...(purposes?.length === 1 ? { purpose: purposes[0] } : {}) })
   if (list.isLoading) return <ListSkeleton rows={3} />
   if (list.error || !list.data) return <ErrorState message={loadErrorMessage(list.error)} onRetry={() => void list.refetch()} />
   const rows: TxRow[] = list.data.items

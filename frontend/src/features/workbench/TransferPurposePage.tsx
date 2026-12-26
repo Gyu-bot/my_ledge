@@ -39,7 +39,7 @@ const TRANSFER_PURPOSE_HELP: Record<TransferPurposeValue, string> = {
   savings: '투자 스냅샷이 아닌 예금·적금으로 보내거나 거기서 받은 돈',
   internal_move: '투자·저축이 아닌, 내 계좌 사이에서 오간 돈. 장부 안의 두 계좌 사이라면 양쪽 거래를 모두 이것으로 정합니다',
   card_payment: '카드로 쓸 때 이미 지출로 센 돈을 카드사에 낸 이체. 지출로 다시 세지 않습니다',
-  loan_principal: '마이너스통장 등에 내가 골라서 갚은 원금. 정해진 원리금과 이자는 약정 지급(지출)으로 그대로 둡니다. 장부에 두 계좌가 모두 있으면 양쪽 거래를 모두 이것으로 정해도 한 번만 셉니다',
+  loan_principal: '마이너스통장 등에 내가 골라서 갚은 원금. 정해진 원리금과 이자는 약정 지급(지출)으로 그대로 둡니다. 장부에 두 계좌가 모두 있으면 양쪽 거래를 모두 이것으로 정합니다(한 번만 셉니다). 다시 빌린 돈은 이것으로 정하지 않습니다',
 }
 
 const PICK_OPTIONS = TRANSFER_PURPOSES.map((value) => ({ value, label: TRANSFER_PURPOSE_TEXT[value], title: TRANSFER_PURPOSE_HELP[value] }))
@@ -68,11 +68,16 @@ function ruleTarget(rule: Pick<TransferPurposeRule, 'match_scope' | 'merchant' |
 // 거래 한 건
 // ---------------------------------------------------------------------------
 
+/** 규칙은 방향을 가리지 않아, 다시 빌린 이체까지 상환으로 셀 수 있다 (T106) */
+const LOAN_PRINCIPAL_RULE_WARNING = '이 규칙은 보낸 이체와 받은 이체에 모두 적용됩니다. 마이너스통장에서 다시 빌린 이체도 섞이는 곳이라면 상환액이 부풀려지니, 규칙 대신 거래마다 정하세요.'
+
 interface MerchantRulePlan {
   merchant: string
   purpose: TransferPurposeValue
   listed: number
   ownMarked: number
+  /** 같은 거래처 이체 중 받은 건수 */
+  received: number
   existing: TransferPurposeRule | undefined
 }
 
@@ -109,6 +114,7 @@ function MerchantRuleConfirm({ plan, onDone }: { plan: MerchantRulePlan; onDone:
             : `지금 목록에서 거래처 이름이 같은 이체 ${plan.listed}건은 모두 거래에서 직접 정한 값이 있어, 지금 목록에서 바뀌는 이체는 없습니다.`}
         </li>
         {plan.ownMarked > 0 && changing > 0 ? <li>{plan.ownMarked}건은 거래에서 직접 정한 값이 있어 그 값을 그대로 둡니다.</li> : null}
+        {plan.purpose === 'loan_principal' ? <li>{LOAN_PRINCIPAL_RULE_WARNING} 지금 목록에는 보낸 이체 {plan.listed - plan.received}건, 받은 이체 {plan.received}건이 있습니다.</li> : null}
         <li>목록 밖의 같은 거래처 이체와 앞으로 가져올 이체에도 적용됩니다. 규칙은 이 화면 아래에서 고치거나 지울 수 있습니다.</li>
       </ul>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -194,6 +200,7 @@ function TransferRow({ item, listed, rules, busy, selected, selectionFull, onSel
             purpose: own,
             listed: sameRows.length,
             ownMarked: sameRows.filter((row) => row.purpose_source === 'transaction').length,
+            received: sameRows.filter((row) => row.amount > 0).length,
             existing,
           }}
           onDone={() => setPlanOpen(false)}
@@ -382,6 +389,7 @@ function RuleForm({
         </Button>
         <Button variant="ghost" onClick={onCancel}>취소</Button>
       </div>
+      {draft.purpose === 'loan_principal' ? <p className="text-caption text-muted-foreground sm:col-span-2 xl:col-span-full">{LOAN_PRINCIPAL_RULE_WARNING}</p> : null}
       <datalist id={listId}>
         {merchants.map((merchant) => <option key={merchant} value={merchant} />)}
       </datalist>

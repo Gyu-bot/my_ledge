@@ -434,11 +434,11 @@ T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유�
 
 이체 목적(`investment`, `savings`, `internal_move`, `card_payment`, `loan_principal`)은 사람이 작업대에서 거래 단위로, 또는 거래처·카테고리 규칙으로 정한다. 시스템은 이름이나 금액으로 목적을 추정하거나 제안하지 않는다. 정해지지 않은 이체는 `undecided`이며 그대로 보인다. 에이전트는 미정 이체를 투자로 가정해 평가 변동을 다시 계산해서 결과로 말하지 않는다. 필요하면 "미정 이체가 투자였다면"처럼 가정을 밝히고 별도로 말한다.
 
-월 흐름표(`/metrics/monthly-flow`)는 기존 값을 그대로 두고 `transfer_rows`(투자·저축 이체 / 그 밖의 계좌 간 이동 / 카드결제대금 / 목적 미정 이체, 합 = `transfer_net`)와 목적별 순액 필드를 더했다. `rows`의 `transfer_undetermined` 줄은 이름이 그대로지만 "이체 전체"를 뜻한다.
+월 흐름표(`/metrics/monthly-flow`)는 기존 값을 그대로 두고 `transfer_rows`(투자·저축 이체 / 그 밖의 계좌 간 이동 / 카드결제대금 / 대출 원금 상환 / 목적 미정 이체, `signed_amount` 합 = `transfer_net`)와 목적별 순액 필드를 더했다. `rows`의 `transfer_undetermined` 줄은 이름이 그대로지만 "이체 전체"를 뜻한다.
 
 카드결제대금은 카드를 사용할 때 이미 지출로 센 금액이다. 월 흐름에서는 `transfer_card_payment_net`, 대조에서는 `transfers.card_payment_net`으로 읽는다. 이체 순액에는 한 번만 포함하며 잔여의 행방이나 투자 평가 변동에는 더하지 않는다.
 
-대출 원금 상환(`loan_principal`, T106)은 사람이 마이너스통장 등에 직접 골라서 갚은 원금으로 정한 이체다. 정해진 원리금과 마이너스통장 이자는 지금처럼 약정 지급(`committed_loan_total` 등)에 있다. 상환액은 월 흐름의 `transfer_loan_principal_amount`, 대조의 `transfers.loan_principal_amount`로 읽는다. 값은 보낸 다리 합과 받은 다리 합 중 큰 값이라 양쪽 계좌의 거래를 모두 정해도 한 번만 센다. 부호 있는 순액(`*_loan_principal_net`)은 이체 순액의 한 부분이며 양쪽이 있으면 0이다. 상환액은 달끼리 더하지 않는다(기간 값은 서버가 두 합에서 다시 고른다). 에이전트는 이 값을 실제 부채 감소로 말하지 않는다. 대출 잔액 감소는 대조의 `loan_balance_decrease`(스냅샷)가 따로 설명하며 두 값을 더하지 않는다. 수입·총지급·생활 지출·잔여는 이 목적으로 바뀌지 않는다.
+대출 원금 상환(`loan_principal`, T106)은 사람이 마이너스통장 등에 직접 골라서 갚은 원금으로 정한 이체다. 정해진 원리금과 마이너스통장 이자는 지금처럼 약정 지급(`committed_loan_total` 등)에 있다. 상환액은 월 흐름의 `transfer_loan_principal_amount`, 대조의 `transfers.loan_principal_amount`로 읽는다. 값은 보낸 다리 합과 받은 다리 합 중 큰 값이라 양쪽 계좌의 거래를 모두 정해도 한 번만 센다. 부호 있는 순액(`*_loan_principal_net`)은 이체 순액의 한 부분이며 양쪽이 있으면 0이다. 상환액은 달끼리 더하지 않는다(기간 값은 서버가 두 합에서 다시 고른다). 에이전트는 이 값을 실제 부채 감소로 말하지 않는다. 대출 잔액 감소는 대조의 `loan_balance_decrease`(스냅샷)가 따로 설명하며 두 값을 더하지 않는다. 수입·총지급·생활 지출·잔여는 이 목적으로 바뀌지 않는다. 규칙은 이체 방향을 가리지 않으므로 다시 빌린 이체까지 이 목적이면 상환액이 커진다. 한 상환의 한쪽만 이 목적이고 반대쪽이 `undecided`나 `internal_move`이면 상환액과 그 순액을 나란히 더해 잔여의 사용처를 말하지 않는다. 보낸 합과 받은 합이 다르면 이 가능성을 함께 밝힌다.
 
 경상 지급 기준 `ongoing_fund_months`는 같은 현금성 자산을 같은 기준월의 `ongoing_outflow` 중앙값(`monthly_ongoing_outflow`)으로 나눈다. `ongoing_formula`를 확인하고, 현금성 자산을 모르는 경우나 분모가 없거나 0 이하인 경우의 null을 0개월로 읽지 않는다. 기존 `status`는 보호 지급 기준이다.
 
