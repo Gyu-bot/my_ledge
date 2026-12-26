@@ -31,15 +31,40 @@ describe('T106 대출 원금 상환', () => {
     const month = bothLegs()
     render(<MemoryRouter><FlowTable month={month} openMeasure={null} onToggle={vi.fn()} drilldown={null} caption="마감월 흐름표" /></MemoryRouter>)
     const table = within(screen.getByRole('list', { name: '마감월 흐름표' }))
-    expect(table.getByRole('button', { name: /대출 원금 상환 \(직접 고른 상환, 이체 순액과 따로 셈\)/ })).toHaveTextContent('250,000원')
+    expect(table.getByRole('button', { name: /대출 원금 상환액 \(직접 고른 상환, 위 순액과 따로 셈\)/ })).toHaveTextContent('250,000원')
+    expect(table.getByRole('button', { name: /대출 원금 상환 \(이체 순액\)/ })).toHaveTextContent('0원')
     expect(measureAmount(month, 'transfer_loan_principal')).toBe(250_000)
     const labels = table.getAllByRole('button').map((button) => button.textContent ?? '')
-    expect(labels.findIndex((text) => text.startsWith('대출 원금 상환'))).toBe(labels.findIndex((text) => text.startsWith('이체 순액')) + 1)
+    const netIndex = labels.findIndex((text) => text.startsWith('이체 순액'))
+    expect(labels.findIndex((text) => text.startsWith('대출 원금 상환 (이체 순액)'))).toBeLessThan(netIndex)
+    expect(labels.findIndex((text) => text.startsWith('대출 원금 상환액'))).toBe(netIndex + 1)
     for (const key of ['income_total', 'total_outflow', 'residual', 'living_spend', 'committed_loan_total', 'transfer_net'] as const) {
       expect(measureAmount(month, key)).toBe(measureAmount(before, key))
     }
     expect(formulaWithValues(month, 'transfer_loan_principal')).toBe('보낸 쪽 250,000원, 받은 쪽 250,000원 중 큰 값 = 250,000원 (이체 순액에는 0원)')
     expect(formulaWithValues(month, 'transfer_net')).toContain('대출 원금 상환 순액 0원')
+  })
+
+  it('한쪽 거래만 있으면 순액 줄이 이체 순액에 들어가고, 상환액 줄은 따로 같은 금액을 보인다', () => {
+    const base = monthFixture('2030-03', 'closed')
+    const month: MonthlyFlowMonth = {
+      ...base,
+      transfer_net: base.transfer_net - 200_000,
+      transfer_loan_principal_net: -200_000,
+      transfer_loan_principal_sent_total: 200_000,
+      transfer_loan_principal_received_total: 0,
+      transfer_loan_principal_amount: 200_000,
+    }
+    render(<MemoryRouter><FlowTable month={month} openMeasure={null} onToggle={vi.fn()} drilldown={null} caption="마감월 흐름표" /></MemoryRouter>)
+    const table = within(screen.getByRole('list', { name: '마감월 흐름표' }))
+    expect(table.getByRole('button', { name: /대출 원금 상환 \(이체 순액\)/ })).toHaveTextContent('-200,000원')
+    expect(table.getByRole('button', { name: /대출 원금 상환액/ })).toHaveTextContent('200,000원')
+    const signed = ['transfer_investment_savings', 'transfer_internal_move', 'transfer_loan_principal_net', 'transfer_card_payment', 'transfer_undecided'] as const
+    expect(signed.reduce((sum, key) => sum + measureAmount(month, key), 0)).toBe(measureAmount(month, 'transfer_net'))
+    expect(formulaWithValues(month, 'transfer_loan_principal_net')).toBe('받은 쪽 0원 − 보낸 쪽 200,000원 = -200,000원')
+    for (const key of ['income_total', 'total_outflow', 'residual', 'living_spend'] as const) {
+      expect(measureAmount(month, key)).toBe(measureAmount(base, key))
+    }
   })
 
   it('이체 목적 줄의 부호 있는 순액 합은 이체 순액과 같다', () => {

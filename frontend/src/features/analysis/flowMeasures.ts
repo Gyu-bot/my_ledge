@@ -24,6 +24,7 @@ export type FlowMeasureKey =
   | 'transfer_internal_move'
   | 'transfer_card_payment'
   | 'transfer_loan_principal'
+  | 'transfer_loan_principal_net'
   | 'transfer_undecided'
   | 'transfer_net'
 
@@ -263,6 +264,16 @@ export const FLOW_MEASURES: Record<FlowMeasureKey, FlowMeasureDef> = {
     source: { kind: 'transfer', purposes: ['loan_principal'] },
     amountKind: 'paid',
   },
+  transfer_loan_principal_net: {
+    key: 'transfer_loan_principal_net',
+    label: '대출 원금 상환 (이체 순액)',
+    sign: '',
+    formula: '"대출 원금 상환"으로 정한 이체의 순액(받은 쪽 합계 − 보낸 쪽 합계). 이체 순액의 한 부분이라 위 줄들과 더하면 이체 순액이 됩니다. 양쪽 계좌의 거래가 모두 있으면 0입니다.',
+    includes: [...COMMON_INCLUDES, '이체의 목적은 사람이 정합니다(거래 지정 → 거래처 규칙 → 카테고리 규칙). 은행 이름이나 금액으로 짝짓거나 정하지 않습니다.'],
+    excludes: ['수입·지출은 넣지 않습니다.', '상환액은 아래 대출 원금 상환액 줄에 따로 적습니다.'],
+    source: { kind: 'transfer', purposes: ['loan_principal'] },
+    amountKind: 'signed',
+  },
   transfer_undecided: {
     key: 'transfer_undecided',
     label: '목적 미정 이체',
@@ -323,6 +334,8 @@ export function formulaWithValues(month: MonthlyFlowMonth, key: FlowMeasureKey):
       return `나간 돈 ${w(month.total_outflow)} − 대출 원리금 ${w(month.committed_loan_total)} = ${w(month.living_spend)}`
     case 'transfer_net':
       return `투자·저축 ${formatSignedWon(month.transfer_investment_savings_net)} + 계좌 간 이동 ${formatSignedWon(month.transfer_internal_move_net)} + 카드결제대금 ${formatSignedWon(month.transfer_card_payment_net)} + 대출 원금 상환 순액 ${formatSignedWon(month.transfer_loan_principal_net)} + 목적 미정 ${formatSignedWon(month.transfer_undecided_net)} = ${formatSignedWon(month.transfer_net)}`
+    case 'transfer_loan_principal_net':
+      return `받은 쪽 ${w(month.transfer_loan_principal_received_total)} − 보낸 쪽 ${w(month.transfer_loan_principal_sent_total)} = ${formatSignedWon(month.transfer_loan_principal_net)}`
     case 'transfer_loan_principal':
       return `보낸 쪽 ${w(month.transfer_loan_principal_sent_total)}, 받은 쪽 ${w(month.transfer_loan_principal_received_total)} 중 큰 값 = ${w(month.transfer_loan_principal_amount)} (이체 순액에는 ${formatSignedWon(month.transfer_loan_principal_net)})`
     default:
