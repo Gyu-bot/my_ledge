@@ -9,6 +9,9 @@ Purposes (set only by a human, never inferred or suggested):
 - ``internal_move``: any other move between the person's own accounts
   (그 밖의 계좌 간 이동).
 - "card_payment": settlement of already recorded card spending (카드결제대금).
+- ``loan_principal`` (T106): principal the person chose to repay on a loan such
+  as a 마이너스통장, out of money left after spending (대출 원금 상환). Scheduled
+  원리금 and 마이너스통장 interest stay loan-linked or recurring 지출 (약정 지급).
 
 A transfer with no transaction-level purpose and no matching rule is
 ``undecided``. New tables only, as in T056: no column is added to
@@ -27,7 +30,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 
-TRANSFER_PURPOSES = ("investment", "savings", "internal_move", "card_payment")
+TRANSFER_PURPOSES = (
+    "investment",
+    "savings",
+    "internal_move",
+    "card_payment",
+    "loan_principal",
+)
 TRANSFER_RULE_SCOPES = ("merchant", "category")
 
 
@@ -42,6 +51,10 @@ class TransferPurposeRule(TimestampMixin, Base):
     merchant: Mapped[str | None] = mapped_column(String(500))
     category_major: Mapped[str | None] = mapped_column(String(50))
     category_minor: Mapped[str | None] = mapped_column(String(50))
+    # any | sent (amount < 0) | received (amount > 0) (T106)
+    direction: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="any", server_default="any"
+    )
     purpose: Mapped[str] = mapped_column(String(20), nullable=False)
     label: Mapped[str | None] = mapped_column(String(200))
     memo: Mapped[str | None] = mapped_column(Text)

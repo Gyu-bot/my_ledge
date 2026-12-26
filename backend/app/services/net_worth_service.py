@@ -108,6 +108,9 @@ NETTING_RULE = (
     "세지 않는다. investment/savings는 장부 쪽 계좌에서 투자 보유분·저축 예금으로 "
     "나가거나 들어오는 다리에 표시한다. 상대 다리도 장부에 있으면 그 쌍은 장부 안의 "
     "이동이므로 internal_move로 표시한다. 순투자 유입 = −investment_net. 카드결제대금(card_payment)은 이미 지출로 센 돈이라 잔여의 행방과 순투자 유입에서 제외한다."
+    " 대출 원금 상환(loan_principal, T106)은 이체 내역에만 보인다. 두 다리가 모두 "
+    "지정되면 순액은 0이므로 표시액은 보낸 쪽 합과 받은 쪽 합 중 큰 값이다. 대출 잔액 "
+    "감소는 스냅샷에서 읽으므로 이 값을 대조 항목에 더하지 않는다(이중 반영 방지)."
 )
 INTERVAL_RULE = (
     "구간은 자산(순자산) 스냅샷 날짜 두 개로 정한다. 대출·투자 스냅샷이 두 날짜 모두에 "
@@ -410,6 +413,10 @@ def _reconcile(
         investment_savings_net=totals["transfer_investment_savings_net"],
         internal_move_net=totals["transfer_internal_move_net"],
         card_payment_net=totals["transfer_card_payment_net"],
+        loan_principal_net=totals["transfer_loan_principal_net"],
+        loan_principal_sent_total=totals["transfer_loan_principal_sent_total"],
+        loan_principal_received_total=totals["transfer_loan_principal_received_total"],
+        loan_principal_amount=totals["transfer_loan_principal_amount"],
         undecided_net=totals["transfer_undecided_net"],
         activity_total=totals["transfer_activity_total"],
         undecided_activity_total=totals["transfer_undecided_activity_total"],
@@ -555,6 +562,10 @@ RECONCILIATION_FIELD_SCOPES = {
         "뜻이 아니다"
     ),
     "transfers.card_payment_net": "카드결제대금 순액(이체에만 포함)",
+    "transfers.loan_principal_amount": (
+        "대출 원금 상환으로 정한 이체 = max(보낸 쪽, 받은 쪽). 이체에만 보이고 대출 잔액 "
+        "감소(스냅샷)와 따로 둔다. 실제 부채 감소로 단정하지 않는다"
+    ),
     "transfers.undecided_share": "목적 미정 이체 |금액| ÷ 전체 이체 |금액|",
 }
 

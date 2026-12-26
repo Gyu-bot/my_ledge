@@ -71,13 +71,14 @@ export const ORIGIN_TEXT: Record<NatureOrigin, string> = {
 }
 
 /** 사람이 고를 수 있는 이체 목적. 목적을 나열하는 화면은 모두 이 순서를 쓴다. */
-export const TRANSFER_PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_move', 'card_payment']
+export const TRANSFER_PURPOSES: TransferPurposeValue[] = ['investment', 'savings', 'internal_move', 'card_payment', 'loan_principal']
 
 export const TRANSFER_PURPOSE_TEXT: Record<TransferPurposeValue | 'undecided', string> = {
   investment: '투자',
   savings: '저축',
   internal_move: '계좌 간 이동',
   card_payment: '카드결제대금',
+  loan_principal: '대출 원금 상환',
   undecided: '목적 미정',
 }
 

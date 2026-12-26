@@ -677,6 +677,71 @@ describe('새 그림의 규칙', () => {
     expect(terms).toEqual(['투자·저축 1,500,000원', '옮기지 않고 남음 500,000원', '이미 지출로 센 카드 대금 900,000원'])
   })
 
+  it('대출 원금 상환은 양쪽 거래가 있어 순액이 0이어도 상환액으로 한 번 적고, 더하면 남은 돈이 된다', () => {
+    const data = reconciliationFixture()
+    state.reconciliation = {
+      ...data,
+      transfers: { ...data.transfers!, loan_principal_net: 0, loan_principal_sent_total: 300_000, loan_principal_received_total: 300_000, loan_principal_amount: 300_000 },
+    }
+    renderPage()
+    const region = screen.getByRole('region', { name: '왜 달라졌나' })
+    const terms = within(region).getAllByRole('term').map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`)
+    expect(terms).toEqual(['투자·저축 1,500,000원', '대출 원금 상환 300,000원', '옮기지 않고 남음 200,000원'])
+    fireEvent.click(screen.getByRole('button', { name: /대조 상세 보기/ }))
+    const transfers = within(screen.getByRole('region', { name: '남은 돈의 행방' }))
+    expect(transfers.getByText(/상환액 300,000원: 보낸 쪽 300,000원, 받은 쪽 300,000원 중 큰 값/)).toBeInTheDocument()
+    expect(transfers.getByText('대출 원금 상환 (이체 순액)').closest('li')).toHaveTextContent('0원')
+  })
+
+  it('한쪽 거래만 상환으로 정하면 그 금액이 상환액이고, 옮기지 않은 돈은 그만큼 준다', () => {
+    const data = reconciliationFixture()
+    state.reconciliation = {
+      ...data,
+      transfers: { ...data.transfers!, transfer_net: data.transfers!.transfer_net - 200_000, loan_principal_net: -200_000, loan_principal_sent_total: 200_000, loan_principal_received_total: 0, loan_principal_amount: 200_000 },
+    }
+    renderPage()
+    const region = screen.getByRole('region', { name: '왜 달라졌나' })
+    const terms = within(region).getAllByRole('term').map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`)
+    expect(terms).toEqual(['투자·저축 1,500,000원', '대출 원금 상환 200,000원', '옮기지 않고 남음 300,000원'])
+  })
+
+  it.each([
+    { name: '받은 쪽만 정하고 보낸 쪽은 미정', net: 200_000, undecided: -200_000, internal: 0, remaining: '100,000원', text: /최대 200,000원 적습니다/, onlyUndecided: true },
+    { name: '보낸 쪽만 정하고 받은 쪽은 미정', net: -200_000, undecided: 200_000, internal: 0, remaining: '500,000원', text: /최대 200,000원 많습니다/, onlyUndecided: true },
+    { name: '남음이 0원으로 계산될 때', net: 250_000, undecided: -250_000, internal: 0, remaining: '0원', text: /최대 250,000원 적습니다/, onlyUndecided: true },
+    { name: '받은 쪽만 정하고 보낸 쪽은 계좌 간 이동', net: 200_000, undecided: 0, internal: -200_000, remaining: '100,000원', text: /최대 200,000원 적습니다/, onlyUndecided: false },
+  ])('$name: 같은 상환이 두 번 빠질 수 있어 띠를 보류하고 확정 전으로 적는다', ({ net, undecided, internal, remaining, text, onlyUndecided }) => {
+    const data = reconciliationFixture()
+    state.reconciliation = {
+      ...data,
+      transfers: {
+        ...data.transfers!, internal_move_net: internal, undecided_net: undecided, undecided_activity_total: Math.abs(undecided),
+        loan_principal_net: net, loan_principal_sent_total: Math.max(-net, 0), loan_principal_received_total: Math.max(net, 0), loan_principal_amount: Math.abs(net),
+      },
+    }
+    renderPage()
+    const region = screen.getByRole('region', { name: '왜 달라졌나' })
+    expect(within(region).getByText('옮기지 않고 남음 (확정 전)').closest('div')).toHaveTextContent(remaining)
+    expect(within(region).getByText(text)).toBeInTheDocument()
+    const heading = within(region).getByRole('heading', { name: '남은 돈은 어디로 갔나' })
+    expect(heading.parentElement!.parentElement!.querySelector('.h-3\\.5')).toBeNull()
+    const href = within(region).getByRole('link', { name: '이체 목적 정하기' }).getAttribute('href')!
+    expect(href.includes('undecided=1')).toBe(onlyUndecided)
+  })
+
+  it('반대 방향 거래가 없는 한쪽 상환은 확정으로 보고 띠를 그린다', () => {
+    const data = reconciliationFixture()
+    state.reconciliation = {
+      ...data,
+      transfers: { ...data.transfers!, transfer_net: -1_750_000, undecided_net: -50_000, undecided_activity_total: 50_000, loan_principal_net: -200_000, loan_principal_sent_total: 200_000, loan_principal_amount: 200_000 },
+    }
+    renderPage()
+    const region = screen.getByRole('region', { name: '왜 달라졌나' })
+    expect(within(region).getByText('옮기지 않고 남음').closest('div')).toHaveTextContent('250,000원')
+    const heading = within(region).getByRole('heading', { name: '남은 돈은 어디로 갔나' })
+    expect(heading.parentElement!.parentElement!.querySelector('.h-3\\.5')).not.toBeNull()
+  })
+
   it('남은 돈의 행방은 이체와 옮기지 않은 돈으로 나누고 더하면 남은 돈이 된다', () => {
     renderPage()
     const region = screen.getByRole('region', { name: '왜 달라졌나' })

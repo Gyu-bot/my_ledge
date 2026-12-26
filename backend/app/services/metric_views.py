@@ -624,16 +624,26 @@ def transfer_rule_predicate(
     merchant: object,
     category_major: object,
     category_minor: object,
+    amount: ColumnElement,
 ) -> ColumnElement[bool]:
     """A human transfer-purpose rule matches a transfer (T061).
 
     Merchant scope: the same normalized ``merchant`` (counterparty). Category
     scope: the same effective major category and either the same minor
     (including "no minor") or a whole-major rule (``category_minor`` NULL).
+    Either scope may be limited to one direction (T106): ``sent`` matches
+    ``amount < 0``, ``received`` matches ``amount > 0``, ``any`` matches both.
     Shared by the SQL view and the service so matching has one definition.
     """
+    direction = or_(
+        rules.c.direction == "any",
+        and_(rules.c.direction == "sent", amount < 0),
+        and_(rules.c.direction == "received", amount > 0),
+    )
     if scope == "merchant":
-        return and_(rules.c.match_scope == "merchant", rules.c.merchant == merchant)
+        return and_(
+            rules.c.match_scope == "merchant", rules.c.merchant == merchant, direction
+        )
     return and_(
         rules.c.match_scope == "category",
         rules.c.category_major == category_major,
@@ -641,14 +651,21 @@ def transfer_rule_predicate(
             rules.c.category_minor.is_not_distinct_from(category_minor),
             rules.c.category_minor.is_(None),
         ),
+        direction,
     )
 
 
 def transfer_rule_order(rules, scope: str) -> tuple[ColumnElement, ...]:  # type: ignore[no-untyped-def]
-    """Exact minor before whole-major (category scope); then lowest id."""
+    """Exact minor before whole-major (category scope); then a rule for one
+    direction before an ``any`` rule; then lowest id."""
+    any_last = case((rules.c.direction == "any", 1), else_=0)
     if scope == "merchant":
-        return (rules.c.id,)
-    return (case((rules.c.category_minor.is_(None), 1), else_=0), rules.c.id)
+        return (any_last, rules.c.id)
+    return (
+        case((rules.c.category_minor.is_(None), 1), else_=0),
+        any_last,
+        rules.c.id,
+    )
 
 
 def _transfer_purpose_select() -> Select:
@@ -672,6 +689,7 @@ def _transfer_purpose_select() -> Select:
                     merchant=tx.c.merchant,
                     category_major=tx.c.effective_category_major,
                     category_minor=tx.c.effective_category_minor,
+                    amount=tx.c.amount,
                 )
             )
             .order_by(*transfer_rule_order(rule, scope))
@@ -1015,8 +1033,9 @@ def _expense_sum(
     return func.coalesce(func.sum(case((predicate, -lines.c.amount), else_=0)), 0)
 
 
-def _signed_sum(condition: ColumnElement[bool]) -> ColumnElement:
-    lines = FLOW_LINES_VIEW
+def _signed_sum(
+    condition: ColumnElement[bool], *, lines: TableClause = FLOW_LINES_VIEW
+) -> ColumnElement:
     return func.coalesce(func.sum(case((condition, lines.c.amount), else_=0)), 0)
 
 
@@ -1121,7 +1140,49 @@ def flow_summary_columns(lines: TableClause = FLOW_LINES_VIEW) -> list[ColumnEle
         _signed_sum(lines.c.transfer_purpose == "card_payment").label(
             "transfer_card_payment_net"
         ),
+        *loan_principal_transfer_columns(lines),
     ]
+
+
+def loan_principal_transfer_columns(lines: TableClause) -> list[ColumnElement]:
+    """T106 대출 원금 상환: the signed net plus a display amount.
+
+    The signed net stays in the transfer_net partition. When both legs of one
+    repayment are marked (cash account −X, loan account +X) it is 0, and the
+    sum of |amount| would be 2X. So the sent legs and received legs are summed
+    apart and the display amount is the larger of the two over the same group
+    of lines. Legs are never paired by date, amount or bank. The display amount
+    is not additive across groups: recompute it from the two sums instead.
+    """
+    is_principal = lines.c.transfer_purpose == "loan_principal"
+    sent = func.coalesce(
+        func.sum(
+            case((and_(is_principal, lines.c.amount < 0), -lines.c.amount), else_=0)
+        ),
+        0,
+    )
+    received = func.coalesce(
+        func.sum(
+            case((and_(is_principal, lines.c.amount > 0), lines.c.amount), else_=0)
+        ),
+        0,
+    )
+    return [
+        _signed_sum(is_principal, lines=lines).label("transfer_loan_principal_net"),
+        sent.label("transfer_loan_principal_sent_total"),
+        received.label("transfer_loan_principal_received_total"),
+        case((sent >= received, sent), else_=received).label(
+            "transfer_loan_principal_amount"
+        ),
+    ]
+
+
+LOAN_PRINCIPAL_SUMMARY_COLUMNS = (
+    "transfer_loan_principal_net",
+    "transfer_loan_principal_sent_total",
+    "transfer_loan_principal_received_total",
+    "transfer_loan_principal_amount",
+)
 
 
 ONE_OFF_SUMMARY_COLUMNS = ("one_off_total", "ongoing_outflow", "ongoing_living_spend")
@@ -1136,7 +1197,11 @@ def _monthly_flow_summary_select() -> Select:
     )
     as_of = AS_OF_VIEW
     # Preserve the position of every existing PostgreSQL view column.
-    trailing = (*ONE_OFF_SUMMARY_COLUMNS, "transfer_card_payment_net")
+    trailing = (
+        *ONE_OFF_SUMMARY_COLUMNS,
+        "transfer_card_payment_net",
+        *LOAN_PRINCIPAL_SUMMARY_COLUMNS,
+    )
     return select(
         *(column for column in monthly.c if column.name not in trailing),
         case(

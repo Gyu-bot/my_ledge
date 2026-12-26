@@ -208,7 +208,7 @@ export interface TransactionNature {
 }
 
 // T061 이체 목적 (거래 한 건)
-export type TransferPurposeValue = 'investment' | 'savings' | 'internal_move' | 'card_payment'
+export type TransferPurposeValue = 'investment' | 'savings' | 'internal_move' | 'card_payment' | 'loan_principal'
 
 export type TransferPurposeSource = 'transaction' | 'rule_merchant' | 'rule_category' | 'none'
 
@@ -221,6 +221,8 @@ export interface TransferPurposeDetail {
 
 // T061 이체 목적 규칙 — 사람이 거래처나 카테고리 단위로 정한다 (backend/app/schemas/transfer_purpose.py)
 export type TransferRuleScope = 'merchant' | 'category'
+/** 규칙이 걸리는 방향: 모두 | 보낸 이체(금액 < 0) | 받은 이체(금액 > 0) (T106) */
+export type TransferRuleDirection = 'any' | 'sent' | 'received'
 
 export interface TransferPurposeRule {
   id: number
@@ -228,6 +230,7 @@ export interface TransferPurposeRule {
   merchant: string | null
   category_major: string | null
   category_minor: string | null
+  direction: TransferRuleDirection
   purpose: TransferPurposeValue
   label: string | null
   memo: string | null
@@ -242,6 +245,8 @@ export interface TransferPurposeRuleCreateRequest {
   merchant?: string | null
   category_major?: string | null
   category_minor?: string | null
+  /** 비우면 any */
+  direction?: TransferRuleDirection
   purpose: TransferPurposeValue
   label?: string | null
   memo?: string | null

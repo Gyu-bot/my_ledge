@@ -2120,10 +2120,11 @@ A snapshot is the balance at the end of its date (it includes that day's transac
 | `investment` | The leg moves money between a ledger account and a holding reported in the `investments` snapshot. |
 | `savings` | The leg moves money between a ledger account and a savings deposit that is an asset row but not an `investments` row. |
 | `card_payment` | Card settlement (카드결제대금). Spending was already counted at purchase. Exclude this leg from residual allocation and investment transfers. |
+| `loan_principal` | T106 대출 원금 상환: principal the person chose to repay (e.g. 마이너스통장) out of money left after spending. A use of residual. Scheduled 원리금 and 마이너스통장 interest stay 지출 (loan-linked or recurring 약정 지급). |
 | `internal_move` | Any other move between the person's own accounts (그 밖의 계좌 간 이동). |
 | `undecided` | Nothing set. Never inferred. |
 
-- Resolution (`vw_transfer_purpose`, one row per effective 이체, any currency): `transfer_purpose_overrides.purpose` > first merchant-scope rule with the same normalized `merchant` (lowest id) > first category-scope rule with the same effective major and the same minor (including none) or a whole-major rule, exact minor first, then lowest id > `undecided`. `purpose_source` = `transaction`, `rule_merchant`, `rule_category`, `none`.
+- Resolution (`vw_transfer_purpose`, one row per effective 이체, any currency): `transfer_purpose_overrides.purpose` > first merchant-scope rule with the same normalized `merchant` > first category-scope rule with the same effective major and the same minor (including none) or a whole-major rule, exact minor first > `undecided`. A rule matches only its `direction` (T106): `any` (default) both, `sent` `amount < 0`, `received` `amount > 0`. Among rules that are otherwise equal, a one-direction rule comes before `any`, then lowest id. `purpose_source` = `transaction`, `rule_merchant`, `rule_category`, `none`.
 - `investment` and `savings` are separate values because the plan's valuation formula subtracts investment transfers only; the monthly-flow row 투자·저축 이체 is their sum.
 - Netting of the two legs: amounts are summed with their source sign everywhere (never gross). A move between two ledger accounts has both legs (−X, +X) marked `internal_move`, which nets to 0 in `transfer_internal_move_net` and does not touch the residual or the valuation. If a person marks both legs of such a pair `investment`, they cancel in `investment_net` too (the pair never left the ledger) — tested. Gross activity (`transfer_activity_total`) is the sum of absolute leg amounts and is used only for the undecided share.
 - Re-import: the safe-apply replacement path moves `transfer_purpose_overrides` to the replacement row (`move_transfer_purpose_override`, next to the T056 nature move). Rules match by key and need no move. A rollback restores the moved row (tested on PostgreSQL).
@@ -2133,6 +2134,17 @@ A snapshot is the balance at the end of its date (it includes that day's transac
 `vw_metric_flow_lines` gains `transfer_purpose`, `transfer_purpose_source` (non-null exactly for 이체 lines). `vw_monthly_flow_summary` / `flow_summary_columns` gain `transfer_investment_net`, `transfer_savings_net`, `transfer_investment_savings_net`, `transfer_internal_move_net`, `transfer_card_payment_net`, `transfer_undecided_net`, `transfer_undecided_activity_total`. Invariants (tested on SQLite and PostgreSQL): `transfer_net = investment + savings + internal_move + card_payment + undecided`; `investment_savings = investment + savings`; every 이체 line has exactly one purpose. `/metrics/monthly-flow` adds these fields, `transfer_undecided_share`, and `transfer_rows[]`; the existing `rows[]` keeps its single `transfer_undetermined` row (meaning all transfers) so no existing value changes.
 
 The monthly response also has a signed `transfer_card_payment` row. Reconciliation uses `transfers.card_payment_net`. Migration 0051 appends the column, preserves existing purposes, and refuses to downgrade while any card settlement rule or override exists. Both purpose columns are strings without a CHECK.
+
+T106 `loan_principal` columns (over any group of flow lines):
+
+| Column | Formula |
+|---|---|
+| `transfer_loan_principal_net` | Σ amount where purpose = loan_principal (signed; part of `transfer_net`) |
+| `transfer_loan_principal_sent_total` | Σ −amount where purpose = loan_principal and amount < 0 |
+| `transfer_loan_principal_received_total` | Σ amount where purpose = loan_principal and amount > 0 |
+| `transfer_loan_principal_amount` | max(sent_total, received_total) |
+
+Scenarios: both legs marked (−X, +X) → net 0, amount X; only the sent leg → net −X, amount X; only the received leg → net +X, amount X. The amount counts every marked leg: if a re-borrowing from the same 마이너스통장 is also marked (for example by an `any` merchant rule), it inflates the amount (repay −100 and re-borrow +200 on one side → amount 200). A rule with `direction=sent` marks only the repayment (amount 100). If only one leg of a repayment is marked while the other is recorded under `undecided` or `internal_move`, the amount is still X but allocating residual as amount + the other purposes double-counts or cancels X; the net-worth screen then withholds the bar and states the upper bound. Legs are never paired by date, amount or bank, so two unrelated one-sided repayments in one group (one sent, one received) show the larger, and legs on either side of a month end show in both months. The amount is not additive across groups; ranges recompute it. `transfer_rows[]` gains `transfer_loan_principal` (`signed_amount` = net, `display_amount` = amount). Reconciliation `transfers.loan_principal_*` are informational: the identity `Δnet worth = residual + loan_balance_decrease + valuation + unexplained` is unchanged, and the loan balance decrease is still read from the loans snapshot, so a marked repayment is never counted twice and is never asserted as the actual debt reduction. Migration 0053 appends the four summary columns, rewrites no stored purpose, and refuses to downgrade while any `loan_principal` rule or override exists. Migration 0054 adds `transfer_purpose_rules.direction` (existing rules `any`) and refuses to downgrade while a one-direction rule exists.
 
 ### Monthly net worth — `GET /api/v1/metrics/net-worth/months`
 
@@ -2156,7 +2168,7 @@ ongoing_fund_months = cash_like_total ÷ monthly_ongoing_outflow
 ### Import contract and rollback impact
 
 - New tables only (`transfer_purpose_rules`, `transfer_purpose_overrides`); no column, index or constraint on an existing table. Upload preview/apply, review prepare/decisions/apply, rollback points and upload logs keep their request/response shapes and status values; `preserved_user_fields` is unchanged.
-- Rollback points and review state digests enumerate `Base.metadata`, so the new tables are captured and restored automatically (values only). A rollback point captured before 0039 is refused with `schema_changed`; a review prepared before 0039 becomes `stale_plan`.
+- Rollback points and review state digests enumerate `Base.metadata`, so the new tables are captured and restored automatically (values only). A rollback point captured before 0039 is refused with `schema_changed`; a review prepared before 0039 becomes `stale_plan`. The same applies to 0054 once any transfer purpose rule exists, because each captured rule row lacks `direction`.
 - An external helper that restores `transactions` with `TRUNCATE … CASCADE` or row deletes also clears `transfer_purpose_overrides` (`ON DELETE CASCADE`) and must add the two tables to its snapshot list to keep human marks.
 
 ### Values that changed

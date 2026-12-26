@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 import test_nature_axes_migration_postgresql as helpers
-from app.models.transfer_purpose import TransferPurposeOverride, TransferPurposeRule
+from app.models.transfer_purpose import TransferPurposeOverride
 
 scratch_url = helpers.scratch_url
 BEFORE = "20261212_0050"
@@ -27,21 +27,11 @@ def test_card_payment_round_trip(scratch_url):
                             helpers._tx(
                                 "destination", 30, helpers.JAN, id=2, type="이체"
                             ),
-                            TransferPurposeRule(
-                                match_scope="merchant",
-                                merchant="destination",
-                                purpose="savings",
-                            ),
                         ]
                     )
+                    await helpers.add_transfer_rule(db, "destination", "savings")
                 elif step == "rule":
-                    db.add(
-                        TransferPurposeRule(
-                            match_scope="merchant",
-                            merchant="source",
-                            purpose="card_payment",
-                        )
-                    )
+                    await helpers.add_transfer_rule(db, "source", "card_payment")
                 elif step == "override":
                     await db.execute(
                         text(

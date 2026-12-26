@@ -426,17 +426,19 @@ T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유�
 | `items.loan_balance_decrease` | 대출 스냅샷 잔액 감소분. 이자·원금을 추정으로 나누지 않는다. 잔여에 들어간 원리금 중 원금이 여기서 되돌아온다. |
 | `items.investment_valuation_change` | 투자 평가액 변화 − 순투자 유입. 순투자 유입(`investment_net_transfer_in`)은 사람이 `investment`로 표시한 이체의 부호 반대 합이다. |
 | `items.unexplained_difference` | 나머지. 추정 항목으로 채우지 않는다. 기록되지 않은 수수료, 추적하지 않는 계좌로 보낸 돈, 이체로 들어온 새 대출, 저축 이자, 스냅샷 시각 차이 등이 여기에 남는다. 계산할 수 없는 상태에서는 `null`. |
-| `transfers.*` | 부호를 유지한 이체 내역. `investment_savings_net`(투자·저축 이체), `internal_move_net`(그 밖의 계좌 간 이동), `card_payment_net`(카드결제대금), `undecided_net`, `undecided_share`(미정 이체 금액 ÷ 전체 이체 금액, 절댓값 기준). 이체는 부호대로 더하므로 장부 안의 두 계좌 사이 이동은 두 다리가 0으로 상쇄되어 두 번 세지 않는다. |
+| `transfers.*` | 부호를 유지한 이체 내역. `investment_savings_net`(투자·저축 이체), `internal_move_net`(그 밖의 계좌 간 이동), `card_payment_net`(카드결제대금), `loan_principal_net`·`loan_principal_amount`(T106 대출 원금 상환 순액·상환액), `undecided_net`, `undecided_share`(미정 이체 금액 ÷ 전체 이체 금액, 절댓값 기준). 이체는 부호대로 더하므로 장부 안의 두 계좌 사이 이동은 두 다리가 0으로 상쇄되어 두 번 세지 않는다. |
 | `kinds[]` | 대출·투자 스냅샷. `observed`(두 날짜의 값이 모두 있음), `incomplete`(날짜는 맞지만 값이 누락되어 해당 변화량 보류), `absent`(그 종류의 기록이 전혀 없어 계산에서 양 끝을 0으로 둠, 실제 잔액 확인 불가), `mismatched`(그 종류의 날짜가 구간과 다름, 값 `null`, 가까운 날짜로 맞추지 않음). |
 | `status` | `complete`, `incomplete_classification`(목적 미정 이체가 있어 투자 평가 변동이 불완전), `transactions_not_covered`(거래 기록이 구간을 덮지 않음), `snapshot_dates_mismatched`, `incomplete_snapshot_values`(종류별 값 누락), `no_snapshot_pair`. 항목별 보류 사유는 `items.withheld_reasons`에 있고, 일부 행만 확인된 날짜의 `*_known_value_total`은 확인된 금액의 부분합이다. `status_reasons`가 이유를 모두 적는다. |
 
 월 대조는 `months[]`의 `start_snapshot_date`, `end_snapshot_date`를 `reconciliation`의 `start_date`, `end_date`로 보낸다. 첫 기록은 시작점으로만 쓰고 빈 달의 잔액은 추정하지 않는다. `net_worth_change`는 `net_worth_end − net_worth_start`다. 각 날짜에서 해당 월말까지 남은 일수(`start_days_before_month_end`, `end_days_before_month_end`) 중 하나라도 7일을 넘으면 `far_from_month_end=true`다. `month_rule`과 실제 날짜를 함께 밝힌다.
 
-이체 목적(`investment`, `savings`, `internal_move`, `card_payment`)은 사람이 작업대에서 거래 단위로, 또는 거래처·카테고리 규칙으로 정한다. 시스템은 이름이나 금액으로 목적을 추정하거나 제안하지 않는다. 정해지지 않은 이체는 `undecided`이며 그대로 보인다. 에이전트는 미정 이체를 투자로 가정해 평가 변동을 다시 계산해서 결과로 말하지 않는다. 필요하면 "미정 이체가 투자였다면"처럼 가정을 밝히고 별도로 말한다.
+이체 목적(`investment`, `savings`, `internal_move`, `card_payment`, `loan_principal`)은 사람이 작업대에서 거래 단위로, 또는 거래처·카테고리 규칙으로 정한다. 시스템은 이름이나 금액으로 목적을 추정하거나 제안하지 않는다. 정해지지 않은 이체는 `undecided`이며 그대로 보인다. 에이전트는 미정 이체를 투자로 가정해 평가 변동을 다시 계산해서 결과로 말하지 않는다. 필요하면 "미정 이체가 투자였다면"처럼 가정을 밝히고 별도로 말한다.
 
-월 흐름표(`/metrics/monthly-flow`)는 기존 값을 그대로 두고 `transfer_rows`(투자·저축 이체 / 그 밖의 계좌 간 이동 / 카드결제대금 / 목적 미정 이체, 합 = `transfer_net`)와 목적별 순액 필드를 더했다. `rows`의 `transfer_undetermined` 줄은 이름이 그대로지만 "이체 전체"를 뜻한다.
+월 흐름표(`/metrics/monthly-flow`)는 기존 값을 그대로 두고 `transfer_rows`(투자·저축 이체 / 그 밖의 계좌 간 이동 / 카드결제대금 / 대출 원금 상환 / 목적 미정 이체, `signed_amount` 합 = `transfer_net`)와 목적별 순액 필드를 더했다. `rows`의 `transfer_undetermined` 줄은 이름이 그대로지만 "이체 전체"를 뜻한다.
 
 카드결제대금은 카드를 사용할 때 이미 지출로 센 금액이다. 월 흐름에서는 `transfer_card_payment_net`, 대조에서는 `transfers.card_payment_net`으로 읽는다. 이체 순액에는 한 번만 포함하며 잔여의 행방이나 투자 평가 변동에는 더하지 않는다.
+
+대출 원금 상환(`loan_principal`, T106)은 사람이 마이너스통장 등에 직접 골라서 갚은 원금으로 정한 이체다. 정해진 원리금과 마이너스통장 이자는 지금처럼 약정 지급(`committed_loan_total` 등)에 있다. 상환액은 월 흐름의 `transfer_loan_principal_amount`, 대조의 `transfers.loan_principal_amount`로 읽는다. 값은 보낸 다리 합과 받은 다리 합 중 큰 값이라 양쪽 계좌의 거래를 모두 정해도 한 번만 센다. 부호 있는 순액(`*_loan_principal_net`)은 이체 순액의 한 부분이며 양쪽이 있으면 0이다. 상환액은 달끼리 더하지 않는다(기간 값은 서버가 두 합에서 다시 고른다). 에이전트는 이 값을 실제 부채 감소로 말하지 않는다. 대출 잔액 감소는 대조의 `loan_balance_decrease`(스냅샷)가 따로 설명하며 두 값을 더하지 않는다. 수입·총지급·생활 지출·잔여는 이 목적으로 바뀌지 않는다. 규칙은 방향(`direction`: 모두 `any`, 보낸 이체만 `sent`, 받은 이체만 `received`)을 가질 수 있다. `any` 규칙이나 거래 지정으로 다시 빌린 이체까지 이 목적이면 상환액이 커진다. 한 상환의 한쪽만 이 목적이고 반대쪽이 `undecided`나 `internal_move`이면 상환액과 그 순액을 나란히 더해 잔여의 사용처를 말하지 않는다. 보낸 합과 받은 합이 다르면 이 가능성을 함께 밝힌다.
 
 경상 지급 기준 `ongoing_fund_months`는 같은 현금성 자산을 같은 기준월의 `ongoing_outflow` 중앙값(`monthly_ongoing_outflow`)으로 나눈다. `ongoing_formula`를 확인하고, 현금성 자산을 모르는 경우나 분모가 없거나 0 이하인 경우의 null을 0개월로 읽지 않는다. 기존 `status`는 보호 지급 기준이다.
 

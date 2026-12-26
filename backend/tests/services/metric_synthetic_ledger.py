@@ -439,6 +439,7 @@ async def assert_flow_invariants(
             + row["transfer_savings_net"]
             + row["transfer_internal_move_net"]
             + row["transfer_card_payment_net"]
+            + row["transfer_loan_principal_net"]
             + row["transfer_undecided_net"]
         )
         assert row["transfer_investment_savings_net"] == (

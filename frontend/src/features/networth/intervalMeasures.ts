@@ -12,6 +12,7 @@ export type IntervalMeasureKey =
   | 'transfer_investment_savings'
   | 'transfer_internal_move'
   | 'transfer_card_payment'
+  | 'transfer_loan_principal'
   | 'transfer_undecided'
 
 /** 구간: 거래는 시작 스냅샷 다음 날부터 끝 스냅샷일까지 */
@@ -31,6 +32,8 @@ export interface IntervalValues {
   investment_savings_net: number
   internal_move_net: number
   card_payment_net: number
+  loan_principal_net: number
+  loan_principal_amount: number
   undecided_net: number
 }
 
@@ -140,6 +143,17 @@ export const INTERVAL_MEASURES: Record<IntervalMeasureKey, IntervalMeasureDef> =
     excludes: ['목적이 정해지지 않은 이체는 넣지 않습니다.'],
     source: { kind: 'transfer', purposes: ['card_payment'] },
     amount: (v) => v.card_payment_net,
+    signed: true,
+  },
+  transfer_loan_principal: {
+    key: 'transfer_loan_principal',
+    label: '대출 원금 상환',
+    formula: '이체 순액 = 사람이 목적을 "대출 원금 상환"으로 정한 이체의 합계(보낸 돈 −, 받은 돈 +)',
+    withValues: (v) => `상환액 ${formatNetWon(v.loan_principal_amount)}(보낸 쪽과 받은 쪽 중 큰 값), 이체 순액 ${formatSignedWon(v.loan_principal_net)}`,
+    includes: [...TRANSFER_INCLUDES, '양쪽 계좌의 거래를 모두 정하면 순액은 0이고 상환액은 한 번만 셉니다.'],
+    excludes: ['목적이 정해지지 않은 이체는 넣지 않습니다.', '대출 잔액 감소는 대출 스냅샷에서 따로 읽습니다. 이 값을 더하지 않습니다.'],
+    source: { kind: 'transfer', purposes: ['loan_principal'] },
+    amount: (v) => v.loan_principal_net,
     signed: true,
   },
   transfer_undecided: {
