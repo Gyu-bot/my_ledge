@@ -1,11 +1,16 @@
 import type { FlowRowKey } from './metrics'
 export type SpendNecessity = 'essential' | 'discretionary'
 
+export type TransactionTypeValue = '지출' | '수입' | '이체'
+
 export interface TransactionResponse {
   id: number
   date: string         // "YYYY-MM-DD"
   time: string         // "HH:MM:SS"
+  /** 분석에 쓰는 유형. 직접 고친 유형이 있으면 그 값이다. */
   type: string
+  type_original: string
+  type_user: string | null
   category_major: string
   category_minor: string | null
   category_major_user: string | null
@@ -118,6 +123,31 @@ export interface TransactionUpdateRequest {
   category_major_user?: string | null
   category_minor_user?: string | null
   memo?: string | null
+  /** null이면 원본 유형으로 되돌린다. */
+  type_user?: TransactionTypeValue | null
+}
+
+export interface TransactionTypeEffect {
+  kind: 'loan' | 'installment' | 'recurring' | 'adjustability' | 'one_off' | 'refund' | 'transfer_purpose'
+  /** stored: 저장된 연결, rule: 등록된 규칙으로 정해지는 값 */
+  origin: 'stored' | 'rule'
+  label: string
+  installment_number: number | null
+  amount: number | null
+  related_transaction_id: number | null
+}
+
+export interface TransactionTypePreview {
+  transaction_id: number
+  amount: number
+  type_original: string
+  type_current: string
+  type_next: string
+  changes_type: boolean
+  in_analysis: boolean
+  sign_notice: 'expense_refund' | 'income_negative' | null
+  stops: TransactionTypeEffect[]
+  starts: TransactionTypeEffect[]
 }
 
 export interface TransactionBulkUpdateRequest {
@@ -426,7 +456,7 @@ export interface InstallmentTransactionSuggestionItem {
   reason_labels: string[]
   conflict_reason: InstallmentSuggestionConflictReason | null
   conflicting_transaction_id?: number | null
-  conflicting_transaction_state?: 'deleted' | 'merged' | null
+  conflicting_transaction_state?: 'deleted' | 'merged' | 'not_expense' | null
   /** 추천을 그대로(일괄로도) 받아도 되는지. 모호한 추천은 false지만 사람이 하나를 골라 연결할 수 있다. */
   is_usable: boolean
   review_status: 'pending' | 'not_this_plan'

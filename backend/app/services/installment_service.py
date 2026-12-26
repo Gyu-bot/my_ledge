@@ -31,7 +31,7 @@ from app.schemas.installment import (
     TransactionInstallmentLinkResponse,
 )
 from app.services.canonical_views import build_transactions_effective_select
-from app.services.metric_views import METRIC_CURRENCY, _is_effective
+from app.services.metric_views import EXPENSE, METRIC_CURRENCY, _is_effective
 
 
 async def list_installment_plans(
@@ -50,6 +50,7 @@ async def list_installment_plans(
                 Transaction.id == InstallmentTransactionLink.transaction_id,
                 Transaction.is_deleted.is_(False),
                 Transaction.merged_into_id.is_(None),
+                Transaction.effective_type == EXPENSE,
             ),
         )
         .group_by(InstallmentPlan.id)
@@ -296,7 +297,7 @@ async def delete_transaction_installment_link(
     transaction = await _get_transaction_or_404(
         db_session, transaction_id, for_update=True
     )
-    if require_inactive and _inactive_transaction_state(transaction) is None:
+    if require_inactive and link_holder_inactive_state(transaction) is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="The linked transaction is active again. Refresh before removing its link.",
@@ -504,7 +505,7 @@ async def _ensure_plan_number_available(
     )
     if existing is not None:
         transaction = await _get_transaction_or_404(db_session, existing.transaction_id)
-        inactive_state = _inactive_transaction_state(transaction)
+        inactive_state = link_holder_inactive_state(transaction)
         if inactive_state is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -527,6 +528,18 @@ def _inactive_transaction_state(transaction: Transaction) -> str | None:
     if transaction.merged_into_id is not None:
         return "merged"
     return None
+
+
+def link_holder_inactive_state(transaction: Transaction) -> str | None:
+    """Why a stored link no longer counts: deleted, merged, or not 지출 (T101).
+
+    A user-corrected type keeps the link and its installment number so that
+    undoing the correction brings back exactly the same schedule.
+    """
+    state = _inactive_transaction_state(transaction)
+    if state is None and transaction.effective_type != EXPENSE:
+        return "not_expense"
+    return state
 
 
 def _validate_active_link_target(transaction: Transaction) -> None:
@@ -597,6 +610,7 @@ async def _load_plan_or_500(
                 Transaction.id == InstallmentTransactionLink.transaction_id,
                 Transaction.is_deleted.is_(False),
                 Transaction.merged_into_id.is_(None),
+                Transaction.effective_type == EXPENSE,
             ),
         )
         .where(InstallmentPlan.id == plan_id)

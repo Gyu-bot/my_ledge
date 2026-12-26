@@ -14,7 +14,7 @@ export const CHANGE_TEXT: Record<UploadPreviewChangeType, { label: string; varia
 }
 
 const FIELD_NAMES: Record<string, string> = {
-  date: '날짜', time: '시각', type: '종류', category_major: '대분류', category_minor: '소분류', description: '내용',
+  date: '날짜', time: '시각', type: '종류', type_user: '직접 고친 유형', category_major: '대분류', category_minor: '소분류', description: '내용',
   amount: '금액', currency: '통화', payment_method: '결제수단', memo: '메모', merchant: '거래처 이름',
   category_major_user: '직접 고친 대분류', category_minor_user: '직접 고친 소분류',
 }

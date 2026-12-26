@@ -22,7 +22,7 @@ from app.models.nature_axes import (
     TransactionNatureOverride,
 )
 from app.models.one_off_event import OneOffEventMember
-from app.models.transaction import Transaction
+from app.models.transaction import Transaction, effective_type_expression
 from app.schemas.bulk_transaction_edit import BulkTransactionEditResponse
 from app.services.bulk_transaction_edit_service import (
     bulk_transaction_edit,
@@ -174,7 +174,8 @@ async def move_nature_override(
     override = await db_session.get(TransactionNatureOverride, old_transaction_id)
     pinned: int | None = None
     if (
-        old.type == EXPENSE
+        # A bundle resting under a corrected type (T101) must come back with it.
+        EXPENSE in (old.type, old.effective_type)
         and not (override is not None and override.excluded_from_commitments)
         and not (override is not None and override.commitment_id is not None)
     ):
@@ -575,7 +576,7 @@ def _membership_ineligibility():
     tx = Transaction.__table__
     return case(
         (~_is_effective(tx), "inactive"),
-        (tx.c.type != EXPENSE, "not_expense"),
+        (effective_type_expression(tx.c) != EXPENSE, "not_expense"),
         (func.upper(tx.c.currency) != METRIC_CURRENCY, "not_krw"),
         (exists().where(LoanTransactionLink.transaction_id == tx.c.id), "loan_linked"),
         (
@@ -927,7 +928,7 @@ async def set_transaction_adjustability(
     await lock_recurring_configuration(db_session)
     await lock_transaction_rows(db_session, [transaction_id])
     transaction = await _transaction_or_404(db_session, transaction_id)
-    if transaction.type != EXPENSE:
+    if transaction.effective_type != EXPENSE:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Adjustability applies only to 지출; 수입·이체 are not_applicable",
@@ -1032,7 +1033,7 @@ async def explain_transaction(
         ]
     excluded = bool(override is not None and override.excluded_from_commitments)
     explicit_id = override.commitment_id if override is not None else None
-    is_expense = transaction.type == EXPENSE
+    is_expense = transaction.effective_type == EXPENSE
     linked = await db_session.scalar(
         select(
             exists().where(LoanTransactionLink.transaction_id == transaction_id)
@@ -1044,7 +1045,7 @@ async def explain_transaction(
     return TransactionNatureResponse(
         transaction_id=transaction.id,
         effective=row is not None,
-        type=transaction.type,
+        type=transaction.effective_type,
         date=transaction.date,
         merchant=transaction.merchant,
         effective_category_major=major,

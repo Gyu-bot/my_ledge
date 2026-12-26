@@ -12,7 +12,7 @@ import type { TransactionResponse } from '../../types/transaction'
 vi.mock('../../hooks/useWriteAccess', () => ({ useWriteAccess: () => true }))
 
 const tx: TransactionResponse = {
-  id: 1, merchant: '합성 거래', date: '2026-07-18', time: '12:00:00', type: '지출', description: '합성 원본',
+  id: 1, merchant: '합성 거래', date: '2026-07-18', time: '12:00:00', type: '지출', type_original: '지출', type_user: null, description: '합성 원본',
   effective_category_major: '식비', effective_category_minor: null, category_major: '식비',
   category_minor: null, category_major_user: null, category_minor_user: null, amount: -1200, currency: 'KRW',
   payment_method: '합성 카드', memo: null, is_deleted: false, merged_into_id: null, is_edited: false,

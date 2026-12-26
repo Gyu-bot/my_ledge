@@ -20,6 +20,8 @@ from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from user_type_compat import set_type_user_column
+
 from app.models.installment_plan import InstallmentPlan
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan_account import LoanAccount
@@ -53,6 +55,12 @@ def _admin_url() -> str:
 
 
 def _alembic(url: str, *args: str) -> None:
+    asyncio.run(set_type_user_column(url, present=False))
+    run_alembic(url, *args)
+    asyncio.run(set_type_user_column(url, present=True))
+
+
+def run_alembic(url: str, *args: str) -> None:
     subprocess.run(
         [sys.executable, "-m", "alembic", *args],
         cwd=BACKEND_DIR,

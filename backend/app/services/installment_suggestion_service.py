@@ -22,7 +22,7 @@ from app.services.installment_suggestion_types import (
     InstallmentSuggestionCandidate,
     serialize_installment_suggestion,
 )
-from app.services.installment_service import _inactive_transaction_state
+from app.services.installment_service import link_holder_inactive_state
 from app.services.installment_plan_match import (
     match_installment_plan,
     normalized_plan_merchant,
@@ -84,7 +84,7 @@ async def load_installment_suggestion_candidates(
         )
         .where(Transaction.is_deleted.is_(False))
         .where(Transaction.merged_into_id.is_(None))
-        .where(Transaction.type == "지출")
+        .where(Transaction.effective_type == "지출")
         .where(Transaction.amount < 0)
     )
     linked_evidence: dict[int, list[Transaction]] = defaultdict(list)
@@ -136,7 +136,7 @@ async def _load_unlinked_expense_transactions(
             InstallmentTransactionLink,
             InstallmentTransactionLink.transaction_id == Transaction.id,
         )
-        .where(Transaction.type == "지출")
+        .where(Transaction.effective_type == "지출")
         .where(Transaction.amount < 0)
         .where(Transaction.currency == "KRW")
         .where(Transaction.is_deleted.is_(False))
@@ -171,7 +171,7 @@ async def _load_occupied_plan_numbers(
         )
     )
     return {
-        (plan_id, number): (transaction.id, _inactive_transaction_state(transaction))
+        (plan_id, number): (transaction.id, link_holder_inactive_state(transaction))
         for plan_id, number, transaction in result.all()
     }
 

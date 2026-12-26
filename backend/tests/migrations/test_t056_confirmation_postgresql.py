@@ -14,6 +14,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from historical_one_off_compat import historical_read_factory
+from user_type_compat import set_type_user_column
 
 from app.core.database import get_db_session
 from app.main import app
@@ -30,7 +31,13 @@ PREFLIGHT = BACKEND.parent / "docs/agents/t056-drop-preflight.sql"
 BEFORE, AFTER = "20261117_0041", "20261117_0042"
 
 
-def migrate(url, schema, action, revision):
+async def migrate(url, schema, action, revision):
+    await set_type_user_column(url, present=False, schema=schema)
+    run_migration(url, schema, action, revision)
+    await set_type_user_column(url, present=True, schema=schema)
+
+
+def run_migration(url, schema, action, revision):
     # Alembic의 실제 전체 이행을 실행하되 새 DB를 만들거나 다른 스키마를 읽지 않는다.
     script = """
 import asyncpg, functools, sys
@@ -62,7 +69,7 @@ async def migrated_db():
         url, connect_args={"server_settings": {"search_path": schema}}
     )
     try:
-        migrate(url, schema, "upgrade", AFTER)
+        await migrate(url, schema, "upgrade", AFTER)
         yield url, schema, engine, async_sessionmaker(engine, expire_on_commit=False)
     finally:
         await engine.dispose()
@@ -192,9 +199,9 @@ async def test_roundtrip_preserves_all_read_analytics_and_axes(migrated_db):
     baseline_catalog = await catalog(engine)
     async with historical_read_factory(engine) as read_factory:
         baseline = await capture(read_factory)
-    migrate(url, schema, "downgrade", BEFORE)
+    await migrate(url, schema, "downgrade", BEFORE)
     assert await catalog(engine) == baseline_catalog
-    migrate(url, schema, "upgrade", AFTER)
+    await migrate(url, schema, "upgrade", AFTER)
     assert await catalog(engine) == baseline_catalog
     async with historical_read_factory(engine) as read_factory:
         after = await capture(read_factory)
@@ -259,9 +266,9 @@ async def test_roundtrip_preserves_all_read_analytics_and_axes(migrated_db):
         missing = (await db.execute(text(PREFLIGHT.read_text()))).mappings().one()
         assert missing["hand_edit_mark_not_preserved_count"] == 1
         await db.rollback()
-    migrate(url, schema, "downgrade", BEFORE)
+    await migrate(url, schema, "downgrade", BEFORE)
     assert await catalog(engine) == baseline_catalog
-    migrate(url, schema, "upgrade", AFTER)
+    await migrate(url, schema, "upgrade", AFTER)
     async with historical_read_factory(engine) as read_factory:
         assert await capture(read_factory) == after
 
@@ -329,7 +336,7 @@ async def test_confirmed_attributes_and_manual_mark_survive_reimport_rollback(
 
     url, schema, _, factory = migrated_db
     # 실제 현재 rollback 서비스는 최신 모델 전체를 스냅샷으로 읽는다.
-    migrate(url, schema, "upgrade", "head")
+    await migrate(url, schema, "upgrade", "head")
     async with factory() as db:
         existing = tx("synthetic-old", legacy_classification_edited=True)
         bundle = RecurringCommitment(
@@ -411,7 +418,7 @@ async def test_old_rollback_snapshot_is_rejected_before_restore(migrated_db):
 
     url, schema, _, factory = migrated_db
     # 실제 현재 rollback 서비스는 최신 모델 전체를 스냅샷으로 읽는다.
-    migrate(url, schema, "upgrade", "head")
+    await migrate(url, schema, "upgrade", "head")
     async with factory() as db:
         db.add(tx("synthetic", legacy_classification_edited=True))
         log = UploadLog(

@@ -394,7 +394,7 @@ async def _discover(
         select(Transaction)
         .join(nature, nature.c.transaction_id == Transaction.id)
         .where(
-            Transaction.type == EXPENSE,
+            Transaction.effective_type == EXPENSE,
             func.upper(Transaction.currency) == METRIC_CURRENCY,
             Transaction.amount < 0,
         )

@@ -133,7 +133,9 @@ def _build_preview_entries(
     list[preview_models.UploadPreviewPlanEntry],
 ]:
     exact_hash_buckets = preview_matching.build_exact_hash_buckets(existing_rows)
-    fallback_buckets = preview_matching.build_fallback_buckets(existing_rows)
+    fallback_buckets = preview_matching.build_fallback_buckets(
+        existing_rows, parsed_rows
+    )
     replacement_buckets = preview_matching.build_replacement_buckets(existing_rows)
     reserved_existing_ids: set[int] = set()
     seen_row_hashes: dict[str, int] = {}

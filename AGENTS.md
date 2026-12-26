@@ -114,6 +114,7 @@ Backend tests often need a writable local `UV_CACHE_DIR` and test `DATABASE_URL`
 
 - Analysis queries exclude deleted and merged transactions: `is_deleted = FALSE` and `merged_into_id IS NULL`.
 - Effective category uses user override first: `COALESCE(category_*_user, category_*)`.
+- Effective type uses user override first: `COALESCE(type_user, type)`. Views and REST return it as `type`; only import identity code reads the raw `transactions.type`.
 - `merchant` is normalized analysis merchant; `description` is raw import text; `memo` is user note.
 - `이체` is excluded from income/expense analysis and handled as asset movement.
 - Positive `지출` rows are refunds/cancellations and must net against expense where applicable.

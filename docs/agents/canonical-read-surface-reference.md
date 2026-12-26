@@ -32,6 +32,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 | 성격 두 축 (T056) | **지급 형태** `payment_form`: `committed`(대출 연결·할부 연결·사람이 등록한 정기 지급 묶음 `recurring_commitments`의 거래, `commitment_kind`=`loan`/`installment`/`recurring`) 또는 `ad_hoc`(수시). **조정 가능성** `adjustability`: `protected`(보호)/`adjustable`(조정 가능)/`undecided`(미정). 지출에만 있다. 수입·이체는 `not_applicable`이며 미정이나 분류 큐에 들어가지 않는다. 우선순위는 대출·할부 연결(보호 고정) → 거래 지정 → 소속 묶음 값 → 카테고리 묶음 상속 → 카테고리 기본값 → 미정이다. `adjustability_source`가 실제 출처를 준다. 상속은 사람이 정한 기존 값을 적용하며 새 값을 저장하지 않는다. |
 | 기존 분류 컬럼 | `cost_kind`, `fixed_cost_necessity`, `spend_necessity`, `recurring_payment_kind`는 남아 있고 기존 API 필드·legacy view(`vw_monthly_cashflow`의 `fixed_total` 등)·고정비 요약(`/analytics/fixed-cost-summary`, `fixed-cost-trend`)·반복 결제 후보(`/analytics/recurring-payments`)에 그대로 쓰인다. 월 흐름표·지출 큐브·비교와 재량 지출 속도(`/analytics/discretionary-velocity`), 사후 검토 후보(`spending-review-candidates`, `purchase-gate-candidates`, `/read/review-items`), 유동성 필수 지출(`/analytics/liquidity-health`)은 이 컬럼이 아니라 `vw_transaction_nature`를 읽는다(재량 ↔ `adjustable`, 필수 ↔ `protected`, 비어 있음 ↔ `undecided`, 고정비 ↔ 약정(정기 지급 묶음)). 기존 컬럼을 고치면 같은 대응표로 새 축에 반영되고(write-through), 새 API로 고친 값은 기존 컬럼에 반영되지 않으므로 둘이 다르면 새 축이 기준이다. |
 | `type='이체'` | 수입/지출 분석에서 제외한다. `transfer_activity_total`처럼 별도 활동량으로만 본다. |
+| `type` | 유효 유형이다. 사람이 고친 유형(`type_user`)이 있으면 그 값, 없으면 원본 유형이다(T101). REST와 canonical view의 `type`은 모두 이 기준이며 이 문서의 `type='지출'` 같은 조건도 같다. raw `transactions.type`은 원본이라 집계에 쓰지 않는다. |
 | `effective_category_*` | 사용자 수정 카테고리가 있으면 사용자 값을, 없으면 원본 import 카테고리를 쓴다. |
 | 삭제/병합 거래 | canonical transaction surface는 기본적으로 `is_deleted=false`, `merged_into_id is null`만 노출한다. 감사성 조회는 raw table 또는 transaction API의 include flag를 쓴다. |
 | 대출 연결 거래 | 원본 거래 타입/카테고리를 바꾸지 않는다. `loan_transaction_links`와 canonical nullable loan field로 파생 의미를 붙인다. |
@@ -157,7 +158,9 @@ My Ledge는 재현 가능한 계산, 후보 추출, 근거 필드, 데이터 품
 
 | 컬럼 | 의미/계산 |
 |---|---|
-| `id`, `date`, `time`, `type` | 원본 거래 식별자와 거래 시점, 거래 타입. |
+| `id`, `date`, `time` | 원본 거래 식별자와 거래 시점. |
+| `type` | 유효 유형. `coalesce(type_user, type_original)`. |
+| `type_original`, `type_user` | 가져온 원본 유형과 사람이 고친 유형(없으면 `null`). 둘이 다르면 고친 거래라고 설명한다. 이 view의 마지막 두 컬럼이다. |
 | `category_major`, `category_minor` | BankSalad import 원본 카테고리. |
 | `category_major_user`, `category_minor_user` | 사용자가 수정한 카테고리. 없으면 `null`. |
 | `effective_category_major` | `coalesce(category_major_user, category_major)`. |
@@ -177,7 +180,7 @@ My Ledge는 재현 가능한 계산, 후보 추출, 근거 필드, 데이터 품
 | `loan_repayment_type` | `principal`, `interest`, `mixed`, `unknown` 중 하나. 원금/이자/원리금/미정 상환 유형. |
 | `loan_link_memo` | 대출 연결 메모. |
 | `is_deleted`, `merged_into_id` | canonical view에서는 기본 제외된 row의 상태 필드다. 이 view 결과에서는 보통 `false`/`null`이다. |
-| `is_edited` | 카테고리 사용자 수정, `merchant != description`, memo 존재, 비용/반복 분류 등 사용자가 손댄 의미가 있으면 true다. |
+| `is_edited` | 유형·카테고리 사용자 수정, `merchant != description`, memo 존재, 비용/반복 분류 등 사용자가 손댄 의미가 있으면 true다. |
 | `source` | `import` 또는 `manual`. |
 | `source_lifecycle_status` | import row의 reconciliation 상태 (`active`, `missing_from_latest_export`, `source_changed`, `superseded`, `duplicate_candidate`, `ambiguous`). `duplicate_candidate`/`ambiguous`는 preview/review-required reserve 상태로 해석해야 한다. |
 | `source_row_hash` | 업로드 source signature hash. 동일 row의 재업로드 관측 연결에 사용. |
@@ -200,7 +203,7 @@ My Ledge는 재현 가능한 계산, 후보 추출, 근거 필드, 데이터 품
   - `ambiguous`: 후보 매칭이 모호하여 review-required인 reserve 상태.
 - preview/apply 해석:
   - `POST /api/v1/upload/preview`는 DB write 없이 `safe_changes`와 `review_required_changes`를 반환한다.
-  - `preserved_user_fields`는 재업로드 시 `category_*_user`, `memo`, merchant override, `is_deleted`, `merged_into_id`가 보존된다는 신호다.
+  - `preserved_user_fields`는 재업로드 시 `type_user`, `category_*_user`, `memo`, merchant override, `is_deleted`, `merged_into_id`가 보존된다는 신호다.
   - review-required 항목(`possible_replacement`, `possible_duplicate`, `ambiguous`)은 승인된 적용 selection 없이 변경되지 않는다.
   - `POST /api/v1/upload/apply`는 `confirmation=true` 기반으로 선택된 safe change를 반영하고, 명시 승인된 `possible_replacement`만 supersession으로 적용할 수 있다. `possible_duplicate`/`ambiguous`는 적용하지 않는다.
 - 감사/추적:
@@ -484,7 +487,7 @@ T069 PR2에서 값이 없는 거래처 묶음의 소속 지출은 거래의 유�
 
 - 대출 월추정상환은 `monthly_payment_source`와 `monthly_payment_missing_reason`, observation months/window/minimum을 함께 읽는다. Manual null은 자동추정을 막는 수동 미확정값이고 0과 다르다. 최신 snapshot의 `*_mode='automatic'`으로 수동값을 해제하거나 명시한 계좌만 재계산할 수 있다. 재계산은 인증된 POST이고 GET으로 복구하지 않는다.
 - 자산 유동성 PATCH는 생략을 보존하고 null은 자동 판정으로 돌린다. `is_cash_equivalent=false`는 자동 판정과 다른 명시적 제외다. 가장 가까운 과거의 확실한 동일 자산만 override를 이어받는다.
-- 삭제/병합 거래의 할부 링크는 감사/복원을 위해 남지만 관측 회차·연결 건수에서 제외한다. `inactive_installment_link`, `conflicting_transaction_id/state`가 나타나면 해당 거래를 확인한다. 명시적 해제 `DELETE .../installment-link?require_inactive=true`는 여전히 비활성일 때만 실행되고 이미 복원됐으면 `409`다.
+- 삭제/병합 거래와 사람이 `지출`이 아닌 유형으로 고친 거래(`not_expense`, T101)의 할부 링크는 감사/복원을 위해 남지만 관측 회차·연결 건수에서 제외한다. `inactive_installment_link`, `conflicting_transaction_id/state`가 나타나면 해당 거래를 확인한다. 명시적 해제 `DELETE .../installment-link?require_inactive=true`는 여전히 비활성일 때만 실행되고 이미 복원됐으면 `409`다.
 - 반복 분류 dry-run 승인에는 `preview_token`이 필요하다. `all_matching`과 `reviewed_only` 범위를 구분하고 stale preview의 `409`는 재조회 후 다시 검토한다. 카테고리/고정비만으로 관측 근거를 우회하지 않는다. `category_valid=false`인 기존 규칙은 표시용 경고이며 조회가 규칙을 삭제하지 않는다.
 
 

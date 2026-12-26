@@ -154,7 +154,7 @@ export function commitmentsFixture(items?: CommitmentItem[]): ReadCommitmentsRes
 
 export function txFixture(id: number, overrides: Partial<TransactionResponse> = {}): TransactionResponse {
   return {
-    id, date: '2026-07-15', time: '12:00:00', type: '지출', category_major: '샘플 생활', category_minor: null,
+    id, date: '2026-07-15', time: '12:00:00', type: '지출', type_original: overrides.type ?? '지출', type_user: null, category_major: '샘플 생활', category_minor: null,
     category_major_user: null, category_minor_user: null, effective_category_major: '샘플 생활', effective_category_minor: null,
     description: `샘플 거래 ${id}`, merchant: `샘플 거래처 ${id}`, amount: -10_000, currency: 'KRW', payment_method: null,
     memo: null, is_deleted: false, merged_into_id: null, is_edited: false, source: 'import', created_at: '', updated_at: '',

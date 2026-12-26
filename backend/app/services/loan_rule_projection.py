@@ -8,7 +8,7 @@ from sqlalchemy import case, literal, select, union_all
 
 from app.models.auto_classification import LoanMerchantRule
 from app.models.loan_transaction_link import LoanTransactionLink
-from app.models.transaction import Transaction
+from app.models.transaction import Transaction, effective_type_expression
 
 
 def repayment_preview_sources(
@@ -63,7 +63,7 @@ def repayment_preview_sources(
         .scalar_subquery()
     )
     use_rule = (
-        (transactions.c.type == "지출")
+        (effective_type_expression(transactions.c) == "지출")
         & (transactions.c.is_deleted.is_(False))
         & (transactions.c.merged_into_id.is_(None))
         & ((links.c.id.is_(None)) | (links.c.source != "manual"))

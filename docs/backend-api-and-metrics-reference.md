@@ -416,6 +416,7 @@ Accuracy and backtest actuals require closed months starting on or after the fir
   - `page`
   - `per_page`
   - `items[]: TransactionResponse`
+    - `type` is the effective type; `type_original` and `type_user` (nullable) show both inputs (T101)
     - includes raw category fields plus:
       - `effective_category_major`
       - `effective_category_minor`
@@ -584,6 +585,7 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
 - Request model: `TransactionUpdateRequest`
 - Response model: `TransactionResponse`
 - Editable fields:
+  - `type_user`: `지출`, `수입`, `이체` or `null`. `null` or the source value restores the original type. Single update only (T101)
   - `merchant`
   - `category_major_user`
   - `category_minor_user`
@@ -592,6 +594,14 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
   - `spend_necessity`
   - `recurring_payment_kind`
   - `memo`
+
+#### `GET /api/v1/transactions/{transaction_id}/type-preview`
+
+- Purpose: show what stops and starts applying before a type change is saved (T101). Writes nothing.
+- Query: `type_user` = `지출 | 수입 | 이체`; omitted means "restore the original type"
+- Response model: `TransactionTypePreviewResponse`
+- Field meanings, link rules and re-import behavior: [Transaction Type Correction](backend-api-ssot.md#transaction-type-correction-t101)
+- Implementation: `app.services.transaction_type_service`. The metric view selects run over a CTE holding the transaction with the projected type and its unchanged refund counterparts; `stops` and `starts` are the differences between the two results.
 
 #### `DELETE /api/v1/transactions/{transaction_id}`
 
@@ -865,7 +875,7 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
     - `confidence: "high" | "medium" | "low"`
     - `reason_labels`
     - `conflict_reason`: `installment_number_already_linked`, `inactive_installment_link`, `ambiguous_plan_match`, `competing_transactions`, or null
-    - nullable `conflicting_transaction_id`, `conflicting_transaction_state` (`deleted` or `merged`)
+    - nullable `conflicting_transaction_id`, `conflicting_transaction_state` (`deleted`, `merged` or `not_expense`)
     - `is_usable: bool`
     - `review_status: "pending" | "not_this_plan"`
 - Behavior:
@@ -918,7 +928,7 @@ Single and bulk PATCH share field-presence semantics: omitted fields preserve st
 - Auth: API key required
 - Response: `204 No Content`
 - Behavior: for an existing transaction, deleting a missing link returns `204` after any `require_inactive` guard. A missing transaction returns `404`.
-- Optional query `require_inactive` defaults false. With true, the linked transaction must still be deleted/merged; a restored/active row returns `409`. Inactive links remain stored for audit/restore until explicitly removed, and continue to block reuse of their installment slot. Suggestions identify the conflict and transaction; plan linked counts and forecast observations exclude inactive transactions.
+- Optional query `require_inactive` defaults false. With true, the linked transaction must still be deleted, merged or corrected to a type other than 지출 (T101); a restored/active row returns `409`. Inactive links remain stored for audit/restore until explicitly removed, and continue to block reuse of their installment slot. Suggestions identify the conflict and transaction; plan linked counts and forecast observations exclude inactive transactions.
 
 #### `GET /api/v1/installments/forecast` — removed
 
@@ -1510,7 +1520,8 @@ Defined in `app.services.canonical_views.build_transactions_effective_select()`.
 Columns:
 
 - raw fields:
-  - `id`, `date`, `time`, `type`
+  - `id`, `date`, `time`
+  - `type_original` (source type) and `type_user` (nullable correction, T101); the last two columns
   - `category_major`, `category_minor`
   - `category_major_user`, `category_minor_user`
   - `description`, `merchant`
@@ -1519,9 +1530,10 @@ Columns:
   - nullable loan mapping fields: `loan_account_id`, `loan_lender`, `loan_product_name`, `loan_display_name`, `loan_kind`, `loan_start_date`, `loan_maturity_date`, `loan_repayment_type`, `loan_link_memo`
   - `is_deleted`, `merged_into_id`, `source`, `created_at`, `updated_at`
 - derived fields:
+  - `type = coalesce(type_user, type_original)`: the effective type (T101)
   - `effective_category_major = coalesce(category_major_user, category_major)`
   - `effective_category_minor = coalesce(category_minor_user, category_minor)`
-  - `is_edited = category user override OR merchant != description OR memo is not null OR cost/spend/recurring classification is present`
+  - `is_edited = type user override OR category user override OR merchant != description OR memo is not null OR cost/spend/recurring classification is present`
 
 Filtering behavior:
 
@@ -1635,6 +1647,7 @@ Planned P1/P2 views:
 Source: `app.services.canonical_views`
 
 - user-edited category overrides raw imported category
+- user-corrected type overrides raw imported type
 - downstream analytics and filter options generally use effective category
 
 ### Import Parity Verification
@@ -2016,7 +2029,7 @@ Checked before the design (code evidence, this branch):
 
 - Rollback points capture and fingerprint every table in `Base.metadata` except `upload_logs`, `upload_review_operations`, `upload_rollback_points` (`upload_rollback_service.py:25`, `:39` `scope_tables`, `:85` `fingerprint`, `:106` `begin_point`); `tests/services/test_upload_rollback_postgresql.py:109` requires every database table to be in that scope. A rollback refuses with `schema_changed` when a captured snapshot lacks a current table (`upload_rollback_service.py:258`).
 - Reviewed imports digest and lock every table in `Base.metadata` except two (`upload_review_service.py:117` `finance_tables`, `:128` `lock_state`, `:160` `state_digest`); a changed digest makes a prepared plan `stale_plan` (`:464`).
-- The safe-apply replacement path copies the old columns to the new row and moves loan/installment links and purchase reviews (`upload_apply_service.py:306`, `:341` `_copy_user_managed_fields`, `:362` `_move_transaction_relationships`). `preserved_user_fields` in preview responses lists only categories, memo, merchant override, deleted, merged (`upload_preview_change_builder.py:178`).
+- The safe-apply replacement path copies the old columns to the new row and moves loan/installment links and purchase reviews (`upload_apply_service.py:306`, `:341` `_copy_user_managed_fields`, `:362` `_move_transaction_relationships`). `preserved_user_fields` in preview responses lists only categories, memo, merchant override, deleted, merged (`upload_preview_change_builder.py:178`). Since T101 (migration 0055) `transactions` has one more user column: `type_user` is copied to the replacement, listed in `preserved_user_fields` when set, and links resting under a corrected type (confirmed refund matches, rule bundle membership) move with it.
 
 Choice: new tables only. Adding columns to `transactions` would change its `to_jsonb` row text, i.e. every rollback/state fingerprint of that table and any structure fingerprint of it, and would add values to `preserved_user_fields` if listed. With new tables:
 
@@ -2168,7 +2181,7 @@ ongoing_fund_months = cash_like_total ÷ monthly_ongoing_outflow
 ### Import contract and rollback impact
 
 - New tables only (`transfer_purpose_rules`, `transfer_purpose_overrides`); no column, index or constraint on an existing table. Upload preview/apply, review prepare/decisions/apply, rollback points and upload logs keep their request/response shapes and status values; `preserved_user_fields` is unchanged.
-- Rollback points and review state digests enumerate `Base.metadata`, so the new tables are captured and restored automatically (values only). A rollback point captured before 0039 is refused with `schema_changed`; a review prepared before 0039 becomes `stale_plan`. The same applies to 0054 once any transfer purpose rule exists, because each captured rule row lacks `direction`.
+- Rollback points and review state digests enumerate `Base.metadata`, so the new tables are captured and restored automatically (values only). A rollback point captured before 0039 is refused with `schema_changed`; a review prepared before 0039 becomes `stale_plan`. The same applies to 0054 once any transfer purpose rule exists, because each captured rule row lacks `direction`, and to every point captured before 0055, because each captured transaction row lacks `type_user` (T101).
 - An external helper that restores `transactions` with `TRUNCATE … CASCADE` or row deletes also clears `transfer_purpose_overrides` (`ON DELETE CASCADE`) and must add the two tables to its snapshot list to keep human marks.
 
 ### Values that changed

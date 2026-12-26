@@ -183,6 +183,7 @@ def preserved_user_fields_from_transaction(
     preserved_fields = [
         field_name
         for field_name, value in (
+            ("type_user", transaction.type_user),
             ("category_major_user", transaction.category_major_user),
             ("category_minor_user", transaction.category_minor_user),
             ("memo", transaction.memo),

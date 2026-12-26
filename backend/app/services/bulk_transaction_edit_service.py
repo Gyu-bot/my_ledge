@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.installment_transaction_link import InstallmentTransactionLink
 from app.models.loan_transaction_link import LoanTransactionLink
-from app.models.transaction import Transaction
+from app.models.transaction import Transaction, effective_type_expression
 from app.schemas.bulk_transaction_edit import (
     BulkTransactionEditErrorDetail,
     BulkTransactionEditReason,
@@ -56,7 +56,7 @@ async def _validate_transactions(
     conditions = [
         (~_is_effective(Transaction.__table__), "inactive"),
         (func.upper(tx.currency) != METRIC_CURRENCY, "not_krw"),
-        (tx.type != required_type, "wrong_type"),
+        (effective_type_expression(tx) != required_type, "wrong_type"),
     ]
     if required_type == EXPENSE:
         allocations = REFUND_ALLOCATIONS_VIEW.c

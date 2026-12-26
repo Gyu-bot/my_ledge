@@ -11,6 +11,8 @@ import type {
   InstallmentSuggestionAcceptRequest,
   TransactionListParams,
   TransactionFilterOptionsResponse,
+  TransactionTypePreview,
+  TransactionTypeValue,
   TransactionUpdateRequest,
   TransactionBulkUpdateRequest,
   TransactionBulkMutationRequest,
@@ -102,6 +104,9 @@ export const transactionApi = {
   },
 
   detail: (id: number) => apiFetch<TransactionResponse>(`/transactions/${id}`),
+  /** type_user가 null이면 원본 유형으로 되돌릴 때를 미리 본다. */
+  typePreview: (id: number, typeUser: TransactionTypeValue | null) =>
+    apiFetch<TransactionTypePreview>(`/transactions/${id}/type-preview${buildQuery({ type_user: typeUser ?? undefined })}`),
 
   filterOptions: () =>
     apiFetch<TransactionFilterOptionsResponse>('/transactions/filter-options'),

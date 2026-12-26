@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 function tx(overrides: Partial<TransactionResponse> = {}): TransactionResponse {
   return {
-    id: 1, date: '2026-06-09', time: '12:00:00', type: '지출', category_major: '식비', category_minor: '배달', category_major_user: null, category_minor_user: null,
+    id: 1, date: '2026-06-09', time: '12:00:00', type: '지출', type_original: overrides.type ?? '지출', type_user: null, category_major: '식비', category_minor: '배달', category_major_user: null, category_minor_user: null,
     effective_category_major: '식비', effective_category_minor: '배달', description: '샘플배달-원본', merchant: '샘플배달', amount: -23000, currency: 'KRW',
     payment_method: '카드 A', memo: null, is_deleted: false, merged_into_id: null, is_edited: false, source: 'import', created_at: '', updated_at: '',
     ...overrides,
@@ -57,6 +57,7 @@ vi.mock('../../hooks/useTransactions', () => {
     useTransactionFilterOptions: () => wrap({ category_options: ['식비', '구독'], category_minor_options: ['배달'], category_minor_options_by_major: { 식비: ['배달'] }, payment_method_options: ['카드 A'] }),
     useTransactionDetail: (id: number | null) =>
       wrap(id === 1 ? tx() : id ? tx({ id, date: '2026-01-01', time: '05:52:21', merchant: '연결된 거래', amount: -1200, payment_method: '카드 B', description: '원본', effective_category_major: '구독', effective_category_minor: null, category_minor: null }) : undefined),
+    useTransactionTypePreview: () => ({ ...wrap(undefined), isFetching: false }),
     useUpdateTransaction: () => ({ mutateAsync: mocks.update.mockResolvedValue({}), isPending: false }),
     useDeleteTransaction: noop,
     useRestoreTransaction: noop,
@@ -208,6 +209,14 @@ describe('TransactionsPage', () => {
     fireEvent.click(confirmation.getByRole('button', { name: '수정 실행' }))
     await waitFor(() => expect(mocks.bulkUpdate).toHaveBeenCalledWith({ ids: [1], merchant: '샘플 서비스', category_major_user: '구독' }))
     expect(mocks.bulkAdjustability).not.toHaveBeenCalled()
+  })
+
+  it('고친 유형 옆에 원본 유형을 함께 보인다', () => {
+    mocks.rows = [tx({ type: '지출', type_original: '이체', type_user: '지출' }), tx({ id: 2, merchant: '그대로인 거래' })]
+    renderPage()
+    const rowOf = (merchant: string) => screen.getByRole('button', { name: new RegExp(`${merchant}.*거래 고치기`) }).closest('tr')
+    expect(rowOf('샘플배달')).toHaveTextContent('원본 유형 이체')
+    expect(rowOf('그대로인 거래')).not.toHaveTextContent('원본 유형')
   })
 
   it('선택 전체를 조정 가능성 원자 API에 한 번만 보내고 422에서 행별 사유와 선택을 유지한다', async () => {

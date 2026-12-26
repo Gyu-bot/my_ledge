@@ -36,7 +36,7 @@ def serialize_installment_suggestion(
             transaction_id=transaction.id,
             date=transaction.date,
             time=transaction.time,
-            type=transaction.type,
+            type=transaction.effective_type,
             effective_category_major=(
                 transaction.category_major_user or transaction.category_major
             ),

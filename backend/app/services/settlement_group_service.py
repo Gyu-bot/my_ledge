@@ -127,7 +127,7 @@ async def build_confirmed_settlement_analysis_netting(
 async def _load_transactions(db_session: AsyncSession) -> list[Transaction]:
     result = await db_session.execute(
         select(Transaction)
-        .where(Transaction.type == "지출")
+        .where(Transaction.effective_type == "지출")
         .where(Transaction.is_deleted.is_(False))
         .where(Transaction.merged_into_id.is_(None))
         .where(Transaction.amount != 0)

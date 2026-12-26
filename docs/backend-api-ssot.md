@@ -137,6 +137,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 |---|---|---|---|
 | `GET` | `/api/v1/transactions` | live | Pagination, search and raw-posting filters. Exact `merchant`, `category_major`, `category_minor`; `sort=date_desc\|date_asc\|abs_amount_desc\|abs_amount_asc`. Cube drilldown can use the flow-line filters below. `include_summary=true` (default `false`, `summary=null`) adds `summary` for the whole filter, not the page: `totals` (`expense_net`, `income`, `transfer_in`, `transfer_out`, `transaction_count`, `excluded_transaction_count`), `day_totals[]` (whole-day totals for the dates on this page), `category_counts[]` (counts per effective major category with only the category filters removed), `type_category_counts[]` (`type`, `category_major`, `transaction_count` with both type and category filters removed), `type_counts[]` (distinct transactions per `type` under the same removal; a refund split across categories counts once), `amount_basis` (`transactions`, or `matching_flow_lines` when a flow-line filter is used), and `excluded` (deleted, merged, non-KRW rows are listed but not summed). |
 | `GET` | `/api/v1/transactions/{id}` | live | one stored transaction by id; `404` if absent; independent of list filters |
+| `GET` | `/api/v1/transactions/{id}/type-preview` | live | Read-only effect of changing the type (T101). `type_user=지출\|수입\|이체`; omitted = restore the original. `404` unknown id, `422` unknown type. See [Transaction Type Correction](#transaction-type-correction-t101) |
 | `GET` | `/api/v1/transactions/filter-options` | live | category/payment method distinct options |
 | `GET` | `/api/v1/transactions/summary` | live | `group_by=month|week|day`; response includes `basis` metadata for raw signed aggregation |
 | `GET` | `/api/v1/transactions/by-category` | live | `level=major|minor`, `type=지출|수입|이체|income_expense|all` |
@@ -158,7 +159,7 @@ GET `analytics/fixed-cost-summary`, `analytics/fixed-cost-trend`, `analytics/rec
 | `POST` | `/api/v1/transactions/bulk-delete` | live | API key required, soft delete selected active rows and return preview summary |
 | `POST` | `/api/v1/transactions/bulk-restore/preview` | live | API key required, preview selected deleted rows before restore |
 | `POST` | `/api/v1/transactions/bulk-restore` | live | API key required, restore selected deleted rows and return preview summary |
-| `PATCH` | `/api/v1/transactions/{id}` | live | merchant/category/cost kind/spend necessity/fixed necessity/recurring payment kind/memo |
+| `PATCH` | `/api/v1/transactions/{id}` | live | `type_user` (T101)/merchant/category/cost kind/spend necessity/fixed necessity/recurring payment kind/memo |
 | `DELETE` | `/api/v1/transactions/{id}` | live | soft delete |
 | `POST` | `/api/v1/transactions/{id}/restore` | live | restore soft-deleted row |
 | `PUT` | `/api/v1/transactions/{id}/settlement-match` | live | API key required, upsert manual `user_confirmed` or `rejected` settlement override for a refund/cancellation row |
@@ -441,9 +442,23 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   - `effective_category_major`
   - `effective_category_minor`
   - `is_edited`
+- `type` filters and returns the effective type (T101); `type_original` and `type_user` show both inputs.
 - `type=income_expense` includes income and expense and excludes transfers; `all` still includes transfers. Raw signed `amount` is preserved.
 - Single/bulk PATCH preserve omitted fields. Explicit `spend_necessity:null` clears necessity; this field takes precedence over `fixed_cost_necessity`, including when null. The compatibility fixed field is synchronized only for fixed costs. `cost_kind:null` retains the existing kind; `recurring_payment_kind:null` clears recurring classification.
 - `cost_classification_source='manual'` is set only when cost kind/necessity actually changes; memo-only edits and unchanged classification values preserve the source.
+
+### Transaction Type Correction (T101)
+
+- `transactions.type_user` (nullable, migration `20261227_0055`) holds the type a person chose. The source `type`, amount, date and transaction id never change through this path. Effective type = `COALESCE(type_user, type)`.
+- **Contract change**: every REST field and view column named `type` is now the effective type. Transaction responses and `vw_transactions_effective` add `type_original` and `type_user` (last two view columns). Rows without a correction return the same `type` as before. The raw `transactions.type` column still holds the source value and must not be used for totals. Only `vw_metric_refund_allocations`, `vw_metric_transactions` and `vw_transactions_effective` read the stored columns; every other view reads one of them.
+- `PATCH /transactions/{id}` accepts `type_user` = `지출|수입|이체|null`. `null`, or the same value as the source, restores the original (stored as `NULL`). An omitted field changes nothing. Bulk update rejects the field (`422`). A correction sets `is_edited=true`. A change to `지출`, including a restore, returns `409` if the refund allocations stored on either side would then exceed an amount.
+- `GET /transactions/{id}/type-preview` writes nothing. It returns `transaction_id`, `amount`, `type_original`, `type_current`, `type_next`, `changes_type`, `in_analysis` (false for deleted, merged or superseded rows), `sign_notice`, `stops[]` and `starts[]`. It runs the metric views' own SQL over the transaction with the type replaced.
+  - `sign_notice`: `expense_refund` (positive `지출`, counted as a refund), `income_negative` (negative `수입`, lowers income) or null. It is a notice and does not block saving.
+  - Each effect has `kind` (`loan`, `installment`, `recurring`, `adjustability`, `one_off`, `refund`, `transfer_purpose`), `origin` (`stored` = saved link or human value, `rule` = result of a registered rule), `label`, `installment_number`, `amount` (refund allocation) and `related_transaction_id` (refund counterpart).
+- A link that does not fit the effective type is kept but not applied. Nothing is deleted, so restoring the type restores the previous totals exactly. An import replacement (`possible_replacement`) moves these resting links to the new row as well. An installment link keeps its installment number; suggestions report it as `inactive_installment_link` with `conflicting_transaction_state=not_expense`.
+- A type change refreshes the loan estimates of the transaction and its refund counterparts. It does not recompute automatic refund matches: that job rebuilds matches across the ledger and would break exact restoration. If the ledger's matches are rebuilt for another reason while a type is corrected (for example by editing a manual match), the corrected transaction is left out of the new automatic matches.
+- The type is never inferred. Existing rows keep `type_user = NULL`.
+- Migration: upgrade adds the column and recreates the views that depend on it. No total changes. Downgrade is refused while any `type_user` exists; restore those types first. Downgrade recreates `vw_transactions_effective`, `vw_loan_repayment_monthly` and `vw_unclassified_work_queue`, so an explicit `GRANT` on them must be given again unless default privileges cover it. A rollback point captured before 0055 is refused with `schema_changed`, and a review prepared before it becomes `stale_plan`.
 
 ### Recurring Payment Classification
 
@@ -493,7 +508,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 - Installment transaction links live in `installment_transaction_links`; one transaction can link to one plan, and each `(installment_plan_id, installment_number)` can be used once.
 - `GET /api/v1/installment-transaction-suggestions` returns deterministic matching candidates for active installment plans only.
 - Suggestions respect payment method and can use confirmed alias continuity with exact amount evidence. Exact amounts take precedence over near amounts (T098, below). Remaining cross-plan ambiguity, competing transactions and occupied installments are flagged across all active plans before a plan filter is applied. Suggestions never create links automatically.
-- Deleted/merged transaction links stay stored but are excluded from plan linked counts and observed forecasts. `inactive_installment_link` exposes `conflicting_transaction_id/state`. Explicit unlink with `require_inactive=true` requires that transaction still be inactive (`409` if restored); there is no automatic link deletion.
+- Deleted/merged transaction links stay stored but are excluded from plan linked counts and observed forecasts. `inactive_installment_link` exposes `conflicting_transaction_id/state` (`deleted`, `merged`, or `not_expense` when a person corrected the type away from 지출, T101). Explicit unlink with `require_inactive=true` requires that transaction still be inactive (`409` if restored); there is no automatic link deletion.
 - `GET /api/v1/installment-transaction-links` returns expense candidates with installment classification, an existing link, or a read-only active-plan matching suggestion. It supports `linked`, `unconfirmed_only` (effective KRW unlinked expenses with a stored `installment_link_unconfirmed` flag and no completion review, skipping suggestion scans so it matches `/read/hygiene-summary`), date, search, plan, and pagination filters. `completed_only=true` lists only the effective unlinked KRW expenses marked complete. Combining it with `unconfirmed_only=true` returns 422.
 - The recurring-classification screen may classify a merchant group as `installment`, but the ledger, installment count, per-transaction installment number, and forecast are managed through installment plan/link APIs.
 - `GET /api/v1/installments/forecast` was removed. `/read/commitments?period=YYYY-MM` returns installment `monthly_burden`, `remaining_count`, `end_date`, and observation state. No future schedule or missed-payment inference is returned.
@@ -508,6 +523,7 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
 
 ### Settlement Group Canonical Netting Boundary
 
+- `type` in this section is the effective type (T101).
 - `raw` `transactions` rows preserve original import sign and amount. This includes a positive `type='지출'` refund/cancellation row, which remains positive in raw storage and raw `/api/v1/transactions` responses.
 - Settlement economics are applied only in downstream read layers (`vw_metric_refund_allocations`):
   - confirmed-only states: `auto_confirmed`, `user_confirmed`
@@ -662,7 +678,9 @@ Every route requires `X-API-Key` (reads included). Transfer purposes are written
   - `POST /api/v1/upload/apply`는 `UploadApplyRequest(confirmation=true)` + preview 결과 selection 중 safe change와 명시 승인된 `possible_replacement`만 반영하고, 같은 DB transaction에서 workbook snapshot을 해당 `snapshot_date`에 replace한다.
 - 변경 상세:
   - 응답 change 항목은 기존 값/신규 값 차이(field_changes), 판단 근거(reason), 사용자 보존 필드 목록(preserved_user_fields), 보존 요약(preservation_summary)과 함께 보낸다.
-  - `merchant_override`, `category_*_user`, `memo`, `is_deleted`, `merged_into_id` 등 사용자 관리 값은 재적용 시 보존 규칙을 따른다.
+  - `merchant_override`, `category_*_user`, `type_user`, `memo`, `is_deleted`, `merged_into_id` 등 사용자 관리 값은 재적용 시 보존 규칙을 따른다.
+  - T101: 고친 유형이 있는 거래는 `preserved_user_fields`에 `type_user`가 나온다. 요청·응답 형식과 상태값은 그대로이고, 이 문자열 목록에 이름 하나가 더 나올 수 있을 뿐이다. 이름을 정해진 값으로만 검증하는 소비 측은 `type_user`를 받아야 한다.
+  - T101: 가져오기의 거래 식별은 원본 `type`으로 한다. 원본 유형의 행이 파일에 있으면 같은 거래이고 `type_user`는 그대로다. 원본 유형의 행이 파일에 없고 사람이 고른 유형과 같은 행이 있으면, 원본에서도 똑같이 고친 것으로 보고 새 거래를 만들지 않는다(`source_fields_changed`). 이때 원본 `type`이 새 값이 되고 `type_user`는 비워진다. 두 행이 모두 있으면 서로 다른 거래다. 원본에서 유형과 설명이 함께 바뀌면 전처럼 새 거래와 빠진 거래로 나온다.
 - legacy 경계:
   - 기존 `POST /api/v1/upload`은 즉시 write하는 기존 동작이며, 업로드/재적용 시 하위 계층(프리뷰+선택 apply)로 분리하지 않고 곧바로 import를 완료한다.
   - `/api/v1/upload/preview` + `/api/v1/upload/apply`는 동일한 source-matching 규약을 쓰되, preview 단계 분리와 명시적 확인을 추가한 최신 경로다.

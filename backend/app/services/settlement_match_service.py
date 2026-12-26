@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,9 +29,16 @@ class SettlementReplacementConflict(ValueError):
 async def rebind_settlement_matches(
     db_session: AsyncSession, *, old_transaction_id: int, new_transaction_id: int
 ) -> None:
-    """Move live allocations and explicit rejections before superseding the old row."""
+    """Move live allocations and explicit rejections before superseding the old row.
+
+    A confirmed match resting because a person corrected a type (T101) moves too,
+    or undoing the correction on the replacement would not bring the refund back.
+    """
     allocations = REFUND_ALLOCATIONS_VIEW.c
     confirmed_match_ids = select(allocations.settlement_match_id)
+    corrected_away = select(Transaction.id).where(
+        Transaction.type_user.is_not(None), Transaction.effective_type != "지출"
+    )
     matches = (
         await db_session.scalars(
             select(SettlementMatch).where(
@@ -42,12 +49,33 @@ async def rebind_settlement_matches(
                 or_(
                     SettlementMatch.id.in_(confirmed_match_ids),
                     SettlementMatch.status == SettlementMatchStatus.REJECTED.value,
+                    and_(
+                        SettlementMatch.status.in_(
+                            (
+                                SettlementMatchStatus.AUTO_CONFIRMED.value,
+                                SettlementMatchStatus.USER_CONFIRMED.value,
+                            )
+                        ),
+                        or_(
+                            SettlementMatch.original_transaction_id.in_(corrected_away),
+                            SettlementMatch.settlement_transaction_id.in_(
+                                corrected_away
+                            ),
+                        ),
+                    ),
                 ),
             )
         )
     ).all()
     if not matches:
         return
+    live_ids = set(
+        await db_session.scalars(
+            confirmed_match_ids.where(
+                allocations.settlement_match_id.in_([match.id for match in matches])
+            )
+        )
+    )
 
     moved_confirmed_ids: set[int] = set()
     affected_transaction_ids: set[int] = set()
@@ -56,7 +84,7 @@ async def rebind_settlement_matches(
             match.original_transaction_id = new_transaction_id
         if match.settlement_transaction_id == old_transaction_id:
             match.settlement_transaction_id = new_transaction_id
-        if match.status != SettlementMatchStatus.REJECTED.value:
+        if match.id in live_ids:
             moved_confirmed_ids.add(match.id)
             affected_transaction_ids.update(
                 (match.original_transaction_id, match.settlement_transaction_id)
@@ -81,11 +109,17 @@ async def rebind_settlement_matches(
             "Replacement would make a confirmed settlement ineligible. Review the pair before retrying."
         )
 
+    await ensure_settlements_within_amounts(db_session, affected_transaction_ids)
+
+
+async def ensure_settlements_within_amounts(
+    db_session: AsyncSession, transaction_ids: set[int]
+) -> None:
     metric_tx = METRIC_TRANSACTIONS_VIEW.c
     over_allocated = await db_session.scalar(
         select(metric_tx.id)
         .where(
-            metric_tx.id.in_(affected_transaction_ids),
+            metric_tx.id.in_(transaction_ids),
             metric_tx.settlement_refund_total + metric_tx.settlement_allocated_total
             > func.abs(metric_tx.amount),
         )
@@ -213,7 +247,10 @@ def _validate_pair_shape(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Settlement transactions must reference two distinct rows.",
         )
-    if original_transaction.type != "지출" or settlement_transaction.type != "지출":
+    if (
+        original_transaction.effective_type != "지출"
+        or settlement_transaction.effective_type != "지출"
+    ):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Settlement matches require expense transactions on both sides.",

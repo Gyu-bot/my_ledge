@@ -975,3 +975,46 @@ async def test_update_preserves_links_and_classification(db_session, tmp_path):
         existing.cost_classification_source,
         existing.recurring_payment_kind,
     ) == ("fixed", "essential", "essential", "manual", "subscription")
+
+
+async def test_reviewed_import_projects_the_corrected_type(db_session, tmp_path):
+    """T101: the approved loan estimate is computed from the corrected types."""
+    from app.models.loan import Loan
+    from app.models.loan_account import LoanAccount
+    from app.models.loan_transaction_link import LoanTransactionLink
+
+    account = LoanAccount(lender="synthetic-lender", product_name="loan")
+    months = [
+        date(DAY.year - (DAY.month <= back), (DAY.month - back - 1) % 12 + 1, 5)
+        for back in (1, 2, 3)
+    ]
+    repayments = [tx(name=f"repay-{day}", amount=-70, date=day) for day in months]
+    # Recorded as a transfer at the source; a person says it is the repayment.
+    repayments[0].type, repayments[0].type_user = "이체", "지출"
+    not_expense = tx(name="own-account", amount=-500, date=months[1], type_user="이체")
+    stored = tx(name="fee", amount=-30, type_user="이체")
+    db_session.add_all([account, *repayments, not_expense, stored])
+    await db_session.flush()
+    db_session.add_all(
+        LoanTransactionLink(transaction_id=item.id, loan_account_id=account.id)
+        for item in (*repayments, not_expense, stored)
+    )
+    await db_session.commit()
+
+    data = workbook([row("fee", -30, category_major="changed")], full_snapshots=True)
+    plan = await prepare(db_session, data)
+    [entry] = plan.entries
+    assert (entry.change_type, entry.recommended_action) == (
+        "source_fields_changed",
+        "update",
+    )
+    done = await apply(db_session, plan, tmp_path, data)
+    assert done.result.snapshot_verified
+    loan = await db_session.scalar(select(Loan))
+    assert loan.monthly_payment == 70
+    await db_session.refresh(stored)
+    assert (stored.category_major, stored.type, stored.type_user) == (
+        "changed",
+        "지출",
+        "이체",
+    )

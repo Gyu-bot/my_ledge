@@ -21,7 +21,7 @@ const bundle: RecurringCommitment = {
 
 function tx(id: number, merchant: string, date = '2026-02-10'): TransactionResponse {
   return {
-    id, merchant, date, time: '12:00:00', type: '지출', description: '합성 원본',
+    id, merchant, date, time: '12:00:00', type: '지출', type_original: '지출', type_user: null, description: '합성 원본',
     effective_category_major: '합성 분류', effective_category_minor: null, category_major: '합성 분류',
     category_minor: null, category_major_user: null, category_minor_user: null, amount: -1200, currency: 'KRW',
     payment_method: '합성 카드', memo: null, is_deleted: false, merged_into_id: null, is_edited: false,

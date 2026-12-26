@@ -950,7 +950,7 @@ def _build_loan_transaction_mapping_query(
             Transaction.id.label("transaction_id"),
             Transaction.date,
             Transaction.time,
-            Transaction.type,
+            Transaction.effective_type.label("type"),
             effective_category_major,
             effective_category_minor,
             Transaction.description,
@@ -984,7 +984,7 @@ def _build_loan_transaction_mapping_query(
             LoanCandidateReview,
             LoanCandidateReview.transaction_id == Transaction.id,
         )
-        .where(Transaction.type == "지출")
+        .where(Transaction.effective_type == "지출")
         .where(Transaction.is_deleted.is_(False))
         .where(Transaction.merged_into_id.is_(None))
         .where(or_(*candidate_conditions))

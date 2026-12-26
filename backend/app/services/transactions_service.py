@@ -37,6 +37,10 @@ from app.services.metrics_service import (
     uncategorized_expense_line,
 )
 from app.services.transaction_axes_service import load_transaction_axes
+from app.services.transaction_type_service import (
+    apply_type_change,
+    lock_for_type_change,
+)
 from app.schemas.metrics import OneOffMode, SpendScope
 from app.schemas.nature_axes import AdjustabilitySource
 from app.schemas.transaction import (
@@ -672,9 +676,14 @@ async def update_transaction(
     transaction_id: int,
     payload: TransactionUpdateRequest,
 ) -> TransactionResponse:
-    transaction = await _get_transaction_or_404(db_session, transaction_id)
     update_fields = payload.model_dump(exclude_unset=True)
+    if "type_user" in update_fields:
+        # Locks first, so an import or a link writer never sees half a change.
+        await lock_for_type_change(db_session, transaction_id)
+    transaction = await _get_transaction_or_404(db_session, transaction_id)
+    type_user = update_fields.pop("type_user", transaction.type_user)
     _apply_transaction_updates(transaction, update_fields)
+    await apply_type_change(db_session, transaction, type_user)
     await db_session.commit()
     await db_session.refresh(transaction)
     return await _one_with_axes(db_session, _serialize_transaction_model(transaction))
@@ -707,7 +716,7 @@ async def soft_delete_transaction(
 ) -> None:
     transaction = await _get_transaction_or_404(db_session, transaction_id)
     transaction.is_deleted = True
-    await _refresh_linked_loan_estimates(db_session, [transaction.id])
+    await refresh_linked_loan_estimates(db_session, [transaction.id])
     await db_session.commit()
 
 
@@ -717,7 +726,7 @@ async def restore_transaction(
 ) -> TransactionResponse:
     transaction = await _get_transaction_or_404(db_session, transaction_id)
     transaction.is_deleted = False
-    await _refresh_linked_loan_estimates(db_session, [transaction.id])
+    await refresh_linked_loan_estimates(db_session, [transaction.id])
     await db_session.commit()
     await db_session.refresh(transaction)
     return await _one_with_axes(db_session, _serialize_transaction_model(transaction))
@@ -749,7 +758,7 @@ async def bulk_delete_transactions(
     preview = _build_bulk_mutation_preview(transactions)
     for transaction in transactions:
         transaction.is_deleted = True
-    await _refresh_linked_loan_estimates(db_session, [row.id for row in transactions])
+    await refresh_linked_loan_estimates(db_session, [row.id for row in transactions])
     await db_session.commit()
     return TransactionBulkMutationResponse(updated=len(transactions), preview=preview)
 
@@ -766,7 +775,7 @@ async def bulk_restore_transactions(
     preview = _build_bulk_mutation_preview(transactions)
     for transaction in transactions:
         transaction.is_deleted = False
-    await _refresh_linked_loan_estimates(db_session, [row.id for row in transactions])
+    await refresh_linked_loan_estimates(db_session, [row.id for row in transactions])
     await db_session.commit()
     return TransactionBulkMutationResponse(updated=len(transactions), preview=preview)
 
@@ -786,7 +795,7 @@ async def bulk_update_transactions(
     return TransactionBulkUpdateResponse(updated=len(transactions))
 
 
-async def _refresh_linked_loan_estimates(
+async def refresh_linked_loan_estimates(
     db_session: AsyncSession,
     transaction_ids: list[int],
 ) -> None:
@@ -841,7 +850,7 @@ def _build_bulk_mutation_preview(
     merchant_totals: dict[str, int] = defaultdict(int)
     expense_total = 0
     for transaction in transactions:
-        amount = -transaction.amount if transaction.type == "지출" else 0
+        amount = -transaction.amount if transaction.effective_type == "지출" else 0
         expense_total += amount
         merchant_totals[transaction.merchant or transaction.description] += amount
     representative_merchants = [
@@ -982,7 +991,9 @@ def _serialize_transaction_model(transaction: Transaction) -> TransactionRespons
         id=transaction.id,
         date=transaction.date,
         time=transaction.time,
-        type=transaction.type,
+        type=transaction.effective_type,
+        type_original=transaction.type,
+        type_user=transaction.type_user,
         category_major=transaction.category_major,
         category_minor=transaction.category_minor,
         category_major_user=transaction.category_major_user,
@@ -1010,6 +1021,8 @@ def _serialize_transaction_row(transaction: RowMapping) -> TransactionResponse:
         date=transaction["date"],
         time=transaction["time"],
         type=transaction["type"],
+        type_original=transaction["type_original"],
+        type_user=transaction["type_user"],
         category_major=transaction["category_major"],
         category_minor=transaction["category_minor"],
         category_major_user=transaction["category_major_user"],
@@ -1042,6 +1055,7 @@ def _effective_category_minor(transaction: Transaction) -> str | None:
 def _is_edited(transaction: Transaction) -> bool:
     return any(
         (
+            transaction.type_user is not None,
             transaction.category_major_user is not None,
             transaction.category_minor_user is not None,
             transaction.memo is not None,

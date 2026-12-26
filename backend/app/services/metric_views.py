@@ -54,7 +54,7 @@ from app.models.nature_axes import (
 )
 from app.models.one_off_event import OneOffEventMember
 from app.models.settlement_group import SettlementMatch
-from app.models.transaction import Transaction
+from app.models.transaction import Transaction, effective_type_expression
 from app.models.transfer_purpose import TransferPurposeOverride, TransferPurposeRule
 from app.models.user_profile_snapshot import UserProfileSnapshot
 
@@ -190,9 +190,9 @@ def _refund_allocations_select(transactions=_transactions) -> Select:
         .where(_matches.c.matched_amount > 0)
         .where(_is_effective(original))
         .where(_is_effective(refund))
-        .where(original.c.type == EXPENSE)
+        .where(effective_type_expression(original.c) == EXPENSE)
         .where(original.c.amount < 0)
-        .where(refund.c.type == EXPENSE)
+        .where(effective_type_expression(refund.c) == EXPENSE)
         .where(refund.c.amount > 0)
         .where(_is_metric_currency(original.c.currency))
         .where(_is_metric_currency(refund.c.currency))
@@ -238,13 +238,15 @@ def _metric_transactions_select(
         .subquery("allocated_refunds")
     )
     tx = transactions
+    # T101: every downstream view reads this one effective type.
+    tx_type = effective_type_expression(tx.c)
     return (
         select(
             tx.c.id.label("id"),
             tx.c.date.label("date"),
             tx.c.time.label("time"),
             month_key(tx.c.date).label("period"),
-            tx.c.type.label("type"),
+            tx_type.label("type"),
             tx.c.amount.label("amount"),
             tx.c.currency.label("currency"),
             func.coalesce(tx.c.category_major_user, tx.c.category_major).label(
@@ -267,11 +269,11 @@ def _metric_transactions_select(
             # refund stays on the refund row.
             case(
                 (
-                    and_(tx.c.type == EXPENSE, tx.c.amount < 0),
+                    and_(tx_type == EXPENSE, tx.c.amount < 0),
                     tx.c.amount + func.coalesce(received.c.total, 0),
                 ),
                 (
-                    and_(tx.c.type == EXPENSE, tx.c.amount > 0),
+                    and_(tx_type == EXPENSE, tx.c.amount > 0),
                     tx.c.amount - func.coalesce(allocated.c.total, 0),
                 ),
                 else_=tx.c.amount,
@@ -668,14 +670,14 @@ def transfer_rule_order(rules, scope: str) -> tuple[ColumnElement, ...]:  # type
     )
 
 
-def _transfer_purpose_select() -> Select:
+def _transfer_purpose_select(transactions=METRIC_TRANSACTIONS_VIEW) -> Select:
     """Resolved purpose per effective 이체 (T061).
 
     Precedence: transaction-level purpose > merchant-scope rule >
     category-scope rule > ``undecided``. Nothing is inferred: a transfer no
     human marked (directly or by a rule) stays ``undecided``.
     """
-    tx = METRIC_TRANSACTIONS_VIEW
+    tx = transactions
     merchant_rule = _transfer_rules.alias("merchant_rule")
     category_rule = _transfer_rules.alias("category_rule")
 
