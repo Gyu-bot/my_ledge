@@ -2120,6 +2120,7 @@ A snapshot is the balance at the end of its date (it includes that day's transac
 | `investment` | The leg moves money between a ledger account and a holding reported in the `investments` snapshot. |
 | `savings` | The leg moves money between a ledger account and a savings deposit that is an asset row but not an `investments` row. |
 | `card_payment` | Card settlement (카드결제대금). Spending was already counted at purchase. Exclude this leg from residual allocation and investment transfers. |
+| `loan_principal` | T106 대출 원금 상환: principal the person chose to repay (e.g. 마이너스통장) out of money left after spending. A use of residual. Scheduled 원리금 and 마이너스통장 interest stay 지출 (loan-linked or recurring 약정 지급). |
 | `internal_move` | Any other move between the person's own accounts (그 밖의 계좌 간 이동). |
 | `undecided` | Nothing set. Never inferred. |
 
@@ -2133,6 +2134,17 @@ A snapshot is the balance at the end of its date (it includes that day's transac
 `vw_metric_flow_lines` gains `transfer_purpose`, `transfer_purpose_source` (non-null exactly for 이체 lines). `vw_monthly_flow_summary` / `flow_summary_columns` gain `transfer_investment_net`, `transfer_savings_net`, `transfer_investment_savings_net`, `transfer_internal_move_net`, `transfer_card_payment_net`, `transfer_undecided_net`, `transfer_undecided_activity_total`. Invariants (tested on SQLite and PostgreSQL): `transfer_net = investment + savings + internal_move + card_payment + undecided`; `investment_savings = investment + savings`; every 이체 line has exactly one purpose. `/metrics/monthly-flow` adds these fields, `transfer_undecided_share`, and `transfer_rows[]`; the existing `rows[]` keeps its single `transfer_undetermined` row (meaning all transfers) so no existing value changes.
 
 The monthly response also has a signed `transfer_card_payment` row. Reconciliation uses `transfers.card_payment_net`. Migration 0051 appends the column, preserves existing purposes, and refuses to downgrade while any card settlement rule or override exists. Both purpose columns are strings without a CHECK.
+
+T106 `loan_principal` columns (over any group of flow lines):
+
+| Column | Formula |
+|---|---|
+| `transfer_loan_principal_net` | Σ amount where purpose = loan_principal (signed; part of `transfer_net`) |
+| `transfer_loan_principal_sent_total` | Σ −amount where purpose = loan_principal and amount < 0 |
+| `transfer_loan_principal_received_total` | Σ amount where purpose = loan_principal and amount > 0 |
+| `transfer_loan_principal_amount` | max(sent_total, received_total) |
+
+Scenarios: both legs marked (−X, +X) → net 0, amount X; only the sent leg → net −X, amount X; only the received leg → net +X, amount X. Legs are never paired by date, amount or bank, so two unrelated one-sided repayments in one group (one sent, one received) show the larger, and legs on either side of a month end show in both months. The amount is not additive across groups; ranges recompute it. `transfer_rows[]` gains `transfer_loan_principal` (`signed_amount` = net, `display_amount` = amount). Reconciliation `transfers.loan_principal_*` are informational: the identity `Δnet worth = residual + loan_balance_decrease + valuation + unexplained` is unchanged, and the loan balance decrease is still read from the loans snapshot, so a marked repayment is never counted twice and is never asserted as the actual debt reduction. Migration 0053 appends the four summary columns, rewrites no stored purpose, and refuses to downgrade while any `loan_principal` rule or override exists.
 
 ### Monthly net worth — `GET /api/v1/metrics/net-worth/months`
 

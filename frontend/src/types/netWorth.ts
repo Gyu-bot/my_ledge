@@ -75,6 +75,12 @@ export interface TransferBreakdown {
   internal_move_net: number
   /** 이미 지출로 센 카드 대금을 카드사에 낸 이체 (T094) */
   card_payment_net: number
+  /** T106 대출 원금 상환으로 정한 이체의 부호 있는 순액(이체 합계의 한 줄) */
+  loan_principal_net: number
+  loan_principal_sent_total: number
+  loan_principal_received_total: number
+  /** T106 상환액 = 보낸 쪽과 받은 쪽 중 큰 값. 대조 항목에는 쓰지 않는다 */
+  loan_principal_amount: number
   undecided_net: number
   activity_total: number
   undecided_activity_total: number

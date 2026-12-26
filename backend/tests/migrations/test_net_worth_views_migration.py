@@ -88,7 +88,7 @@ def test_existing_view_columns_keep_their_position() -> None:
         "transfer_purpose_source",
     ]
     summary = [c.name for c in MONTHLY_FLOW_SUMMARY_DEFINITION.selected_columns]
-    assert summary[-(8 + len(ONE_OFF_SUMMARY_COLUMNS)) :] == [
+    assert summary[-(12 + len(ONE_OFF_SUMMARY_COLUMNS)) :] == [
         "transfer_investment_net",
         "transfer_savings_net",
         "transfer_investment_savings_net",
@@ -98,4 +98,8 @@ def test_existing_view_columns_keep_their_position() -> None:
         "month_status",
         *ONE_OFF_SUMMARY_COLUMNS,
         "transfer_card_payment_net",
+        "transfer_loan_principal_net",
+        "transfer_loan_principal_sent_total",
+        "transfer_loan_principal_received_total",
+        "transfer_loan_principal_amount",
     ]

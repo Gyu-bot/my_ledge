@@ -208,7 +208,7 @@ export interface TransactionNature {
 }
 
 // T061 이체 목적 (거래 한 건)
-export type TransferPurposeValue = 'investment' | 'savings' | 'internal_move' | 'card_payment'
+export type TransferPurposeValue = 'investment' | 'savings' | 'internal_move' | 'card_payment' | 'loan_principal'
 
 export type TransferPurposeSource = 'transaction' | 'rule_merchant' | 'rule_category' | 'none'
 

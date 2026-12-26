@@ -113,6 +113,10 @@ export function monthFixture(period: string, status: 'closed' | 'in_progress', s
     transfer_investment_savings_net: s(-80_000),
     transfer_internal_move_net: 0,
     transfer_card_payment_net: 0,
+    transfer_loan_principal_net: 0,
+    transfer_loan_principal_sent_total: 0,
+    transfer_loan_principal_received_total: 0,
+    transfer_loan_principal_amount: 0,
     transfer_undecided_net: s(-20_000),
     transfer_undecided_activity_total: s(20_000),
     transfer_undecided_share: 0.0667,
@@ -120,6 +124,7 @@ export function monthFixture(period: string, status: 'closed' | 'in_progress', s
       { row: 'transfer_investment_savings', label: '투자·저축 이체', signed_amount: s(-80_000) },
       { row: 'transfer_internal_move', label: '계좌 간 이동', signed_amount: 0 },
       { row: 'transfer_card_payment', label: '카드결제대금', signed_amount: 0 },
+      { row: 'transfer_loan_principal', label: '대출 원금 상환', signed_amount: 0, display_amount: 0 },
       { row: 'transfer_undecided', label: '목적 미정 이체', signed_amount: s(-20_000) },
     ],
   }

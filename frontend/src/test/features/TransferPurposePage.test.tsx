@@ -120,7 +120,7 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     expect(state.listParams).toContainEqual({ start_date: '2025-08-01', end_date: '2026-07-31', purpose: undefined, limit: 2000 })
     fireEvent.click(screen.getByText(/^달별 보낸 이체/, { selector: 'summary' }))
     const june = within(screen.getByRole('row', { name: /2026년 6월/ })).getAllByRole('cell').map((cell) => cell.textContent)
-    expect(june).toEqual(['2026년 6월', '0원', '800,000원', '0원', '0원', '1,300,000원', '2,100,000원'])
+    expect(june).toEqual(['2026년 6월', '0원', '800,000원', '0원', '0원', '0원', '1,300,000원', '2,100,000원'])
   })
 
   it('정하지 않은 이체는 아무것도 눌려 있지 않고, 정해진 목적만 눌려 보인다', () => {
@@ -142,6 +142,14 @@ describe('TransferPurposePage (정리 · 이체 목적)', () => {
     renderPage()
     fireEvent.click(purposeOf('가상증권 2026-06-05').getByRole('button', { name: '카드결제대금' }))
     await waitFor(() => expect(state.setPurpose).toHaveBeenCalledWith({ id: 1, value: 'card_payment' }))
+  })
+
+  it('대출 원금 상환을 목적으로 정할 수 있고, 약정 지급과 다르다는 설명이 붙는다', async () => {
+    renderPage()
+    const button = purposeOf('가상증권 2026-06-05').getByRole('button', { name: '대출 원금 상환' })
+    expect(button).toHaveAttribute('title', expect.stringContaining('정해진 원리금과 이자는 약정 지급'))
+    fireEvent.click(button)
+    await waitFor(() => expect(state.setPurpose).toHaveBeenCalledWith({ id: 1, value: 'loan_principal' }))
   })
 
   it('선택 이체를 단일 요청으로 저장하고 422 때 거래별 이유를 보여 준다', async () => {

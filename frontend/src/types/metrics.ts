@@ -64,12 +64,14 @@ export interface MonthlyFlowRow {
   transaction_count: number
 }
 
-export type TransferFlowRowKey = 'transfer_investment_savings' | 'transfer_internal_move' | 'transfer_card_payment' | 'transfer_undecided'
+export type TransferFlowRowKey = 'transfer_investment_savings' | 'transfer_internal_move' | 'transfer_card_payment' | 'transfer_loan_principal' | 'transfer_undecided'
 
 export interface TransferFlowRow {
   row: TransferFlowRowKey
   label: string
   signed_amount: number
+  /** T106 대출 원금 상환 줄에만 있다: 보낸 쪽과 받은 쪽 합계 중 큰 값. 이체 순액 합에는 들어가지 않는다 */
+  display_amount?: number | null
 }
 
 export interface MonthlyFlowMonth {
@@ -105,6 +107,12 @@ export interface MonthlyFlowMonth {
   transfer_internal_move_net: number
   /** 이미 지출로 센 카드 대금을 카드사에 낸 이체 (T094) */
   transfer_card_payment_net: number
+  /** T106 대출 원금 상환으로 정한 이체의 부호 있는 순액. 두 다리가 모두 장부에 있으면 0 */
+  transfer_loan_principal_net: number
+  transfer_loan_principal_sent_total: number
+  transfer_loan_principal_received_total: number
+  /** T106 잔여의 행방에 보이는 상환액 = 보낸 쪽과 받은 쪽 합계 중 큰 값. 달끼리 더하지 않는다 */
+  transfer_loan_principal_amount: number
   transfer_undecided_net: number
   transfer_undecided_activity_total: number
   transfer_undecided_share: number | null
@@ -409,7 +417,7 @@ export interface ProjectionAccuracy {
 }
 
 // /api/v1/transfer-purposes/transactions (T061)
-export type TransferPurpose = 'investment' | 'savings' | 'internal_move' | 'card_payment' | 'undecided'
+export type TransferPurpose = 'investment' | 'savings' | 'internal_move' | 'card_payment' | 'loan_principal' | 'undecided'
 
 export interface TransferPurposeItem {
   transaction_id: number

@@ -143,6 +143,7 @@ TransferFlowRowKey = Literal[
     "transfer_investment_savings",
     "transfer_internal_move",
     "transfer_card_payment",
+    "transfer_loan_principal",
     "transfer_undecided",
 ]
 
@@ -150,14 +151,23 @@ TransferFlowRowKey = Literal[
 class TransferFlowRow(BaseModel):
     """Transfers by human-set purpose, including card settlement separately.
 
-    The four rows partition the ``transfer_undetermined`` row of ``rows``
-    (whose key is kept for compatibility and still means "all transfers"):
-    their ``signed_amount`` sum equals ``transfer_net``.
+    The rows partition the ``transfer_undetermined`` row of ``rows`` (whose
+    key is kept for compatibility and still means "all transfers"): their
+    ``signed_amount`` sum equals ``transfer_net``.
     """
 
     row: TransferFlowRowKey
     label: str
     signed_amount: int
+    display_amount: int | None = Field(
+        default=None,
+        description=(
+            "T106 transfer_loan_principal only: the larger of the sent-leg and "
+            "received-leg totals, so a repayment whose both legs are marked shows "
+            "once instead of netting to 0. Null on other rows. Not part of the "
+            "transfer_net sum."
+        ),
+    )
 
 
 class MonthlyFlowMonth(BaseModel):
@@ -204,6 +214,25 @@ class MonthlyFlowMonth(BaseModel):
     )
     transfer_card_payment_net: int = Field(
         description="카드결제대금 순액. 이미 지출로 센 금액이므로 잔여의 행방에서 제외."
+    )
+    transfer_loan_principal_net: int = Field(
+        description=(
+            "T106 대출 원금 상환으로 정한 이체의 부호 있는 순액. transfer_net의 한 부분이다. "
+            "두 다리가 모두 지정되면 0이 되므로 표시에는 transfer_loan_principal_amount를 쓴다."
+        )
+    )
+    transfer_loan_principal_sent_total: int = Field(
+        description="T106 대출 원금 상환으로 정한 이체 중 보낸 다리(음수)의 |금액| 합."
+    )
+    transfer_loan_principal_received_total: int = Field(
+        description="T106 대출 원금 상환으로 정한 이체 중 받은 다리(양수)의 금액 합."
+    )
+    transfer_loan_principal_amount: int = Field(
+        description=(
+            "T106 잔여의 행방에 보이는 대출 원금 상환액 = max(보낸 쪽 합, 받은 쪽 합). "
+            "다리를 날짜·금액으로 짝짓지 않는다. 달끼리 더하지 말고 두 합에서 다시 고른다. "
+            "실제 대출 잔액 감소는 스냅샷에서 읽으며 이 값과 같다고 단정하지 않는다."
+        )
     )
     transfer_undecided_net: int = Field(
         description="T061: signed 이체 with no purpose."

@@ -1,4 +1,4 @@
-"""Expose T067, T077, T094 and T098 fields to HTTP readers in older migration tests.
+"""Expose T067, T077, T094, T098 and T106 fields to HTTP readers in older migration tests.
 
 The adapters live only in a rolled-back transaction on each scratch database.
 The original historical views and their data remain under the catalog checks.
@@ -32,7 +32,11 @@ async def historical_read_factory(engine):
                     "vw_monthly_flow_summary",
                     "0::bigint AS one_off_total, old.total_outflow AS ongoing_outflow, "
                     "old.living_spend AS ongoing_living_spend, "
-                    "0::bigint AS transfer_card_payment_net",
+                    "0::bigint AS transfer_card_payment_net, "
+                    "0::bigint AS transfer_loan_principal_net, "
+                    "0::bigint AS transfer_loan_principal_sent_total, "
+                    "0::bigint AS transfer_loan_principal_received_total, "
+                    "0::bigint AS transfer_loan_principal_amount",
                 ),
             )
             for name, fields in views:

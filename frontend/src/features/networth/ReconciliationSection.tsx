@@ -155,6 +155,7 @@ function KindTable({ data }: { data: NetWorthReconciliationResponse }) {
 const DESTINATIONS = [
   ['투자·저축', 'var(--ds-chart-1)'],
   ['계좌 간 이동', 'var(--ds-chart-9)'],
+  ['대출 원금 상환', 'var(--ds-chart-7)'],
   ['목적 미정', 'var(--ds-chart-4)'],
   ['옮기지 않고 남음', 'var(--ds-chart-other)'],
 ] as const
@@ -165,13 +166,15 @@ function ResidualDestinations({ data, pair }: { data: NetWorthReconciliationResp
   const residual = data.items?.residual
   const interval = data.interval
   if (!transfers || residual == null || !interval) return null
-  const amounts = [-transfers.investment_savings_net, -transfers.internal_move_net, -transfers.undecided_net, residual + transfers.transfer_net - transfers.card_payment_net]
+  // 대출 원금 상환은 순액 대신 상환액(보낸 쪽과 받은 쪽 중 큰 값)으로 적고, 남음에서 같은 만큼 빼 합계가 남은 돈과 같게 둔다.
+  const remaining = residual + transfers.transfer_net - transfers.card_payment_net - transfers.loan_principal_net - transfers.loan_principal_amount
+  const amounts = [-transfers.investment_savings_net, -transfers.internal_move_net, transfers.loan_principal_amount, -transfers.undecided_net, remaining]
   const rows = DESTINATIONS.map(([label, color], index) => ({ label, color, amount: amounts[index] })).filter((row) => row.amount !== 0)
   const drawable = residual > 0 && rows.every((row) => row.amount > 0)
   const range = { start_date: interval.transaction_start_date, end_date: interval.transaction_end_date }
   return (
     <div className="grid gap-2.5 border-t border-ui-border pt-4">
-      <div className="flex items-center gap-1"><h3 className="text-label font-semibold">남은 돈은 어디로 갔나</h3><InfoTooltip label="남은 돈은 어디로 갔나" content="이 기간의 이체를 보낸 쪽을 +로 적었습니다. ‘옮기지 않고 남음’은 남은 돈에서 나머지 이체를 뺀 값입니다. 카드 대금은 카드로 쓴 날 이미 지출로 셌으므로 여기서 빼지 않고 따로 적습니다. −는 남은 돈보다 더 많이 옮겼거나 다른 계좌에서 받은 돈입니다." /></div>
+      <div className="flex items-center gap-1"><h3 className="text-label font-semibold">남은 돈은 어디로 갔나</h3><InfoTooltip label="남은 돈은 어디로 갔나" content="이 기간의 이체를 보낸 쪽을 +로 적었습니다. ‘옮기지 않고 남음’은 남은 돈에서 나머지 이체를 뺀 값입니다. 카드 대금은 카드로 쓴 날 이미 지출로 셌으므로 여기서 빼지 않고 따로 적습니다. 대출 원금 상환은 직접 고른 상환으로 정한 이체를 한 번만 적습니다(양쪽 계좌의 거래가 모두 있어도 한 번). 실제 대출 잔액 감소는 위 대출 항목이 따로 설명합니다. −는 남은 돈보다 더 많이 옮겼거나 다른 계좌에서 받은 돈입니다." /></div>
       {residual <= 0 ? <p className="text-caption text-muted-foreground">이 기간에는 들어온 돈보다 나간 돈이 많거나 같았습니다.</p> : null}
       {drawable ? <div aria-hidden="true" className="flex h-3.5 gap-0.5 overflow-hidden">
         {rows.map((row) => <i key={row.label} className="min-w-1" style={{ flex: `${row.amount} 0 0`, background: row.color }} />)}
@@ -262,6 +265,8 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
         investment_savings_net: transfers.investment_savings_net,
         internal_move_net: transfers.internal_move_net,
         card_payment_net: transfers.card_payment_net,
+        loan_principal_net: transfers.loan_principal_net,
+        loan_principal_amount: transfers.loan_principal_amount,
         undecided_net: transfers.undecided_net,
       }
     : null
@@ -362,25 +367,27 @@ function ReconciliationBody({ data }: { data: NetWorthReconciliationResponse }) 
 <div className="mb-1.5 flex items-center gap-1"><h3 className="text-label font-semibold text-foreground">남은 돈의 행방 (이체)</h3><InfoTooltip label="남은 돈의 행방 (이체)" content={"이체는 수입·지출에 넣지 않고 따로 봅니다. 받은 돈은 +, 보낸 돈은 − 그대로 더합니다. 내 장부 안의 두 계좌 사이 이동은 양쪽 거래를 모두 ‘계좌 간 이동’으로 정하면 서로 지워져 두 번 세지 않습니다."} /></div>
           <ul className="divide-y divide-ui-border border-y border-ui-border">
             {([
-              ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)}, 저축 ${formatSignedWon(transfers.savings_net)}`],
-              ['transfer_internal_move', '계좌 간 이동', transfers.internal_move_net, '내 계좌 사이에서 오간 돈'],
-              ['transfer_card_payment', '카드결제대금', transfers.card_payment_net, '이미 지출로 센 카드 대금'],
-              ['transfer_undecided', '목적 미정 이체', transfers.undecided_net, '아직 목적을 정하지 않은 이체'],
-            ] as const).map(([measure, label, value, description]) => (
+              ['transfer_investment_savings', '투자·저축 이체', transfers.investment_savings_net, `투자 ${formatSignedWon(transfers.investment_net)}, 저축 ${formatSignedWon(transfers.savings_net)}`, undefined],
+              ['transfer_internal_move', '계좌 간 이동', transfers.internal_move_net, '내 계좌 사이에서 오간 돈', undefined],
+              ['transfer_loan_principal', '대출 원금 상환 (이체 순액)', transfers.loan_principal_net, '직접 골라서 갚은 원금으로 정한 이체. 양쪽 계좌의 거래가 모두 있으면 순액은 0이지만 상환액은 한 번 셉니다. 실제 대출 잔액 감소는 대출 스냅샷 항목이 따로 설명하며, 이 값을 대조에 더하지 않습니다.', transfers.loan_principal_amount || transfers.loan_principal_net ? `상환액 ${formatNetWon(transfers.loan_principal_amount)}: 보낸 쪽 ${formatNetWon(transfers.loan_principal_sent_total)}, 받은 쪽 ${formatNetWon(transfers.loan_principal_received_total)} 중 큰 값` : undefined],
+              ['transfer_card_payment', '카드결제대금', transfers.card_payment_net, '이미 지출로 센 카드 대금', undefined],
+              ['transfer_undecided', '목적 미정 이체', transfers.undecided_net, '아직 목적을 정하지 않은 이체', undefined],
+            ] as const).map(([measure, label, value, description, evidence]) => (
               <EquationRow
                 key={measure}
                 sign=""
                 label={label}
                 description={description}
+                evidence={evidence}
                 value={value}
                 withheldReason=""
                 onOpen={values ? () => toggle(measure) : undefined}
                 open={drill === measure}
               />
             ))}
-            <EquationRow sign="=" emphasis label="이체 합계" description="네 줄의 합" value={transfers.transfer_net} withheldReason="" />
+            <EquationRow sign="=" emphasis label="이체 합계" description="다섯 줄의 합" value={transfers.transfer_net} withheldReason="" />
           </ul>
-          <div className="mt-2">{drillPanel(['transfer_investment_savings', 'transfer_internal_move', 'transfer_card_payment', 'transfer_undecided'])}</div>
+          <div className="mt-2">{drillPanel(['transfer_investment_savings', 'transfer_internal_move', 'transfer_loan_principal', 'transfer_card_payment', 'transfer_undecided'])}</div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption">
             <span className="text-muted-foreground">
               목적이 정해지지 않은 이체: 이체 금액의{' '}

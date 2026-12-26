@@ -27,6 +27,7 @@ LEGACY_RETIREMENT_MIGRATION = (
 )
 LATEST_METRIC_MIGRATION = VERSIONS / "20261125_0046_one_off_events.py"
 CARD_MIGRATION = VERSIONS / "20261224_0051_card_payment.py"
+LOAN_PRINCIPAL_MIGRATION = VERSIONS / "20261226_0053_loan_principal_transfer.py"
 CONTAINS_MIGRATION = VERSIONS / "20261212_0050_recurring_contains.py"
 COMPLETION_MIGRATION = VERSIONS / "20261212_0049_installment_completion_reviews.py"
 NATURE_MIGRATION = VERSIONS / "20261208_0047_commitment_adjustability_inheritance.py"
@@ -61,6 +62,9 @@ def test_frozen_metric_view_sql_matches_runtime_definitions() -> None:
     card = _load(CARD_MIGRATION)
     assert card.BEFORE == frozen["vw_monthly_flow_summary"]
     frozen["vw_monthly_flow_summary"] = card.AFTER
+    loan_principal = _load(LOAN_PRINCIPAL_MIGRATION)
+    assert loan_principal.BEFORE == frozen["vw_monthly_flow_summary"]
+    frozen["vw_monthly_flow_summary"] = loan_principal.AFTER
 
     assert list(frozen) == [view.name for view in METRIC_VIEWS]
     for view in METRIC_VIEWS:

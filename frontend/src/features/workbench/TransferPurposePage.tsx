@@ -39,6 +39,7 @@ const TRANSFER_PURPOSE_HELP: Record<TransferPurposeValue, string> = {
   savings: '투자 스냅샷이 아닌 예금·적금으로 보내거나 거기서 받은 돈',
   internal_move: '투자·저축이 아닌, 내 계좌 사이에서 오간 돈. 장부 안의 두 계좌 사이라면 양쪽 거래를 모두 이것으로 정합니다',
   card_payment: '카드로 쓸 때 이미 지출로 센 돈을 카드사에 낸 이체. 지출로 다시 세지 않습니다',
+  loan_principal: '마이너스통장 등에 내가 골라서 갚은 원금. 정해진 원리금과 이자는 약정 지급(지출)으로 그대로 둡니다. 장부에 두 계좌가 모두 있으면 양쪽 거래를 모두 이것으로 정해도 한 번만 셉니다',
 }
 
 const PICK_OPTIONS = TRANSFER_PURPOSES.map((value) => ({ value, label: TRANSFER_PURPOSE_TEXT[value], title: TRANSFER_PURPOSE_HELP[value] }))

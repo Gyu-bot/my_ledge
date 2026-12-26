@@ -38,6 +38,8 @@ const FULL_LINES: FlowLine[] = [
   { type: 'measure', key: 'transfer_card_payment', indent: true },
   { type: 'measure', key: 'transfer_undecided', indent: true },
   { type: 'measure', key: 'transfer_net', indent: true },
+  // 상환액은 부호 없는 표시액이라 위 순액 줄들과 더하지 않는다(양쪽 계좌가 있으면 순액은 0)
+  { type: 'measure', key: 'transfer_loan_principal', indent: true, label: '대출 원금 상환 (직접 고른 상환, 이체 순액과 따로 셈)' },
   { type: 'heading', label: '함께 보는 값' },
   { type: 'measure', key: 'living_spend', indent: true, label: '생활 지출 (나간 돈 − 대출 원리금)' },
   { type: 'measure', key: 'protected_spend', indent: true },

@@ -133,6 +133,25 @@ class TransferBreakdown(BaseModel):
     card_payment_net: int = Field(
         description="카드결제대금 순액. 잔여의 행방에서 제외."
     )
+    loan_principal_net: int = Field(
+        description=(
+            "T106 대출 원금 상환으로 정한 이체의 부호 있는 순액. transfer_net의 한 부분. "
+            "대조 항목(대출 잔액 감소·순투자 유입·평가 변동·차이)에는 쓰지 않는다."
+        )
+    )
+    loan_principal_sent_total: int = Field(
+        description="T106 대출 원금 상환으로 정한 보낸 다리의 |금액| 합."
+    )
+    loan_principal_received_total: int = Field(
+        description="T106 대출 원금 상환으로 정한 받은 다리의 금액 합."
+    )
+    loan_principal_amount: int = Field(
+        description=(
+            "T106 잔여의 행방에 보이는 대출 원금 상환액 = max(보낸 쪽, 받은 쪽). "
+            "사람이 지정한 이체일 뿐 실제 부채 감소로 단정하지 않는다. 대출 잔액 "
+            "감소는 loans 스냅샷에서 읽은 loan_balance_decrease가 따로 설명한다."
+        )
+    )
     undecided_net: int
     activity_total: int = Field(description="Sum of |amount| of every transfer leg.")
     undecided_activity_total: int

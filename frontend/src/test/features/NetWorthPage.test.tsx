@@ -677,6 +677,34 @@ describe('새 그림의 규칙', () => {
     expect(terms).toEqual(['투자·저축 1,500,000원', '옮기지 않고 남음 500,000원', '이미 지출로 센 카드 대금 900,000원'])
   })
 
+  it('대출 원금 상환은 양쪽 거래가 있어 순액이 0이어도 상환액으로 한 번 적고, 더하면 남은 돈이 된다', () => {
+    const data = reconciliationFixture()
+    state.reconciliation = {
+      ...data,
+      transfers: { ...data.transfers!, loan_principal_net: 0, loan_principal_sent_total: 300_000, loan_principal_received_total: 300_000, loan_principal_amount: 300_000 },
+    }
+    renderPage()
+    const region = screen.getByRole('region', { name: '왜 달라졌나' })
+    const terms = within(region).getAllByRole('term').map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`)
+    expect(terms).toEqual(['투자·저축 1,500,000원', '대출 원금 상환 300,000원', '옮기지 않고 남음 200,000원'])
+    fireEvent.click(screen.getByRole('button', { name: /대조 상세 보기/ }))
+    const transfers = within(screen.getByRole('region', { name: '남은 돈의 행방' }))
+    expect(transfers.getByText(/상환액 300,000원: 보낸 쪽 300,000원, 받은 쪽 300,000원 중 큰 값/)).toBeInTheDocument()
+    expect(transfers.getByText('대출 원금 상환 (이체 순액)').closest('li')).toHaveTextContent('0원')
+  })
+
+  it('한쪽 거래만 상환으로 정하면 그 금액이 상환액이고, 옮기지 않은 돈은 그만큼 준다', () => {
+    const data = reconciliationFixture()
+    state.reconciliation = {
+      ...data,
+      transfers: { ...data.transfers!, transfer_net: data.transfers!.transfer_net - 200_000, loan_principal_net: -200_000, loan_principal_sent_total: 200_000, loan_principal_received_total: 0, loan_principal_amount: 200_000 },
+    }
+    renderPage()
+    const region = screen.getByRole('region', { name: '왜 달라졌나' })
+    const terms = within(region).getAllByRole('term').map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`)
+    expect(terms).toEqual(['투자·저축 1,500,000원', '대출 원금 상환 200,000원', '옮기지 않고 남음 300,000원'])
+  })
+
   it('남은 돈의 행방은 이체와 옮기지 않은 돈으로 나누고 더하면 남은 돈이 된다', () => {
     renderPage()
     const region = screen.getByRole('region', { name: '왜 달라졌나' })

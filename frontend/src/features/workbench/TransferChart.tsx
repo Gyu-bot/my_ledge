@@ -18,6 +18,7 @@ const SERIES: Array<{ purpose: TransferPurpose; name: string; color: string }> =
   { purpose: 'savings', name: '저축', color: 'var(--ds-chart-3)' },
   { purpose: 'internal_move', name: '계좌 간 이동', color: 'var(--ds-cell-past)' },
   { purpose: 'card_payment', name: '카드결제대금', color: 'var(--ds-chart-5)' },
+  { purpose: 'loan_principal', name: '대출 원금 상환', color: 'var(--ds-chart-7)' },
   { purpose: 'undecided', name: '목적 미정', color: 'var(--ds-flow-undecided)' },
 ]
 
@@ -43,7 +44,7 @@ function Bars({ months }: { months: string[] }) {
     purpose: undefined,
     limit: LIMIT,
   })
-  const points = months.map((period): Point => ({ period, total: 0, investment: 0, savings: 0, internal_move: 0, card_payment: 0, undecided: 0 }))
+  const points = months.map((period): Point => ({ period, total: 0, investment: 0, savings: 0, internal_move: 0, card_payment: 0, loan_principal: 0, undecided: 0 }))
   const byPeriod = new Map(points.map((point) => [point.period, point]))
   for (const item of list.data?.items ?? []) {
     const point = byPeriod.get(item.date.slice(0, 7))

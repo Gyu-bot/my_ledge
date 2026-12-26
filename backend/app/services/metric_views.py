@@ -1015,8 +1015,9 @@ def _expense_sum(
     return func.coalesce(func.sum(case((predicate, -lines.c.amount), else_=0)), 0)
 
 
-def _signed_sum(condition: ColumnElement[bool]) -> ColumnElement:
-    lines = FLOW_LINES_VIEW
+def _signed_sum(
+    condition: ColumnElement[bool], *, lines: TableClause = FLOW_LINES_VIEW
+) -> ColumnElement:
     return func.coalesce(func.sum(case((condition, lines.c.amount), else_=0)), 0)
 
 
@@ -1121,7 +1122,49 @@ def flow_summary_columns(lines: TableClause = FLOW_LINES_VIEW) -> list[ColumnEle
         _signed_sum(lines.c.transfer_purpose == "card_payment").label(
             "transfer_card_payment_net"
         ),
+        *loan_principal_transfer_columns(lines),
     ]
+
+
+def loan_principal_transfer_columns(lines: TableClause) -> list[ColumnElement]:
+    """T106 대출 원금 상환: the signed net plus a display amount.
+
+    The signed net stays in the transfer_net partition. When both legs of one
+    repayment are marked (cash account −X, loan account +X) it is 0, and the
+    sum of |amount| would be 2X. So the sent legs and received legs are summed
+    apart and the display amount is the larger of the two over the same group
+    of lines. Legs are never paired by date, amount or bank. The display amount
+    is not additive across groups: recompute it from the two sums instead.
+    """
+    is_principal = lines.c.transfer_purpose == "loan_principal"
+    sent = func.coalesce(
+        func.sum(
+            case((and_(is_principal, lines.c.amount < 0), -lines.c.amount), else_=0)
+        ),
+        0,
+    )
+    received = func.coalesce(
+        func.sum(
+            case((and_(is_principal, lines.c.amount > 0), lines.c.amount), else_=0)
+        ),
+        0,
+    )
+    return [
+        _signed_sum(is_principal, lines=lines).label("transfer_loan_principal_net"),
+        sent.label("transfer_loan_principal_sent_total"),
+        received.label("transfer_loan_principal_received_total"),
+        case((sent >= received, sent), else_=received).label(
+            "transfer_loan_principal_amount"
+        ),
+    ]
+
+
+LOAN_PRINCIPAL_SUMMARY_COLUMNS = (
+    "transfer_loan_principal_net",
+    "transfer_loan_principal_sent_total",
+    "transfer_loan_principal_received_total",
+    "transfer_loan_principal_amount",
+)
 
 
 ONE_OFF_SUMMARY_COLUMNS = ("one_off_total", "ongoing_outflow", "ongoing_living_spend")
@@ -1136,7 +1179,11 @@ def _monthly_flow_summary_select() -> Select:
     )
     as_of = AS_OF_VIEW
     # Preserve the position of every existing PostgreSQL view column.
-    trailing = (*ONE_OFF_SUMMARY_COLUMNS, "transfer_card_payment_net")
+    trailing = (
+        *ONE_OFF_SUMMARY_COLUMNS,
+        "transfer_card_payment_net",
+        *LOAN_PRINCIPAL_SUMMARY_COLUMNS,
+    )
     return select(
         *(column for column in monthly.c if column.name not in trailing),
         case(

@@ -9,6 +9,9 @@ Purposes (set only by a human, never inferred or suggested):
 - ``internal_move``: any other move between the person's own accounts
   (그 밖의 계좌 간 이동).
 - "card_payment": settlement of already recorded card spending (카드결제대금).
+- ``loan_principal`` (T106): principal the person chose to repay on a loan such
+  as a 마이너스통장, out of money left after spending (대출 원금 상환). Scheduled
+  원리금 and 마이너스통장 interest stay loan-linked or recurring 지출 (약정 지급).
 
 A transfer with no transaction-level purpose and no matching rule is
 ``undecided``. New tables only, as in T056: no column is added to
@@ -27,7 +30,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 
-TRANSFER_PURPOSES = ("investment", "savings", "internal_move", "card_payment")
+TRANSFER_PURPOSES = (
+    "investment",
+    "savings",
+    "internal_move",
+    "card_payment",
+    "loan_principal",
+)
 TRANSFER_RULE_SCOPES = ("merchant", "category")
 
 

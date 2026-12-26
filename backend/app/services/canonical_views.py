@@ -494,7 +494,9 @@ METRIC_VIEW_DESCRIPTIONS = {
     "vw_transfer_purpose": (
         "T061 human-set purpose per effective 이체: investment (to/from a holding "
         "in the investments snapshot), savings (to/from a savings deposit that is "
-        "not an investments row), internal_move (other own-account move), card_payment (카드결제대금), or "
+        "not an investments row), internal_move (other own-account move), card_payment (카드결제대금), "
+        "loan_principal (T106 대출 원금 상환 the person chose; scheduled 원리금 and "
+        "interest stay 지출), or "
         "undecided (nothing set). Precedence transaction > merchant rule > "
         "category rule; purpose_source says which applied. Never inferred."
     ),
@@ -505,7 +507,7 @@ METRIC_VIEW_DESCRIPTIONS = {
         "stay in their posting month; confirmed allocations take the original "
         "purchase's classification. Prefer this over "
         "re-aggregating vw_transactions_effective. T061: 이체 lines carry "
-        "transfer_purpose (investment/savings/internal_move/card_payment/undecided) and "
+        "transfer_purpose (investment/savings/internal_move/card_payment/loan_principal/undecided) and "
         "transfer_purpose_source from vw_transfer_purpose; null otherwise. "
         "T067: one_off_event_id is the attributed transaction's direct event "
         "on uncommitted expense lines only."
@@ -523,7 +525,11 @@ METRIC_VIEW_DESCRIPTIONS = {
         "transfer_savings_net, transfer_investment_savings_net, "
         "transfer_internal_move_net, transfer_card_payment_net, transfer_undecided_net) plus "
         "transfer_undecided_activity_total. T067 appends one_off_total (net "
-        "attributed expense), ongoing_outflow and ongoing_living_spend."
+        "attributed expense), ongoing_outflow and ongoing_living_spend. T106 "
+        "appends transfer_loan_principal_net (signed, inside transfer_net), "
+        "transfer_loan_principal_sent_total, transfer_loan_principal_received_total "
+        "and transfer_loan_principal_amount (the larger of the two; shown once "
+        "when both legs are marked; not additive across months)."
     ),
     "vw_spend_cube": (
         "Spend cube: month x category x merchant x payment form x adjustability "
